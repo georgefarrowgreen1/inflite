@@ -241,12 +241,15 @@ private struct MindHeadline: View {
         .padding(.top, 6)
         .transition(.opacity)
       }
+      // (last, so that nothing over it moves as it comes and goes)
+      if let how = mind.how { MindHowLine(how: how).padding(.top, 8).transition(.opacity) }
     }
     .foregroundStyle(Color.white)
     .mindShade(isOver)
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, Room.side)
     .onChange(of: answered) { was, now in if shows, let now, now != was { read(now) } }
+    .onChange(of: mind.how?.heard) { _, now in if shows, let now { tell(now) } }
   }
 
   private func number(_ big: String) -> some View {
@@ -279,6 +282,33 @@ private struct MindHeadline: View {
       try? await Task.sleep(nanoseconds: 450_000_000)
       if shows { reads = to }
     }
+  }
+  /// That it’s known how they are, once, as it comes: it’s the same on the pages after. It waits for the title, and never talks over anything.
+  private func tell(_ heard: String) {
+    Task { @MainActor in
+      try? await Task.sleep(nanoseconds: 900_000_000)
+      guard shows, mind.how?.heard == heard else { return }
+      var words = AttributedString(heard)
+      words.accessibilitySpeechAnnouncementPriority = .low
+      AccessibilityNotification.Announcement(words).post()
+    }
+  }
+}
+
+/// How they are, plainly, with a small rose mark. There’s nothing to press: they say so when it’s changed.
+private struct MindHowLine: View {
+  let how: MindHow
+  @ScaledMetric(relativeTo: .body) private var letters: CGFloat = 15
+  @ScaledMetric(relativeTo: .body) private var mark: CGFloat = 7
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 7) {
+      // (in the middle of the capitals beside it, however large they are)
+      Circle().fill(MindInks.heart).frame(width: mark, height: mark).alignmentGuide(.firstTextBaseline) { $0[.bottom] + mark * 0.26 }.accessibilityHidden(true)
+      Text(how.says).font(.system(size: letters, weight: .semibold)).foregroundStyle(Color.white.opacity(0.92)).fixedSize(horizontal: false, vertical: true)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(how.heard)
   }
 }
 

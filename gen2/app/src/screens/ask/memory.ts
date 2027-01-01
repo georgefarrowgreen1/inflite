@@ -2,7 +2,7 @@
 // only their account key opens, so nobody else who uses this browser can read it, and neither can InFlite.
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { failed, load, me } from '../../data.ts';
-import { hive, type Row } from './hive.ts'; import { TALK, endTalk } from './mind/talk-now.ts';
+import { hive, type Row } from './hive.ts'; import { TALK, endTalk } from './mind/talk-now.ts'; import { HOW_ROW } from './next/on.ts';
 
 export const MOST = 24, LONGEST = 280;
 /** `none`: there's no account key yet. `locked`: there is, and this device hasn't opened it. `off`: it can't be kept here. */
@@ -52,6 +52,6 @@ export async function remember(fact: string): Promise<string | null> {
 export const correct = (id: string, fact: string) => edit({ mutate: (rows) => rows.map((r) => r.id === id ? { ...r, text: cut(fact) || r.text } : r) });
 export const forget = (ids: string[]) => edit({ mutate: (rows) => rows.filter((r) => !ids.includes(r.id)) });
 /** Everything, even when it can't be opened. The talk that's going on may have some of it in it, so that ends, and what's held of it goes. */
-export const forgetAll = async (): Promise<Memory> => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(TALK)) localStorage.removeItem(k); } catch { /* storage is off, so there's none */ } const s = await load.quietly(() => import('./mind/store.ts')).catch(() => null); if (s?.minded.peek().length) await endTalk().catch(() => {}); return edit({ clear: true }); };
+export const forgetAll = async (): Promise<Memory> => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(TALK) || k.startsWith(HOW_ROW)) localStorage.removeItem(k); } catch { /* storage is off, so there's none */ } const s = await load.quietly(() => import('./mind/store.ts')).catch(() => null); await load.quietly(() => import('./next/how-keep.ts')).then((h) => h.dropHow()).catch(() => { /* its row has gone, and it was only here by that */ }); if (s?.minded.peek().length) await endTalk().catch(() => {}); return edit({ clear: true }); };
 /** After the key's been opened here. */
 export const reread = () => edit(undefined, true);

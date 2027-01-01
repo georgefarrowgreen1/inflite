@@ -9,6 +9,8 @@ struct MindPart: Decodable, Equatable {
   var asked: String?
   var title: String?
   var says: String?
+  /// How they are, one plain line under the title, for as long as it’s so.
+  var how: MindHow?
   /// A figure that’s the whole of the answer: £1,960.
   var figure: String?
   /// Its words are still being written.
@@ -27,13 +29,14 @@ struct MindPart: Decodable, Equatable {
   /// Something’s being asked of what’s been kept already, and that’s still what’s on the page.
   var stays: Bool
 
-  private enum Keys: String, CodingKey { case state, asked, title, says, figure, writing, picture, blocks, pill, openers, first, undo, said, stays = "kept" }
+  private enum Keys: String, CodingKey { case state, asked, title, says, how, figure, writing, picture, blocks, pill, openers, first, undo, said, stays = "kept" }
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
     state = try c.decode(State.self, forKey: .state)
     asked = try c.decodeIfPresent(String.self, forKey: .asked)
     title = try c.decodeIfPresent(String.self, forKey: .title)
     says = try c.decodeIfPresent(String.self, forKey: .says)
+    how = try c.decodeIfPresent(MindMaybe<MindHow>.self, forKey: .how)?.it
     figure = try c.decodeIfPresent(String.self, forKey: .figure)
     writing = try c.decodeIfPresent(Bool.self, forKey: .writing) ?? false
     picture = try c.decodeIfPresent(MindMaybe<MindPicture>.self, forKey: .picture)?.it
@@ -45,6 +48,13 @@ struct MindPart: Decodable, Equatable {
     said = try c.decodeIfPresent(MindMaybe<MindSaidSoFar>.self, forKey: .said)?.it
     stays = try c.decodeIfPresent(Bool.self, forKey: .stays) ?? false
   }
+}
+
+/// “Not well, since today”. It’s InFlite’s own words, and they’re the only one who’s ever shown it.
+struct MindHow: Decodable, Equatable, Sendable {
+  var says: String
+  /// For whoever hears it: “How you are: not well, since today”.
+  var heard: String
 }
 
 /// One of a list that may be something a newer page has and this app hasn’t.

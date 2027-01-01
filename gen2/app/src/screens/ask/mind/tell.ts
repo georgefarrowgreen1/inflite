@@ -5,7 +5,7 @@ import type { Item } from '@inflite/contract';
 import { keywords } from '../read.ts';
 import { flat, type Step } from '../records.ts';
 import { evened } from './figures.ts';
-import type { Ctx } from './types.ts';
+import type { Ctx } from './types.ts'; import { toSay } from './change.ts'; import { howIn } from '../next/how-out.ts';
 
 /* ---- the words that tell ---- */
 /** How long, once its numbers are figures (./figures.ts). And what may follow "recovery" when it's a ride and not a score. */
@@ -74,8 +74,8 @@ const telltale = (s: string) => new Set([...keywords(s).filter((w) => w.length >
 /** What in a message isn't for whoever it's to. `open`: what's there to be told: their diary, who they know, and what the message was already going to say. */
 export function closed(c: Ctx, open: readonly string[] = [], also = ''): (text: string) => string[] {
   const asked = [lately(c), also].filter(Boolean).join('\n'), found = (c.facts ?? []).filter((f) => !c.hidden?.has(f)), may = new Set(telling([asked, ...found, ...open].join('\n'))), theirs = new Set([...c.hidden ?? []].flatMap(telling).filter((w) => !may.has(w)));
-  const said = telltale(asked), here = new Set([asked, ...open, ...found].flatMap((l) => [...telltale(l), ...keywords(l)])), known = c.known.map(telltale).filter((k) => ![...k].some((w) => said.has(w))), own = new Set(known.flatMap((k) => [...k].filter((w) => !here.has(w))));
-  return (text) => [...new Set([...private_(text, asked, true, c.asked), ...parts(text).flatMap((s) => ofYou(plain(s), s.length) ? [] : telling(s).filter((w) => theirs.has(w))), ...parts(text).flatMap((s) => [...telltale(s)].filter((w) => own.has(w)))])];
+  const said = telltale(asked), here = new Set([asked, ...open, ...found].flatMap((l) => [...telltale(l), ...keywords(l)])), known = c.known.map(telltale).filter((k) => ![...k].some((w) => said.has(w))), own = new Set(known.flatMap((k) => [...k].filter((w) => !here.has(w)))), /* (how they are, by whichever words) */ since = asked.slice(c.asked.length).trim(), how = howIn(c.asked, [toSay(c.asked), since].filter(Boolean).join('. '));
+  return (text) => [...new Set([...private_(text, asked, true, c.asked), ...parts(text).flatMap((s) => ofYou(plain(s), s.length) ? [] : how(s)), ...parts(text).flatMap((s) => ofYou(plain(s), s.length) ? [] : telling(s).filter((w) => theirs.has(w))), ...parts(text).flatMap((s) => [...telltale(s)].filter((w) => own.has(w)))])];
 }
 const CLAUSE = /\s*[;,–—]\s+(?:so|and|but|as|because|since)\s+|\s*[;,–—]\s+|\s+(?:so|and|but|as|because|since)\s+(?=(?:i|we|it|my|you)\b)/i, WHOLE = /^(?:i|i['’]\w+|we|we['’]\w+|it|it['’]s|you|can|could|shall|let['’]s|would|don['’]t|please)\b(?:\s+\S+){1,}/i;
 /** It, with what isn't for them gone. What's beside it in the same sentence stays when it says something by itself: "I'll skip the ride" does, whatever the reason was. */

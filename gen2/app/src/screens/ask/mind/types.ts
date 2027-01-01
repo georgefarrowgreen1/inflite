@@ -7,6 +7,8 @@ import type { Block, Find, MindPicture } from '../../../native/parts-mind.ts';
 import type { Reads } from '../reads.ts';
 import type { Records, Step } from '../records.ts';
 import type { After, Sort } from './talk-types.ts';
+import type { HowOn, Trains } from '../next/how-types.ts';
+import type { Wellness } from './well.ts';
 
 /** One thing asked for, of a look-up or of an answer. `may`: it can be left out. */
 export type Field = { name: string; about: string; may?: true } & (
@@ -23,7 +25,7 @@ export interface Found {
 }
 /** Something it would change, shown in place and done only when it's kept. */
 export interface Change {
-  /** what's done, as Ask's plans are: each can be undone */ steps: Step[]; /** or what only a route of its own does (time away, a plan begun). It gives back a way to undo it */ acts?: { say: string; go(): Promise<{ undo?: () => Promise<unknown> }> }[];
+  /** what's done, as Ask's plans are: each can be undone */ steps: Step[]; /** or what only a route of its own does (time away, a plan begun). It gives back a way to undo it */ acts?: { say: string; go(): Promise<{ undo?: () => Promise<unknown> }>; /** what it does to their training (../next/gate.ts) */ trains?: Trains }[];
   /** what's on the page while it waits */ picture?: MindPicture; blocks: Block[]; /** on the button that keeps it, if the model has no better: "Keep it" */ keep: string;
   /** the day it's about */ day?: string; /** what's worth knowing before saying yes */ notes?: string[]; /** its asked-for parts, so that what's said next can change it */ parts?: unknown[]; /** somewhere to go once it's done */ go?: string; /** the things it's about, as they were when it was put forward (./step-from.ts) */ from?: Item[]; /** what they'd said that it goes against and was let, as it's what they asked for: which things they said that in (./talk-limits.ts, `letBy`) */ let?: string[];
 }
@@ -38,7 +40,7 @@ export interface Telling { call<N extends RouteName>(name: N, ask: Ask<N>): Prom
 export interface Ctx {
   /** A look-up reads InFlite through this and never through data.ts, as the trial answers it from a life that's made up (./reading.ts has the real one). A route that gives bytes gives its Response */ read: Read;
   /** what's been found so far this time, by any look-up */ facts?: readonly string[]; /** those of them that only say nothing was found */ misses?: readonly string[]; /** those of them that are how their body is, which nothing's written for somebody else from */ hidden?: ReadonlySet<string>; /** what stands in for InFlite when a change is kept, in tests */ tell?: Telling;
-  r: Reads | Records; signal: AbortSignal; /** what they said, and what was said before it */ asked: string; before: Turned[]; /** all they've asked today, first to last, whatever came of it: how they said they are still counts (./effort.ts) */ today?: readonly string[]; /** where they were when they asked, as a path */ on: string; /** what's waiting to be kept, which this may change */ change?: Change;
+  r: Reads | Records; signal: AbortSignal; /** what they said, and what was said before it */ asked: string; before: Turned[]; /** all they've asked today, first to last, whatever came of it: how they said they are still counts (./effort.ts) */ today?: readonly string[]; /** how they are, once that's been weighed (../next/how-you-are.ts): it's gone by in place of anything read here */ how?: Wellness; /** where they were when they asked, as a path */ on: string; /** what's waiting to be kept, which this may change */ change?: Change;
   /** what they've told it to remember */ known: string[]; /** the words read off a picture they took, and the picture's key */ seen?: { words: string; pic: string };
   /** has the model write something by itself: a message, a list. Null when it couldn't */ write(o: { about: string; from: string; shape?: readonly Field[]; loose?: true; /** a recipe's in it: its amounts are of the world */ amounts?: true; /** tokens it may take, for something long */ most?: number }): Promise<string | null>;
 }
@@ -78,4 +80,5 @@ export interface Minded {
   /** what was to go to somebody and hasn't: they pressed Stop inside the ten seconds, or InFlite was shut in them. What else there was has been done */ unsent?: { to: string; why: 'stopped' | 'shut' };
   /** what it put forward, once something said since has taken its place or it's been put back */ once?: Once;
   /** it was stopped before there was an answer, and only its words are left: they're no page, and what they rule out still holds */ heard?: true;
+  /** how they are, as this page has it: ../next/how-types.ts */ how?: HowOn;
 }

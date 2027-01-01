@@ -1,0 +1,48 @@
+// The question InFlite asks once, three days after somebody said they weren't well, as it's opened (../src/screens/ask/next/how-open.ts): when it is, when it isn't, and that nobody else could tell what it's about. It needs no model. Nobody in it is real.
+import { test, beforeEach } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync, statSync } from 'node:fs'; import { join, relative } from 'node:path';
+import { clockAt } from './how-clock.ts'; import { D, asks, world } from './mind-rig.ts'; import type { AnswerOf } from '@inflite/contract';
+import type { HeldHow, HowYouAre } from '../src/screens/ask/next/how-types.ts'; import type { Minded } from '../src/screens/ask/mind/types.ts';
+const { askOnOpening, wasAsked } = await import('../src/screens/ask/next/how-open.ts'), { bringHow, held, inFitness } = await import('../src/screens/ask/next/how-keep.ts'), { HOW } = await import('../src/screens/ask/next/on.ts'), { account, minded, put } = await import('../src/screens/ask/mind/store.ts'), { offerFirst, setFirst } = await import('../src/screens/ask/mind/first.ts'), { mindPaper, offerPart } = await import('../src/native/mind-paper.ts'); const { fit } = await import('./mind-coach-world.ts');
+
+const MON = '2027-01-11', THU = '2027-01-14', QUOTE = 'words that are only theirs', cold: HowYouAre = { is: 'ill', part: 'cold', since: MON, quote: QUOTE, by: 'both' }, knee: HowYouAre = { is: 'hurt', part: 'knee', since: MON, quote: QUOTE, by: 'both' };
+const clock = (today: string) => ({ today, zone: 'Europe/London', now: Date.parse(`${today}T08:30:00Z`) }); let asked: string[] = [], off: object | null = null, fails = false, home = 'here';
+const read = (async (name: string) => { asked.push(name); if (fails) throw new Error('no connection'); return { ...fit({ home } as never), today: { off } } as unknown as AnswerOf<'fitness.get'>; }) as never;
+const open = (today = THU) => askOnOpening({ read, clock: clock(today) as never }), has = (is: HowYouAre | null, more: Partial<HeldHow> = {}) => { held.value = { v: 1, account: account() ?? '', epoch: 1, at: 0, is, ...more }; };
+beforeEach(async () => { await bringHow(); HOW.on = true; setFirst(true); minded.value = []; asked = []; off = null; fails = false; home = 'here'; inFitness.value = null; has(cold); clockAt(THU); });
+const its = () => minded.value.filter((m) => m.how?.asks?.opened);
+
+test('not on the second day, and on the third: by the day they said it, or last said it still was', async () => {
+  for (const day of [MON, '2027-01-12', '2027-01-13']) { assert.equal(await open(day), undefined, day); assert.deepEqual(asked, [], 'Fitness was asked for nothing'); } assert.ok(await open(THU));
+  minded.value = []; has({ ...cold, still: '2027-01-13' }); assert.equal(await open('2027-01-15'), undefined); assert.ok(await open('2027-01-16')); assert.match(its()[0]!.reply!.says!, /^You said so on Wednesday\.$/);
+});
+test('the page it opens: what they’re asked, the day and no more, and two equal ways', async () => {
+  const id = await open(), m = its()[0]!; assert.equal(m.id, id); assert.deepEqual([m.reply!.title, m.reply!.says, m.reply!.next, m.first, m.asked, m.change], ['Still got a cold?', 'You said so on Monday.', ['Yes', 'I’m fine'], true, '', undefined]); assert.ok(!JSON.stringify(m).includes(QUOTE), 'what they said has left where it’s locked');
+  minded.value = []; has(knee); await open(); assert.equal(its()[0]!.reply!.title, 'Does your knee still hurt?'); minded.value = []; has({ ...cold, since: '2026-12-20' }); await open(); assert.equal(its()[0]!.reply!.says, 'You said so on 20 December.');
+});
+test('it’s there once, however often it’s opened, and never again once it’s been asked', async () => { const a = await open(); assert.equal(await open(), a); assert.equal(its().length, 1); minded.value = []; has(cold, { asked: THU }); assert.equal(await open('2027-01-15'), undefined); /* (nor three days after they've said that it's so) */ has({ ...cold, still: THU }, { asked: THU }); for (const day of ['2027-01-17', '2027-01-20', '2027-02-01']) assert.equal(await open(day), undefined, day); });
+test('one from the day before that nobody saw gives way to today’s', async () => { put({ ...its()[0], id: 'old', asked: '', on: '/', at: Date.parse('2027-01-14T08:00:00Z'), state: 'made', finds: [], first: true, reply: { title: 'Still got a cold?', blocks: [], next: ['Yes', 'I’m fine'] }, how: { asks: { is: cold, wants: '', opened: true } } } as Minded); const id = await open('2027-01-15'); assert.ok(id && id !== 'old'); assert.equal(its().length, 1); });
+test('nobody’s asked who’s well, expecting, or known to Fitness, and what only the model made of it isn’t put to them as what they said', async () => {
+  for (const is of [null, { ...cold, is: 'well' as const }, { ...cold, is: 'expecting' as const }, { ...cold, by: 'model' as const }, { ...cold, by: 'words' as const, asks: true as const }, { ...cold, by: 'fitness' as const }]) { has(is); assert.equal(await open(), undefined, JSON.stringify(is)); }
+  has(cold); inFitness.value = { ...cold, by: 'fitness' }; assert.equal(await open(), undefined); inFitness.value = null; for (const kind of ['ill', 'hurt']) { off = { id: 'brk_1', kind, from: MON, revision: 1 }; assert.equal(await open(), undefined, kind); } off = { id: 'brk_1', kind: 'away', from: MON, revision: 1 }; assert.ok(await open(), 'a holiday’s nothing to do with it');
+});
+test('where Fitness can’t be read it waits for another time, and where it isn’t set up that’s no matter', async () => { fails = true; assert.equal(await open(), undefined); assert.equal(its().length, 0); fails = false; home = 'older'; assert.ok(await open()); });
+test('never where they’ve said not to say things first, nor while anything’s being thought about, nor as a second thing in a day', async () => {
+  setFirst(false); assert.equal(await open(), undefined); setFirst(true); const m = { id: 'm', asked: 'Is it wet?', on: '/', at: Date.parse(`${THU}T08:00:00Z`), finds: [] } as unknown as Minded; for (const state of ['look', 'busy'] as const) { minded.value = [{ ...m, state }]; assert.equal(await open(), undefined, state); }
+  minded.value = [{ ...m, state: 'made', first: true, reply: { title: 'Rain at six', blocks: [], next: [] } }]; assert.equal(await open(), undefined);
+});
+test('it needs no model, and once it’s been seen nothing else is said first that day', async () => { world.model = false; assert.ok(await open()); await wasAsked(); minded.value = []; world.model = true; try { assert.equal(await offerFirst((await import('./mind-coach-world.ts')).world().c.r as never), null); } finally { world.model = false; } });
+test('Today says nothing of what it’s about, and nor does anything kept of Today', async () => { await open(); const m = its()[0]!, row = JSON.stringify(offerPart(m)); assert.ok(row.includes('How are you now?')); assert.doesNotMatch(row, /cold|ill\b|hurt|Monday|Still/); const p = mindPaper({ of: m, others: [], plans: [], past: true, shell: [], eyes: true, about: { is: 'none' }, scene: null }); assert.ok(!JSON.stringify(p.paper).includes(QUOTE)); });
+test('how they are is only ever known to Ask: no widget, notice, watch, key or other page takes it in', () => {
+  const SRC = new URL('../src/', import.meta.url).pathname, all = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? all(p) : /\.tsx?$/.test(p) ? [p] : []; });
+  const who = all(SRC).filter((p) => /(?:from|import\()\s*'[^']*next\/how-/.test(readFileSync(p, 'utf8'))).map((p) => relative(SRC, p)).filter((p) => !p.startsWith('screens/ask/')).sort(); assert.deepEqual(who, ['native/mind-does.ts', 'native/mind-line.ts', 'native/offered.ts']);
+  // (nothing that's in the first load has any of it: only that it's there, and it's fetched)
+  assert.doesNotMatch(readFileSync(join(SRC, 'native/offered.ts'), 'utf8'), /^import (?!type).*next\/how-/m);
+});
+test('yes: it’s kept, and said to be so still. I’m fine: it’s gone. Neither changes a thing in their plan', async () => {
+  const a = (await open())!, yes = await asks('Yes', { of: a }); assert.equal(yes.reply!.title, 'Take it easy, then'); assert.equal(yes.change, undefined); assert.equal(held.value!.is!.still, THU); assert.equal(await open('2027-01-15'), undefined, 'asked again the next day'); assert.ok(mindPaper({ of: yes, others: [yes], plans: [], past: true, shell: [], eyes: true, about: { is: 'none' }, scene: null, still: true, talk: { all: [yes], rests: false, today: THU, zone: 'Europe/London' } }).paper.parts.some((p) => p.k === 'mind' && p.how?.says === 'Not well, since Monday'));
+  minded.value = []; has(cold); const b = (await open())!, fine = await asks('I’m fine', { of: b }); assert.equal(fine.reply!.title, 'Glad you’re better'); assert.equal(fine.change, undefined); assert.equal(held.value!.is, null);
+});
+test('a talk that was over days ago is ended, and the question isn’t part of it; something new begun, it is once they’ve opened it', async () => {
+  const id = (await open())!, old = { id: 'old', asked: 'Is it wet?', on: '/', at: Date.parse(`${MON}T08:00:00Z`), state: 'made', finds: [], reply: { title: 'Dry', blocks: [], next: [] } } as Minded; put(old); D.ends(); assert.deepEqual(minded.value.map((m) => m.id), [id]); D.openFirst(id); D.ends(id); assert.deepEqual(minded.value.map((m) => m.id), [id]); D.ends(); assert.deepEqual(minded.value, []);
+});
+test('with 1c off nobody’s asked', async () => { HOW.on = false; try { assert.equal(await open(), undefined); assert.deepEqual(asked, []); } finally { HOW.on = true; } });

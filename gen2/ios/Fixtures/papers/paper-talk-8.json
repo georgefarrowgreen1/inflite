@@ -74,6 +74,10 @@
    "asked": "Got a cold. What about Thursday’s hills?",
    "title": "Rest, or go gently",
    "says": "The hills can wait until you’re better.",
+   "how": {
+    "says": "Not well, since today",
+    "heard": "How you are: not well, since today"
+   },
    "blocks": [
     {
      "id": "easy",

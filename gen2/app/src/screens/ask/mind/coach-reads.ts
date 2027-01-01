@@ -62,7 +62,8 @@ export function carried(c: Ctx, look: string, a: Args): { look: string; key: str
   return was ? { look, key: was.key, args: { ...was.args, ...said }, again: true } : { look, key: `c${idPart(8)}`, args: said, again: false };
 }
 type Act = NonNullable<Change['acts']>[number]; const MINE = new WeakMap<object, string>();
-export const act = (key: string, say: string, go: Act['go']): Act => { const x: Act = { say, go }; MINE.set(x, key); return x; };
+/** `trains`: what it does to their training, which is said wherever one's made (../next/gate.ts). */
+export const act = (key: string, say: string, go: Act['go'], trains?: Act['trains']): Act => { const x: Act = { say, go, ...(trains ? { trains } : {}) }; MINE.set(x, key); return x; };
 /** Everything that waits once this is part of it: what else there was stays, and this look-up's own last try goes. */
 export function waiting(c: Ctx, on: { key: string; look: string; args: Args; again: boolean }, made: Omit<Change, 'parts'>): Change {
   const parts = [{ look: on.look, key: on.key, args: on.args }], w = c.change; if (!on.again || !w) return { ...made, parts };
@@ -89,7 +90,7 @@ export function breakAct(c: Ctx, key: string, say: string, body: Body, had?: Str
   const id = had?.id ?? `brk_${idPart()}`; return act(key, say, async () => {
     const t = await telling(c), { stretch } = await t.call('breaks.set', { params: { id }, body: { revision: had?.revision ?? 0, ...body } }); t.fresh();
     return { undo: async () => { await (had ? t.call('breaks.set', { params: { id }, body: { revision: stretch.revision, ...bodyOf(had) } }) : gone(t, t.call('breaks.remove', { params: { id } }), 'not_found')); t.fresh(); } };
-  });
+  }, 'no');
 }
 
 /* ---- days that are kept clear in the diary ---- */

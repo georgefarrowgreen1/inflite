@@ -2,7 +2,7 @@
 // what's been asked is on it. Nothing here changes anything but through Ask's mind (screens/ask/mind/mind.ts), and only what's been kept.
 import { effect, signal } from '@preact/signals'; import { useEffect, useMemo, useState } from 'preact/hooks';
 import { say as pass } from '@inflite/ui'; import { failed, me, state, useRoute } from '../data.ts'; import { ask as askApp, hello, plainly } from '../native.ts'; import { asks as tries } from '../parts/asks.ts'; import { hourAt } from '../parts/hellos.ts'; import { nowHere } from '../parts/now.ts'; import { at as here, back, go } from '../router.ts';
-import { helpers } from '../screens/ask/hive.ts'; import { afresh, drop, edit, forward, keep, mind, minded, stopMind, undo } from '../screens/ask/mind/mind.ts'; import { patch } from '../screens/ask/mind/store.ts'; import { bringTalk, isBrought } from '../screens/ask/mind/talk-keep.ts'; import { isStale } from '../screens/ask/mind/talk-fresh.ts'; import { isOver, rests, talkOf, waitsIn } from '../screens/ask/mind/talk-now.ts'; import { onlyStops, plainOf, stopsIt } from '../screens/ask/mind/talk-sort.ts'; import { sending, stopSending, toGo } from '../screens/ask/mind/talk-wait.ts'; import type { Minded } from '../screens/ask/mind/types.ts'; import { ownLines, type Own } from '../screens/ask/own.ts'; import { reads } from '../screens/ask/reads.ts'; import { past } from '../screens/ask/talk.ts';
+import { helpers } from '../screens/ask/hive.ts'; import { afresh, drop, edit, forward, keep, mind, minded, stopMind, undo } from '../screens/ask/mind/mind.ts'; import { patch } from '../screens/ask/mind/store.ts'; import { bringTalk, isBrought } from '../screens/ask/mind/talk-keep.ts'; import { isStale } from '../screens/ask/mind/talk-fresh.ts'; import { isOver, rests, talkOf, waitsIn } from '../screens/ask/mind/talk-now.ts'; import { onlyStops, plainOf, stopsIt } from '../screens/ask/mind/talk-sort.ts'; import { sending, stopSending, toGo } from '../screens/ask/mind/talk-wait.ts'; import type { Minded } from '../screens/ask/mind/types.ts'; import { held as howHeld, inFitness } from '../screens/ask/next/how-keep.ts'; import { saidFine, saidNo, saidYes } from '../screens/ask/next/how-words.ts'; import { HOW } from '../screens/ask/next/on.ts'; import { ownLines, type Own } from '../screens/ask/own.ts'; import { reads } from '../screens/ask/reads.ts'; import { past } from '../screens/ask/talk.ts';
 import { openers, signOf } from './ask-parts.ts'; import { away, putAway } from './offered.ts'; import { BACK, goldHere, isMissing, namesIn } from './mind-line.ts'; import { isOffer, labelOf, shownOf, toAsk, upOf, type MindSeen, type Press } from './mind-paper.ts';
 
 /** One they've gone back to, or one InFlite offered. Undefined: the last thing asked. */
@@ -26,13 +26,15 @@ export const isBusy = (m: Minded | undefined): boolean => m?.state === 'look' ||
 export function openFirst(id: string): void { if (away.peek().includes(id) || !minded.peek().some((m) => m.id === id)) return; opened.add(id); chosen.value = id; }
 const tried = async (f: () => unknown): Promise<boolean> => { try { await f(); return true; } catch (e) { pass(failed(e).message); return false; } };
 
-/** Ends the talk (../screens/ask/mind/talk-now.ts, `endTalk`), at once: what's pressed or said right after is of the next one, and mustn't go with it. */
-export const ends = (): void => { chosen.value = undefined; rests.value = false; afresh(); };
+/** Ends the talk (../screens/ask/mind/talk-now.ts, `endTalk`), at once: what's pressed or said right after is of the next one, and mustn't go with it. What InFlite asks of how they are, three days on, is no part of a talk that was over days ago: it stays until they've seen it, and `but` is the one that they're answering. */
+export const ends = (but?: string): void => {
+  const asks = minded.peek().filter((m) => m.state === 'made' && m.how?.asks?.opened && (m.id === but || !opened.has(m.id))); chosen.value = undefined; rests.value = false; afresh(); const gone = asks.filter((m) => !minded.peek().some((x) => x.id === m.id)); if (gone.length) minded.value = [...minded.peek(), ...gone];
+};
 /** An app without the line has no way on from Ask's start to what they were at. So what they ask there is a new talk, as it always was, and it's kept from the start only by what they've to be told: something still being done, or that didn't go. */
 const hasNews = (all: readonly Minded[]): boolean => { const m = talkOf(all).at(-1); return !!m && (m.state === 'busy' || !!m.unsent || !!m.wrong && (!!m.change || m.wrong.startsWith('InFlite was shut'))); };
 interface Said { on?: string; pic?: { pic: string; words: string } }
 /** Two hours on, or its day gone, what's said next is of a new talk, whether or not the page has been open all along. (nothing's ended while it's being done or thought about) */
-const over = (): boolean => { const all = minded.peek(); if (all.some(isBusy) || !isOver(all, Date.now(), nowHere().today)) return false; ends(); return true; };
+const over = (): boolean => { const all = minded.peek(); if (all.some(isBusy) || !isOver(all, Date.now(), nowHere().today)) return false; const at = chosen.peek(); ends(at); if (!at || !minded.peek().some((m) => m.id === at)) return true; chosen.value = at; return false; };
 const today = () => nowHere().today, isDoing = () => minded.peek().some((m) => m.state === 'busy');
 /** Not to be sent after all. It may have just gone. */
 const halt = (): void => { const all = minded.peek().find((m) => m.id === toGo()); if (!stopSending()) return void pass('That’s already gone'); pass(all?.change?.steps.length ? 'That wasn’t sent' : 'Nothing was sent'); };
@@ -40,6 +42,8 @@ const halt = (): void => { const all = minded.peek().find((m) => m.id === toGo()
 async function byItself(said: string, was: Minded | undefined): Promise<boolean> {
   // (something's about to go to somebody: it's stopped first, and then whatever else they said of it is asked)
   const goes = toGo(); if (goes && stopsIt(said, minded.peek().find((m) => m.id === goes), nowHere())) { halt(); return onlyStops(said); }
+  // (asked how they are, or offered a rest, “no” is their answer to that, and not a word on whatever else is waiting)
+  if (HOW.on && was?.state === 'made' && !was.change && (was.how?.asks && (saidYes(said) || saidFine(said)) || (was.how?.asks || was.how?.rest || was.how?.wants) && saidNo(said))) return false;
   // (said while it's only looking, that's Stop. While something's being kept it can't be stopped part of the way, and it can be put back once it is)
   if (onlyStops(said)) { if (minded.peek().some((m) => m.state === 'look')) { stopMind(); return true; } if (talks() && minded.peek().some((m) => m.state === 'busy' && !!m.change && !m.undo)) { pass('You can put it back as soon as it’s done'); return true; } }
   if (!talks() || isDoing()) return false;
@@ -100,7 +104,7 @@ export async function press(p: Press, of: Minded | undefined, value?: string): P
 }
 
 /** What's on Ask's page just now, but for what the app's own page has round it. */
-export function useMinded(): { of: Minded | undefined; talk: NonNullable<MindSeen['talk']> } & Pick<MindSeen, 'others' | 'openers' | 'plans' | 'past' | 'eyes' | 'sending'> {
+export function useMinded(): { of: Minded | undefined; talk: NonNullable<MindSeen['talk']> } & Pick<MindSeen, 'others' | 'openers' | 'plans' | 'past' | 'eyes' | 'sending' | 'still'> {
   const who = me.value, all = minded.value.filter((m) => !m.account || m.account === who?.account), resting = rests.value && !chosen.value && (talks() || !hasNews(all)), of = resting ? undefined : shownOf(all, chosen.value), waits = useRoute('plans.list', {}), was = past.value, none = !of, [first, have] = useState<readonly Own[]>(), mine = useMemo(() => { const { now, zone } = nowHere(); return tries(hourAt(now, zone)); }, [none]);
   // (left open and come back to, it may be over)
   useEffect(() => { const seen = () => { if (document.visibilityState === 'visible') over(); }; document.addEventListener('visibilitychange', seen); return () => document.removeEventListener('visibilitychange', seen); }, []);
@@ -112,5 +116,5 @@ export function useMinded(): { of: Minded | undefined; talk: NonNullable<MindSee
   // (who they know is only read where somebody they've named might be asked)
   const [people, know] = useState<readonly string[]>(), naming = !!of && isMissing(of) && namesIn(of.asked).length > 0; useEffect(() => { if (!naming || people || !who) return; let on = true; void reads().people().then((x) => x.filter((p) => p.kind !== 'business').map((p) => p.name.split(' ')[0]!), () => []).then((x) => { if (on) know(x); }); return () => { on = false; }; }, [naming, who?.account]);
   const others = all.filter((m) => !m.heard && (!isOffer(m) || opened.has(m.id))), { today: day, zone } = nowHere(), gold = waitsIn(others, day), { from } = (history.state ?? {}) as { from?: string }, going = sending.value;
-  return { of, others, sending: going, talk: { all: others, ...(gold ? { waits: gold } : {}), rests: resting, today: day, zone, ...(from ? { from } : {}), ...(people ? { people } : {}) }, ...(first ? { openers: toAsk(first, nowHere().today).map((x) => ({ ...x, glyph: x.glyph ?? signOf(x.as) })) } : {}), plans: (waits.data?.plans ?? []).filter((p) => p.state === 'proposed' && !all.some((m) => m.plan === p.id)), past: Array.isArray(was) && was.length > 0, eyes: !!hello.value?.can.mind };
+  return { of, others, sending: going, still: !!howHeld.value?.is && howHeld.value.is.is !== 'well' || !!inFitness.value, talk: { all: others, ...(gold ? { waits: gold } : {}), rests: resting, today: day, zone, ...(from ? { from } : {}), ...(people ? { people } : {}) }, ...(first ? { openers: toAsk(first, nowHere().today).map((x) => ({ ...x, glyph: x.glyph ?? signOf(x.as) })) } : {}), plans: (waits.data?.plans ?? []).filter((p) => p.state === 'proposed' && !all.some((m) => m.plan === p.id)), past: Array.isArray(was) && was.length > 0, eyes: !!hello.value?.can.mind };
 }

@@ -16,6 +16,7 @@ import { again, ask, lookBack, past, startAfresh, stop, talk, type Turn } from '
 import { VIEWS, askPaper, askedOf, checked, hasMore, heardHere, leaves, meantBy, menuOf, nightMenu, nightOf, openers, ruled, sceneThen, warnedOf, type Made, type Menu, type More, type Picked, type Seen } from './ask-parts.ts';
 import { glassy, mind11, useScene, whole as newest } from './here.ts';
 import type { Does, Maker } from './made.ts';
+import { asksHow } from './offered.ts';
 import type { Scene, View } from './paper.ts';
 import { Not, usePaper, useShellSaid } from './wires.tsx';
 
@@ -76,7 +77,7 @@ const Asked: Maker = ({ at, query, say }) => {
 
 /** Ask's mind, where the app has one and it hasn't been turned off, with a page made for each answer (./mind.tsx). Otherwise what's above. */
 const Page: Maker = (p) => {
-  const [M, set] = useState<{ is: Maker } | null>(null), a = apple.value, [cannot, not] = useState(false), can = mind11() && !cannot && (!a || a.chosen && a.state === 'ready');
+  const [M, set] = useState<{ is: Maker } | null>(null), a = apple.value, [cannot, not] = useState(false), can = mind11() && !cannot && (/* (what InFlite asks as it's opened needs no model) */ asksHow(p.query.first) || !a || a.chosen && a.state === 'ready');
   useEffect(() => { if (mind11()) void look(); }, []); useEffect(() => { if (can && !M) void load.quietly(() => import('./mind.tsx')).then((m) => set({ is: m.default }), () => not(true)); }, [can, !M]);
   return !can ? <Asked {...p} /> : M ? <M.is {...p} /> : <Not say={p.say} wait />;
 };

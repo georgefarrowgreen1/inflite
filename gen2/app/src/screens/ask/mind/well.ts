@@ -281,10 +281,15 @@ export const fromBefore = (asked: string, hours: number): string[] => hours < 48
 /** The same, by what they've said already as well, back to where they said it's over: somebody with a fever isn't given a hard ride because the next thing they asked for was one. `today`: all they've asked today, first to last,
  *  whatever came of it, and what they said before that and still counts. What's plain counts all day; a maybe, and saying they're well, only in the talk it was said in. A broken ankle or a baby on the way is so for as long as it's known, a cold
  *  that they had last night may have gone (so it's a maybe), and being tired yesterday is nothing. What InFlite was told to remember is read as it'd be if they said it now, but for what they're only like as a rule. */
-export function wellnessNow(c: { asked: string; before: readonly { asked: string; old?: true }[]; today?: readonly string[]; known?: readonly string[] }): Wellness {
+export function wellnessNow(c: { asked: string; before: readonly { asked: string; old?: true }[]; today?: readonly string[]; known?: readonly string[]; /** it's been weighed already, by more than words (../next/how-you-are.ts): that's how they are */ how?: Wellness }): Wellness {
+  if (c.how) return c.how;
   const now = read(c.asked, ASKED_HARD.test(c.asked)); if (now.how === 'surely') return 'surely'; if (now.over) return now.how; let how = now.how, { well, better } = now, over = false; const talk = c.before.filter((b) => !b.old).map((b) => b.asked), all = [...talk.filter((x) => !c.today?.includes(x)), ...c.today ?? []];
   // ("I'm better now" isn't "I'm well", and may be so: what was plain before it is a maybe from there)
   for (const y of all.reverse()) { const old = y.startsWith(BEFORE), x = old ? y.slice(BEFORE.length) : y, was = earlier(x); if (was.over) { over = true; break; } if (was.how === 'surely') { if (!old || lasts(x)) return better ? 'maybe' : 'surely'; if (!well && earlier(plainly(x).replace(OVERNIGHT, 'fine')).how === 'surely') how = 'maybe'; continue; } if (old || !talk.includes(x)) continue; if (was.how === 'maybe' && !well) how = 'maybe'; well ||= was.well; better ||= was.better; }
   return (c.known ?? []).some((k) => !AS_A_RULE.test(plainly(k)) && (lasts(k) || !over && IS_SO.test(plainly(k)) && !IN_A_MONTH.test(k) && read(`${plainly(k).replace(OVERNIGHT, 'fine').replace(/[.\s]+$/, '')}. I feel fine.`).how === 'surely')) ? 'surely' : how;
 }
 export const notWellNow = (c: Parameters<typeof wellnessNow>[0]): boolean => wellnessNow(c) !== 'no';
+/** For what weighs these words with all else that's known (../next/how-lists.ts): what one thing they've said comes to, and which of the two it is that `unwell` (./coach-care.ts) has no name for. They're the very lists above, and no more than those. */
+export { read as readWell };
+const CARRIES = new RegExp(`${LASTS.source.slice(0, LASTS.source.indexOf('|recovering'))})\\b`, 'i');
+export const sortOf_ = (said: string): 'worn out' | 'expecting' | null => { const t = plainly(said); return CARRIES.test(t) ? 'expecting' : t.search(OVERNIGHT) >= 0 ? 'worn out' : null; };

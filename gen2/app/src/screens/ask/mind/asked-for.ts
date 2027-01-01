@@ -7,6 +7,8 @@ import { flat } from '../records.ts';
 const ASKS = /^\W*(?:(?:hi|hey|hello|ok(?:ay)?|so|and|but|well|right|now|then|also|please|ask)[ ,]+)*(?:what|which|when|where|who|whose|how|why|is|isn[’']?t|are|aren[’']?t|am|was|wasn[’']?t|were|does|doesn[’']?t|did|didn[’']?t|has|hasn[’']?t|had|will|(?:do|don[’']?t|have|haven[’']?t) (?:i|we|you|they|people|any\w*))(?:[’'](?:s|re|ve|ll|d))?\b/i;
 /** Anything that may be asking for something to be done, or for what they'd do well to do. The same words are only names after "the" or "my": "what's the plan", "what's on my list". */
 const DOES = /(?<!\b(?:the|my|our|your|his|her|their|an?|any|last|that|this) )\b(?:add|put|book|schedule|make|give|build|create|write|draft|note|jot|remind(?:er)?|move|shift|swap|switch|change|rename|push|bring|cancel|remove|delete|bin|drop|skip|clear|tick|mark|send|message|text|e-?mail|tell|invite|reply|share|plan|rearrange|sort|organi[sz]e|fit|squeeze|pack|remember|forget|keep|save|set|start|stop|prepare|arrange|list|suggest|recommend|pencil|pop|stick|log|record|order|sign|pick|extend|replace|update|undo)\b|\b(?:should|could|shall|would|can (?:i|we|you)|will you|need|want|instead|how about|what about|what if|why not|worth|best|ideas?|do (?:about|with|for))\b/i;
+/** Whether there's anything in it that may be asking for something to be done. */
+export const doesSomething = (asked: string): boolean => DOES.test(asked);
 /** They've only asked something. It's told as it is, and nothing's put forward for it. */
 export const onlyAsks = (asked: string): boolean => ASKS.test(asked) && !DOES.test(asked);
 

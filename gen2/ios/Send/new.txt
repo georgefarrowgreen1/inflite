@@ -33,6 +33,14 @@ talk-10
 talk-11
 talk-12
 talk-13
+how-ill
+how-hurt
+how-worse
+how-ask
+how-easy
+how-rest
+how-better
+how-open
 fits
 fits-done
 fits-rest

@@ -15,7 +15,7 @@ import { readerOver } from './reading.ts';
 import { SHAPE, draftOf, linesFor, nothingHeld, replyFrom, righted, wrongIn, type Against } from './reply.ts';
 import { noting } from './step-from.ts';
 import { account, minded, put, trying, whenOut } from './store.ts';
-import type { Brain, Change, Ctx, Minded, Read, Reply } from './types.ts';
+import type { Brain, Change, Ctx, Minded, Read, Reply } from './types.ts'; import { held, inFitness } from '../next/how-keep.ts'; import { HOW } from '../next/on.ts';
 import { INSTRUCTIONS, textFor } from './words.ts';
 
 /* ---- whether it may ---- */
@@ -28,6 +28,8 @@ export function setFirst(on: boolean): void { off.value = !on; write(OFF, on ? n
 /** The day it last said something: there's no more that day, whatever became of it. */
 let last = read(LAST);
 const today_ = (day: string) => { last = day; write(LAST, day); };
+/** InFlite's said something first today, by another way than this (../next/how-open.ts). */
+export const saidToday = today_;
 /** Signed out: what's still being worked out stops, and whoever's next has a morning of their own. Whether it may offer things is this phone's, and stays. */
 let working: AbortController | null = null;
 whenOut(() => { working?.abort(); working = null; last = null; write(LAST, null); });
@@ -39,7 +41,7 @@ export function notToday(id: string): void { const m = minded.peek().find((x) =>
 export interface Offer { kind: 'swap' | 'leave' | 'late' | 'bill'; good: number; /** what there is to say of it, a line each */ facts: string[]; finds: Find[]; change: Change; picture?: MindPicture; blocks?: Block[] }
 const SOON = 4 * 60 * MIN;
 /** Today's and tomorrow's training would be better the other way round. The coach's own sums say so, and only with a reason. */
-async function swap(c: Ctx): Promise<Offer | null> { const { worthSwapping } = await load.quietly(() => import('./looks-coach.ts')), f = await worthSwapping({ ...c, asked: '' }); return f?.change && (f.finds?.length ?? 0) > 0 ? { kind: 'swap', good: .6 + .15 * Math.min(2, f.finds!.length - 1), facts: f.facts, finds: f.finds!, change: f.change, ...(f.picture ? { picture: f.picture } : {}) } : null; }
+async function swap(c: Ctx): Promise<Offer | null> { /* (nobody who isn't well is offered another session: ../next/gate.ts) */ if (HOW.on && (held.peek()?.is || inFitness.peek())) return null; const { worthSwapping } = await load.quietly(() => import('./looks-coach.ts')), f = await worthSwapping({ ...c, asked: '' }); return f?.change && (f.finds?.length ?? 0) > 0 ? { kind: 'swap', good: .6 + .15 * Math.min(2, f.finds!.length - 1), facts: f.facts, finds: f.finds!, change: f.change, ...(f.picture ? { picture: f.picture } : {}) } : null; }
 /** Something today they'd have to leave for before the thing in front of it has ended, or in rain that'd have them set off sooner. */
 async function leave(c: Ctx, day: Placed[]): Promise<Offer | null> {
   const r = c.r as Records, k = r.clock, all = await r.things(), next = day.find((m) => m.slot === 'timed' && m.at && m.leave && !m.sealed && Date.parse(m.leave) > k.now + 30 * MIN && Date.parse(m.leave) < k.now + SOON); if (!next) return null; const i = all.find((x) => x.id === next.item); if (!i || i.type !== 'event' || i.readonly || i.space !== 'me') return null;

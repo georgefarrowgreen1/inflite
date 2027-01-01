@@ -10,7 +10,7 @@ import { withoutThat } from './asked-for.ts';
 import { amiss, boasts, knownFrom, mended, odd, ofTheirs, TO_SOMEONE, orders, pretends, sentences, tidied, untold, untoldBy, type Around } from './check.ts';
 import { cutTo } from './brain.ts';
 import { unwell } from './coach-care.ts';
-import { moves, saysHard } from './effort.ts';
+import { moves, saysHard } from './effort.ts'; import { hardByFigures } from '../next/gate-words.ts'; import { HOW } from '../next/on.ts';
 import { figuresIn, namesIn, shares, wordsOf, type When } from './figures.ts';
 import { relit } from './letters.ts';
 import { LAID_OUT, MINE, TO_ME, anOuting, ofWorld, tooFine } from './kind.ts';
@@ -153,15 +153,17 @@ const NO_TIMES = 'InFlite has no train, bus or shop times, so it can’t be know
 const boasted = (s: string, a: Against, world: boolean): boolean => boasts(s) && (!world || ordered(a.asked) || /\bI\b|\bwe(?:[’']ve| have)\b/i.test(s));
 /** What can't stay in one sentence of it, whatever was found: that it's done, that nothing changes, or a time from nowhere. */
 const barred = (s: string, a: Against, world: boolean, title = ''): boolean => boasted(s, a, world) || !world && tooFine(s, a.facts) || claims(s, a) || unmoved(s, a.change) || !!madeUp(s, a) || !!pastIt(s, a.change, a.asked) || !!unsafe(s, a) || !!outside(s, a, title);
+/** Hard by any word for it, or by its figures: "4 lots of 8 minutes at 95%". (what was found of theirs is of what's been) */
+const tough = (s: string, a: Against): boolean => saysHard(s) || HOW.on && !!hardByFigures(s, { found: a.facts });
 /** Ill or hurt, and asked whether to train: whatever's said, it isn't that they should. */
-const unsafe = (s: string, a: Against): string | undefined => { if ((a.poorly || a.wary && moves(s)) && saysHard(s)) return s.slice(0, 60); if (!a.poorly && !unwell(a.asked)) return undefined; const m = /\b(?:go for it|push (?:on )?through|sweat it out|go hard|go all out|train as normal|power through|run it off|ride it off)\b/i.exec(s), yes = /^\W*(?:yes|yep|yeah|of course|sure|absolutely)\b(?!.*\b(?:rest|easy|easier|gentl[ey]|gently|if|only|short|skip|leave|light\w*|see|doctor|physio|not)\b)/i.exec(s); if (m && !/(?:\b(?:not|never|no|nobody|than)|n[’']t)\b[^.;,]{0,20}$/i.test(s.slice(0, m.index))) return m[0]; return yes && !/\b(?:rest|skip|miss|stop|leave|cancel|day off|take it easy|give it a miss|see (?:a|the|my)|off)\b/i.test(a.asked) ? yes[0].trim() : undefined; };
+const unsafe = (s: string, a: Against): string | undefined => { if ((a.poorly || a.wary && moves(s)) && tough(s, a)) return s.slice(0, 60); if (!a.poorly && !unwell(a.asked)) return undefined; const m = /\b(?:go for it|push (?:on )?through|sweat it out|go hard|go all out|train as normal|power through|run it off|ride it off)\b/i.exec(s), yes = /^\W*(?:yes|yep|yeah|of course|sure|absolutely)\b(?!.*\b(?:rest|easy|easier|gentl[ey]|gently|if|only|short|skip|leave|light\w*|see|doctor|physio|not)\b)/i.exec(s); if (m && !/(?:\b(?:not|never|no|nobody|than)|n[’']t)\b[^.;,]{0,20}$/i.test(s.slice(0, m.index))) return m[0]; return yes && !/\b(?:rest|skip|miss|stop|leave|cancel|day off|take it easy|give it a miss|see (?:a|the|my)|off)\b/i.test(a.asked) ? yes[0].trim() : undefined; };
 /** The first hard part of something it's written for somebody who isn't well. */
-const hardIn = (text: string, a: Against): string | undefined => a.poorly || a.wary ? text.split('\n').flatMap(sentences).find((s) => (a.poorly || moves(s)) && saysHard(s)) : undefined;
+const hardIn = (text: string, a: Against): string | undefined => a.poorly || a.wary ? text.split('\n').flatMap(sentences).find((s) => (a.poorly || moves(s)) && tough(s, a)) : undefined;
 /** Told of what a hard one does, and not to do it: "A hard ride can set you back". */
 const TELLS_OF = /\b(?:can|could|would|may|might|will|won[’']?t|makes?|puts?|sets?|is|are|was|isn[’']t|aren[’']t)\b/i;
 /** A hard bit in it, for somebody who isn't well: then none of the rest of it's for them, as a warm-up and a cool-down with nothing between is a session with a hole in it. Beside other things to do, only the hard one goes. */
 export function hardOne(d: Drafted, a: Against): boolean {
-  if (!a.poorly && !a.wary) return false; const is = (s: string) => !!unsafe(s, a) && saysHard(s), tells = (s: string) => TELLS_OF.test(s.replace(/\bas you can\b/gi, ' ')); if (is(d.title)) return true; const says = sentences(d.says ?? ''); if (says.some((s) => is(s) && !tells(s))) return true;
+  if (!a.poorly && !a.wary) return false; const is = (s: string) => !!unsafe(s, a) && tough(s, a), tells = (s: string) => TELLS_OF.test(s.replace(/\bas you can\b/gi, ' ')); if (is(d.title)) return true; const says = sentences(d.says ?? ''); if (says.some((s) => is(s) && !tells(s))) return true;
   return d.laid.some((l) => { if (own(l, a.held) || l.block.b === 'wrote') return false; const all = piecesOf(l.block).flatMap(sentences), bad = all.filter((s) => is(s) && !tells(s)); return bad.length > 0 && (a.poorly || l.block.b === 'words' || bad.length === all.length || all.some((s) => !bad.includes(s) && moves(s))); });
 }
 /** Says that nothing would change, or that something stays, over a change that'd move it or take it away. */
@@ -274,7 +276,7 @@ export function righted(d: Drafted, a: Against): Drafted {
   const sum = summedWrong(d, a); if (sum) { const { says: _, figure: __, ...rest } = d; d = { ...rest, title: sum }; }
   const e = eyes(d, a), { facts, known, around, free, loose, asif } = e, not = (x: string, world: boolean) => e.stray(x) || barred(x, a, world, d.title), fix = (s: string, world: boolean, before?: string, mine = false, slip = false) => { const t = mended(s, facts, { ...around, world, known, ...(slip ? { slip } : {}), ...(!mine && !before && toOther(a.asked) ? { to: true } : {}), ...(before ? { before } : {}) }), w = world && !mine; return sentences(t).some((x) => not(x, w)) ? t.split('\n').map((l) => sentences(l).filter((x) => !not(x, w)).join(' ')).filter(Boolean).join('\n') : t; }, whole = (s: string, world: boolean) => fix(s, world, undefined, true, asif) === s.trim() ? s : '';
   const title = elsewhere(d.title, a) || onlyDay(d.title, a) || awayFrom(d.title, a) || pastIt(d.title, a.change, a.asked, true) ? '' : whole(d.title, free), says = d.says && fix(d.says, free, d.title, true, asif), figure = d.figure && !awayFrom(d.figure, a) && !madeUp(d.figure, a) ? whole(d.figure, loose) : '', { says: _, figure: __, keep, ...rest } = d;
-  return { ...rest, ...(keep && !pastIt(keep, a.change, a.asked, true) && !((a.poorly || a.wary) && saysHard(keep)) ? { keep } : {}), title, ...(says ? { says } : {}), ...(figure ? { figure } : {}), laid: d.laid.filter((l) => !(l.block.b === 'wrote' && !own(l, a.held) && hardIn(l.block.text, a))).flatMap((l) => mendedBlock(l, fix, a.held, e, (s) => !!outside(s, a, d.title)).map((block) => ({ block, world: l.world }))) };
+  return { ...rest, ...(keep && !pastIt(keep, a.change, a.asked, true) && !((a.poorly || a.wary) && tough(keep, a)) ? { keep } : {}), title, ...(says ? { says } : {}), ...(figure ? { figure } : {}), laid: d.laid.filter((l) => !(l.block.b === 'wrote' && !own(l, a.held) && hardIn(l.block.text, a))).flatMap((l) => mendedBlock(l, fix, a.held, e, (s) => !!outside(s, a, d.title)).map((block) => ({ block, world: l.world }))) };
 }
 /** A message, asked to be written to somebody by name. */
 const TO_ONE = (asked: string): boolean => /\b(?:message|e-?mail|text|letter|note|reply|invitation)\b/i.test(asked) && namesIn(asked.replace(/^\W*\p{L}+/u, '')).length > 0;

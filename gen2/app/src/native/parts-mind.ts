@@ -63,6 +63,6 @@ export interface SaidSoFar { title: string; rows: { id: string; asked: string; t
 export interface MindShown {
   state: 'ready' | 'look' | 'made' | 'done'; /** what they said, small, over the answer */ asked?: string; title?: string; says?: string; figure?: string;
   /** its words are still being written */ writing?: true; picture?: MindPicture; blocks: Block[]; pill: Pill; /** what they could ask, when nothing has been */ openers?: Act[]; /** it's offering this itself, and wasn't asked */ first?: true; /** the way back to it, once it's kept */ undo?: string;
-  /** (as the pill's `line`: only an app that knows of it is told) all that's been said, once there's more than one thing: the words over the title and a button at the top open it */ said?: SaidSoFar; /** (as that) something's being asked of what's been kept already, which is still what's on the page: nothing on it's to be kept again */ kept?: true;
+  /** (as `said`: only an app with the line is told) how they are, one plain line under the title. `heard`: what VoiceOver says of it */ how?: { says: string; heard: string }; /** (as the pill's `line`: only an app that knows of it is told) all that's been said, once there's more than one thing: the words over the title and a button at the top open it */ said?: SaidSoFar; /** (as that) something's being asked of what's been kept already, which is still what's on the page: nothing on it's to be kept again */ kept?: true;
 }
 export type MindParts = { k: 'mind' } & MindShown;

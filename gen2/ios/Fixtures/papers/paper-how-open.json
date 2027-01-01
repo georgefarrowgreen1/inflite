@@ -1,0 +1,122 @@
+{
+ "at": "/ask",
+ "title": "Still got a cold?",
+ "look": "full",
+ "scene": {
+  "view": "reeds",
+  "now": {
+   "at": 18.05,
+   "cloud": 0.9,
+   "rain": 1.4,
+   "snow": 0,
+   "see": 9,
+   "wind": 12,
+   "temp": 6.95
+  },
+  "month": 2.61,
+  "up": 6.08,
+  "down": 18.2,
+  "moon": 0.41,
+  "ground": 0.1,
+  "hours": [
+   {
+    "at": 20,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 5
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "title": "Still got a cold?",
+   "says": "You said so on Monday.",
+   "blocks": [],
+   "pill": {
+    "words": "Yes",
+    "press": "next:0",
+    "drop": "drop",
+    "field": "say",
+    "line": {
+     "words": "Or say how you are",
+     "less": [
+      "Say how you are",
+      "Say more"
+     ]
+    },
+    "slot": {
+     "s": "quiet",
+     "items": [
+      {
+       "id": "next:0",
+       "label": "Yes"
+      },
+      {
+       "id": "next:1",
+       "label": "I’m fine"
+      }
+     ]
+    },
+    "next": [
+     {
+      "id": "next:0",
+      "label": "Yes"
+     },
+     {
+      "id": "next:1",
+      "label": "I’m fine"
+     }
+    ]
+   },
+   "first": true
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start something new",
+     "glyph": "plus"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "says": "You said so on Monday.",
+ "up": {
+  "href": "/",
+  "label": "Today"
+ }
+}

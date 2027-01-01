@@ -77,8 +77,11 @@ function isSo(t: string, c: Pick<Change, 'steps' | 'day'>, { zone }: On): boolea
   if (starts.length) for (const m of t.matchAll(HOURED)) { const w = m[3]?.toLowerCase(), at = m[1] ? Number(m[1]) * 60 + Number(m[2]) : w === 'midday' || w === 'noon' || w === 'midnight' ? 0 : (/^\d/.test(w!) ? Number(w) : WORDED.indexOf(w!)) * 60; if (!starts.includes(at % 720)) return false; }
   return !days.length || [...t.matchAll(DAYED)].every((m) => days.includes(m[0].toLowerCase()));
 }
+/** A session of theirs taken out so that they can rest, by InFlite's own words for it: “Take it out” would say nothing of why. */
+const rests = (c: Change): boolean => c.steps.length === 1 && takes(c) && /^Rest (?:on |today$|tomorrow$)/.test(c.keep);
 /** What it says over the line: the mind's own words, where they say what this is and are so, and otherwise what it does. */
 export function goldOf(c: Change, said: string | undefined, on: On): string {
+  if (rests(c)) return line(c.keep, GOLD);
   const own = does(c, on), t = theirs(said, c, line(c.keep, 40), GOLD), sent = told(c).who.length > 0 || c.steps.some((s) => s.do === 'rsvp' || s.do === 'settle') || !!c.acts?.some((a) => SENDS.test(a.say));
   // (a draft that's only put with the others isn't sent, whatever it's called)
   return t && !isVague(t) && isSo(t, c, on) && !(SENDS.test(t) && !sent && !/\bdraft\b/i.test(t)) ? t : own;

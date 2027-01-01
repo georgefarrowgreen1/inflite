@@ -1,0 +1,6 @@
+// With the switch back (HOW.on, app/src/screens/ask/next/on.ts), Ask's own tests are as they were: each of them is run again with it off, by itself.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { execFile } from 'node:child_process'; import { readdirSync } from 'node:fs';
+const here = new URL('.', import.meta.url), off = `data:text/javascript,import { HOW } from ${JSON.stringify(new URL('../src/screens/ask/next/on.ts', here).href)}; HOW.on = false;`;
+for (const f of ['mind-care.test.ts', 'mind-coach-train.test.ts', 'mind-change.test.ts', 'mind-keep.test.ts', 'mind-safe.test.ts', ...readdirSync(here).filter((n) => /^talk-.*\.test\.ts$/.test(n))]) test(`${f}, with it off`, async () => {
+  const env = { ...process.env }; delete env['NODE_TEST_CONTEXT']; const got = await new Promise<{ bad: boolean; said: string }>((ok) => { execFile(process.execPath, ['--import', off, new URL(f, here).pathname], { env, maxBuffer: 1 << 26 }, (e, out) => ok({ bad: !!e, said: out })); }); assert.ok(/^# pass [1-9]/m.test(got.said) || /^ℹ pass [1-9]/m.test(got.said), got.said.slice(-600)); assert.equal(got.bad, false, got.said.split('\n').filter((l) => /^not ok|^✖/.test(l)).join('\n'));
+});

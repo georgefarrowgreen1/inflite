@@ -287,4 +287,36 @@ final class MindSaidTests: XCTestCase {
     XCTAssertEqual(MindSaidSums.shaded(1), 0.66, accuracy: 0.001)
     XCTAssertEqual(MindSaidSums.contrast(MindSaidSums.Ink(0xffffff), MindSaidSums.Ink(0x000000)), 21, accuracy: 0.01)
   }
+
+  // MARK: - How they are
+
+  func testHowTheyAreIsReadAndOnlyWhereItsSaid() throws {
+    for name in ["how-ill", "how-hurt", "how-easy", "how-rest", "how-worse", "talk-8"] {
+      let how = try XCTUnwrap(try paper(name).mind?.how, name)
+      XCTAssertTrue(how.heard.hasPrefix("How you are: "), name)
+      XCTAssertFalse(how.says.isEmpty, name)
+    }
+    // (a question, and somebody who’s better, have none; and nor has any page of a web from before it)
+    for name in ["how-ask", "how-open", "how-better", "talk-1", "talk-6"] { XCTAssertNil(try XCTUnwrap(try paper(name).mind, name).how, name) }
+  }
+
+  func testTheTwoWaysAreEqual() throws {
+    for name in ["how-ill", "how-hurt", "how-ask", "how-open"] {
+      let its = try XCTUnwrap(try paper(name).mind, name)
+      guard case .quiet(let two)? = its.pill.slot else { return XCTFail(name) }
+      XCTAssertEqual(two.count, 2, name)
+      XCTAssertNil(its.pill.keep, name)
+    }
+  }
+
+  func testHowTheyAreIsLeftOutWhereItCantBeRead() throws {
+    let was = try talk(8)
+    for bad: Any in [["says": "Not well"], ["heard": "How you are: not well"], "Not well", 4, [String](), NSNull()] {
+      let its = try asked(8, ["how": bad])
+      XCTAssertNil(its.how, "\(bad)")
+      XCTAssertEqual(its.title, was.title)
+      XCTAssertEqual(its.blocks, was.blocks)
+      XCTAssertEqual(its.pill, was.pill)
+    }
+  }
 }

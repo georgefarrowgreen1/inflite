@@ -1,6 +1,7 @@
 // The foot of Ask's page: what the one line says, what's in the one row over it, and what's been said so far. InFlite chooses all of it, by rules, and never the model. The app's own page (./mind-paper.ts) and
 // the web's (screens/ask/minded.tsx) both have it from here, so they can't come to say different things. Pure.
-import { dayAt } from '../parts/words.ts';
+import { dayAt, monthName, weekdayName } from '../parts/words.ts';
+import { HOW } from '../screens/ask/next/on.ts'; import type { HowOn } from '../screens/ask/next/how-types.ts'; import { FINE } from '../screens/ask/next/how-words.ts';
 import { asItWas, isStill } from '../screens/ask/mind/talk-back.ts'; import { isSpent, isStale } from '../screens/ask/mind/talk-fresh.ts'; import type { Sending } from '../screens/ask/mind/talk-types.ts'; import { daySaid } from '../screens/ask/mind/talk-words.ts'; import type { Minded } from '../screens/ask/mind/types.ts';
 import { GOLD, LABEL, dayOfStep, goldOf, line, things, told, weekOf } from './mind-gold.ts';
 import type { Act } from './paper.ts'; import type { Block, SaidSoFar, Saying, Slot } from './parts-mind.ts';
@@ -20,6 +21,8 @@ const blocksOf = (m: Minded): Block[] => { const own = m.change?.blocks ?? [], h
 /** It's still being thought about, whether or not there are words yet. */
 export const isLooking = (m: Minded): boolean => m.state === 'look' || m.state === 'idle' && !m.reply;
 export const isCare = (m: Minded): boolean => !!m.reply?.blocks.some((b) => b.id === CARE);
+/** A page that's only there to be answered: it asks how they are, it's the one with the two equal ways, before either's pressed, or what they'd asked for waits on their being fine. */
+const howIn = (m: Minded): HowOn | undefined => HOW.on && m.state === 'made' && !m.change && m.reply?.title !== BACK && (m.how?.asks || m.how?.rest || m.how?.wants && m.reply?.next.includes(FINE)) ? m.how : undefined;
 /** What there is still to press gold for. (one kept, all but a message that was stopped, isn't among them: that's put forward again by its own name) */
 const holds = (m: Minded | undefined): m is Minded & { change: NonNullable<Minded['change']> } => !!m?.change && m.state === 'made' && !isCare(m);
 /** Its day has gone since it was put forward, so it can't be done now. (a ride that was yesterday, put in today, is only late) */
@@ -86,10 +89,12 @@ function asksThem(m: Minded): string | undefined {
 }
 const AT = '^(?:(?:and|so|but|or|then|ok|sorry),? )?(?:(?:for|on|at|with|from|to|by) )?', ways = (is: string) => new RegExp(`${AT}(?:${is})\\b`, 'i');
 const WAYS: [RegExp, string][] = [[/\bhow are you\b|\bstill (?:got (?:a|the) (?:cold|cough|fever|bug|headache)|feel\w*|unwell|ill|poorly|sore|hurt\w*)\b|\bhow (?:do|are|did) you feel\w*\b|\bare you feeling\b/i, 'how you are'], [ways('how (?:long|many (?:minutes|hours|days|nights|weeks))'), 'how long'], [ways('(?:which|what) (?:days|dates|nights|weekends)'), 'which days'], [ways('what time'), 'what time'], [ways('(?:which|what) (?:day|date|night|weekend)|when'), 'which day'], [ways('who(?:m|[’\']s)?'), 'who'], [ways('where(?:[’\']s)?'), 'where']];
+/** They'd say how they are, if they said anything: it's asked them that, or there's only rest for them, so that “I’m fine” is never more than a word away. */
+const saysHow = (m: Minded): boolean => { const how = howIn(m); return !!how && !isCare(m) && (!!how.asks || !!how.rest && m.reply!.next.length < 2 && !/\?$/.test(m.reply!.says ?? '')); };
 /** “Say more about Saturday”, or “Or say which days” where Ask's asked them something. There's always something, and never the thing's name where it isn't known for certain. */
 export function sayingOf(s: FootSeen): Saying {
   const { of: m } = s; if (!m) return { words: 'Ask anything' }; const about = aboutOfPage(m, s), its = about ? { about } : {}, more = 'Say more', or = (what: string): Saying => ({ words: `Or say ${what}`, less: [`Say ${what}`, more], ...its });
-  if (isMissing(m)) return or('what you remember'); const q = asksThem(m); if (q) return or(WAYS.find(([is]) => is.test(q))?.[1] ?? 'it your own way');
+  if (saysHow(m)) return or('how you are'); if (isMissing(m)) return or('what you remember'); const q = howIn(m) ? '' : asksThem(m); if (q) return or(WAYS.find(([is]) => is.test(q))?.[1] ?? 'it your own way');
   return about ? { words: `Say more about ${about}`, less: [`More about ${about}`, more], about } : { words: more };
 }
 
@@ -97,9 +102,12 @@ export function sayingOf(s: FootSeen): Saying {
 const short = (label: string) => [...label].length <= LABEL;
 /** One or two, where both can be read: a long one goes by itself, and one that's too long for that isn't there. */
 const pair = (all: readonly (Act | undefined)[]): Act[] => { const its = all.filter((a): a is Act => !!a && [...a.label].length <= GOLD), first = its[0]; if (!first) return []; const second = its.slice(1).find((a) => short(a.label) && a.id !== first.id && a.label !== first.label); return short(first.label) && second ? [first, second] : [first]; };
+const nextOf = (m: Minded): string[] => [...new Set((m.state === 'done' && m.after ? m.after.next : m.reply?.next ?? []).map((x) => line(x)).filter(Boolean))];
+/** Two ways that are equal are both there, whatever the day's called: “Rest on Saturday 9 January” is “Rest on Sat 9 January” on its button, and said in full. */
+const restOn = (m: Minded, label: string): string => { const day = howIn(m)?.rest?.day; return !day || short(label) || !label.startsWith('Rest ') ? label : `Rest on ${weekdayName(day).slice(0, 3)} ${Number(day.slice(8))} ${monthName(day)}`; };
 /** What they might say next, as it's written: what it says is all of it, so one that would have to be cut isn't there. */
 function mights(m: Minded): Act[] {
-  if (isCare(m) || isLooking(m) || !m.reply) return []; const all = m.state === 'done' && m.after ? m.after.next : m.reply.next, its = [...new Set(all.map((x) => line(x)).filter(Boolean))].map((label, i): Act => ({ id: `next:${i}`, label })).filter((a) => [...a.label].length <= GOLD && !(m.reply!.title === BACK && a.label === line(m.asked))), two = its.filter((a) => short(a.label)).slice(0, 2);
+  if (isCare(m) || isLooking(m) || !m.reply) return []; const its = nextOf(m).map((x, i): Act => ({ id: `next:${i}`, label: restOn(m, x) })).filter((a) => [...a.label].length <= GOLD && !(m.reply!.title === BACK && a.label === line(m.asked))), two = its.filter((a) => short(a.label)).slice(0, 2);
   return its[0] && !short(its[0].label) && two.length < 2 ? [its[0]] : two;
 }
 /** Where what it found is, if that's one place. */
@@ -114,7 +122,7 @@ function elsewhere(m: Minded, s: FootSeen): Act[] {
 /** “Back to Saturday”, where something's still waiting for gold on another page. */
 function backTo(m: Minded | undefined, s: FootSeen): Act | undefined { const w = s.waits; if (!w || w.id === m?.id || !holds(w) || isPast(w, s)) return undefined; const x = aboutOfPage(w, s); /* (to one of the same day, its name says nothing) */ return { id: `was:${w.id}`, label: x && !(m?.reply && aboutOfPage(m, s) === x) ? `Back to ${x}` : 'Back to what’s waiting' }; }
 /** One they've gone back to, with what it put forward on it again, where something said since has taken that over. It's there to be used after all, and never by itself: that isn't gold until it's put forward again. */
-export const looksBack = (m: Minded, s: Pick<FootSeen, 'talk' | 'waits' | 'today'>): Minded => !m.once || m.reply?.title === BACK ? m : asItWas(m, isStill(m, s.talk, s.waits, s.today));
+export const looksBack = (m: Minded, s: Pick<FootSeen, 'talk' | 'waits' | 'today'>): Minded => /* (what a question has put by is for its answer) */ !m.once || HOW.on && m.how?.asks || m.reply?.title === BACK ? m : asItWas(m, isStill(m, s.talk, s.waits, s.today));
 /** They've gone back to this one, with others said since. */
 const isEarlier = (m: Minded, s: FootSeen): boolean => s.talk.some((x) => x.id === m.id) && s.talk.at(-1)!.id !== m.id;
 /** What gold says on this page. Undefined: there's nothing here for it. An earlier page's isn't gold while a later one's waits: there's only ever one that is. */
@@ -128,6 +136,8 @@ export function slotOf(s: FootSeen): Slot | undefined {
   if (m.state === 'busy') return m.undo ? { s: 'doing', words: m.unsent ? 'One moment' : 'Putting it back' } : m.change ? { s: 'gold', id: 'keep', label: 'Keeping', going: true } : { s: 'doing', words: line(m.busy, 60) || 'One moment' };
   if (isLooking(m)) return { s: 'doing', words: line(m.busy, 60) || (m.reply ? 'Writing it down' : 'Having a think'), stop: 'stop' };
   const back = backTo(m, s), again = m.asked || m.pic; if (!m.reply) return quiet(again ? { id: 'again', label: 'Try again' } : undefined, back); if (isCare(m)) return undefined;
+  // (one of these that they've gone back to would be answering something that's gone by)
+  if (howIn(m)) return isEarlier(m, s) ? quiet(back) : quiet(...mights(m));
   const gold = goldHere(m, s); if (gold) return { s: 'gold', id: 'keep', label: gold };
   if (m.state === 'done') { const put = m.undo ? { id: 'undo', label: 'Put it back' } : undefined, to = m.unsent?.to, send = to && `Send it to ${to}`; return quiet(put, ...(to ? [{ id: 'keep', label: short(send!) ? send! : 'Send it now' }] : mights(m))); }
   if (holds(m) && isSpent(m.wrong)) return quiet(back, ...mights(m)); if (holds(m) && isStale(m.wrong)) return quiet(again ? { id: 'again', label: 'Ask again' } : undefined, back);
@@ -136,7 +146,7 @@ export function slotOf(s: FootSeen): Slot | undefined {
 }
 /** All of the foot. `next`: what they might say, over the keyboard until the first letter. */
 export function footOf(s: FootSeen): Foot {
-  const { of: m } = s, slot = slotOf(s), might = m && m.state !== 'busy' ? pair(mights(m)) : [], says: Record<string, string> = {}; for (const a of [...(slot?.s === 'quiet' ? slot.items : []), ...might]) if (a.id === 'next:ask') says[a.id] = `${a.label} about it`; else if (a.id.startsWith('next:')) says[a.id] = a.label;
+  const { of: m } = s, slot = slotOf(s), all = m ? nextOf(m) : [], might = m && m.state !== 'busy' && !(howIn(m) && isEarlier(m, s)) ? pair(mights(m)) : [], says: Record<string, string> = {}; for (const a of [...(slot?.s === 'quiet' ? slot.items : []), ...might]) if (a.id === 'next:ask') says[a.id] = `${a.label} about it`; else if (a.id.startsWith('next:')) says[a.id] = all[Number(a.id.slice(5))] ?? a.label;
   return { line: sayingOf(s), ...(slot ? { slot } : {}), ...(might.length ? { next: might } : {}), says };
 }
 
