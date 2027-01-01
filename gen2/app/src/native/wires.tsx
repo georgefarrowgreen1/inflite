@@ -1,6 +1,6 @@
 // What the makers in this folder share that isn't pure: saying a paper, what the shell says over every page, pictures, and doing something that may not work.
 import type { ComponentChild } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { say as pass } from '@inflite/ui';
 import { askFiles } from '@inflite/ui/more/ask-files.ts';
 import type { MoveId } from '@inflite/contract';
@@ -19,7 +19,7 @@ import { isLate, sendPic } from './run.tsx';
 const LONG = 6000;
 /** Says what's on the page each time it's drawn. Undefined: it isn't known yet. The app shows it's opening, or what was there last, and it's the web's own page if that goes on. `kept`: as in made.ts. */
 export function usePaper(say: MakerProps['say'], paper: Omit<Paper, 'at'> | null | undefined, does?: Does, kept?: Omit<Paper, 'at'>): void {
-  const wait = paper === undefined; useEffect(() => { if (paper !== undefined) say(paper, does, kept); }); useEffect(() => { if (!wait) return; const t = setTimeout(() => say(null), LONG); return () => clearTimeout(t); }, [wait]);
+  const wait = paper === undefined; /* (as it's drawn, and not once it's been seen: Return can come between the two, and would go by the words from before) */ useLayoutEffect(() => { if (paper) say(paper, does, kept, true); }); useEffect(() => { if (paper !== undefined) say(paper, does, kept); }); useEffect(() => { if (!wait) return; const t = setTimeout(() => say(null), LONG); return () => clearTimeout(t); }, [wait]);
 }
 /** The same, for a page with a strip of the valley behind it where there's a forecast to make one of. */
 export function useStrip(say: MakerProps['say'], view: View, paper: Omit<Paper, 'at'> | null | undefined, does?: Does): void { const scene = useScene(view); usePaper(say, paper && scene ? { ...paper, scene } : paper, does); }
