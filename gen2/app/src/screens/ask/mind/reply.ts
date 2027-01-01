@@ -10,7 +10,7 @@ import { withoutThat } from './asked-for.ts';
 import { amiss, boasts, knownFrom, mended, odd, ofTheirs, TO_SOMEONE, orders, pretends, sentences, tidied, untold, untoldBy, type Around } from './check.ts';
 import { cutTo } from './brain.ts';
 import { unwell } from './coach-care.ts';
-import { moves, saysHard } from './effort.ts'; import { hardByFigures } from '../next/gate-words.ts'; import { HOW } from '../next/on.ts';
+import { moves, saysHard } from './effort.ts'; import { hardByFigures } from '../next/gate-words.ts'; import { HOW } from '../next/on.ts'; import { inWords, shownOf } from '../next/finished.ts'; import { GOING } from '../next/going.ts';
 import { figuresIn, namesIn, shares, wordsOf, type When } from './figures.ts';
 import { relit } from './letters.ts';
 import { LAID_OUT, MINE, TO_ME, anOuting, ofWorld, tooFine } from './kind.ts';
@@ -312,10 +312,10 @@ export function soFar(text: string): unknown {
 /** (an apostrophe is in the middle of a word as often as it's at the end of what somebody said) */
 const lastWord = (s: string) => /(?:[.!?…”)]|(?<![\p{L}\p{N}])’)$/u.test(s) ? s : s.replace(/\s*\S*$/, '');
 /** As much of it as is whole and right. The word being written now isn't there until it's finished: half a time is another time. */
-export function shownSoFar(text: string, a: Against): Reply | null {
-  const raw = soFar(text); if (!raw || typeof raw !== 'object') return null; const r = { ...raw as Raw }, keys = Object.keys(r), last = keys.at(-1); const open = /"(title|says|figure)"\s*:\s*"(?:[^"\\]|\\.)*$/.exec(text)?.[1]; if (open && open === last) r[last] = last === 'figure' ? '' : lastWord(String(r[last] ?? ''));
-  if (last === 'blocks') { const all = [...many(r.blocks)], b = all.pop() as Raw | undefined; if (b && typeof b === 'object') { const k = Object.keys(b).at(-1), v = k ? b[k] : undefined; if (k && b.kind && b.about) all.push({ ...b, [k]: k === 'text' || k === 'title' ? lastWord(String(v ?? '')) : Array.isArray(v) ? v.slice(0, -1) : v }); } r.blocks = all; }
-  const d = draftOf(r, a.held); if (!d) return null; const now = righted(d, a); if (!now.title && !now.says && !now.figure && !now.laid.length) return null; const so = replyFrom({ ...now, next: [] }, { held: a.held, asked: a.asked, writing: true, ...(a.change ? { change: a.change } : {}) }); return open === 'title' ? { ...so, begun: true } : so;
+export function shownSoFar(text: string, a: Against, as?: (d: Drafted) => Drafted): Reply | null {
+  const raw = soFar(text); if (!raw || typeof raw !== 'object') return null; const r = { ...raw as Raw }, keys = Object.keys(r), last = keys.at(-1); const open = /"(title|says|figure)"\s*:\s*"(?:[^"\\]|\\.)*$/.exec(text)?.[1]; /* (only what's finished: ../next/finished.ts) */ const open_ = GOING.on && inWords(text); if (open && open === last) r[last] = GOING.on ? shownOf(last, String(r[last] ?? ''), true) : last === 'figure' ? '' : lastWord(String(r[last] ?? ''));
+  if (last === 'blocks') { const all = [...many(r.blocks)], b = all.pop() as Raw | undefined; if (b && typeof b === 'object') { const k = Object.keys(b).at(-1), v = k ? b[k] : undefined; if (k && b.kind && b.about) all.push({ ...b, [k]: k === 'text' || k === 'title' ? GOING.on ? shownOf(k, String(v ?? ''), open_) : lastWord(String(v ?? '')) : Array.isArray(v) ? v.slice(0, -1) : v }); } r.blocks = all; }
+  const d_ = draftOf(r, a.held); if (!d_ || GOING.on && open === 'title') return null; const d = as ? as(d_) : d_, now = righted(d, a); if (!now.title && !now.says && !now.figure && !now.laid.length) return null; const so = replyFrom({ ...now, next: [] }, { held: a.held, asked: a.asked, writing: true, ...(a.change ? { change: a.change } : {}) }); return open === 'title' ? { ...so, begun: true } : so;
 }
 
 /* ---- without a model ---- */

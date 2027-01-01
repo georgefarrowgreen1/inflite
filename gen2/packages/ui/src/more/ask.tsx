@@ -79,3 +79,6 @@ export function AskRibbon({ src, label, from, to, days, foot }: { /** the lake, 
     {(foot || hours.length > 0) && <p aria-hidden="true">{hour?.say ?? foot ?? ' '}</p>}
   </div>;
 }
+/** Days or weeks as bars, each with its name over it where it has one. `part`: how tall, 0 to 1. Blank is done; `next`: still to do; `pale`: not over, or not come; `missed`: an outline. `label` says it all in words. */
+export const AskBars = ({ bars, label }: { bars: { part: number; name?: string; is?: 'next' | 'pale' | 'missed' }[]; label: string }) =>
+  <div class="i-ask-bars" role="img" aria-label={label}>{bars.map((b, i) => <span key={i}>{b.name && <small>{b.name}</small>}<i data-is={b.is} style={{ '--part': Math.min(1, Math.max(0, b.part)) }} /></span>)}</div>;
