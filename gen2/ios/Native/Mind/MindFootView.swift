@@ -95,6 +95,8 @@ private struct MindGold: View {
     }
     .buttonStyle(MindPressing(down: down))
     .disabled(going)
+    // (only its own words are read: the sign going round would put some of iOS’s before them)
+    .accessibilityLabel(label)
     .onChange(of: [id, label], initial: true) { _, _ in rest = MindRest(changed: Date()) }
     .sensoryFeedback(.impact(weight: .medium), trigger: pressed)
     .accessibilityShowsLargeContentViewer { Label(label, systemImage: "checkmark") }
