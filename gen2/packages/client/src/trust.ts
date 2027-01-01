@@ -54,6 +54,8 @@ export function trust({ d, entries, me, account, life, later, write, check, refr
   let hers: Marks | undefined; const due = new Map<Marked, number | undefined>();
   /** Something isn't theirs to see any more that no sync finds, and what's been copied elsewhere hasn't been taken back yet: that waits until each answer it may be in is known to be from before. */
   let gone = false;
+  /** The last hello had no counts, so there's nothing to wait for: whatever's wanted is asked for at once. */
+  let mute = false;
   me.subscribe(() => { seen = now(); });
   const waits = new Set<() => void>(), hears = new Set<() => void>(), free = (all = waits) => { const go = [...all]; all.clear(); for (const f of go) f(); };
   /** True if it came to something, false if that was as long as it's worth waiting. */
@@ -140,7 +142,7 @@ export function trust({ d, entries, me, account, life, later, write, check, refr
   async function greeted({ marks }: Hello): Promise<void> {
     const mine = life(), nth = ++tries; caught = on = 0; hers = undefined;
     // (an older InFlite, or one that's been told not to say: whoever's waiting asks)
-    if (!marks || !d.alive?.()) { hope = 0; free(); if (!marks) await write([{ in: 'meta', key: 'marks' }], mine).catch(() => {}); return; } on = d.alive(); hers = marks; const had = await get<Marks>('marks').catch(() => undefined);
+    mute = !marks; if (!marks || !d.alive?.()) { hope = 0; free(); if (!marks) await write([{ in: 'meta', key: 'marks' }], mine).catch(() => {}); return; } on = d.alive(); hers = marks; const had = await get<Marks>('marks').catch(() => undefined);
     // (what they've chosen may have changed: how it looks, their units, or whether they're still leaving)
     if (had && had.account !== marks.account && mine === life()) void check(); await attempt(nth, mine);
   }
@@ -160,14 +162,15 @@ export function trust({ d, entries, me, account, life, later, write, check, refr
     const lost = all.includes('gone'); gone &&= !lost; if (lost) await letGo(life()).catch(() => {}); const is = (e: Entry) => all.some((k) => about[k]?.(e.name, factOf(e.name).service)); const asked = refresh((_, __, e) => is(e)); if (lost) takeBack(is); free(); await asked;
   }
   /** Back after being away, asleep or offline, or the stream's only now open: once that's proved, only what isn't good is asked for. If it isn't before long, anything may have changed. */
-  let coming: Promise<void> | undefined;
+  let coming: { mine: number; is: Promise<void> } | undefined;
   function back(): Promise<void> {
-    if (is()) free(); if (coming) return coming; hope = now() + 2 * SECOND; const mine = life();
-    return coming = (async () => { const yes = await proved(); coming = undefined; if (mine === life()) await (yes ? renew('same') : catchUp()); })();
+    // (one that's still waiting from before they signed in comes to nothing, so it isn't this one)
+    const mine = life(); if (is()) free(); if (coming?.mine === mine) return coming.is; hope = mute ? 0 : now() + 2 * SECOND;
+    const me: typeof coming = coming = { mine, is: Promise.resolve().then(proved).then(async (yes) => { if (coming === me) coming = undefined; if (mine === life()) await (yes ? renew('same') : catchUp()); }) }; return me.is;
   }
   /** Somebody's here: their things are wanted, which the stream sees to as it opens. */
   let met = -1;
-  async function first(): Promise<void> { if (met !== life()) { met = life(); hope = now() + 1.5 * SECOND; } else if (on && d.alive?.() === on) return; if (!await proved()) await pull(); }
+  async function first(): Promise<void> { if (met !== life()) { met = life(); hope = mute ? 0 : now() + 1.5 * SECOND; } else if (on && d.alive?.() === on) return; if (!await proved()) await pull(); }
 
   /* ---- this device's own changes ---- */
   /** What went from here by this device's own doing, and what each was: the sync only says that it's gone. */
