@@ -27,7 +27,7 @@ struct ShelfNotesView: View {
       ForEach(Array(items.enumerated()), id: \.element.id) { n, its in
         let text = its.shut == true ? Self.shut : its.words
         if n > 0 { ShelfRule() }
-        ShelfRow(its.title, text: text, isSealed: its.sealed == true, says: Self.says(its, text), does: { native.open(its.href) }) { EmptyView() } end: { ShelfEnd(text: its.when) }
+        ShelfRow(its.title, text: text, isSealed: its.sealed == true, says: Self.says(its, text), does: { native.open(its.href) }) { EmptyView() } end: { if let when = its.when { ShelfEnd(text: when) } }
           .grows(its.href, corner: 16)
       }
     }
@@ -62,6 +62,8 @@ private struct ShelfNote: View {
           ShelfMarks(side: 0).padding(.top, 20)
         } else if let words = item.words, !words.isEmpty {
           its(words).padding(.top, 10)
+        } else if item.isNamed {
+          ShelfMarks(side: 0).padding(.top, 20)
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -99,7 +101,7 @@ private struct ShelfNote: View {
 
   private var says: String {
     let name = [item.title, item.sealed == true && !isShut ? "sealed" : nil, item.when].compactMap { $0 }.joined(separator: ", ")
-    return [name, isShut ? shut : item.words].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
+    return [name, isShut ? shut : item.isNamed ? "What it says isn’t here yet" : item.words].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
   }
 }
 

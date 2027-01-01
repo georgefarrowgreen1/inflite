@@ -11,7 +11,7 @@ final class PageTests: XCTestCase {
   }
 
   func testPapersAreAllDrawn() throws {
-    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few", "astra", "astra-ride", "ride-ready", "ride-on", "ride-turn", "ride-climb", "ride-session", "ride-push", "ride-paused", "ride-free", "ride-finished",
+    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few", "shelf-kept", "astra", "astra-ride", "ride-ready", "ride-on", "ride-turn", "ride-climb", "ride-session", "ride-push", "ride-paused", "ride-free", "ride-finished",
       "fit-plan", "workouts", "workout", "outings", "progress", "numbers", "races", "race", "gear", "shoes", "friends", "planner", "planner-through", "planner-empty", "planner-busy",
       "mail-new", "held", "company", "search", "file", "space", "bin", "rain", "chat-about", "welcome", "garage", "events", "event", "times", "second", "jobs", "job", "likes", "checked", "connections", "signing", "storage", "look", "add", "second-ride"] {
       let one = try paper(name)
@@ -78,7 +78,7 @@ final class PageTests: XCTestCase {
   }
   /// And Library’s, the same way: six of them for a guest, and never in another order.
   func testLibraryIsSevenPages() throws {
-    for name in ["shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few"] {
+    for name in ["shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few", "shelf-kept"] {
       let one = try paper(name), all = one.parts.compactMap { part -> ShelfMore? in if case .shelf(let p) = part.what { p } else { nil } }
       XCTAssertEqual(all.map(\.id), name == "shelf-guest" ? ShelfId.allCases.filter { $0 != .mail } : ShelfId.allCases, name)
       XCTAssertEqual(one.shelfIds, all.map(\.id), name)
@@ -133,6 +133,43 @@ final class PageTests: XCTestCase {
       }
     }
     for act in acts { XCTAssertNotNil(act.href, act.id) }
+  }
+  /// The same of Library: what notes, lists and files are called, in the places they’ll have, and nothing said of what’s in them; and the rest on its way.
+  func testLibraryAsItsKeptIsAllSevenAndHasOnlyNames() throws {
+    let whole = try paper("shelf"), kept = try paper("shelf-kept"), pages = ShelfPages(kept.shelf), its = ShelfPages(whole.shelf)
+    XCTAssertEqual(kept.at, "/library")
+    XCTAssertFalse(kept.hasMore, "all of it can be read")
+    XCTAssertTrue(kept.shelfNotes.isEmpty)
+    XCTAssertNil(kept.acts)
+    let all = try XCTUnwrap(pages.all), files = try XCTUnwrap(pages.files), notes = try XCTUnwrap(pages.notes), lists = try XCTUnwrap(pages.lists)
+    XCTAssertNil(all.head, "it isn’t known whether all’s quiet")
+    XCTAssertNil(all.money)
+    XCTAssertNil(all.acts)
+    XCTAssertEqual(all.files, its.all?.files)
+    XCTAssertEqual(files.items.map(\.id), its.files?.items.map(\.id))
+    XCTAssertEqual(files.items.first?.when, "Yesterday")
+    XCTAssertTrue(files.items.allSatisfy { $0.pic == nil && $0.is == nil } && files.ends.isEmpty && files.folders.isEmpty)
+    XCTAssertTrue(notes.items.allSatisfy { $0.words == nil && $0.when == nil && $0.sealed == nil })
+    XCTAssertTrue(notes.items.allSatisfy(\.isNamed))
+    XCTAssertEqual(notes.items.first?.title, its.notes?.items.first?.title)
+    XCTAssertEqual(lists.lists.map(\.title), its.lists?.lists.map(\.title))
+    for one in lists.lists {
+      XCTAssertFalse(one.isDone, "nor that it’s done")
+      XCTAssertNil(ShelfRings.says(one, done: 0))
+      XCTAssertNil(ShelfRings.left(one, done: 0))
+      XCTAssertEqual(ShelfRings.aloud(one, done: 0), "\(one.title), what’s on it isn’t here yet", "neither empty nor done")
+    }
+    for id in [ShelfId.mail, .money, .trips] {
+      let page = try XCTUnwrap(pages[id])
+      XCTAssertFalse(page.isGot, id.rawValue)
+      XCTAssertNil(page.asks, id.rawValue)
+      XCTAssertEqual(page.says, "\(page.label), not here yet")
+    }
+    // (+ has the same on each, and the bar its places, as they will once it’s here)
+    for id in ShelfId.allCases { XCTAssertEqual(pages[id]?.add, its[id]?.add, id.rawValue) }
+    XCTAssertNil(ShelfPages(try paper("shelf-few").shelf).lists?.lists.first { $0.says == nil || $0.left == nil }, "a page itself always says")
+    // (and no note on a page itself is only its name: one that says nothing has when)
+    for name in ["shelf", "shelf-few", "shelf-sealed"] { XCTAssertNil(ShelfPages(try paper(name).shelf).notes?.items.first(where: \.isNamed), name) }
   }
   private func goes(_ page: FitsMore) -> Int {
     var acts: [Act] = []

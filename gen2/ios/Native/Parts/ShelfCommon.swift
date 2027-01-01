@@ -175,7 +175,9 @@ struct ShelfRow<Lead: View, End: View>: View {
     Button(action: does) {
       HStack(spacing: 14) {
         if Lead.self != EmptyView.self, !isLarge { lead.frame(width: 44, height: 44).accessibilityHidden(true) }
-        let across = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) : AnyLayout(HStackLayout(spacing: 10))
+        // (an arrow isn’t words: it stays at the end of its row, whatever the size)
+        let isArrow = End.self == ShelfArrow.self || End.self == ShelfArrow?.self
+        let across = isLarge && !isArrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) : AnyLayout(HStackLayout(spacing: 10))
         across {
           words.frame(maxWidth: .infinity, alignment: .leading)
           end

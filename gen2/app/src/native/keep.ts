@@ -6,12 +6,12 @@ import type { Paper } from './paper.ts';
 
 /** Each that's kept, and what it's called with nothing else on it. What's kept has no mail, money, message, vote, suggestion or anything that's sealed in it, nor what's gone wrong: a page says itself again
  *  without them (`kept`). People, Fitness and Library's front page are made from a list of what may be kept, and nothing they come to say later is on it until it's put there (people-paper.ts, keptPeople;
- *  fitness-paper.ts, keptFitness, and for an app with the seven pages fits-kept.ts, keptFits; rooms-paper.ts, keptRooms). Of Library it's the names of notes, lists and files and the day a file came, and never what's in one. A month has only marks, and how many there are. What's opened on is put right by the page a moment later. */
+ *  fitness-paper.ts, keptFitness, and for an app with the seven pages fits-kept.ts, keptFits; rooms-paper.ts, keptRooms, and for an app with the seven pages shelf-kept.ts, keptShelf). Of Library, whichever it is, it's the names of notes, lists and files and the day a file came, and never what's in one; what can't be said without that isn't said to be empty or done, but to be on its way. A month has only marks, and how many there are. What's opened on is put right by the page a moment later. */
 const NAMES: Readonly<Record<string, string>> = { '/week': 'Your week', '/month': 'Your month', '/people': 'People', '/fitness': 'Fitness', '/library': 'Library' };
 export const KEEPS: readonly string[] = Object.keys(NAMES);
 export interface Keeping {
   /** What may be kept of a path now, each time it's drawn; or that there's nothing. */ put: (path: string, paper: Omit<Paper, 'at'> | null) => void;
-  /** Something here isn't theirs to see any more: somebody's been taken away, they've left a space, a thing's been sealed, or something shared or read has gone. Every page that's kept is written over at once with one that has nothing on it, and that
+  /** Something here isn't theirs to see any more: somebody's been taken away, they've left a space, a thing's been sealed, or something shared or read has gone; or Money's been hidden, and there may be an amount in what something's called. Every page that's kept is written over at once with one that has nothing on it, and that
    *  the app throws away the next time it opens. What each says after that is kept without the wait, so they're to be drawn again. */ again: () => void;
   /** They've signed out: the app has let go of all of them, and nothing that's waiting is sent. */ drop: () => void;
 }

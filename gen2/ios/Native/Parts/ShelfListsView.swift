@@ -25,7 +25,7 @@ struct ShelfListsView: View {
       let its = got.lists.first { $0.id == big } ?? got.lists[0], done = ShelfRings.done(its, mine), says = ShelfRings.says(its, done: done), bar = hand?.barFoot ?? 0
       ZStack {
         // (another one’s ring is another’s: it doesn’t run on from this)
-        ShelfRing(of: its.of, done: done, left: its.of > 0 ? nil : its.left, says: "\(its.title), \(says)").id(its.id).transition(.opacity)
+        ShelfRing(of: its.of, done: done, left: its.of > 0 ? nil : its.left, says: ShelfRings.aloud(its, done: done)).id(its.id).transition(.opacity)
       }
       .onGeometryChange(for: Bool.self) { Double($0.frame(in: .global).maxY) > bar + 90 } action: { isSeen = $0 }
       name(its, says: says).padding(.top, 14)
@@ -41,8 +41,9 @@ struct ShelfListsView: View {
   }
 
   /// Its name opens it.
-  private func name(_ its: ShelfLists.One, says: String) -> some View {
-    Button { native.open(its.href) } label: { ShelfListName(title: its.title, isSealed: its.sealed == true, says: says) }
+  private func name(_ its: ShelfLists.One, says: String?) -> some View {
+    // (as it was kept it’s only its name that’s here. The line under it is there too, so that nothing moves as it comes)
+    Button { native.open(its.href) } label: { ShelfListName(title: its.title, isSealed: its.sealed == true, says: says ?? " ") }
       .buttonStyle(Pressing(small: 0.99))
       .grows(its.href, corner: 16)
       .accessibilityElement(children: .ignore)
@@ -71,7 +72,7 @@ struct ShelfListsView: View {
       ForEach(Array(lists.enumerated()), id: \.element.id) { n, its in
         let done = ShelfRings.done(its, mine), says = ShelfRings.says(its, done: done), left = ShelfRings.left(its, done: done)
         if n > 0 || isUnder { ShelfRule() }
-        ShelfRow(its.title, text: says, isSealed: its.sealed == true, says: "\(its.title), \(says)\(its.of > 0 && done < its.of ? ", \(left)" : "")", does: { brings(its.id) }) { ShelfArc(done: done, of: its.of) } end: { ShelfEnd(text: left) }
+        ShelfRow(its.title, text: says, isSealed: its.sealed == true, says: [its.title, says, its.of > 0 && done < its.of ? left : nil].compactMap { $0 }.joined(separator: ", "), does: { brings(its.id) }) { ShelfArc(done: done, of: its.of) } end: { if let left { ShelfEnd(text: left) } }
           .accessibilityHint("Puts it in the ring")
           .accessibilityAction(named: "Open") { native.open(its.href) }
       }

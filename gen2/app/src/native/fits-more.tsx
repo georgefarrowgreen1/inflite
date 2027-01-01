@@ -5,7 +5,7 @@ import { signal } from '@preact/signals';
 import { say } from '@inflite/ui';
 import type { AnswerOf, FitActivity, FitBrief, Fitness, Race, RouteName, Season } from '@inflite/contract';
 import { keyOf, type Ask } from '@inflite/client';
-import { call, disk, me, online, refresh, useHad, useRoute } from '../data.ts';
+import { call, me, online, refresh, useHad, useRoute } from '../data.ts';
 import { putBack } from '../parts/acts.tsx';
 import { against, pace, type Against } from '../parts/fit/read.ts';
 import { addDays, dayAt, dayShort, zoneOr } from '../parts/words.ts';
@@ -51,16 +51,6 @@ export function useKnownDated<N extends RouteName>(name: N, as: string, ask: Ask
 export const useKnownGoing = (sport: Ridden | 'all' | null, over: Length, today: string, on: boolean) => useKnownDated('fitness.progress', `progress ${sport} ${over}`, sport && { query: { sport, ...spanOf(over, today) } }, on);
 /** What there is of it, if it was asked for today: nothing that's kept to open on is made of any other day's (most say nothing of which day they're of). InFlite's own word for it is the same: none of Fitness is good past its day (trust.ts). */
 export const ofToday = <T,>(x: { data: T | undefined; at: number }, { zone, today }: { zone: string; today: string }): T | null => x.data !== undefined && dayAt(zone, x.at) === today ? x.data : null;
-
-/** How long what this device has is looked for, at the most, before they're shown what's been found. */
-const LOOK = 1000;
-/** Whether this device has been looked through for all of these, each by what it's kept by (`Has.missing`), some of which are only known once others are found. Each is found by itself, a moment after the page is made, and the app may have all
- *  seven there already as it kept them: shown as they came in, those would go grey and fill in again, one at a time. So nothing's said of Fitness until it has. It's only the disk that's waited for: what isn't on it is said to be on its way. */
-export function useLooked(on: boolean, all: (string | undefined)[]): boolean {
-  const seen = useRef(new Set<string>()), [, look] = useState(0), [over, end] = useState(false), left = all.flatMap((k) => k && !seen.current.has(k) ? [k] : []).join('\n'), yes = !on || over || !left;
-  useEffect(() => { if (yes) return; let live = true; const its = left.split('\n'); /* (what asked for these did so before this, so it's had them by then. The timer's for what they're put in to be drawn) */ void Promise.all(its.map((k) => disk.get('answers', k).catch(() => {}))).then(() => { setTimeout(() => { if (!live) return; for (const k of its) seen.current.add(k); look((n) => n + 1); }); }); return () => { live = false; }; }, [left, yes]);
-  useEffect(() => { if (on && yes) end(true); }, [on, yes]); useEffect(() => { const t = setTimeout(() => end(true), LOOK); return () => clearTimeout(t); }, []); return yes;
-}
 
 /** Which pages each is for: its own, and for what's soon asked, the two beside it. A ride's samples are as large as all the rest together, so they're for Ride alone. */
 const FOR = { power: ['shape', 'power', 'race'], race: ['power', 'race', 'ride'], ride: ['ride'] } as const satisfies Record<string, readonly FitsId[]>;

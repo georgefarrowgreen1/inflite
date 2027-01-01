@@ -27,7 +27,7 @@ export type Thing = Kept & { updated: string };
 type Checks = NonNullable<ItemData['document']['checks']>;
 export interface MailIn extends PostIn { /** unread, in the half that isn't from people */ updates: number; /** what's in some of them, where it's been read here */ words: ReadonlyMap<string, string>; /** those that have been answered from here since they came: they're read, whatever the inbox last said */ answered: ReadonlySet<string> }
 export interface MoneyIn extends PurseIn { /** the month a day at a time, and where it went, where that's known (`monthOf`) */ month: MonthOf | null; /** what pays the first of its bills from here, in Money's own words */ pay?: string }
-export interface FileLook { mime?: string; size?: number; pic?: string }
+export interface FileLook { mime?: string; size?: number; pic?: string; /** when it came, for what's kept (./shelf-kept.ts) */ created?: string }
 export interface FilesIn { items: Thing[]; looks: ReadonlyMap<string, FileLook>; /** what's in a folder, by its id, once it's been opened to see */ inside: ReadonlyMap<string, Thing[]> }
 export interface NotesIn { items: Thing[]; /** what's in each that's been read here; and of the sealed ones, only those that are open here */ words: ReadonlyMap<string, Pick<ItemData['document'], 'body' | 'checks'>> }
 export interface ListIn { x: Thing; /** its own lines, once it's been read */ checks?: Checks; /** to-dos that are on it as well, where they're known: `todosOf` */ todos?: { done: number; left: number } }
@@ -39,11 +39,12 @@ export interface ShelfIn {
 }
 
 /* ---- small things that are the same on several of them ---- */
-const TITLE = 120, SAID = 140, LETTER = 280, NOTE = 700, FACES = 5, LETTERS = 12, FILES = 10, FOLDERS = 3, ENDS = 6, JOTS = 6, LISTS = 5, TICKS = 12, ROWS = 5, TOP = 6, BILLS = 6, LAST = 3, NAME = 14;
+export const TITLE = 120, FILES = 10, JOTS = 6, LISTS = 5, TOP = 6;
+const SAID = 140, LETTER = 280, NOTE = 700, FACES = 5, LETTERS = 12, FOLDERS = 3, ENDS = 6, TICKS = 12, ROWS = 5, BILLS = 6, LAST = 3, NAME = 14;
 const go = (id: string, label: string, href?: string): Act => ({ id, label, kind: 'go', ...(href ? { href } : {}) });
 /** What's said of it is who it's shared with, and then nothing else is: not when a trip is, for one. */
 const isShared = (x: Thing) => /^Shared with/.test(x.detail ?? '');
-const byNewest = (a: Thing, b: Thing) => b.updated.localeCompare(a.updated);
+export const byNewest = (a: Thing, b: Thing) => b.updated.localeCompare(a.updated);
 const named = (x: Kept, o: ShelfIn, sealed = SEALED) => clip(x.sealed ? o.opened.get(x.id)?.title || sealed : x.title || 'Untitled', TITLE) || 'Untitled';
 /** Under a face, where there's little room: “40 min ago”, “08:12”, “Yesterday”, and then “18 Dec”. */
 export function agoFew(at: string | number, now: number, zone: string): string { const s = ago(at, now, zone), day = dayAt(zone, at), n = daysFrom(day, dayAt(zone, now)); return n > 1 || n < -1 ? dateName(day, dayAt(zone, now)).replace(/^(\d+ [A-Z][a-z]{2})[a-z]*/, '$1') : s; }
@@ -133,7 +134,7 @@ function fromOf(m: MailIn): string {
 
 /* ---- files ---- */
 /** What it is and how big, in as few words as that takes: “Photo, 2.1 MB”. */
-function fileIs(x: Thing, look: FileLook | undefined): Pick<ShelfFiles['items'][number], 'is' | 'sort'> {
+export function fileIs(x: Pick<Thing, 'title' | 'detail'>, look: FileLook | undefined): Pick<ShelfFiles['items'][number], 'is' | 'sort'> {
   const name = sortOf(look?.mime, x.title), mime = look?.mime ?? '', photo = /^image\/(jpe?g|hei[cf]|avif)/.test(mime), picture = mime ? mime.startsWith('image/') : /\.(jpe?g|png|gif|webp|avif|heic|heif)$/i.test(x.title), is = [look || name !== 'File' ? photo ? 'Photo' : picture && !mime ? 'Picture' : name : '', look?.size !== undefined ? sizeName(look.size) : /^[\d.]+ (?:bytes?|[KMG]B)$/.test(x.detail ?? '') ? x.detail : ''].filter(Boolean).join(', ');
   return { sort: picture ? 'picture' : name === 'PDF' || name === 'Text' || /^(?:DOCX?|ODT|RTF|PAGES|PDF|TXT|MD) file$/.test(name) || /(?:word|opendocument\.text|rtf)/.test(mime) ? 'paper' : 'other', ...(is ? { is } : {}) };
 }
@@ -210,7 +211,7 @@ function tripsOf(all: TripsIn, o: ShelfIn): { got: ShelfTrips | null; over: Shel
 
 /* ---- where there's nothing, and the rows at the foot ---- */
 type None = NonNullable<ShelfParts['none']>;
-const LABEL: Record<ShelfId, string> = { all: 'All', mail: 'Mail', money: 'Money', files: 'Files', notes: 'Notes', lists: 'Lists', trips: 'Trips' }, YOURS = (id: ShelfId) => id === 'mail' ? 'letters' : id;
+export const LABEL: Record<ShelfId, string> = { all: 'All', mail: 'Mail', money: 'Money', files: 'Files', notes: 'Notes', lists: 'Lists', trips: 'Trips' }, YOURS = (id: ShelfId) => id === 'mail' ? 'letters' : id;
 const EMPTY: Record<Exclude<ShelfId, 'all'>, [title: string, text: string, act: Act]> = {
   mail: ['No letters yet', 'What’s sent to you comes here.', go('add:email', 'Write an email', '/mail/new')], money: ['Nothing in Money yet', 'A bill is a good place to begin.', go('add:bill', 'Add a bill')], files: ['No files yet', 'A scan, a photo or a PDF.', go('add:files', 'Scan or add')],
   notes: ['No notes yet', 'Anything you’d write down.', go('add:note', 'Write one')], lists: ['No lists yet', 'Shopping, packing, what’s left to do.', go('add:list', 'Make one')], trips: ['No trips yet', 'Where you’re going, and what’s booked.', go('add:trip', 'Plan one')],
@@ -221,6 +222,8 @@ function noneOf(id: Exclude<ShelfId, 'all'>, why: 'empty' | 'lost' | 'away' | 'h
   if (why === 'away') return { title: `Your ${id} ${id === 'mail' || id === 'money' ? 'needs' : 'need'} a connection`, text: 'It’s here as soon as you’re online.' }; const [title, text, act] = EMPTY[id]; return { title, text, ...(id === 'files' && guest ? {} : { acts: [act] }) };
 }
 const EVERY: ShelfDoor = { id: 'every', title: 'Everything', href: '/library?kind=all' }, ROUTES: ShelfDoor = { id: 'routes', title: 'Routes', href: '/fitness/routes' }, BIN: ShelfDoor = { id: 'bin', title: 'Bin', href: '/bin' }, allOf = (id: ShelfId, kind: string): ShelfDoor => ({ id, title: `All your ${id}`, href: `/library?kind=${kind}` });
+/** The rows at the foot of each that are the same whatever's in it: ways, and nothing that's known of anybody's things. So they're all there are on one that's kept too (./shelf-kept.ts), and nothing that is known is ever to be put here. */
+export const waysAt = (id: ShelfId, guest: boolean): ShelfDoor[] => ({ all: [EVERY, ROUTES, BIN], mail: [{ id: 'mail', title: 'All your mail', href: '/mail' }], money: [{ id: 'money', title: 'All of Money', href: '/money' }], files: [allOf('files', 'file'), ...(guest ? [] : [{ id: 'storage', title: 'Storage', href: '/settings/storage' }])], notes: [allOf('notes', 'note')], lists: [allOf('lists', 'list')], trips: [allOf('trips', 'trip')] })[id];
 
 /* ---- all of it ---- */
 const is = <T>(k: Known<T>): T | undefined => k && 'is' in k ? k.is : undefined, why = <T>(k: Known<T>) => k && 'none' in k ? k.none : undefined, isKnown = (k: Known<unknown>) => !!k && ('is' in k || k.none === 'empty' || k.none === 'hidden');
@@ -229,7 +232,7 @@ const isHidden = (o: ShelfIn) => why(o.purse) === 'hidden';
 export const shelfPaper = (o: ShelfIn): Omit<Paper, 'at'> => isHidden(o) ? hushed(paperOf(hushIn(o))) : paperOf(o);
 function paperOf(o: ShelfIn): Omit<Paper, 'at'> {
   const hidden = isHidden(o), post = o.mail ? is(o.post) : undefined, purse = is(o.purse), letters = post && mailOf(post), cash = purse && moneyOf(purse), sheets = is(o.files) && filesOf(is(o.files)!, o), files = sheets?.got, jots = is(o.jots) && notesOf(is(o.jots)!, o), lists = is(o.lists) && listsOf(is(o.lists)!, o), going = is(o.trips) && tripsOf(is(o.trips)!, o), trip = going?.got;
-  const kept = o.pinned.length + (sheets?.any ? 1 : 0) + (jots ? 1 : 0) + (lists ? 1 : 0) + (trip || going?.over.length || going?.untold ? 1 : 0) > 0, file = files?.items[0], fileSaid = file && `${file.title}, ${within(file.when)}`, now = post && lettersOf(post), l = lists?.lists[lists.now], first = purse?.bills[0], due = purse?.soon && first ? first : undefined;
+  const kept = o.pinned.length + (sheets?.any ? 1 : 0) + (jots ? 1 : 0) + (lists ? 1 : 0) + (trip || going?.over.length || going?.untold ? 1 : 0) > 0, file = files?.items[0], fileSaid = file && `${file.title}, ${within(file.when!)}`, now = post && lettersOf(post), l = lists?.lists[lists.now], first = purse?.bills[0], due = purse?.soon && first ? first : undefined;
   // (nobody who can't be proved is named here, where there's no room to say why. What comes first is said as soon as nothing still on its way could come before it; and it's never said that all's quiet by what hasn't been read: where one of the two can't be, that's what's said)
   const ready = (!o.mail || isKnown(o.post)) && isKnown(o.purse), about = now?.ask ? 'ask' : o.mail && !o.post ? undefined : due ? 'bill' : !o.purse ? undefined : now?.unread ? 'mail' : ready ? 'quiet' : 'lost', gap = about !== 'lost' ? undefined : o.mail && !isKnown(o.post) ? noneOf('mail', why(o.post)!, o.guest) : noneOf('money', why(o.purse)!, o.guest);
   const title = !about ? undefined : gap ? gap.title : headline({ post: now && { ...post!, ...now, rows: now.rows.filter((r) => !isOdd(r)) }, purse: purse ?? null, ready });
@@ -239,7 +242,7 @@ function paperOf(o: ShelfIn): Omit<Paper, 'at'> {
   const all: ShelfAll = {
     ...(title ? { title: clip(title, TITLE), ...(text ? { text: clip(text, about === 'mail' ? LETTER : SAID) } : {}), ...(about === 'ask' && now!.ask!.then ? { then: clip(now!.ask!.then, SAID) } : {}), ...(about === 'ask' || about === 'bill' ? { lit: true as const } : {}), ...(acts.length ? { acts } : {}) } : {}),
     ...(cash ? { money: { value: cash.value, unit: purse!.says ? 'to pay' : purse!.over ? 'over' : 'left' } } : hidden ? { money: { value: 'Hidden' } } : {}), ...(fileSaid ? { files: { end: fileSaid } } : {}), top: o.pinned.slice(0, TOP).map((x) => ({ id: x.id, title: named(x, o), href: hrefOf(x), ...(x.sealed ? { sealed: true as const } : {}) })),
-    lines: [...(news ? [{ to: 'mail' as const, title: fromOf(post!) || 'New letters', text: 'Mail', value: String(news), unit: 'new' }] : []), ...(jots ? [{ to: 'notes' as const, title: jots.items[0]!.title, text: `Notes, ${within(jots.items[0]!.when)}` }] : []), ...(l ? [{ to: 'lists' as const, title: l.title, text: 'Lists', ...(!l.of ? {} : l.done < l.of ? { value: String(l.of - l.done), unit: 'left' } : { value: 'Done' }) }] : []),
+    lines: [...(news ? [{ to: 'mail' as const, title: fromOf(post!) || 'New letters', text: 'Mail', value: String(news), unit: 'new' }] : []), ...(jots ? [{ to: 'notes' as const, title: jots.items[0]!.title, text: `Notes, ${within(jots.items[0]!.when!)}` }] : []), ...(l ? [{ to: 'lists' as const, title: l.title, text: 'Lists', ...(!l.of ? {} : l.done < l.of ? { value: String(l.of - l.done), unit: 'left' } : { value: 'Done' }) }] : []),
       ...(trip ? [{ to: 'trips' as const, title: trip.name, text: 'Trips', ...(trip.value ? { value: trip.value, ...(/^\d/.test(trip.value) ? { unit: trip.value === '1' ? 'day' : 'days' } : {}) } : {}) }] : [])],
   };
   const bare = !kept && !cash && !o.banked && !letters && ready && !hidden && [o.files, o.jots, o.lists, o.trips].every(isKnown), used = kept || !!post?.updates || !!cash || !!o.banked;
@@ -248,15 +251,15 @@ function paperOf(o: ShelfIn): Omit<Paper, 'at'> {
     const says = got ? said! : !of ? 'not here yet' : it ? it.says : reason === 'lost' ? 'couldn’t be read' : reason === 'away' ? 'not here yet' : reason === 'hidden' ? 'hidden' : id === 'money' ? 'nothing yet' : 'none yet';
     return { id, k, label: LABEL[id], says: `${LABEL[id]}, ${says}`, ...(got ? { got } : !of ? { waits: true as const } : { none: it ? words as None : noneOf(id as Exclude<ShelfId, 'all'>, reason!, o.guest) }), doors, add: addOn(id, o.guest) };
   };
-  const ask = now?.ask ? letters?.faces[0]?.title : undefined, over = going?.over ?? [], asOn = (n: Part[], id: ShelfId): { now?: Part[] } => n.length ? { now: id === 'files' ? n.map((x) => ({ ...x, id: `${x.id}:files` })) : n } : {}, storage: ShelfDoor[] = o.guest ? [] : [{ id: 'storage', title: 'Storage', href: '/settings/storage' }];
+  const ask = now?.ask ? letters?.faces[0]?.title : undefined, over = going?.over ?? [], asOn = (n: Part[], id: ShelfId): { now?: Part[] } => n.length ? { now: id === 'files' ? n.map((x) => ({ ...x, id: `${x.id}:files` })) : n } : {};
   const parts = [
-    { id: 'all', k: 'shelfAll' as const, label: 'All', says: bare ? 'All, nothing’s kept here yet' : all.title ? `All, ${all.title}` : 'All', ...asOn(o.now, 'all'), ...(bare ? { none: { title: 'Nothing’s kept here yet', text: 'Notes, lists, files and trips live here. Add one with +.' } } : { got: all }), doors: [EVERY, ROUTES, BIN], add: addOn('all', o.guest) },
-    ...(o.mail ? [page('mail', 'shelfMail', o.post, letters, [letters?.unread ? `${letters.unread.toLocaleString('en-GB')} new` : letters?.quiet ? 'nothing new' : '', ask].filter(Boolean).join(', '), [...(post?.updates ? [{ id: 'updates', title: 'Updates', text: `${post.updates.toLocaleString('en-GB')} unread`, href: boxHref('updates') }] : []), { id: 'mail', title: 'All your mail', href: '/mail' }], now?.unread ? { title: now.unread === 1 ? 'One new letter' : `${now.unread.toLocaleString('en-GB')} new letters`, text: 'More than is listed here yet.', acts: [go('open:mail', 'Open Mail', '/mail')], says: `${now.unread.toLocaleString('en-GB')} new` } : used ? { title: 'You’re up to date', text: 'New mail comes here. What you’ve dealt with is in Archive.', acts: [EMPTY.mail[2]], says: 'nothing new' } : undefined)] : []),
-    page('money', 'shelfMoney', o.purse, cash, cash?.about, [{ id: 'money', title: 'All of Money', href: '/money' }], o.banked ? { title: 'Nothing this month', text: 'What comes in, goes out or is due will be here.', acts: [EMPTY.money[2]], says: 'nothing this month' } : undefined),
-    { ...page('files', 'shelfFiles', o.files, files, fileSaid || undefined, [...(files || !sheets ? [] : [...sheets.folders.map(({ id, title: t, says, href }) => ({ id, title: t, text: says, href })), ...sheets.ends.map(({ id, title: t, says, href }) => ({ id, title: t, text: says, href }))]), allOf('files', 'file'), ...storage], sheets?.any ? { title: sheets.folders.length ? 'Your files are in folders' : 'Your files are sealed', ...(o.guest ? {} : { acts: [EMPTY.files[2]] }), says: sheets.folders.length ? 'all in folders' : 'sealed' } : undefined), ...asOn(o.now, 'files') },
-    page('notes', 'shelfNotes', o.jots, jots, jots?.items[0]!.title, [allOf('notes', 'note')]),
-    page('lists', 'shelfLists', o.lists, lists, !l ? undefined : l.of && l.done === l.of ? 'all done' : `${l.title}, ${l.left.toLowerCase()}`, [allOf('lists', 'list')]),
-    page('trips', 'shelfTrips', o.trips, trip, trip && ([trip.value, trip.unit].filter(Boolean).join(' ') || trip.name) || undefined, [...(trip ? [] : over.map(({ id, title: t, text: says, href }) => ({ id, title: t, text: says, href }))), allOf('trips', 'trip')], going?.untold ? { title: 'Some of your trips aren’t here yet', text: 'They’re shared, and when they are isn’t known till they’ve been read.', acts: [go('again', 'Try again')], says: 'not all here yet' } : over.length ? { title: 'No trips coming up', acts: [EMPTY.trips[2]], says: 'none coming up' } : undefined),
+    { id: 'all', k: 'shelfAll' as const, label: 'All', says: bare ? 'All, nothing’s kept here yet' : all.title ? `All, ${all.title}` : 'All', ...asOn(o.now, 'all'), ...(bare ? { none: { title: 'Nothing’s kept here yet', text: 'Notes, lists, files and trips live here. Add one with +.' } } : { got: all }), doors: waysAt('all', o.guest), add: addOn('all', o.guest) },
+    ...(o.mail ? [page('mail', 'shelfMail', o.post, letters, [letters?.unread ? `${letters.unread.toLocaleString('en-GB')} new` : letters?.quiet ? 'nothing new' : '', ask].filter(Boolean).join(', '), [...(post?.updates ? [{ id: 'updates', title: 'Updates', text: `${post.updates.toLocaleString('en-GB')} unread`, href: boxHref('updates') }] : []), ...waysAt('mail', o.guest)], now?.unread ? { title: now.unread === 1 ? 'One new letter' : `${now.unread.toLocaleString('en-GB')} new letters`, text: 'More than is listed here yet.', acts: [go('open:mail', 'Open Mail', '/mail')], says: `${now.unread.toLocaleString('en-GB')} new` } : used ? { title: 'You’re up to date', text: 'New mail comes here. What you’ve dealt with is in Archive.', acts: [EMPTY.mail[2]], says: 'nothing new' } : undefined)] : []),
+    page('money', 'shelfMoney', o.purse, cash, cash?.about, waysAt('money', o.guest), o.banked ? { title: 'Nothing this month', text: 'What comes in, goes out or is due will be here.', acts: [EMPTY.money[2]], says: 'nothing this month' } : undefined),
+    { ...page('files', 'shelfFiles', o.files, files, fileSaid || undefined, [...(files || !sheets ? [] : [...sheets.folders.map(({ id, title: t, says, href }) => ({ id, title: t, text: says, href })), ...sheets.ends.map(({ id, title: t, says, href }) => ({ id, title: t, text: says, href }))]), ...waysAt('files', o.guest)], sheets?.any ? { title: sheets.folders.length ? 'Your files are in folders' : 'Your files are sealed', ...(o.guest ? {} : { acts: [EMPTY.files[2]] }), says: sheets.folders.length ? 'all in folders' : 'sealed' } : undefined), ...asOn(o.now, 'files') },
+    page('notes', 'shelfNotes', o.jots, jots, jots?.items[0]!.title, waysAt('notes', o.guest)),
+    page('lists', 'shelfLists', o.lists, lists, !l ? undefined : l.of && l.done === l.of ? 'all done' : `${l.title}, ${l.left!.toLowerCase()}`, waysAt('lists', o.guest)),
+    page('trips', 'shelfTrips', o.trips, trip, trip && ([trip.value, trip.unit].filter(Boolean).join(' ') || trip.name) || undefined, [...(trip ? [] : over.map(({ id, title: t, text: says, href }) => ({ id, title: t, text: says, href }))), ...waysAt('trips', o.guest)], going?.untold ? { title: 'Some of your trips aren’t here yet', text: 'They’re shared, and when they are isn’t known till they’ve been read.', acts: [go('again', 'Try again')], says: 'not all here yet' } : over.length ? { title: 'No trips coming up', acts: [EMPTY.trips[2]], says: 'none coming up' } : undefined),
   ].sort((a, b) => SHELF_IDS.indexOf(a.id as ShelfId) - SHELF_IDS.indexOf(b.id as ShelfId)) as ShelfParts[];
   return { title: 'Library', look: 'plain', parts: [...o.notes, ...parts] };
 }

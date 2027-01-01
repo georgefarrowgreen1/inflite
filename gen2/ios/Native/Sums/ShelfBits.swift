@@ -259,7 +259,8 @@ struct ShelfFiles: FitsGot {
   struct Item: Decodable, Equatable, Identifiable {
     var id: String
     var title: String
-    var when: String
+    /// Nil only as it was kept, where it isn’t known to be so all day.
+    var when: String?
     /// “PDF, 240 KB”: all that’s known of it.
     var `is`: String?
     var glyph: String
@@ -305,11 +306,14 @@ struct ShelfNotes: FitsGot {
     var id: String
     var title: String
     var words: String?
-    var when: String
+    /// Nil only as it was kept, by its name alone: what’s in it isn’t here yet.
+    var when: String?
     var href: String
     /// It has its lock; and `shut`: it isn’t open here, and nothing that’s in it is known.
     var sealed: Bool?
     var shut: Bool?
+    /// It’s here by its name alone, as it was kept, and what it says is on its way: which isn’t to say that it says nothing.
+    var isNamed: Bool { when == nil && shut != true && (words ?? "").isEmpty }
   }
   /// The newest first: it’s the one that’s large.
   var items: [Item]
@@ -337,9 +341,9 @@ struct ShelfLists: FitsGot {
     var title: String
     var done: Int
     var of: Int
-    /// “8 of 14 done”, and “6 left”.
-    var says: String
-    var left: String
+    /// “8 of 14 done”, and “6 left”. Nil only as it was kept, by its name alone: nothing’s said then of what’s on it, nor that nothing is.
+    var says: String?
+    var left: String?
     var href: String
     var sealed: Bool?
     var items: [Item]

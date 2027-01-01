@@ -2,7 +2,7 @@
 // of them waits for another. What's asked for is little until they've been here a moment, and then the page that's open and the ones beside it have the rest of theirs.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChild } from 'preact';
-import type { Item } from '@inflite/contract';
+import { keyOf } from '@inflite/client'; import type { Item } from '@inflite/contract';
 import { say as pass } from '@inflite/ui';
 import { changes, failed, items, load, me, online, useItem, useRoute, type Read } from '../data.ts';
 import { act } from '../parts/acts.tsx';
@@ -17,11 +17,14 @@ import { useSpaces } from '../parts/where.tsx';
 import { addDays, daysFrom } from '../parts/words.ts';
 import { shownAt } from '../screens/item/file.tsx';
 import { useOwn } from '../screens/mail/shared.tsx';
+import { useLooked } from './disk-first.ts';
+import { sure as isSure } from './keep.ts';
 import type { Does } from './made.ts';
 import type { Paper, Part } from './paper.ts';
 import { SHELF_IDS, type ShelfId } from './parts-shelf.ts';
 import { answered, INBOX, usePost, usePurse } from './rooms.tsx';
 import { mayAsk } from './rooms-paper.ts';
+import { keptShelf } from './shelf-kept.ts';
 import { byOf, coversOf, facesOf, foldersOf, inBy, isOdd, isUntold, jotsOf, monthOf, newLeft, opens, openOf, shelfPaper, todosOf, tripsBy, tripsFirst, wasOpen, type FileLook, type Known, type ListIn, type MailIn, type MoneyIn, type Thing } from './shelf-paper.ts';
 import { picOf } from './wires.tsx';
 
@@ -34,7 +37,7 @@ const noneOf = (r: Read<unknown>): { none: 'lost' | 'away' } | null => r.data ==
 function One({ id, on }: { id: string; on: (id: string, is: Item | null) => void }) { const { item } = useItem(id); useEffect(() => { if (item !== undefined) on(id, item); }, [item]); return null; }
 /** What a file is, how big, and what it looks like where it's a picture. */
 function OneFile({ id, on }: { id: string; on: (id: string, is: FileLook) => void }) {
-  const { item: i } = useItem(id), file = i?.type === 'document' && i.data.kind === 'file' && !i.sealed ? i : undefined, pic = file?.data.mime?.startsWith('image/') ? picOf(shownAt(file as Parameters<typeof shownAt>[0])) : undefined, is: FileLook = { ...(file?.data.mime ? { mime: file.data.mime } : {}), ...(file?.data.size === undefined ? {} : { size: file.data.size }), ...(pic ? { pic } : {}) }, key = JSON.stringify(is);
+  const { item: i } = useItem(id), file = i?.type === 'document' && i.data.kind === 'file' && !i.sealed ? i : undefined, pic = file?.data.mime?.startsWith('image/') ? picOf(shownAt(file as Parameters<typeof shownAt>[0])) : undefined, is: FileLook = { ...(file?.data.mime ? { mime: file.data.mime } : {}), ...(file?.data.size === undefined ? {} : { size: file.data.size }), ...(pic ? { pic } : {}), ...(file ? { created: file.created } : {}) }, key = JSON.stringify(is);
   useEffect(() => { if (file) on(id, is); }, [key, !!file]); return null;
 }
 /** What's in a folder. */
@@ -61,8 +64,8 @@ function useMoney(on: boolean): { purse: Known<MoneyIn>; banked: boolean; does: 
   const first = its.soon ? out[0] : undefined, pay = first && ids.has(first.id) && page ? page.payHere(m, first, today) : null; return { refresh, banked: true, purse: { is: { ...its, month, ...(pay ? { pay: pay.label } : {}) } }, does: first && pay ? { [`pay:${first.id}`]: () => act(pay, first.title) } : {} };
 }
 
-/** `notes`: what the shell and an older copy have to say, over every page. `now`: room, uploads and what's on its way, on All and Files. `adds`: what each thing in + does. As `useRooms` is, in ./rooms.tsx: undefined, nothing of it's known yet. */
-export function useShelf({ shows, notes, now: news, adds }: { shows: boolean; notes: Part[]; now: Part[]; adds: Does }): { paper: Omit<Paper, 'at'> | null | undefined; does: Does; draws: ComponentChild } {
+/** `notes`: what the shell and an older copy have to say, over every page. `now`: room, uploads and what's on its way, on All and Files. `adds`: what each thing in + does. As `useRooms` is, in ./rooms.tsx: undefined, nothing of it's known yet. `kept`: as the app may keep it, once all it's made from is here and right. */
+export function useShelf({ shows, notes, now: news, adds }: { shows: boolean; notes: Part[]; now: Part[]; adds: Does }): { paper: Omit<Paper, 'at'> | null | undefined; kept?: Omit<Paper, 'at'> | undefined; does: Does; draws: ComponentChild } {
   const { today, zone, now } = useNow(), who = me.value?.account ?? '', guest = me.value?.role === 'guest', mail = useMayMail() && !guest, noMoney = !!me.value?.day?.off?.includes('money'), [open, turn] = useState<ShelfId>(() => openOf(who)), [rested, rest] = useState(() => wasOpen(who)), on = shows && rested, on_ = online.value;
   useEffect(() => { if (!shows || rested) return; const t = setTimeout(() => { opens(who, openOf(who)); rest(true); }, REST); return () => clearTimeout(t); }, [shows, rested]);
   const of = (kind: 'file' | 'note' | 'list' | 'trip') => useRoute('library.get', { query: { kind, space: undefined } }, { fresh: MIN }), first = useRoute('library.get', { query: { kind: 'all', space: undefined } }), files = of('file'), jots = of('note'), lists = of('list'), trips = of('trip'), inbox = useRoute('mail.list', mail ? { query: INBOX } : null, { fresh: MIN });
@@ -97,7 +100,11 @@ export function useShelf({ shows, notes, now: news, adds }: { shows: boolean; no
     guest, mail, notes, now: news, now_: now, today, zone, pinned, opened: new Map([...opened].map(([id, w]) => [id, { title: w.title }])), post: post_, purse: money.purse, banked: money.banked, files: known(files, () => ({ items: papers, looks, inside }), !papers.length), jots: known(jots, () => ({ items: jots.data!.items, words: sheetWords }), !sheets.length),
     lists: known(lists, () => ({ items: all, held, may }), !five.length), trips: trips.data && !sure ? null : known(trips, () => ({ items: going, packs: new Map(next && packing ? [[next.x.id, packing]] : []) }), !roads.length),
   }), put = (id: string, x: Item | null) => putDoc((was) => new Map(was).set(id, x)), any = [first, files, jots, lists, trips].some((r) => r.data || noneOf(r)) || !!post_ || !!money.purse;
+  // (the app may have opened on it as it was kept, with these four named on it: none of them goes grey and fills in again, for want of a moment to look)
+  const asks = (kind: 'all' | 'file' | 'note' | 'list', r: Read<unknown>) => r.data === undefined ? keyOf('library.get', { query: { kind, space: undefined } }) : undefined, looked = useLooked(true, [asks('all', first), asks('file', files), asks('note', jots), asks('list', lists)]);
+  // (what's kept is for another opening, which begins with the order they're in by then, and not with the one that's held here while they're ticked: so it has that)
+  const asKept = isSure(first, files, jots, lists) ? keptShelf({ all: first, files, notes: jots, lists, came: looks, today, zone, mail, guest, hidden: noMoney }) ?? undefined : undefined;
   const whole = [...sheets.filter((x) => !x.sealed).slice(0, upTo('note', 'notes')), ...some, ...asked].map((x) => x.id);
-  return { does, paper: any ? paper : undefined, draws: <>{post.draws}{lock.sheet}{reads.map((id) => <Said key={id} id={id} own={mine} on={(x, w) => putWords((was) => new Map(was).set(x, w))} back={(x) => { answered.delete(x); again((n) => n + 1); }} />)}
+  return { does, paper: any && looked ? paper : undefined, kept: asKept, draws: <>{post.draws}{lock.sheet}{reads.map((id) => <Said key={id} id={id} own={mine} on={(x, w) => putWords((was) => new Map(was).set(x, w))} back={(x) => { answered.delete(x); again((n) => n + 1); }} />)}
     {[...new Set([...whole, ...(pack ? [pack] : [])])].map((id) => <One key={docs.get(id) === null && on_ ? `${id} again` : id} id={id} on={put} />)}{[...new Set([...covers, ...ends].map((x) => x.id))].map((id) => <OneFile key={id} id={id} on={(x, l) => putLook((was) => new Map(was).set(x, l))} />)}{looksIn.map((x) => <Inside key={x.id} id={x.id} on={(id, its) => putIn((was) => new Map(was).set(id, its))} />)}</> };
 }

@@ -162,6 +162,8 @@ private struct ShelfWas: View {
       HStack(alignment: .firstTextBaseline, spacing: 8) { words }.lineLimit(1)
       VStack(alignment: .leading, spacing: 1) { words }
     }
+    // (there’s always room kept for it, so in the largest words it’s two lines and not five: the line’s next to what’s left)
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
   }
   @ViewBuilder private var words: some View {
     Text(its.what).font(.body.weight(.bold)).tracking(-0.3).foregroundStyle(Ink.main)

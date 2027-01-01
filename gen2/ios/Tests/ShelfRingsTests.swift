@@ -79,6 +79,7 @@ final class ShelfRingsTests: XCTestCase {
     XCTAssertEqual(ShelfRings.says(its, done: 8), "8 of 14 done")
     XCTAssertEqual(ShelfRings.says(its, done: 9), "9 of 14 done")
     XCTAssertEqual(ShelfRings.left(its, done: 9), "5 left")
+    XCTAssertEqual(ShelfRings.aloud(its, done: 9), "\(its.title), 9 of 14 done")
   }
   func testTheLastOneIsDone() {
     let its = list(4, of: 5, on: [false])

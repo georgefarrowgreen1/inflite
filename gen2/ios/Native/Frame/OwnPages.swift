@@ -49,10 +49,10 @@ private struct ShelfFade: View {
     stops.append(Gradient.Stop(color: Room.ground, location: (from - to) / tall))
     return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom).frame(maxWidth: .infinity).frame(height: tall)
   }
-  /// What’s behind the two of them, from 52 left of them and 40 over them.
+  /// What’s behind the two of them, from 52 left of them and 62 over them: softly enough that a figure going behind it fades, and isn’t cut in two.
   private func corner(_ over: CGFloat) -> some View {
-    let wide = side + CGFloat(ShelfSpots.wide) + 52, tall = menu + over + 40
-    return LinearGradient(stops: [.init(color: Room.ground.opacity(0), location: 0), .init(color: Room.ground, location: 26 / tall)], startPoint: .top, endPoint: .bottom)
+    let wide = side + CGFloat(ShelfSpots.wide) + 52, tall = menu + over + 62
+    return LinearGradient(stops: [.init(color: Room.ground.opacity(0), location: 0), .init(color: Room.ground, location: 50 / tall)], startPoint: .top, endPoint: .bottom)
       .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 30 / wide)], startPoint: .leading, endPoint: .trailing) }
       .frame(width: wide, height: tall)
   }

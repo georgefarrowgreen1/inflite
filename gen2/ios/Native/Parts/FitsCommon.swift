@@ -20,7 +20,8 @@ struct FitsSay: View {
         .foregroundStyle(Ink.main)
         .contentTransition(still ? .identity : .opacity)
         .accessibilityAddTraits(.isHeader)
-      if let text, !text.isEmpty { Text(text).font(.body).foregroundStyle(Ink.soft).contentTransition(still ? .identity : .opacity) }
+      // (“ ” is a line whose words aren’t here yet, with its room kept)
+      if let text, !text.isEmpty { Text(text).font(.body).foregroundStyle(Ink.soft).contentTransition(still ? .identity : .opacity).accessibilityHidden(text == " ") }
     }
     .multilineTextAlignment(.leading)
     .fixedSize(horizontal: false, vertical: true)

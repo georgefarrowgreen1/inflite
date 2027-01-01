@@ -41,9 +41,11 @@ enum ShelfRings {
     }
     return min(list.of, max(0, list.done + more))
   }
-  /// “9 of 14 done”, which the page would say too once it knows; and in the page’s own words where it does.
-  static func says(_ list: ShelfLists.One, done: Int) -> String { done == list.done ? list.says : done >= list.of ? "All done" : "\(done) of \(list.of) done" }
-  static func left(_ list: ShelfLists.One, done: Int) -> String { done == list.done ? list.left : done >= list.of ? "Done" : "\(list.of - done) left" }
+  /// “9 of 14 done”, which the page would say too once it knows; and in the page’s own words where it does. Nil: it’s only its name that’s known.
+  static func says(_ list: ShelfLists.One, done: Int) -> String? { done == list.done ? list.says : done >= list.of ? "All done" : "\(done) of \(list.of) done" }
+  /// Its ring, to whoever’s listening: the list’s name and how much of it is done, or that there’s more of it to come where its name’s all that’s known.
+  static func aloud(_ list: ShelfLists.One, done: Int) -> String { "\(list.title), \(says(list, done: done) ?? "what’s on it isn’t here yet")" }
+  static func left(_ list: ShelfLists.One, done: Int) -> String? { done == list.done ? list.left : done >= list.of ? "Done" : "\(list.of - done) left" }
   /// What the page still hasn’t said, as it comes again. One it has, one that’s gone, and one that never got anywhere are let go, or the ring would say more than is so.
   static func waits(_ mine: [String: Press], in lists: [ShelfLists.One], now: Date) -> [String: Press] {
     guard !mine.isEmpty else { return mine }

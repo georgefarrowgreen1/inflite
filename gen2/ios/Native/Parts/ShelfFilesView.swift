@@ -23,7 +23,8 @@ struct ShelfFilesView: View {
           let to = front > 0 && was.indices.contains(front) ? now.firstIndex(of: was[front]) ?? min(front, now.count - 1) : 0
           if to != front { front = to }
         }
-      FitsSay(title: its.title, text: its.when).lineLimit(type.isAccessibilitySize ? 5 : 2).padding(.top, 16)
+      // (as it was kept, when may not be here yet. Its line is, so that nothing under it moves)
+      FitsSay(title: its.title, text: its.when ?? " ").lineLimit(type.isAccessibilitySize ? 5 : 2).padding(.top, 16)
       if let act = got.act { ShelfActs(acts: [act]).padding(.top, 18) }
       rows(got).padding(.top, 12)
     }

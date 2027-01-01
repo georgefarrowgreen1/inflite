@@ -15,6 +15,7 @@ import XCTest
   private static let within = [
     "fits@ready", "fits@week", "fits@shape", "fits@power", "fits@race", "fits@ride", "fits-noheart@ready", "fits-nopower@power", "fits-noplan@shape", "fits-noplan@race", "fits-half@week",
     "shelf@mail", "shelf@money", "shelf@files", "shelf@notes", "shelf@lists", "shelf@trips", "shelf-quiet@mail", "shelf-first@files", "shelf-first@trips", "shelf-hidden@money", "shelf-sealed@notes", "shelf-done@lists", "shelf-away@trips", "shelf-half@mail", "shelf-half@trips", "shelf-few@files", "shelf-few@trips",
+    "shelf-kept@files", "shelf-kept@notes", "shelf-kept@lists",
   ]
   private static let types: [(String, XCUIAccessibilityAuditType)] = [
     ("dynamicType", .dynamicType), ("elementDetection", .elementDetection), ("hitRegion", .hitRegion), ("description", .sufficientElementDescription), ("clipped", .textClipped), ("trait", .trait),

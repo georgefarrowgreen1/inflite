@@ -45,7 +45,7 @@ function useFirst(at: string) {
 }
 function Rooms({ at, say }: MakerProps) { const o = useFirst(at), x = useRooms(true, [...o.notes, ...o.now], o.adds); usePaper(say, x.paper, x.does, x.kept); return <>{x.draws}</>; }
 /** The same as seven pages side by side, for an app at 13: what's over all of them is only ever about the connection and what's waiting, and the rest is on All and Files. */
-function Pages7({ at, say, shows }: MakerProps) { const o = useFirst(at), x = useShelf({ shows, notes: o.notes, now: o.now, adds: o.adds }); usePaper(say, x.paper, x.does); return <>{x.draws}</>; }
+function Pages7({ at, say, shows }: MakerProps) { const o = useFirst(at), x = useShelf({ shows, notes: o.notes, now: o.now, adds: o.adds }); usePaper(say, x.paper, x.does, x.kept); return <>{x.draws}</>; }
 const stoppedSaid = (id: string) => `${id === 'files' ? 'Some of your files' : 'Your photo'} couldn’t be brought from the older InFlite.`;
 const upSaid = () => uploads.value.map((u) => { const up = `${Math.round(u.done * 100)}% up`; return { id: u.id, name: u.name, again: !!u.again, said: u.error ? u.error.message : u.paused ? `Waiting for your connection${u.done ? `, ${up}` : ''}` : u.done >= 1 ? 'Nearly there' : !u.done ? 'Waiting its turn' : up }; });
 const upDoes = (): Does => { const does: Does = {}; for (const u of uploads.value) { does[`up:stop:${u.id}`] = () => u.stop(); if (u.again) does[`up:again:${u.id}`] = () => u.again!(); } return does; };

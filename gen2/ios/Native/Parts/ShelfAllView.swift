@@ -23,7 +23,7 @@ struct ShelfAllView: View {
       ShelfLaid(page, hasRows: page.got.map { !$0.lines.isEmpty || !$0.top.isEmpty } ?? false) { ghost } inside: { got in
         says(got)
         if let acts = got.acts, !acts.isEmpty { ShelfActs(acts: acts).padding(.top, 16) }
-        if let money = got.money { month(money).padding(.top, got.text == nil ? 16 : 18) }
+        if let money = got.money { month(money).padding(.top, got.text == nil ? 16 : 18) } else if case .money(let its)? = pages[.money], case .waits = its.state { monthGhost.padding(.top, got.text == nil ? 16 : 18) }
         if let files = got.files, let items = pages.files?.items, !items.isEmpty { covers(files, items).padding(.top, 14) }
         lines(got.lines).padding(.top, 12)
         if !got.top.isEmpty {
@@ -66,6 +66,14 @@ struct ShelfAllView: View {
       }
     }
   }
+  /// Before it’s known, and as this page was kept, which has nothing of money in it: the way to it, with its line in grey as it is on its own page. What’s under it is where it’ll be when it comes.
+  private var monthGhost: some View {
+    VStack(spacing: 0) {
+      ShelfHead("Money", says: "Money, not here yet", does: { go(.money) }) { EmptyView() }
+      flat.accessibilityHidden(true)
+    }
+  }
+  private var flat: some View { Capsule().fill(FitsInk.ghost).frame(height: 4).frame(maxWidth: .infinity, minHeight: CGFloat(ShelfSpots.small)).padding(.horizontal, -Room.side) }
   private func small(_ money: ShelfMoney, _ sums: PurseSums) -> some View {
     ZStack {
       ShelfMonthShade(sums: sums)
@@ -99,7 +107,7 @@ struct ShelfAllView: View {
     .buttonStyle(Pressing())
     .grows(item.href, corner: 15)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel([item.title, item.when, item.is ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+    .accessibilityLabel([item.title, item.when ?? "", item.is ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
     .accessibilityAddTraits(.isButton)
   }
 

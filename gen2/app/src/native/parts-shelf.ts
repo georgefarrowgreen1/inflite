@@ -36,19 +36,19 @@ export interface ShelfMoney {
   /** where it went, largest first and what's left of it last (`other`, in grey): two to four. `part`s add up to 1. Only where it's known */ spent?: { id: string; label: string; value: string; part: number }[];
 }
 export interface ShelfFiles {
-  /** what isn't in a folder, newest first, ten at most: one at least. `is`: “PDF, 240 KB” */ items: { id: string; title: string; when: string; is?: string; glyph: string; pic?: string; sort: 'paper' | 'picture' | 'other'; href: string }[];
+  /** what isn't in a folder, newest first, ten at most: one at least. `is`: “PDF, 240 KB” */ items: { id: string; title: string; /** not there only as the app has kept it (./shelf-kept.ts), where it isn't known to be so all day */ when?: string; is?: string; glyph: string; pic?: string; sort: 'paper' | 'picture' | 'other'; href: string }[];
   /** what runs out, soonest first: “Expires in March, in Papers” */ ends: { id: string; title: string; says: string; href: string }[];
   /** three at most. `two`: the newest things in it, the newest first; left out until it's known. `is`: a few letters for one that's no picture, “PDF” */ folders: { id: string; title: string; says: string; href: string; two?: { pic?: string; is?: string }[] }[];
   /** under three files, the gold button */ act?: Act;
 }
 export interface ShelfNotes {
   /** newest first, six at most: the first is the one that's large, with as much as 700 of its `words`; of the rest `words` is one line. `sealed`: it has its lock. `shut`: and it isn't open here, so nothing of it is in this paper */
-  items: { id: string; title: string; words?: string; when: string; href: string; sealed?: true; shut?: true }[]; /** what opens them, where the first is shut */ act?: Act;
+  items: { id: string; title: string; words?: string; /** not there only as the app has kept it, by its name alone: what's in it is grey then */ when?: string; href: string; sealed?: true; shut?: true }[]; /** what opens them, where the first is shut */ act?: Act;
 }
 export interface ShelfLists {
   /** which of them the bar and All go by: the newest with something left, or the first where all are done */ now: number;
-  /** the first is the one that's large. In the order they were in as Library opened. `done` and `of` count to-dos as well as ticks; 0 of 0 has nothing on it, or can't be read here. `says`: “8 of 14 done”; `left`: “6 left” or “Done” */
-  lists: { id: string; title: string; done: number; of: number; says: string; left: string; href: string; sealed?: true; /** what's left, and what's been ticked since they came, 12 at most. `off`: only to be looked at */ items: { id: string; text: string; on: boolean; off?: true }[]; /** the last line of them, which opens it: “and 9 more”, “and 2 to-dos” */ more?: string }[];
+  /** the first is the one that's large. In the order they were in as Library opened. `done` and `of` count to-dos as well as ticks; 0 of 0 has nothing on it, or can't be read here. `says`: “8 of 14 done”; `left`: “6 left” or “Done”. Neither is there only as the app has kept it, by its name alone: it's 0 of 0 then too, and nothing's said of what's on it, nor that nothing is */
+  lists: { id: string; title: string; done: number; of: number; says?: string; left?: string; href: string; sealed?: true; /** what's left, and what's been ticked since they came, 12 at most. `off`: only to be looked at */ items: { id: string; text: string; on: boolean; off?: true }[]; /** the last line of them, which opens it: “and 9 more”, “and 2 to-dos” */ more?: string }[];
 }
 export interface ShelfTrips {
   /** the large figure: “17”, “Today”, “Day 2”. Not there where it has no dates: its name's large then */ value?: string; /** beside it: “days to Whitby”, “in Whitby” */ unit?: string; /** “8 to 10 January. Shared with Ada”, or “No dates yet” */ text?: string; name: string; href: string;

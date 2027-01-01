@@ -19,3 +19,4 @@ shelf-away
 shelf-half
 shelf-plain
 shelf-few
+shelf-kept
