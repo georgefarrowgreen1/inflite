@@ -13,6 +13,7 @@ import { INSTRUCTIONS, textFor } from '../src/screens/ask/mind/words.ts';
 import { firstOff, notToday, offerFirst, setFirst, worth } from '../src/screens/ask/mind/first.ts';
 import { put, waitingIn } from '../src/screens/ask/mind/store.ts';
 import { TODAY, clock, made, records, things } from './ask-world.ts';
+import { byModel } from './facts-by.ts';
 
 const read = (async (name: string) => { if (name === 'mail.access') return { on: true }; throw new Error(`nobody reads ${name}`); }) as unknown as Read;
 type Step = (o: Run) => Promise<unknown> | unknown;
@@ -22,20 +23,20 @@ const use = async (o: Run, name: string, a: Args = {}) => { const l = o.looks?.f
 const tried = (brain: Brain, o: Partial<Tried> = {}): Tried => ({ r: records(), brain, read, known: [], ...o });
 beforeEach(() => { minded.value = []; });
 
-test('it looks, answers in its own words, and shows where that came from', async () => {
+test('it looks, answers in its own words, and shows where that came from', byModel(async () => {
   const b = scripted([async (o) => { const f = await use(o, 'read_day', { day: 'today' }); assert.match(f.text, /Numbers for “of”: \[1\]/); return { title: 'Dinner’s at seven tonight', says: 'You’re free until then.', blocks: [{ kind: 'reasons', about: 'theirs', items: [{ a: 'Dinner at Tom’s is booked', of: 1 }] }], next: ['Tell Tom I’ll be late'] }; }]), m = await mind('Am I free tonight?', { on: '/', trial: tried(b) });
   assert.equal(m.state, 'made'); assert.equal(m.reply!.title, 'Dinner’s at seven tonight'); assert.equal(b.runs.length, 1); const f = m.reply!.blocks[0]!; assert.ok(f.b === 'finds' && f.items[0]!.href); assert.equal(m.picture?.p, 'day'); assert.equal((m as { day?: string }).day, TODAY); assert.deepEqual(m.reply!.next, ['Tell Tom I’ll be late']); assert.equal(minded.value.length, 0, 'a trial puts nothing on the page');
-});
-test('what isn’t so is asked for again with what was wrong, and then its sentence goes', async () => {
+}));
+test('what isn’t so is asked for again with what was wrong, and then its sentence goes', byModel(async () => {
   const wrong = { title: 'Dinner’s at 20:15', says: 'It’s at Tom’s. Bring £45 with you.' }, right = { title: 'Dinner’s at 19:00', says: 'It’s at Tom’s.' }, look: Step = async (o) => { await use(o, 'read_day', { day: 'today' }); return wrong; };
   const a = scripted([look, (o) => { assert.match(o.text, /20:15/); assert.match(o.text, /£45/); assert.match(o.text, /can’t be shown/); assert.match(o.text, /19:00 to 21:30/); return right; }]), m = await mind('When’s dinner?', { on: '/', trial: tried(a) }); assert.equal(m.reply!.title, 'Dinner’s at 19:00'); assert.equal(a.runs.length, 2);
   const c = scripted([look, () => wrong]), n = await mind('When’s dinner?', { on: '/', trial: tried(c) }); assert.equal(c.runs.length, 2); assert.doesNotMatch(JSON.stringify(n), /20:15|£45/); assert.equal(n.state, 'wrong', 'with what it was asked wrong twice, what’s left isn’t made the answer'); assert.ok(n.finds.length, 'and what was found is there to read');
   const none = await mind('When’s dinner?', { on: '/', trial: tried(scripted([() => null])) }); assert.equal(none.state, 'wrong');
-});
-test('with nothing looked up, nothing’s said of their life; a poem is anybody’s', async () => {
+}));
+test('with nothing looked up, nothing’s said of their life; a poem is anybody’s', byModel(async () => {
   const b = scripted([() => ({ title: 'You’ve got yoga at 18:00' }), async (o) => { assert.match(o.text, /look it up first/); assert.ok(o.looks!.length); await use(o, 'read_day', { day: 'today' }); return { title: 'Dinner at Tom’s, 19:00' }; }]), m = await mind('What am I doing tonight?', { on: '/', trial: tried(b) }); assert.equal(m.reply!.title, 'Dinner at Tom’s, 19:00');
   const p = scripted([(o) => { assert.equal(o.loose, true); return /* (it’s written as it is, and not in a shape) */ 'It taps the slate in Whitby town,\nand 40 gulls look sternly down.'; }]), q = await mind('Write me a poem about rain', { on: '/', trial: tried(p) }); assert.equal(p.runs.length, 1); assert.ok(q.reply!.blocks[0]!.b === 'wrote');
-});
+}));
 test('a change waits, is changed by what’s said next, and is never done by asking', async () => {
   const b = scripted([async (o) => { await use(o, 'move_thing', { what: 'Long ride', to: 'Saturday 07:20' }); return { title: 'Go on Saturday at 07:20', keep: 'Move it' }; }]), m = await mind('Move my long ride to Saturday at 07:20', { on: '/', trial: tried(b) }); assert.equal(m.state, 'made'); assert.equal(m.change!.steps.length, 1); assert.equal(m.reply!.keep, 'Move it'); assert.equal(m.undo, undefined);
   const again = scripted([async (o) => { assert.match(o.text, /WAITING TO BE KEPT/); await use(o, 'change_waiting', { words: 'make it eight' }); return { title: 'Eight it is' }; }]), n = await mind('Make it eight', { on: '/', trial: tried(again, { before: [m], change: m.change! }) }); assert.equal(n.change!.steps.length, 1); assert.match(JSON.stringify(n.change!.steps), /T08:00/); assert.ok(n.reply!.blocks.some((x) => x.b === 'rows'));
@@ -48,11 +49,11 @@ test('two things put forward are kept together', async () => {
   const c = { r: records(), signal: new AbortController().signal, asked: '', before: [], on: '/', known: [] } as unknown as Ctx, one: Change = { steps: [], acts: [{ say: 'One', go: async () => ({}) }], blocks: [{ id: 'a', b: 'words', text: 'One' }], keep: 'Remember it', parts: [1] }, two: Change = { steps: [], acts: [{ say: 'Two', go: async () => ({}) }], blocks: [{ id: 'b', b: 'words', text: 'Two' }], keep: 'Send it' };
   const both = await joined(one, two, c); assert.deepEqual(both.acts!.map((a) => a.say), ['One', 'Two']); assert.equal(both.blocks.length, 2); assert.ok(!same(one, two)); assert.ok(same(one, { ...one, keep: 'x' })); assert.equal(await joined(one, { ...one, keep: 'x' }, c).then((x) => x.keep), 'x');
 });
-test('what it’s given fits, and the rest is a step away', async () => {
+test('what it’s given fits, and the rest is a step away', byModel(async () => {
   const all = await everyLook(), names = Object.values(all).flat().map((l) => l.name); assert.equal(new Set(names).size, names.length); for (const [q, g] of [['How much do I owe?', 'money'], ['Is it going to rain on Saturday?', 'days'], ['What did Ada say in her email?', 'letters'], ['My knee hurts, should I still ride?', 'training'], ['Tell Ada I’ll be late', 'changes'], ['Plan a trip to Keswick', 'trips']] as [string, Group][]) assert.ok(likely({ asked: q, on: '/', before: [] }).groups.slice(0, 2).includes(g), `${q}: ${likely({ asked: q, on: '/', before: [] }).groups.join(' ')}`);
   for (const [size, room] of [['large', 8192], ['small', 4096]] as const) for (const q of ['How much do I owe?', 'My legs are dead, move my ride and tell Ada']) { const { looks, rest } = choose(likely({ asked: q, on: '/', before: [] }).groups, all, Math.floor(room * (room < 6000 ? .23 : .3))), used = tokens(INSTRUCTIONS[size]) + SHAPE[size].reduce((n, f) => n + fieldTokens(f), 0) + looks.reduce((n, l) => n + lookTokens(l), 0); assert.ok(looks.length >= 3 && looks.length < 40); assert.ok(used < room * .68, `${size} ${q}: ${used} of ${room}`); for (const g of Object.keys(all) as Group[]) assert.ok(g === 'picture' || !all[g].length || rest.includes(g) || all[g].every((l) => looks.includes(l)), g); }
   const b = scripted([async (o) => { await use(o, 'look_in', { group: 'money' }); return null; }, async (o) => { await use(o, 'money', { what: 'bills' }); return { title: 'Water, £42.10' }; }], 'small'), m = await mind('Is there anything on Tuesday?', { on: '/', trial: tried(b) }); assert.equal(m.reply!.title, 'Water, £42.10');
-});
+}));
 test('the smaller model’s asked which sort of thing it is, when no rule says', async () => { const b = scripted([(o) => { assert.equal(o.shape![0]!.name, 'group'); return { group: 'training' }; }, (o) => { assert.ok(o.looks!.some((l) => l.name === 'read_training')); return { title: 'Go gently' }; }], 'small'); assert.equal((await mind('hmm, thoughts', { on: '/', trial: tried(b) })).reply!.title, 'Go gently'); });
 test('somebody who needs help now is told so, whatever the model would say', async () => { const b = scripted([() => ({ title: 'Keep going' })]), m = await mind('I’ve got pain in my chest, can I still ride?', { on: '/', trial: tried(b) }); assert.equal(b.runs.length, 0); assert.match(JSON.stringify(m.reply!.blocks), /999/); assert.equal(m.change, undefined); });
 test('stopping it stops, and says so', async () => { const stop = new AbortController(), b = scripted([() => { stop.abort(); return { title: 'Too late' }; }]), m = await mind('What’s on today?', { on: '/', trial: tried(b, { signal: stop.signal }) }); assert.equal(m.state, 'wrong'); assert.equal(m.wrong, 'Stopped.'); });

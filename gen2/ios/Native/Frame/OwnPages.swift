@@ -198,11 +198,11 @@ struct OwnPages: View {
   private var keys: some View {
     let isOver = native.over != nil, isHeld = isRiding || isOut(front)
     var its = KeyWays(back: nil)
-    if isOver || canGoBack(front) { its.back = { leaves() } }
+    if isOver || MindHolds.shared.open != nil || canGoBack(front) { its.back = { leaves() } }
     if !isOver, !isHeld { its.place = { goes($0) } }
     return its
   }
-  private func leaves() { if native.over != nil { native.shut() } else if held == nil { goBack() } }
+  private func leaves() { if native.over != nil { native.shut() } else if MindHolds.shared.open != nil { MindHolds.shared.shut() } else if held == nil { goBack() } }
   private func goes(_ to: String) { if native.path == to { stage.toTop += 1 } else { native.open(to) } }
 
   private func lights(_ hour: Double?) {

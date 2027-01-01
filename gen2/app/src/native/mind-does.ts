@@ -32,7 +32,7 @@ export const ends = (but?: string): void => {
 };
 /** An app without the line has no way on from Ask's start to what they were at. So what they ask there is a new talk, as it always was, and it's kept from the start only by what they've to be told: something still being done, or that didn't go. */
 const hasNews = (all: readonly Minded[]): boolean => { const m = talkOf(all).at(-1); return !!m && (m.state === 'busy' || !!m.unsent || !!m.wrong && (!!m.change || m.wrong.startsWith('InFlite was shut'))); };
-interface Said { on?: string; pic?: { pic: string; words: string } }
+interface Said { on?: string; pic?: { pic: string; words: string }; /** the figure they're holding, by its fact, on the page that's shown */ fig?: string }
 /** Two hours on, or its day gone, what's said next is of a new talk, whether or not the page has been open all along. (nothing's ended while it's being done or thought about) */
 const over = (): boolean => { const all = minded.peek(); if (all.some(isBusy) || !isOver(all, Date.now(), nowHere().today)) return false; const at = chosen.peek(); ends(at); if (!at || !minded.peek().some((m) => m.id === at)) return true; chosen.value = at; return false; };
 const today = () => nowHere().today, isDoing = () => minded.peek().some((m) => m.state === 'busy');
@@ -63,14 +63,14 @@ export async function put(text: string, o: Said = {}): Promise<void> {
   // (the talk that was going on may only now be brought back, which opens on Ask's start: they've said something since, so it's that they're shown)
   if (!isBrought()) void bringTalk().then((did) => { if (did && !talks() && !hasNews(minded.peek()) && !minded.peek().some(isBusy)) ends(); rests.value = false; });
   // (what's said on Ask's own page goes on from where the first of it was asked: that's where back goes, and what "it" is)
-  const on = o.on && upOf(o.on).up ? o.on : was?.on ?? o.on ?? '/ask'; await tried(() => mind(said, { on, ...(was ? { of: was.id } : {}), ...(o.pic ?? {}) }));
+  const on = o.on && upOf(o.on).up ? o.on : was?.on ?? o.on ?? '/ask'; await tried(() => mind(said, { on, ...(was ? { of: was.id } : {}), ...(was && o.fig ? { fig: o.fig } : {}), ...(o.pic ?? {}) }));
 }
 let taking = false;
 /** A picture they take or choose, with what they'd typed to go with it. Nothing's asked if they think better of it, and if the camera isn't allowed they're told where that's changed. */
 async function show(from: 'camera' | 'photos', text = ''): Promise<void> { if (taking) return; taking = true; try { await tried(async () => { const got = await plainly(askApp('eye.take', { from })); if (got) void put(text, { pic: { pic: got.pic, words: got.words } }); }); } finally { taking = false; } }
 
 export async function press(p: Press, of: Minded | undefined, value?: string): Promise<void> {
-  if (typeof p === 'object') { if ('say' in p) return put(p.say); if ('eye' in p) return show(p.eye, value); if ('show' in p) { rests.value = false; chosen.value = p.show; return; } const its = p.of ? minded.peek().find((m) => m.id === p.of) : of; if (its && value !== undefined && its.state === 'made') edit(its.id, p.edit, value); return; }
+  if (typeof p === 'object') { if ('say' in p) return put(p.say); if ('fig' in p) return value ? put(value, { fig: p.fig }) : undefined; if ('eye' in p) return show(p.eye, value); if ('show' in p) { rests.value = false; chosen.value = p.show; return; } const its = p.of ? minded.peek().find((m) => m.id === p.of) : of; if (its && value !== undefined && its.state === 'made') edit(its.id, p.edit, value); return; }
   switch (p) {
     case 'say': return value ? put(value) : undefined; case 'stop': return sending.peek() ? halt() : stopMind();
     // (what's being done goes on being done, and is still there to go back to)

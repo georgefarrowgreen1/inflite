@@ -1,6 +1,6 @@
 // Ask: a conversation that follows what's new, and a place that takes the cursor when what was in it has changed.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Orb } from '../base.tsx';
 import { AskSky } from './ask-sky.tsx';
 import { Typed } from './lakeside.tsx';
@@ -32,8 +32,31 @@ export function AskTry({ lines, onAsk }: { lines: string[]; onAsk: (line: string
 export const AskTimes = ({ title, times, children }: { title: string; times: string[]; children?: ComponentChildren }) => <section class="i-card i-ask-times"><h2>{title}</h2>{children && <p>{children}</p>}<ul role="list">{times.map((t) => <li key={t}>{t}</li>)}</ul></section>;
 export const AskBox = ({ children }: Kids) => <div class="i-ask-box">{children}</div>;
 
-/** What Ask says back: its first sentence is the answer, in large, and whatever else there is comes under it, quietly. */
-export function AskSaid({ children: text, detail, foot }: { children: string; detail?: string; foot?: string }) { const all = text.split(/(?<=[^A-Z][.?!])\s+(?=[\p{Lu}“£$€\d])/u), first = all[0]!, rest = all.slice(1).join(' '); return <div class="i-ask-said" data-long={first.length > 72 || undefined}><span class="i-sr">Ask: </span><p>{first}</p>{rest && <p>{rest}</p>}{detail && <p>{detail}</p>}{foot && <small>{foot}</small>}</div>; }
+/** A few letters of what's said that can be pressed, or held, to see where they're from. `put`: them, as they are there. `in`: the answer, or the line under it. `heard`: what it's called by whoever hears it. */
+export interface AskHold { id: string; put: string; in: 'title' | 'says'; heard: string }
+/** How long it's held before it opens, in ms: what an iPhone takes. */
+const HELD = 450;
+/** One of them, where it is in the sentence. It's in the same letters as the rest of it and wraps as they do, which a button of the browser's own can't. */
+function Figure({ of, on, controls, onHold }: { of: AskHold; on: boolean; controls: string; onHold: (id: string | null) => void }) {
+  const t = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), at = useRef<[number, number] | undefined>(undefined), held = useRef(false), stop = () => { clearTimeout(t.current); at.current = undefined; }, press = () => onHold(on ? null : of.id); useEffect(() => stop, []);
+  return <span class="i-ask-held" role="button" tabIndex={0} aria-label={of.heard} aria-expanded={on} aria-controls={on ? controls : undefined}
+    onKeyDown={(e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (!e.repeat) press(); }}
+    // (held, it's open before they've let go, and letting go isn't a press that shuts it again. Moved, they're only scrolling)
+    onPointerDown={(e) => { held.current = false; stop(); if (e.pointerType === 'mouse' || on) return; at.current = [e.clientX, e.clientY]; t.current = setTimeout(() => { held.current = true; onHold(of.id); }, HELD); }} onPointerMove={(e) => { if (at.current && Math.hypot(e.clientX - at.current[0], e.clientY - at.current[1]) > 10) stop(); }} onPointerUp={stop} onPointerCancel={stop}
+    onContextMenu={(e) => { if (held.current || at.current) e.preventDefault(); }} onClick={() => { if (held.current) { held.current = false; return; } press(); }}>{of.put}</span>;
+}
+/** What Ask says back: its first sentence is the answer, in large, and whatever else there is comes under it, quietly. `holds`: what in it can be held, in the order they're read, `held` the one that is, and `from` what that opens (AskFrom). */
+export function AskSaid({ children: text, detail, foot, holds, held, from, onHold }: { children: string; detail?: string; foot?: string; holds?: readonly AskHold[]; held?: string | null; from?: ComponentChildren; onHold?: (id: string | null) => void }) {
+  const all = text.split(/(?<=[^A-Z][.?!])\s+(?=[\p{Lu}“£$€\d])/u), first = all[0]!, rest = all.slice(1).join(' '), box = useRef<HTMLDivElement>(null), id = useId(), left = { title: holds?.filter((h) => h.in === 'title') ?? [], says: holds?.filter((h) => h.in === 'says') ?? [] };
+  // (each is looked for from where the last one ended, and one that isn't there is words like the rest)
+  const drawn = (line: string, of: AskHold[]): ComponentChildren => { if (!onHold || !of.length) return line; const out: ComponentChildren[] = []; let at = 0; while (of.length) { const i = line.indexOf(of[0]!.put, at); if (i < 0) break; const h = of.shift()!; out.push(line.slice(at, i), <Figure key={h.id} of={h} on={h.id === held} controls={id} onHold={onHold} />); at = i + h.put.length; } return at ? [...out, line.slice(at)] : line; };
+  const shut = (e: KeyboardEvent) => { if (e.key !== 'Escape' || !held) return; e.stopPropagation(); box.current?.querySelector<HTMLElement>('.i-ask-held[aria-expanded="true"]')?.focus({ preventScroll: true }); onHold?.(null); };
+  return <div class="i-ask-said" data-long={first.length > 72 || undefined} ref={box} onKeyDown={onHold && shut}><span class="i-sr">Ask: </span><p>{drawn(first, left.title)}</p>{rest && <p>{drawn(rest, left.title)}</p>}{detail && <p>{drawn(detail, left.says)}</p>}{held && from && <div id={id} role="group" aria-label={holds?.find((h) => h.id === held)?.heard}>{from}</div>}{foot && <small>{foot}</small>}</div>;
+}
+/** One step of where a figure's from. `gap`: minutes to the next, for how far apart they are. `on`: the one that was held. */
+export interface AskStep { id: string; time?: string; title: string; detail?: string; gap?: number; on?: true }
+/** Under what's said, where a figure on it is from: the day down a thin line, as far apart as it is, with that figure the only one that's lit. `says`: what's left over. `children`: the way to what it comes down to. */
+export const AskFrom = ({ steps, says, children }: Kids & { steps: readonly AskStep[]; says?: string }) => <div class="i-card i-ask-from"><ol role="list" data-timed={steps.some((x) => x.time) || undefined}>{steps.map((x) => <li key={x.id} aria-current={x.on ? 'true' : undefined} style={x.gap ? { '--gap': `${Math.round(Math.min(56, Math.max(14, 4.2 * Math.sqrt(x.gap))))}px` } : undefined}>{x.time && <b>{x.time}</b>}<span><b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</span></li>)}</ol>{says && <p>{says}</p>}{children && <div class="i-acts">{children}</div>}</div>;
 /** It's thinking: the orb, small, where the answer will be. */
 export const AskThinks = ({ children, end }: Kids & { end?: ComponentChildren }) => <div class="i-ask-thinks"><Orb size="medium" busy /><span aria-live="polite">{children}</span>{end}</div>;
 /** What can be said next, to press. Short ones are side by side, and ones with more to say are a list. */

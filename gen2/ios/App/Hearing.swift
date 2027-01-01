@@ -187,7 +187,10 @@ import UIKit
     let said = String(heard.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
     rest()
     state = .off
-    if said.isEmpty { why = why ?? HearSums.nothing(hasBegun: hadBegun) } else { Native.shared.asked(said, on: on) }
+    if said.isEmpty { why = why ?? HearSums.nothing(hasBegun: hadBegun) } else if let held = MindHolds.shared.takes(on: on) {
+      // (said of a figure they’re holding, as what’s typed then is)
+      Native.shared.press(held, value: said)
+    } else { Native.shared.asked(said, on: on) }
   }
 
   /// They thought better of it, or it’s been taken away: nothing’s said to the page.

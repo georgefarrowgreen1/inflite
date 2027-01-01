@@ -3515,5 +3515,404 @@
     "heard": "Not well, since today"
    }
   }
+ },
+ {
+  "say": "a figure that isn’t in the title",
+  "part": {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Can I still get my long ride in?",
+   "title": "Yes, if you’re out by 7:30",
+   "says": "Ada’s email says 11:32.",
+   "held": [
+    {
+     "id": "f13",
+     "put": "7:45",
+     "in": "title",
+     "heard": "7:30. Where it’s from",
+     "rows": [
+      {
+       "id": "f13",
+       "time": "7:30",
+       "title": "Out",
+       "detail": "Long ride is 3 hours",
+       "gap": 180,
+       "on": true
+      },
+      {
+       "id": "f12",
+       "time": "10:30",
+       "title": "Home",
+       "detail": "Afterwards, allowing 30 minutes",
+       "gap": 30
+      },
+      {
+       "id": "f11",
+       "time": "11:00",
+       "title": "Leave",
+       "detail": "Getting there, allowing 30 minutes",
+       "gap": 30
+      },
+      {
+       "id": "f11:there",
+       "time": "11:30",
+       "title": "There",
+       "gap": 2
+      },
+      {
+       "id": "f6",
+       "time": "11:32",
+       "title": "Ada’s email",
+       "detail": "“I’m on the one that gets in at 11:32.”"
+      }
+     ],
+     "says": "2 minutes to spare",
+     "open": {
+      "label": "Open Ada’s email",
+      "href": "/mail/thr_ada"
+     },
+     "line": {
+      "words": "Say more about 7:30",
+      "less": [
+       "More about 7:30",
+       "Say more"
+      ],
+      "about": "7:30"
+     }
+    },
+    {
+     "id": "f7",
+     "put": "Ada’s email",
+     "in": "says",
+     "heard": "Ada’s email. Where it’s from",
+     "rows": [
+      {
+       "id": "f7",
+       "title": "Ada’s email",
+       "detail": "“I’m on the one that gets in at 11:32.”",
+       "on": true
+      }
+     ],
+     "open": {
+      "label": "Open Ada’s email",
+      "href": "/mail/thr_ada"
+     },
+     "line": {
+      "words": "Say more about Ada’s email",
+      "less": [
+       "More about Ada’s email",
+       "Say more"
+      ],
+      "about": "Ada’s email"
+     }
+    },
+    {
+     "id": "f6",
+     "put": "11:32",
+     "in": "says",
+     "heard": "11:32. Where it’s from",
+     "rows": [
+      {
+       "id": "f6",
+       "title": "Ada’s email says 11:32",
+       "detail": "“I’m on the one that gets in at 11:32.”",
+       "on": true
+      }
+     ],
+     "open": {
+      "label": "Open Ada’s email",
+      "href": "/mail/thr_ada"
+     },
+     "line": {
+      "words": "Say more about 11:32",
+      "less": [
+       "More about 11:32",
+       "Say more"
+      ],
+      "about": "11:32"
+     }
+    }
+   ],
+   "blocks": [
+    {
+     "id": "b:day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "7:30",
+       "title": "Long ride",
+       "detail": "3 hours, was at ten",
+       "glyph": "bike",
+       "new": true,
+       "href": "/item/itm_long"
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       }
+      },
+      {
+       "id": "wheel",
+       "time": "15:00",
+       "title": "Collect the wheel",
+       "detail": "Northside Cycles",
+       "glyph": "bag",
+       "href": "/item/itm_wheel"
+      }
+     ]
+    }
+   ],
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "at": 10,
+      "time": "10:00",
+      "glyph": "bike",
+      "is": "was"
+     },
+     {
+      "id": "ride",
+      "at": 7.5,
+      "time": "7:30",
+      "glyph": "bike",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "train"
+     },
+     {
+      "id": "dinner",
+      "at": 19.5,
+      "time": "19:30",
+      "glyph": "meal"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      20
+     ]
+    ],
+    "wetSaid": "Rain",
+    "up": 6.08,
+    "down": 18.2,
+    "says": "Saturday, with your ride at 7:30 instead of ten, Ada’s train at 11:32 and rain from one"
+   },
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Move it"
+    },
+    "drop": "drop",
+    "field": "say",
+    "line": {
+     "words": "Say more about Saturday",
+     "less": [
+      "More about Saturday",
+      "Say more"
+     ],
+     "about": "Saturday"
+    },
+    "slot": {
+     "s": "gold",
+     "id": "keep",
+     "label": "Move it"
+    }
+   }
+  }
+ },
+ {
+  "say": "a figure that’s from nowhere",
+  "part": {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Can I still get my long ride in?",
+   "title": "Yes, if you’re out by 7:30",
+   "says": "Ada’s email says 11:32.",
+   "held": [
+    {
+     "id": "f13",
+     "put": "7:30",
+     "in": "title",
+     "heard": "7:30. Where it’s from",
+     "rows": [],
+     "says": "2 minutes to spare",
+     "open": {
+      "label": "Open Ada’s email",
+      "href": "/mail/thr_ada"
+     },
+     "line": {
+      "words": "Say more about 7:30",
+      "less": [
+       "More about 7:30",
+       "Say more"
+      ],
+      "about": "7:30"
+     }
+    },
+    {
+     "id": "f7",
+     "put": "Ada’s email",
+     "in": "says",
+     "heard": "Ada’s email. Where it’s from",
+     "rows": [
+      {
+       "id": "f7",
+       "title": "Ada’s email",
+       "detail": "“I’m on the one that gets in at 11:32.”",
+       "on": true
+      }
+     ],
+     "open": {
+      "label": "Open Ada’s email",
+      "href": "/mail/thr_ada"
+     },
+     "line": {
+      "words": "Say more about Ada’s email",
+      "less": [
+       "More about Ada’s email",
+       "Say more"
+      ],
+      "about": "Ada’s email"
+     }
+    },
+    {
+     "id": "f6",
+     "put": "11:32",
+     "in": "says",
+     "heard": "11:32. Where it’s from",
+     "rows": [
+      {
+       "id": "f6",
+       "title": "Ada’s email says 11:32",
+       "detail": "“I’m on the one that gets in at 11:32.”",
+       "on": true
+      }
+     ],
+     "open": {
+      "label": "Open Ada’s email",
+      "href": "/mail/thr_ada"
+     },
+     "line": {
+      "words": "Say more about 11:32",
+      "less": [
+       "More about 11:32",
+       "Say more"
+      ],
+      "about": "11:32"
+     }
+    }
+   ],
+   "blocks": [
+    {
+     "id": "b:day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "7:30",
+       "title": "Long ride",
+       "detail": "3 hours, was at ten",
+       "glyph": "bike",
+       "new": true,
+       "href": "/item/itm_long"
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       }
+      },
+      {
+       "id": "wheel",
+       "time": "15:00",
+       "title": "Collect the wheel",
+       "detail": "Northside Cycles",
+       "glyph": "bag",
+       "href": "/item/itm_wheel"
+      }
+     ]
+    }
+   ],
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "at": 10,
+      "time": "10:00",
+      "glyph": "bike",
+      "is": "was"
+     },
+     {
+      "id": "ride",
+      "at": 7.5,
+      "time": "7:30",
+      "glyph": "bike",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "train"
+     },
+     {
+      "id": "dinner",
+      "at": 19.5,
+      "time": "19:30",
+      "glyph": "meal"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      20
+     ]
+    ],
+    "wetSaid": "Rain",
+    "up": 6.08,
+    "down": 18.2,
+    "says": "Saturday, with your ride at 7:30 instead of ten, Ada’s train at 11:32 and rain from one"
+   },
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Move it"
+    },
+    "drop": "drop",
+    "field": "say",
+    "line": {
+     "words": "Say more about Saturday",
+     "less": [
+      "More about Saturday",
+      "Say more"
+     ],
+     "about": "Saturday"
+    },
+    "slot": {
+     "s": "gold",
+     "id": "keep",
+     "label": "Move it"
+    }
+   }
+  }
  }
 ]

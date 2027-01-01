@@ -10,6 +10,8 @@ import type { After, Sort } from './talk-types.ts';
 import type { HowOn, Trains } from '../next/how-types.ts';
 import type { Asks, LetterRead, SheetOn } from '../next/whole-types.ts';
 import type { Wellness } from './well.ts';
+import type { FactPage } from '../next/page.ts';
+import type { DayAsk } from '../next/sort.ts';
 
 /** One thing asked for, of a look-up or of an answer. `may`: it can be left out. */
 export type Field = { name: string; about: string; may?: true } & (
@@ -47,7 +49,7 @@ export interface Ctx {
   /** has the model write something by itself: a message, a list. Null when it couldn't */ write(o: { about: string; from: string; shape?: readonly Field[]; loose?: true; /** a recipe's in it: its amounts are of the world */ amounts?: true; /** tokens it may take, for something long */ most?: number; /** what it's told in place of what it always is: it's written once, and whoever asked holds it to what it should be */ how?: string }): Promise<string | null>;
 }
 /** A turn of what's been said so far, for the model to have. */
-export interface Turned { asked: string; said: string; change?: string; /** what it was answered from */ facts?: readonly string[]; /** the messages it wrote, by what they'd have said and what was kept out (../next/message.ts): for the next one, and never for the model */ wrote?: readonly { points: readonly string[]; kept: readonly string[] }[]; /** from an earlier day: what they asked then is here to go on from, and nothing's shown by it */ old?: true }
+export interface Turned { asked: string; said: string; change?: string; /** what it was answered from */ facts?: readonly string[]; /** the messages it wrote, by what they'd have said and what was kept out (../next/message.ts): for the next one, and never for the model */ wrote?: readonly { points: readonly string[]; kept: readonly string[] }[]; /** what was asked of their days, and how its title was put, where it was answered from facts (../next/page.ts): “And Friday?” is that again. It's never given to a model */ built?: { ask: DayAsk; title: string }; /** from an earlier day: what they asked then is here to go on from, and nothing's shown by it */ old?: true }
 
 /** The model, whichever it is. The app's is Apple's (./brain.ts), and tests and the trial can put another in its place. */
 export interface Brain {
@@ -84,4 +86,5 @@ export interface Minded {
   /** it was stopped before there was an answer, and only its words are left: they're no page, and what they rule out still holds */ heard?: true;
   /** how they are, as this page has it: ../next/how-types.ts */ how?: HowOn;
   /** the general sheet that's on it, for what they say next to change: ../next/sheet.ts */ sheet?: SheetOn;
+  /** the facts that its title and its lines are made of, where it was answered from those, so that a figure on it can be held to see where it's from: ../next/page.ts */ built?: FactPage;
 }

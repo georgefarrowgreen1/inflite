@@ -201,6 +201,7 @@ private struct MindHeadline: View {
   @ScaledMetric(relativeTo: .body) private var body17: CGFloat = 17
   @AccessibilityFocusState private var reads: Reads?
   @Environment(\.pageShows) private var shows
+  @Environment(\.mindLooks) private var looks
   @Environment(\.accessibilityReduceMotion) private var still
 
   private enum Reads: Hashable { case title, figure }
@@ -227,16 +228,17 @@ private struct MindHeadline: View {
       if let big { number(big) }
       if let title {
         ZStack(alignment: .topLeading) {
-          MindTitle(text: title, size: big == nil ? min(large, 58) : body17 + 3, tight: big == nil).id(turns.title(title)).transition(.opacity)
+          MindTitle(text: title, size: big == nil ? min(large, 58) : body17 + 3, tight: big == nil, lit: lit(title), ink: MindInks.held(looks)).id(turns.title(title)).transition(.opacity)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityAddTraits(.isHeader)
+        .modifier(MindCanHold(mind: mind, place: .title))
         .accessibilityFocused($reads, equals: .title)
       }
       if let says = mind.says, !says.isEmpty {
         ZStack(alignment: .topLeading) {
-          MindWords(text: says, writing: isLast, font: .system(size: body17 + 0.5), line: 3).foregroundStyle(Color.white.opacity(0.94)).id(turns.says(says)).transition(.opacity)
+          MindWords(text: says, writing: isLast, font: .system(size: body17 + 0.5), line: 3).foregroundStyle(Color.white.opacity(0.94)).modifier(MindCanHold(mind: mind, place: .says)).id(turns.says(says)).transition(.opacity)
         }
         .padding(.top, 6)
         .transition(.opacity)
@@ -250,7 +252,13 @@ private struct MindHeadline: View {
     .padding(.horizontal, Room.side)
     .onChange(of: answered) { was, now in if shows, let now, now != was { read(now) } }
     .onChange(of: mind.how?.heard) { _, now in if shows, let now { tell(now) } }
+    // (a figure that was held has been put back, and they’re taken back to what they held it in)
+    .onChange(of: held?.place) { was, now in if shows, was != nil, now == nil, mind.state != .look { reads = title == nil ? .figure : .title } }
   }
+
+  /// The figure in these words that’s held.
+  private var held: MindHeld? { MindHolds.shared.on(mind) }
+  private func lit(_ words: String) -> (before: String, lit: String, after: String)? { HeldFigure.parts(words, mind.holds, .title, lit: held?.id) }
 
   private func number(_ big: String) -> some View {
     Text(big)
@@ -260,7 +268,9 @@ private struct MindHeadline: View {
       .lineLimit(1)
       .minimumScaleFactor(0.4)
       .contentTransition(.numericText())
+      .foregroundStyle(lit(big) == nil ? Color.white : MindInks.held(looks))
       .accessibilityAddTraits(.isHeader)
+      .modifier(MindCanHold(mind: mind, place: .title))
       .accessibilityFocused($reads, equals: .figure)
       .transition(.opacity)
   }
@@ -318,6 +328,9 @@ private struct MindTitle: View {
   let size: CGFloat
   /// It’s large, and its letters closer.
   let tight: Bool
+  /// The figure in it that’s held, between what’s before and after that: it’s lit, and the rest goes soft as the page does.
+  let lit: (before: String, lit: String, after: String)?
+  let ink: Color
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
@@ -329,5 +342,10 @@ private struct MindTitle: View {
     }
     .contentTransition(.opacity)
   }
-  private func words(_ part: CGFloat) -> some View { Text(verbatim: text).font(.system(size: size * part, weight: .bold)).tracking(tight ? -0.9 * part : -0.2) }
+  private func words(_ part: CGFloat) -> some View { said.font(.system(size: size * part, weight: .bold)).tracking(tight ? -0.9 * part : -0.2) }
+  private var said: Text {
+    guard let lit else { return Text(verbatim: text) }
+    return Text("\(Text(verbatim: lit.before).foregroundStyle(Self.soft))\(Text(verbatim: lit.lit).foregroundStyle(ink))\(Text(verbatim: lit.after).foregroundStyle(Self.soft))")
+  }
+  private static let soft = Color.white.opacity(0.7)
 }

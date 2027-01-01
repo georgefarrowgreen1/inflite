@@ -22,6 +22,7 @@ import { heeded } from '../src/screens/ask/mind/words.ts';
 import { clock, records, things } from './ask-world.ts';
 import { WHOLE } from '../src/screens/ask/next/whole.ts';
 import { TODAY, on as onDay, run as doing, session as planned, world } from './mind-coach-world.ts';
+import { byModel } from './facts-by.ts';
 
 const read = (async (name: string) => { if (name === 'mail.access') return { on: true }; throw new Error(`nobody reads ${name}`); }) as unknown as Read;
 type Step = (o: Run) => unknown; type Scripted = Brain & { runs: Run[] };
@@ -359,13 +360,13 @@ test('a sum that’s plainly said to be theirs has to have been found, and one t
   const good = ['On £200,000 at 5%, your monthly payment is about £1,170.', 'If you earn £30,000, you can often borrow about £135,000.', 'Say you borrow £180,000 over 25 years. You pay about £1,050 a month.', 'After 25 years you’ve paid about £351,000 in all.', 'You pay no tax on the first £12,570 of what comes in.'], bad = ['You earn £42,000, so you can borrow £180,000.', 'You bought the house for £210,000.', 'Your lender is Alder Bank.', 'You still owe £112,000.', 'You pay £1,120 a month.', 'You’ll owe £9,000 by March.', 'You have 3 meetings.', 'You live with Jo and the twins', 'You’ll see Priya on Saturday.'];
   for (const kind of ['list', 'words']) await leaves('Explain how a mortgage works', good, bad, { kind, title: 'A loan against a house' });
 });
-test('with nothing looked up, nothing’s said of how things are with them', async () => {
+test('with nothing looked up, nothing’s said of how things are with them', byModel(async () => {
   for (const [asked, title, says] of [['How did I sleep last night?', 'You slept badly', 'You woke a few times and were restless.'], ['What did I promise Tom?', 'To bring the ladder', 'You said you’d take it round at the weekend.'], ['Where did I leave my keys?', 'On the hall table', 'You put them there after work.'], ['How’s my training going?', 'You’ve been getting stronger every week', 'Keep it up.']] as const) { minded.value = []; const b = steady({ title, says }), m = await ask(asked, b); assert.ok(!said(m).includes(title) && !said(m).includes(says), `${asked}: ${said(m)}`); assert.ok(m.reply?.title, asked); assert.equal(b.runs.length, 2, asked); }
   for (const [asked, title] of [['Where did I leave my keys?', 'I don’t know where they are'], ['What did I promise Tom?', 'Nothing here says that you did']] as const) { minded.value = []; const b = steady({ title }); assert.ok(said(await ask(asked, b)).includes(title), asked); }
   assert.match(said({ reply: (await after('Where did I leave my keys?', before('My keys are on the hall table', 'Got it'), steady({ title: 'On the hall table' })))!.reply }), /hall table/, 'they said so themselves');
   await leaves('What’s on today?', ['Dinner at Tom’s'], ['You’re taking the pudding.', 'Tom’s sister is coming too.', 'Parents’ evening', 'Choir practice'], { about: 'theirs', looks: looks(['read_day', { day: 'today' }]), title: 'Only dinner tonight' });
   await leaves('What’s on today?', ['Dinner at Tom’s is at 19:00.', 'You’re free until then.'], ['You’re taking the pudding.', 'Tom’s sister is coming too.'], { kind: 'words', about: 'theirs', looks: looks(['read_day', { day: 'today' }]), title: 'Only dinner tonight' });
-});
+}));
 test('a message it only writes out says what in it to check', async () => {
   const text = 'Ada, are you still free on Friday? Jo is coming at 19:00 and the tickets were £14.', t = said(await ask('Write a message to Ada about Friday', steady({ title: 'A message for Ada', blocks: [{ kind: 'wrote', about: 'world', text }] }))); assert.match(t, /check (?:them|it) first|Check the/); 
 });
@@ -417,9 +418,9 @@ test('advice that’s for anybody comes whole', async () => {
 test('what a thing comes to in a year is worked out from what it is a month', async () => {
   for (const [asked, sum, has] of [['How much is Music a year?', '10.99 * 12', /131\.88/], ['How much are my bills a year?', '(42.10 + 10.99) * 12', /637\.08/], ['How much is Music a day?', '10.99 * 12 / 365', /0\.36/]] as const) { minded.value = []; let got = ''; await ask(asked, scripted(async (o) => { await use(o, 'money', { what: 'bills' }); await use(o, 'money', { what: 'subscriptions' }); const f = await use(o, 'work_out', { sum }); got = f.text; return { title: 'So' }; }, () => ({ title: 'So' }))); assert.match(got, has, asked); }
 });
-test('how old somebody is now is said, and not only what they’ll be', async () => {
+test('how old somebody is now is said, and not only what they’ll be', byModel(async () => {
   minded.value = []; let got = ''; for (const asked of ['How old is Nan?', 'How old will Nan be?']) { const m = await ask(asked, scripted(async (o) => { const f = await use(o, 'people', { who: 'Nan' }); got = f.text; return { title: 'Nan is 85' }; }, () => ({ title: 'Nan is 85' }))); assert.match(got, /85/); assert.match(m.reply!.title, /85/, asked); minded.value = []; }
-});
+}));
 test('a plan they asked for keeps the times it’s made of, and half a sentence that’s so is kept', async () => {
   const good = ['10:00: A walk while it’s dry', '13:00: Lunch at home', 'Call Nan at 15:30'], bad = ['15:45: Paint the shed', '11:00: Coffee with Jo'], p = { title: 'A quiet Saturday', blocks: [{ kind: 'list', about: 'theirs', items: [...good, ...bad] }] }, t = said(await ask('Plan my Saturday', scripted(async (o) => { await use(o, 'read_day', { day: 'Saturday' }); return p; }, () => p))); for (const x of good) assert.ok(t.includes(x), `${x}: ${t}`); for (const x of ['Coffee with Jo']) assert.ok(!t.includes(x), x);
   minded.value = []; const cook = { title: 'Lasagne', blocks: [{ kind: 'words', about: 'theirs', text: 'Dinner with Uma is at 19:30, so put it in the oven at 18:45.' }] }, c = said(await ask('What should I cook when Uma comes on Wednesday?', scripted(async (o) => { await use(o, 'read_day', { day: 'Wednesday' }); return cook; }, () => cook))); assert.match(c, /Dinner with Uma is at 19:30/);

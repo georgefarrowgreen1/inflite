@@ -5,6 +5,7 @@ import { dayish, tooFine, worldly } from '../src/screens/ask/mind/kind.ts';
 import { mind, minded, type Tried } from '../src/screens/ask/mind/mind.ts';
 import type { Args, Brain, Read, Run } from '../src/screens/ask/mind/types.ts';
 import { WHOLE } from '../src/screens/ask/next/whole.ts'; import { records } from './ask-world.ts';
+import { byModel } from './facts-by.ts';
 
 const read = (async (name: string) => { if (name === 'mail.access') return { on: true }; throw new Error(`nobody reads ${name}`); }) as unknown as Read;
 type Step = (o: Run) => Promise<unknown> | unknown;
@@ -27,9 +28,9 @@ test('a list for a curry is asked for as a list, and a poem as a poem, with noth
 test('it isn’t a lovely day when there’s rain coming', () => {
   const f = ['Rain from 13:00 to 15:00, today']; assert.ok(tooFine('Lovely day.', f)); assert.ok(tooFine('Lush weather', f)); assert.ok(!tooFine('Lovely day until 13:00', f)); assert.ok(!tooFine('Rain at one, then a lovely evening', f)); assert.ok(!tooFine('Lovely day', ['Dry all day, today'])); assert.ok(!tooFine('Lovely day on Saturday', f));
 });
-test('no little pictures in what it says, but they may be in what it writes', async () => {
+test('no little pictures in what it says, but they may be in what it writes', byModel(async () => {
   const b = scripted((o) => use(o, 'read_day', { day: 'today' }).then(() => ({ title: 'Dinner’s at seven ☀️', says: 'You’re free until then 🎉', blocks: [] }))), m = await ask('Am I free tonight?', b); assert.equal(m.reply!.title, 'Dinner’s at seven'); assert.doesNotMatch(JSON.stringify(m.reply), /☀|🎉/);
-});
+}));
 test('a day’s picture is only there when the day’s what they asked about', async () => {
   const say = async (o: Run) => { await use(o, 'read_day', { day: 'today' }); return { title: 'Dinner’s at seven', blocks: [] }; }; assert.equal((await ask('Am I free tonight?', scripted(say))).picture?.p, 'day'); assert.equal((await ask('Who’s Tom?', scripted(say))).picture, undefined);
 });

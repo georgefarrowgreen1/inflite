@@ -25,7 +25,7 @@ export interface Held { v: 1; account: string; epoch: number; at: number; pages:
 
 /* ---- what may be held ---- */
 const SHUT = /\bsomething sealed\b|\bsomething that[’']s sealed\b|\bonly your devices can open this\b|(?:\b(?:is|are|was|were|stays?)|[’']s) sealed\b/i, CHAT = /^\/(?:people\/)?chat(?:\/|$)/;
-const written = (m: Minded): string => JSON.stringify([m.asked, m.reply, m.finds, m.picture, m.facts, m.change && { ...m.change, acts: m.change.acts?.map((a) => a.say) }, m.after, m.day, m.sheet]) ?? '';
+const written = (m: Minded): string => JSON.stringify([m.asked, m.reply, m.finds, m.picture, m.facts, m.change && { ...m.change, acts: m.change.acts?.map((a) => a.say) }, m.after, m.day, m.sheet, m.built]) ?? '';
 /** Whether what's sealed is named in it, by its id or what it's called. A short name has to be a word by itself, as "GP" is in "GPS" too. */
 const names = (all: string, sealed: ReadonlySet<string>): boolean => { const low = all.toLowerCase(); return [...sealed].some((s) => { const n = s.trim().toLowerCase(); return n.length > 3 ? low.includes(n) : n.length > 1 && new RegExp(`(?<![\\p{L}\\d])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'u').test(low); }); };
 /** Only their words are left of it, or are all there is yet: it's held as those. */
@@ -53,7 +53,7 @@ const bytes = (h: Held): number => new TextEncoder().encode(JSON.stringify([{ id
 export function heldOf(all: readonly Minded[], o: { sealed: ReadonlySet<string>; account: string; epoch: number; now: number; sending?: { id: string; to: string } | null; goes?: Goes | null }): Held | null {
   const ok = all.filter((m) => onlySaid(m) ? !SHUT.test(m.asked) && !names(m.asked, o.sealed) : mayKeep(m, o.sealed)); if (!ok.some((m) => !m.heard)) return null; const waits = waitsIn(ok), its = (m: { id: string; state: string }) => m.id === waits?.id || m.state === 'busy'; let pages = ok.map((m, i) => { const p = onlySaid(m) ? saidOnly(m) : packed(m, o); return i < ok.length - KEEPS.whole && !its(p) && !p.unsent ? light(p) : p; }); const h = (): Held => ({ v: 1, account: o.account, epoch: o.epoch, at: o.now, pages });
   const until = (f: (p: HeldPage, i: number) => HeldPage | null) => { for (let i = 0; i < pages.length && bytes(h()) > KEEPS.most;) { const p = f(pages[i]!, i); if (p) { pages[i] = p; i++; } else pages.splice(i, 1); } };
-  until((p, i) => i === pages.length - 1 || its(p) || p.unsent ? p : light(p)); until((p) => { const { facts: _, ...x } = p; return x; }); until((p, i) => i === pages.length - 1 || its(p) || p.unsent ? p : null); return bytes(h()) > KEEPS.most ? null : h();
+  until((p, i) => i === pages.length - 1 || its(p) || p.unsent ? p : light(p)); until((p) => { const { facts: _, built: __, ...x } = p; return x; }); until((p, i) => i === pages.length - 1 || its(p) || p.unsent ? p : null); return bytes(h()) > KEEPS.most ? null : h();
 }
 
 /* ---- as it's brought back ---- */
@@ -68,6 +68,7 @@ function isSo(s: Step, things: ReadonlyMap<string, Item>): boolean {
 }
 /** One page, as it was, with whatever it was in the middle of said plainly. Pure, but for what its buttons do. */
 export function broughtBack(p: HeldPage, things: ReadonlyMap<string, Item> | null, clock?: Clock): Minded {
+  /* (on a later day its words stay, and nothing in them is a fact any more: what was “tomorrow” isn't) */ if (p.built && p.built.day !== clock?.today) { const { built: _, ...was } = p; p = was; }
   if (p.state === 'look') return { ...p, state: 'wrong', wrong: 'InFlite was shut before that was answered.' } as Minded; if (p.heard) return p as Minded;
   const { change: c, lost, part, back, doing, to, goes, state, ...x } = p, acts = c?.does ? actsOf(c, c.does) : undefined, change: Change | undefined = !c || lost || acts === null ? undefined : (({ does: _, ...y }) => ({ ...y, ...(acts ? { acts } : {}) }))(c), plan = part?.plan ?? p.plan, undo = back && plan ? backBy(plan) : undefined, left: Did[] = (part?.did ?? []).map((what) => ({ what, undo: what === 'steps' && plan ? async () => { await backBy(plan)(); } : FALSE })), its = part ? { part: { went: part.went, told: part.told, left, ...(plan ? { plan } : {}) } } : {}, none = { ...x, ...(x.reply ? { reply: bare(x.reply, c)! } : {}) };
   /** With nothing left to press, as what it'd do can't be brought back. */ const empty = (more: Partial<Minded>): Minded => ({ ...none, state: 'made', unsent: undefined, ...more } as Minded), kept = !!part?.did.length;

@@ -2,6 +2,7 @@
 // something's being kept, that a talk lasts, and that nothing's done twice.
 import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
 import * as R from './mind-rig.ts'; import { rests, talkOf } from '../src/screens/ask/mind/talk-now.ts'; import { PACE, sending, tenSeconds } from '../src/screens/ask/mind/talk-wait.ts'; import { limitsOf } from '../src/screens/ask/mind/talk-limits.ts'; const { nowHere } = await import('../src/parts/now.ts'); import { minded, reply } from './native-mind-made.ts';
+import { byModel } from './facts-by.ts';
 const { M, D, S, world, model } = R, hello = (globalThis as unknown as { pretend: { native: { hello: { value: unknown } } } }).pretend.native.hello, line = (on: boolean) => { hello.value = { can: { mind: true, ...(on ? { talk: true } : {}) } }; };
 beforeEach(async () => { await R.clear(); D.chosen.value = undefined; rests.value = false; sending.value = null; world.told.length = 0; line(true); });
 const at = async (id: string) => (await R.item(id))?.starts, all = () => M.minded.peek(), last = () => all().at(-1)!, says = (title: string) => minded({ id: title, asked: title, at: Date.now(), reply: reply({ title }) }), swim = () => R.event('Pool swim', 2, '18:00', '19:00'), later = async (what = 'Pool swim') => { model(R.moves(what, 'an hour later', `${what} an hour later`)); await D.put(`Move my ${what.toLowerCase()} an hour later`, { on: '/week' }); model(); return last(); };
@@ -57,13 +58,13 @@ test('said before the ten seconds have even begun, it doesn’t go', async () =>
     let open = () => {}; const gate = new Promise<void>((ok) => { open = ok; }); world.fail['plans.make'] = async () => { await gate; return undefined; }; const k = D.press('keep', last()); await new Promise((ok) => { setTimeout(ok, 20); }); assert.equal(sending.peek(), null); await D.put('Wait'); assert.deepEqual(world.told, ['That wasn’t sent']); open(); world.fail = {}; await k; assert.equal(world.mails.length, 0); assert.equal(last().unsent?.to, 'Ben'); assert.equal(await at(its.id), R.when(2, '19:00'));
   } finally { PACE.wait = was; world.fail = {}; }
 });
-test('said while it’s still looking, nothing’s lost: a second thing is asked with the first, and “stop” is Stop', async () => {
+test('said while it’s still looking, nothing’s lost: a second thing is asked with the first, and “stop” is Stop', byModel(async () => {
   const slow = async () => { await new Promise((ok) => { setTimeout(ok, 60); }); return { title: 'x' }; }; model(slow, async () => ({ title: 'Ten, and Ada’s told' })); const p = D.put('Move my ride to ten'); await new Promise((ok) => { setTimeout(ok, 15); }); await D.put('and tell Ada'); await p; assert.deepEqual(all().map((m) => m.asked), ['Move my ride to ten, and tell Ada']); assert.match(R.runs.at(-1)!.text, /Move my ride to ten, and tell Ada/);
   M.minded.value = []; model(slow, async () => ({ title: 'x' })); const q = D.put('not Monday'); await new Promise((ok) => { setTimeout(ok, 15); }); await D.put('Find a better day for my ride'); await q; assert.equal(last().asked, 'not Monday. Find a better day for my ride');
   // (stopped, what it rules out still holds, and there's no page of it)
   M.minded.value = []; for (const stop of [() => D.press('stop', last()), () => D.put('never mind')]) { M.minded.value = []; model(slow); const s = D.put('not Monday, and nothing before nine'); await new Promise((ok) => { setTimeout(ok, 15); }); await stop(); await s; assert.equal(talkOf(all()).length, 0); assert.deepEqual(limitsOf(all(), nowHere()).map((l) => l.said), ['Not Monday', 'Nothing before nine']); }
   model(slow); M.minded.value = []; const w = D.put('What’s on Friday?'); await new Promise((ok) => { setTimeout(ok, 15); }); await D.press('stop', last()); await w; assert.deepEqual(all(), []); model();
-});
+}));
 test('left open for two hours, what’s said next is of a new talk', async () => {
   S.put({ ...says('One'), at: Date.now() - 3 * 3600e3 }); model(async () => ({ title: 'Friday’s free' })); await D.put('And Friday?'); assert.deepEqual(all().map((m) => m.asked), ['And Friday?']); assert.equal(last().of, undefined); model();
 });

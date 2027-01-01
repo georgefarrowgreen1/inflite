@@ -11,6 +11,8 @@ struct MindPart: Decodable, Equatable {
   var says: String?
   /// How they are, one plain line under the title, for as long as it’s so.
   var how: MindHow?
+  /// Figures in its words that can be held to see where they’re from. Those that may be are `holds` (MindHeldSums.swift).
+  var held: [MindHeld]
   /// A figure that’s the whole of the answer: £1,960.
   var figure: String?
   /// Its words are still being written.
@@ -29,7 +31,7 @@ struct MindPart: Decodable, Equatable {
   /// Something’s being asked of what’s been kept already, and that’s still what’s on the page.
   var stays: Bool
 
-  private enum Keys: String, CodingKey { case state, asked, title, says, how, figure, writing, picture, blocks, pill, openers, first, undo, said, stays = "kept" }
+  private enum Keys: String, CodingKey { case state, asked, title, says, how, held, figure, writing, picture, blocks, pill, openers, first, undo, said, stays = "kept" }
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
     state = try c.decode(State.self, forKey: .state)
@@ -37,6 +39,7 @@ struct MindPart: Decodable, Equatable {
     title = try c.decodeIfPresent(String.self, forKey: .title)
     says = try c.decodeIfPresent(String.self, forKey: .says)
     how = try c.decodeIfPresent(MindMaybe<MindHow>.self, forKey: .how)?.it
+    held = (try c.decodeIfPresent([MindMaybe<MindHeld>].self, forKey: .held) ?? []).compactMap(\.it)
     figure = try c.decodeIfPresent(String.self, forKey: .figure)
     writing = try c.decodeIfPresent(Bool.self, forKey: .writing) ?? false
     picture = try c.decodeIfPresent(MindMaybe<MindPicture>.self, forKey: .picture)?.it
@@ -55,6 +58,57 @@ struct MindHow: Decodable, Equatable, Sendable {
   var says: String
   /// For whoever hears it: “How you are: not well, since today”.
   var heard: String
+}
+
+/// A figure in its words, and the part of the day it’s from, in the day’s order: “Out” at 7:30, “Home” at 10:30, and what somebody wrote that it comes down to.
+struct MindHeld: Decodable, Equatable, Identifiable {
+  enum Place: String, Decodable { case title, says }
+  struct Row: Decodable, Equatable, Identifiable {
+    var id: String
+    var time: String?
+    var title: String
+    /// What it allows for, or somebody’s own words, which come in their marks.
+    var detail: String?
+    /// Minutes to the next.
+    var gap: Int?
+    /// It’s the one they’re holding.
+    var on: Bool?
+  }
+  struct Door: Decodable, Equatable {
+    var label: String
+    var href: String
+  }
+  var id: String
+  /// It, exactly as it is in the title, or in the line under that.
+  var put: String
+  var place: Place
+  /// For whoever hears it: “7:30. Where it’s from”.
+  var heard: String
+  var rows: [Row]
+  /// “2 minutes to spare”.
+  var says: String?
+  /// What it comes down to, to be opened.
+  var open: Door?
+  /// What the line at the foot says for as long as it’s held.
+  var line: MindSaying
+
+  /// What’s said while it’s held is said of it, by this.
+  var field: String { "fig:" + id }
+
+  private enum Keys: String, CodingKey { case id, put, place = "in", heard, rows, says, open, line }
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: Keys.self)
+    id = try c.decode(String.self, forKey: .id)
+    put = try c.decode(String.self, forKey: .put)
+    place = try c.decode(Place.self, forKey: .place)
+    heard = try c.decode(String.self, forKey: .heard)
+    rows = try c.decode([MindMaybe<Row>].self, forKey: .rows).compactMap(\.it)
+    says = try c.decodeIfPresent(String.self, forKey: .says)
+    open = try c.decodeIfPresent(MindMaybe<Door>.self, forKey: .open)?.it
+    line = try c.decode(MindSaying.self, forKey: .line)
+    // (one with nothing to show for it isn’t to be held)
+    if rows.isEmpty { throw DecodingError.dataCorruptedError(forKey: .rows, in: c, debugDescription: "It’s from nowhere") }
+  }
 }
 
 /// One of a list that may be something a newer page has and this app hasn’t.

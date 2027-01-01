@@ -1,6 +1,7 @@
 // The talk that's going on, held for when iOS shuts InFlite: locked, brought back as it was, and nothing sent twice or by itself. Whatever it was in the middle of, it says so. Nobody in it is real.
 import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Minded } from '../src/screens/ask/mind/types.ts'; import * as R from './mind-rig.ts';
+import { byModel } from './facts-by.ts';
 const { K, M, N, W, asks, last, me, model, moves, state, store, world } = R, soon = (ms = 30) => new Promise<void>((ok) => { setTimeout(ok, ms); });
 const row = (): string | undefined => [...store.entries()].find(([k]) => k.startsWith(N.TALK))?.[1], page = (o: Partial<Minded>): Minded => ({ id: 'a', asked: 'What’s on Saturday?', on: '/ask', at: Date.now(), state: 'made', finds: [], reply: { title: 'A ride at eight', blocks: [], next: [] }, ...o }) as Minded;
 /** Shut by iOS, and opened again: nothing's left but what this phone holds. */
@@ -89,9 +90,9 @@ test('something sealed isn’t held however short its name, nor what’s said to
 });
 
 /* ---- shut in the very moment it's answered ---- */
-test('an answer that’s just come is held at once, and it’s there when InFlite’s opened', async () => {
+test('an answer that’s just come is held at once, and it’s there when InFlite’s opened', byModel(async () => {
   // (what they asked is noted as it's asked, so the answer comes a moment after that)
   const { WHOLE } = await import('../src/screens/ask/next/whole.ts'), was = K.KEEPS.write, one = async () => { await begun(); model(async () => { await soon(40); return { title: 'Nothing’s on' }; }); await asks('What’s on Saturday?'); await soon(20); await shut(); await K.bringTalk(); return last()?.reply?.title; }; K.KEEPS.write = 60_000;
   try { assert.equal(await one(), 'Nothing’s on'); WHOLE.on = false; assert.notEqual(await one(), 'Nothing’s on', 'with it off, it waits as it did'); } finally { K.KEEPS.write = was; WHOLE.on = true; }
-});
+}));
 test('what a sheet was made from is looked through for what’s sealed', () => { const hid = new Set(['Blood test']); assert.equal(K.mayKeep(page({ sheet: { is: 'how', asks: ['How do I get ready for a blood test?'] } } as never), hid), false); assert.equal(K.mayKeep(page({ sheet: { is: 'how', asks: ['How do I make soup?'] } } as never), hid), true); });

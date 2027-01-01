@@ -31,6 +31,8 @@ export const rooms10 = (): boolean => (hello.value?.can.native ?? 0) >= 10;
 export const mind11 = (): boolean => (hello.value?.can.native ?? 0) >= 11 && !!hello.value?.can.mind;
 /** Whether Ask's pages there have the line at their foot, and so are told of it. It's a word of its own and not a number, as what's going back to today's foot is that alone (ios: `FootLine.isOn`). */
 export const talks = (): boolean => mind11() && !!hello.value?.can.talk;
+/** Whether a figure on Ask's pages can be held there to see where it's from, and so they're told of it. It's a word of its own, as the line is, and goes with that (ios: `HeldFigure.isOn`). */
+export const holds = (): boolean => talks() && !!hello.value?.can.held;
 /** Whether Fitness is seven pages side by side, in one paper. */
 export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
 /** Whether Library is seven pages side by side, in one paper, with Search and + over the menu. Before that (10 to 12) it's ./rooms.tsx's. */

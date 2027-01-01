@@ -13,6 +13,7 @@ import { BEFORE, IM_WELL, wellness, wellnessNow } from '../src/screens/ask/mind/
 import { calledAll, ofAnybody, ofTheirOwn, strange } from '../src/screens/ask/mind/whose.ts';
 import { records, things } from './ask-world.ts';
 import { on, run as doing, session as planned, world } from './mind-coach-world.ts';
+import { byModel } from './facts-by.ts';
 
 type Step = (o: Run, n: number) => unknown; type More = { before?: { asked: string; said: string; change?: string; old?: true }[]; today?: string[]; known?: string[]; change?: Thought['change'] };
 const mail = (async (name: string) => { if (name === 'mail.access') return { on: true }; throw new Error(`nobody reads ${name}`); }) as unknown as Read;
@@ -229,12 +230,12 @@ test('with everything taken out of it, a page says what wasn’t found', async (
 });
 
 /* ---- a good page stays whole ---- */
-test('one thing wrong doesn’t lose the page, and what’s worked out from what was found is so', async () => {
+test('one thing wrong doesn’t lose the page, and what’s worked out from what was found is so', byModel(async () => {
   for (const [asked, title, its] of [['What should I cook when Uma comes on Wednesday?', 'A 45 minute lasagne', ['Lasagne, layered and baked for 45 minutes', 'A green salad']], ['What should I pack for Lisbon?', 'Pack for 15° and showers', ['Light raincoat', 'Walking shoes']], ['What’s a good pudding to take to Tom’s tonight?', 'A 10 minute lemon posset', ['Lemon posset: cream, sugar and lemons']]] as const) { of('F26'); const { page } = await asks(asked, () => ({ title, blocks: [{ kind: 'list', about: 'world', items: its }] })); for (const x of its) assert.ok(page.includes(x), `${asked}: ${page}`); }
   of('F28', 'F29'); let sum = '', age = ''; await asks('How much is Music a year?', async (o, n) => { if (!n) { await use(o, 'money', { what: 'subscriptions' }); sum = (await use(o, 'work_out', { sum: '10.99 * 12' })).text; } return { title: '£131.88' }; }); assert.match(sum, /131\.88/); assert.doesNotMatch(sum, /can’t be said of their own life/); assert.match((await asks('How old is Nan?', async (o, n) => { if (!n) age = (await use(o, 'people', { who: 'Nan' })).text; return { title: 'Nan is 85' }; })).page, /85/); assert.match(age, /85/);
   await shows('F30', 'Plan my Saturday', ['10:00: A walk while it’s dry', '13:00: Lunch at home'], ['11:00: Coffee with Jo'], { about: 'theirs', kinds: ['list'], looks: [['read_day', { day: 'Saturday' }]] });
   of('F32'); const { page } = await asks('Suggest some podcasts about history', () => ({ title: 'Podcasts about history', blocks: [{ kind: 'list', about: 'world', items: ['You’re Dead to Me: 45 minutes, and funny', 'In Our Time: an hour with three scholars'] }] })); assert.match(page, /Dead to Me/); assert.match(page, /In Our Time/); assert.doesNotMatch(page, /left out/);
-});
+}));
 test('what’s told of them, or of anybody they know, has to have been found, whatever was asked', async () => {
   for (const a of ['world', 'theirs']) {
     await shows('P7', 'Plan a day out in Bath', ['11:00: The Roman Baths, before it gets busy.', 'If you’ve time, the Royal Crescent is ten minutes away.', 'You’ll want comfortable shoes.', 'Book your tickets online first.'], ['11:30: Your slot at the Roman Baths.', 'You’re staying at the Royal, so start from there.', '16:00: Your haircut on Briggate.', '12:00: Lunch at the place Ada booked.', 'The boat trip’s paid for.', '17:00: Drop off the hire car at the station.'], { about: a });

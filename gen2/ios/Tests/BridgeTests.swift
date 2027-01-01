@@ -141,6 +141,7 @@ final class BridgeTests: XCTestCase {
     XCTAssertEqual([hello.can.keeps, hello.can.reads, hello.can.shows, hello.can.watch], [true, true, true, true])
     XCTAssertEqual(hello.can.picks, true)
     XCTAssertEqual(hello.can.talk, true)
+    XCTAssertEqual(hello.can.held, true)
     let nobody = HelloAnswer(
       app: hello.app, ios: hello.ios, can: hello.can, pass: nil, health: "off", notices: "ask", waiting: 0)
     XCTAssertTrue(nobody.words["pass"] is NSNull, "said, and not left out")

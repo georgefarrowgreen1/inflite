@@ -57,6 +57,8 @@ import UIKit
   func ask(_ native: Native, field: String) {
     guard let words = asks else { return }
     native.press(field, value: words)
+    // (it’s been said of what’s held, which goes back as the answer comes)
+    MindHolds.shared.shut()
     talk.sent()
     sent += 1
     risen = Risen(id: sent, words: words)

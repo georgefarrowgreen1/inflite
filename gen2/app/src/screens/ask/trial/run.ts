@@ -29,6 +29,8 @@ async function askOne(q: Question, o: Trying, was?: Tested): Promise<{ t: Tested
   try {
     const long = new Promise<null>((ok) => { late = setTimeout(() => { why = `It took longer than ${Math.round((o.most ?? MOST) / 1000)} seconds`; stop(); ok(null); }, o.most ?? MOST); }), stopped = new Promise<null>((ok) => { o.signal.addEventListener('abort', () => ok(null), { once: true }); if (o.signal.aborted) ok(null); });
     const m = await Promise.race([o.mind(q.asks, { on: q.on ?? '/', trial: { r: w.r, read: w.read, brain: heard(o.brain, used, () => { first ??= performance.now() - began; }), known, signal: mine.signal, live: () => { first ??= performance.now() - began; }, ...(was?.m ? { before: [was.m] } : {}), ...(waiting ? { change: waiting } : {}), ...(q.seen ? { seen: { words: q.seen, pic: 'trial' } } : {}) } }), long, stopped]);
+    // (and what InFlite looked at by itself, for a page that's made of facts: the model was asked for none of it)
+    for (const l of m?.built?.looked ?? []) if (!used.some((u) => u.name === l.name)) used.push({ name: l.name, args: l.args, facts: m!.facts ?? [], text: (m!.facts ?? []).join('\n') });
     return { t: { m, used, ...(was ? { was } : {}) }, first, whole: performance.now() - began, why };
   } catch (e) { return { t: { m: null, used, ...(was ? { was } : {}) }, first, whole: performance.now() - began, why: `It broke: ${cut((e as Error)?.message || 'no reason given', 200)}` }; }
   finally { clearTimeout(late); o.signal.removeEventListener('abort', stop); }

@@ -1,6 +1,7 @@
 // What's said and shown to somebody who isn't well, from end to end, with InFlite's own core behind it: the pages, the two equal ways, the question, and their being better. Nothing's done before gold. Ada isn't real, and nor is anybody here.
 import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
 import { DAY0, NOBODY, R, REPS, all, clockAt, does, gentle, hardOnPage, has, hears, life, makes, on, plan, says, soon } from './how-life.ts'; import type { Minded } from '../src/screens/ask/mind/types.ts';
+import { byModel } from './facts-by.ts';
 const { H, M, asks, last, model, of, readings, runs, world } = R, COLD = 'Got a cold. What about the hills on Saturday?', { HOW } = await import('../src/screens/ask/next/on.ts');
 beforeEach(() => life()); const next = (m: Minded) => m.reply?.next, ids = (m: Minded) => m.reply?.blocks.map((b) => b.id) ?? [];
 /** They've said they're ill, and there's the page of it. */
@@ -76,7 +77,7 @@ test('told to Fitness only by gold, and there it’s put right by gold as well',
 test('days on, with InFlite opened again: still so by “yes”, and a hard one’s asked about', async () => {
   await ill(); clockAt(on(4)); await soon(5); world.reads = NOBODY; model(makes({ how: 'hard', minutes: 60, day: 'today' })); const m = await asks('Make me a hard hour'); assert.equal(m.reply!.title, 'Still got a cold?'); assert.equal((await press('It does', NOBODY as never)).how?.line?.says, 'Not well, since Thursday');
 });
-test('a plain question is only answered, with the line and nothing more', async () => { await ill(); const m = await press('What’s on this week?', says('A dentist and a lunch')); assert.equal(m.reply!.title, 'A dentist and a lunch'); assert.equal(m.change, undefined); assert.ok(m.how?.line); assert.equal(m.how!.rest, undefined); });
+test('a plain question is only answered, with the line and nothing more', byModel(async () => { await ill(); const m = await press('What’s on this week?', says('A dentist and a lunch')); assert.equal(m.reply!.title, 'A dentist and a lunch'); assert.equal(m.change, undefined); assert.ok(m.how?.line); assert.equal(m.how!.rest, undefined); }));
 test('worn out, hurt and expecting say it their own way', async () => {
   const at = async (say: string, words: string, is: 'hurt' | 'worn out' | 'expecting') => { await life(); world.reads = hears(words, is); model(says('Hm')); return await asks(say); };
   const w = await at('I’m shattered. What about the hills on Saturday?', 'shattered', 'worn out'); assert.equal(w.reply!.says, '“Hill reps” can wait until you’re rested.'); assert.equal(w.how!.line!.says, 'Worn out, since today'); const e = await at('I’m pregnant. What about the hills on Saturday?', 'pregnant', 'expecting'); assert.equal(e.reply!.says, 'Easy is plenty for now.'); assert.equal(e.how!.line!.says, 'Expecting');

@@ -15,6 +15,7 @@ import { caughtUp, gone } from '../src/screens/ask/leave-out.ts';
 import { textFor } from '../src/screens/ask/mind/words.ts';
 import { SORTS_IT } from '../src/screens/ask/next/message.ts'; import type { Args, Brain, Change, Ctx, Found, Minded, Reply, Run } from '../src/screens/ask/mind/types.ts';
 import type { Step } from '../src/screens/ask/records.ts';
+import { byModel } from './facts-by.ts';
 
 const clock = { now: Date.parse('2027-01-12T09:00:00Z'), zone: 'Europe/London', today: '2027-01-12' }, all = Object.values(await everyLook()).flat();
 /** What those look-ups find in the trial's life. */
@@ -22,7 +23,7 @@ async function found(asked: string, steps: [string, Args][], more: object = {}):
 const wrong = (s: string, facts: string[], asked = '') => amiss(s, facts, { clock, asked, known: knownFrom(facts, { clock }) });
 const right = (facts: string[], asked: string, ...said: string[]) => { for (const s of said) assert.deepEqual(wrong(s, facts, asked), [], s); }, no = (facts: string[], asked: string, ...said: string[]) => { for (const s of said) assert.ok(wrong(s, facts, asked).length, `“${s}” got through`); };
 /** A model that does each of these in turn, one each time it's asked. */
-const scripted = (steps: ((o: Run) => unknown)[]): Brain & { runs: Run[] } => { const runs: Run[] = []; return { size: 'large', room: 8192, name: 'stand-in', runs, async run(o) { runs.push(o); const f = steps[runs.length - 1]; if (!f) return null; const json = await f(o); return json === null || json === undefined ? null : typeof json === 'string' ? { text: json } : { text: '', json }; } }; };
+const scripted = (steps: ((o: Run) => unknown)[]): Brain & { runs: Run[] } => { const runs: Run[] = []; return { size: 'large', room: 8192, name: 'stand-in', runs, async run(o) { /* (whoever reads her letter says that it's when she's coming: ../src/screens/ask/next/finding.ts) */ if (o.shape?.[0]?.name === 'there') return { text: '', json: { there: 'yes' } }; runs.push(o); const f = steps[runs.length - 1]; if (!f) return null; const json = await f(o); return json === null || json === undefined ? null : typeof json === 'string' ? { text: json } : { text: '', json }; } }; };
 const use = async (o: Run, name: string, a: Args = {}) => { const l = o.looks?.find((x) => x.name === name); assert.ok(l, `it has no ${name}, only ${o.looks?.map((x) => x.name).join(', ')}`); o.looking?.(l, a); const f = await l.run(a, o.ctx!); o.looking?.(l, a, f); return f; };
 const tried = (brain: Brain, o: Partial<Tried> = {}): Tried => { const w = world(); return { r: w.r, brain, read: w.read, known: [], ...o }; };
 beforeEach(() => { minded.value = []; });
@@ -88,9 +89,9 @@ test('stopped, what’s whole of it stays, with what it had ready', async () => 
   const c = (await found('Move my long ride', [['move_thing', { what: 'Long ride', on: 'Saturday', to: '07:30' }]])).last.change!, r = cutShort({ title: 'Go at half seven', says: 'You’d be back at half ten. And then you cou', blocks: [], next: [], begun: true } as unknown as Reply, c); assert.equal(r.says, 'You’d be back at half ten.'); assert.equal(r.keep, c.keep); assert.deepEqual(r.blocks.at(-1), { id: 'stopped', b: 'words', text: 'Stopped.', quiet: true }); assert.equal((r as { begun?: unknown }).begun, undefined);
   const w = cutShort({ title: 'Rain', blocks: [{ id: 'a', b: 'wrote', text: 'It taps the slate. It runs along the' }], next: [] }); assert.deepEqual(w.blocks.map((b) => (b as { text: string }).text), ['It taps the slate.', 'Stopped.']); assert.deepEqual(cutShort({ title: 'Rain', says: 'It ta', blocks: [], next: [] }).says, undefined);
 });
-test('while it’s put right, what was there stays as it was: only the first go is shown as it’s written', async () => {
+test('while it’s put right, what was there stays as it was: only the first go is shown as it’s written', byModel(async () => {
   const wrongOne = { title: 'Film night’s on Tuesday', says: 'Dinner’s on Saturday.' }, b = scripted([async (o) => { assert.ok(o.live); await use(o, 'read_day', { day: 'today', to: 'Sunday' }); return wrongOne; }, (o) => { assert.equal(o.live, undefined); return { title: 'Film night’s on Friday' }; }]), m = await mind('When’s film night?', { on: '/', trial: tried(b, { live: () => {} }) }); assert.equal(b.runs.length, 2); assert.equal(m.reply!.title, 'Film night’s on Friday');
-});
+}));
 test('a step says which one of a thing it’s for, and what’s changed or gone since isn’t kept', async () => {
   const c = (await found('Take film night off', [['remove_thing', { what: 'Film night' }]])).last.change!, w = world(), its = await w.r.things(), noted = await noting(c, w.r); assert.equal(noted.steps[0]!.args?.version, 1); assert.equal(noted.from?.[0]?.title, 'Film night with Jo'); const film = its.find((i) => i.id === noted.steps[0]!.target)!, get = (i: object) => (id: string) => id === film.id ? { ...film, ...i } as typeof film : undefined;
   assert.ok(caughtUp(noted.steps, noted.from!, get({}))); assert.equal(caughtUp(noted.steps, noted.from!, get({ version: 2, title: 'Film night with Ada', starts: '2027-01-16T19:00:00Z' })), null, 'it isn’t the one they were shown any more'); assert.equal(versioned([{ id: 'a', do: 'remove', target: film.id, say: '' }] as Step[], get({ version: 5 }))[0]!.args?.version, 5);

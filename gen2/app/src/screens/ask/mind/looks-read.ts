@@ -30,7 +30,7 @@ export const none = (text: string): Found => ({ text, facts: [text] });
 export const others = (i: Item, r: Records) => i.space !== 'me' || i.source !== 'inflite' || i.owner !== r.account;
 /* ---- a day ---- */
 const pinOf = (m: Placed, c: Clock): Pin => { const time = timeAt(c.zone, m.at!); return { id: m.id, at: Math.round(minutesOf(time) / 60 * 100) / 100, time, glyph: signOf(m), is: 'found' }; };
-async function pictureOf(r: Records, day: string, all: Placed[], says: string): Promise<{ picture: MindPicture; said?: string }> { const s = await skyOn(r, day); return { picture: { p: 'day', pins: all.filter((m) => m.slot === 'timed' && m.at && dayAt(r.clock.zone, m.at) === day).slice(0, 10).map((m) => pinOf(m, r.clock)), ...(s.wet.length ? { wet: s.wet } : {}), ...(s.said ? { wetSaid: s.said } : {}), up: s.up, down: s.down, says }, ...(s.said ? { said: s.said } : {}) }; }
+export async function pictureOf(r: Records, day: string, all: Placed[], says: string): Promise<{ picture: MindPicture; said?: string }> { const s = await skyOn(r, day); return { picture: { p: 'day', pins: all.filter((m) => m.slot === 'timed' && m.at && dayAt(r.clock.zone, m.at) === day).slice(0, 10).map((m) => pinOf(m, r.clock)), ...(s.wet.length ? { wet: s.wet } : {}), ...(s.said ? { wetSaid: s.said } : {}), up: s.up, down: s.down, says }, ...(s.said ? { said: s.said } : {}) }; }
 const LONGEST = 31;
 const read_day: Look = {
   name: 'read_day', about: 'Everything on a day, or a run of days: what’s booked, with whom, where and when to leave, training, to-dos and bills due, with the weather. Use it first for anything about when they’re busy, what’s on, or how a day looks.',

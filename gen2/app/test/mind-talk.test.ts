@@ -3,32 +3,33 @@
 import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
 import { M, asks, clear, event, last, model, runs, wipe, world, type Turn } from './mind-rig.ts';
 import { brainOver, tokens } from '../src/screens/ask/mind/brain.ts'; import { LASTS, SPARE, canGoOn, type Talk } from '../src/screens/ask/mind/going-on.ts'; import { choose, everyLook, likely, sameAgain } from '../src/screens/ask/mind/looks.ts'; import { nothingHeld } from '../src/screens/ask/mind/reply.ts'; import { readied, think } from '../src/screens/ask/mind/thinking.ts'; import { world as life } from '../src/screens/ask/trial/world.ts'; import type { Run } from '../src/screens/ask/mind/types.ts';
+import { byModel } from './facts-by.ts';
 
 const names = (o: Turn['o']) => (o.looks ?? []).map((l) => l.name), day = (d: string, title: string, says?: string) => async ({ look }: Turn) => { await look('read_day', { day: d }); return { title, ...(says ? { says } : {}) }; }, says = (title: string) => () => ({ title });
 beforeEach(async () => { await clear(); wipe(); world.holds = true; await event('Choir', 1, '18:15', '20:40'); await event('Bakery class', 2, '10:20', '12:05'); });
 /** The first of a conversation, and what's asked next. */
 const then = async (q: string, ...does: Parameters<typeof model>) => { model(day('tomorrow', 'Choir at 18:15'), ...does); await asks('What’s on tomorrow?'); assert.equal(last().reply?.title, 'Choir at 18:15'); return await asks(q); };
 
-test('what follows on goes on from what’s been read already, saying only what’s new', async () => {
+test('what follows on goes on from what’s been read already, saying only what’s new', byModel(async () => {
   const m = await then('When does it finish?', says('It’s over at 20:40')); assert.equal(m.reply!.title, 'It’s over at 20:40', 'it was found the time before, and was never said'); assert.equal(runs.length, 2);
   const [a, b] = runs as [Turn['o'], Turn['o']]; assert.ok(a.talk!.id && !a.talk!.more); assert.equal(b.talk!.id, a.talk!.id); assert.deepEqual(names(b), names(a), 'the same look-ups, or it would all be read again');
   assert.match(b.talk!.more!, /THEY SAY\nWhen does it finish\?$/); assert.doesNotMatch(b.talk!.more!, /BEFORE|Choir/); assert.match(b.text, /BEFORE[\s\S]*Choir/, 'and all of it, for an app that hasn’t got it any more');
   model(day('+2', 'Bakery class at 10:20')); await asks('And on the day after?'); assert.equal(runs[2]!.talk!.id, a.talk!.id);
-});
-test('it’s held against what was found all the same, and what’s put right is never gone on from', async () => {
+}));
+test('it’s held against what was found all the same, and what’s put right is never gone on from', byModel(async () => {
   const m = await then('When does it finish?', says('It’s over at 21:55'), (t) => { assert.equal(t.o.talk, undefined); assert.match(t.o.text, /18:15/); assert.ok(names(t.o).includes('read_day')); return { title: 'It’s over at 20:40' }; }); assert.equal(m.reply!.title, 'It’s over at 20:40');
   model(says('Choir')); await asks('What is it again?'); assert.ok(!runs[3]!.talk!.more && runs[3]!.talk!.id !== runs[0]!.talk!.id);
-});
-test('it’s begun afresh when anything it was told may not be so any more', async () => {
+}));
+test('it’s begun afresh when anything it was told may not be so any more', byModel(async () => {
   const fresh = async (why: string, does: () => unknown, q = 'When does it finish?') => { wipe(); world.holds = true; model(day('tomorrow', 'Choir at 18:15'), says('It’s over at 20:40')); await asks('What’s on tomorrow?'); await does(); await asks(q); assert.equal(runs[1]!.talk?.more, undefined, why); assert.notEqual(runs[1]!.talk?.id, runs[0]!.talk!.id, why); };
   await fresh('something of theirs has changed', () => { world.stirred.value++; }); await fresh('they’ve begun again', () => M.afresh()); await fresh('it’s something to write', () => {}, 'Write me a poem about it');
   const { now } = Date; try { await fresh('it was a while ago', () => { const at = now() + LASTS + 1000; Date.now = () => at; }); } finally { Date.now = now; }
   await fresh('they aren’t well', () => {}, 'I’ve got a horrible cold, should I still go?'); await fresh('it needs what it hasn’t been given', () => {}, 'Make me an hour on the turbo');
-});
-test('nothing that waits to be kept, or that was kept, is gone on from', async () => {
+}));
+test('nothing that waits to be kept, or that was kept, is gone on from', byModel(async () => {
   model(async ({ look }) => { await look('move_thing', { what: 'Choir', to: 'tomorrow 19:10' }); return { title: 'Choir at 19:10', keep: 'Move it' }; }, says('Choir at 19:10')); const m = await asks('Move choir to 19:10 tomorrow'); assert.ok(m.change); await M.keep(m.id); assert.equal(last().state, 'done'); await asks('When’s choir?'); assert.equal(runs[1]!.talk!.more, undefined);
-});
-test('an app from before keeps none, and is asked as it always was', async () => { world.holds = false; model(day('tomorrow', 'Choir at 18:15'), says('It’s over at 20:40')); await asks('What’s on tomorrow?'); await asks('When does it finish?'); assert.equal(runs[1]!.talk!.more, undefined); assert.match(runs[1]!.text, /BEFORE/); });
+}));
+test('an app from before keeps none, and is asked as it always was', byModel(async () => { world.holds = false; model(day('tomorrow', 'Choir at 18:15'), says('It’s over at 20:40')); await asks('What’s on tomorrow?'); await asks('When does it finish?'); assert.equal(runs[1]!.talk!.more, undefined); assert.match(runs[1]!.text, /BEFORE/); }));
 
 const clock = { now: Date.parse('2027-01-12T09:00:00Z'), zone: 'Europe/London', today: '2027-01-12' }, talk = (o: Partial<Talk> = {}): Talk => ({ id: 'talk-1', looks: ['read_day'], used: 4000, today: clock.today, zone: clock.zone, known: 'I’m vegetarian', facts: [], told: [], held: nothingHeld(), n: 0, turns: 1, ...o });
 test('only on the day, with what they’d told it, and with room to look something up', () => {
@@ -49,7 +50,7 @@ test('the look-ups it had are had again only where they’d do', async () => {
   const all = await everyLook(), a = (asked: string) => ({ asked, on: '/ask', before: [] }), had = choose(likely(a('What’s on Saturday?')).groups, all, 2457, { asked: 'What’s on Saturday?' }).looks.map((l) => l.name), again = sameAgain(had, all, a('And on Sunday?')); assert.deepEqual(again!.looks.map((l) => l.name), had); assert.ok(again!.rest.length);
   assert.equal(sameAgain(['read_day'], all, a('How much do I owe?')), null); assert.equal(sameAgain(['read_day'], all, a('Swap my ride and my run')), null); assert.equal(sameAgain(['read_day', 'gone_since'], all, a('And on Sunday?')), null);
 });
-test('what’s known of how their body is isn’t gone on from: it’s looked up again, and nothing can be said to anybody from it', async () => {
+test('what’s known of how their body is isn’t gone on from: it’s looked up again, and nothing can be said to anybody from it', byModel(async () => {
   const ask = async (asked: string, look: string, a: object, title: string) => { const w = life(), brain = { size: 'large' as const, room: 32768, name: 'x', run: async (o: Run) => { const l = o.looks!.find((x) => x.name === look)!; o.looking?.(l, { ...a }); await l.run({ ...a }, o.ctx!); return { text: '', json: { title }, held: 5000 }; } }; return await think({ asked, on: '/', r: w.r, read: w.read, brain, known: [], before: [], signal: new AbortController().signal }); };
   const plain = await ask('What’s on on Saturday?', 'read_day', { day: 'Saturday' }, 'Ada’s coming'), body = await ask('How’s my training looking?', 'read_training', {}, 'Steady'); assert.ok(plain!.reply && plain!.talk); assert.ok(plain!.talk!.facts.length); assert.ok(body!.reply); assert.equal(body!.talk, undefined);
-});
+}));

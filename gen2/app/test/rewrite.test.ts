@@ -2,6 +2,7 @@
 import './how-clock.ts'; import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
 import * as R from './mind-rig.ts'; import { fieldTokens, tokens } from '../src/screens/ask/mind/brain.ts'; import { MEANT_SHAPE, NOT_CHANGED } from '../src/screens/ask/next/rewrite.ts'; import { WRITES_IT } from '../src/screens/ask/next/message.ts'; import { GENERAL_PART } from '../src/screens/ask/next/sheet.ts'; import { wordsIn } from '../src/screens/ask/mind/change.ts'; import { plainOf } from '../src/screens/ask/mind/talk-sort.ts'; import { talkOf } from '../src/screens/ask/mind/talk-now.ts'; import { WHOLE } from '../src/screens/ask/next/whole.ts';
 import type { Minded, Run } from '../src/screens/ask/mind/types.ts'; import type { Meant } from '../src/screens/ask/next/whole-types.ts';
+import { byModel } from './facts-by.ts';
 const { M, world, last, asks, model, runs, smalls } = R; beforeEach(R.clear);
 await R.person('Ada Lind', 'ada@lind.example'); await R.person('Ben Nolan', 'ben@nolan.example');
 const SOUP = { title: 'Leek and potato soup', short: 'Plain, thick and ready in forty minutes.', items: [{ thing: 'Leeks', amount: '2' }, { thing: 'Potatoes', amount: '300 g' }, { thing: 'Butter', amount: '30 g' }, { thing: 'Walnuts', amount: 'a handful' }], steps: [{ do: 'Soften the leeks in the butter for 10 minutes.' }, { do: 'Add the potatoes and a litre of stock, and simmer for 20 minutes.' }, { do: 'Blend it, and scatter the walnuts over.' }] };
@@ -23,11 +24,11 @@ test('back to the one before, and on from there', async () => {
   // (said on that one, it's that one that's changed)
   runs.length = 0; model(() => SOUP); const m = await asks('Make it shorter', { of: was.id }); assert.equal(m.state, 'made', m.wrong); assert.deepEqual(m.sheet!.asks, ['Give me a recipe for leek and potato soup', 'Make it shorter']); assert.doesNotMatch(run(0).text, /900 g|six people/);
 });
-test('a question about it leaves it there, and something else is something else', async () => {
+test('a question about it leaves it there, and something else is something else', byModel(async () => {
   for (const [q, said] of [['Is it nutritious?', 'Fairly, with plenty of potassium'], ['What’s on tomorrow?', 'Nothing’s on tomorrow']] as const) { M.afresh(); const was = await soup(); means('has'); model(() => ({ title: said })); const m = await asks(q); assert.notEqual(m.sort, 'change', q); assert.ok(!smalls.some((s) => /what they want/i.test(JSON.stringify(s))), q); assert.deepEqual(R.of(was.id).reply, was.reply); assert.ok(!run(0).text.includes('CHANGE IT LIKE THIS')); }
   // (what it isn't sure of, and the model says is something else)
   M.afresh(); await soup(); for (const is of ['asks', 'else', null] as const) { means(is); model(() => ({ title: 'Hello' })); await asks('Something lighter'); assert.ok(!runs.some((_, i) => run(i).text.includes('CHANGE IT LIKE THIS')), String(is)); M.afresh(); await soup(); }
-});
+}));
 test('it isn’t made into training, nor is another thing that’s asked for taken for a change to it', async () => {
   for (const q of ['Make it a turbo session', 'Give me a recipe for pancakes']) { M.afresh(); await soup(); means('has'); model(() => ({ ...SOUP, title: 'Pancakes' }), () => ({ title: 'Here' })); await asks(q); for (let i = 0; i < runs.length; i++) assert.ok(!run(i).text.includes('CHANGE IT LIKE THIS'), q); }
 });
@@ -44,11 +45,11 @@ test('where it can’t be changed, they’re told, and what they had is there', 
   for (const no of [() => null, () => ({}), () => { throw new Error('refused'); }]) { M.afresh(); const was = await soup(); model(no as never, no as never); const m = await asks('For six people'); assert.equal(m.state, 'wrong'); assert.equal(m.wrong, NOT_CHANGED); assert.deepEqual(R.of(was.id).reply, was.reply); assert.deepEqual(R.of(was.id).sheet, was.sheet); }
 });
 const SUPPER = async () => { await R.event('Supper with Ada', 6, '18:30', '20:30'); model(async ({ look }) => { await look('read_day', { day: R.when(6, '12:00').slice(0, 10) }); await look('write_sheet', { kind: 'recipe' }); return { title: 'Ada’s here on Wednesday at 18:30' }; }, () => SOUP); };
-test('whatever it’s put as, a change to it changes it where it is', async () => {
+test('whatever it’s put as, a change to it changes it where it is', byModel(async () => {
   for (const [q, is] of [['Add some garlic', 'has'], ['Put it in a table', 'put'], ['Explain it like I’m ten', 'put'], ['Make it Christmassy', 'has'], ['Give me two more', 'has'], ['And shorter', 'put']] as const) { M.afresh(); await soup(); means(is); model(() => SOUP); const m = await asks(q); assert.equal(m.state, 'made', `${q}: ${m.wrong}`); assert.deepEqual(m.sheet?.asks, ['Give me a recipe for leek and potato soup', q]); assert.equal(runs.length, 1, q); }
   // (and what's for InFlite, or of their own, isn't: where the model would say that it was, too)
   for (const q of ['What’s on tomorrow?', 'Am I free on Friday?', 'Add the ingredients to my shopping list', 'Remind me to buy leeks tomorrow', 'Send it to Ada']) { M.afresh(); await soup(); means('has'); model(() => ({ title: 'Nothing’s on' }), () => ({ title: 'Nothing’s on' })); const m = await asks(q); assert.notDeepEqual(m.sheet?.asks, ['Give me a recipe for leek and potato soup', q], q); assert.ok(run(0).looks?.length, q); }
-});
+}));
 test('a question about it doesn’t lose it: what’s said after that still changes it', async () => {
   await soup(); means('asks'); model(() => ({ title: 'Yes, for three months' }), () => ({ title: 'Yes, for three months' })); await asks('Will it freeze?'); runs.length = smalls.length = 0; means('has'); model(() => SIX); const m = await asks('Make it for six then'); assert.equal(m.state, 'made', m.wrong); assert.equal(m.sheet?.is, 'recipe'); assert.match(shown(m), /900 g/);
 });

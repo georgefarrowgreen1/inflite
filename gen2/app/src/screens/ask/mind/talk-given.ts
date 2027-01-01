@@ -6,6 +6,7 @@ import { cutTo, tokens } from './brain.ts';
 import { orders, quoted, seen } from './others.ts';
 import { HOURS } from './talk-now.ts';
 import type { Limit } from './talk-types.ts';
+import { FACTS } from '../next/facts-on.ts';
 import type { Minded, Turned } from './types.ts';
 import { waitingSaid } from './words.ts';
 
@@ -24,7 +25,7 @@ export function givenOf(o: { all: readonly Minded[]; on?: Minded; limits: readon
   /** What was found for the last two is still what's known. */
   const facts = (m: Minded) => m.facts?.length ? { facts: m.facts } : {}, last = others.at(-1), before = others.map((m): Turned => long(m) ? { asked: fit(m.asked || ASKED, each), said: '', old: true } : { asked: fit(m.asked || ASKED, each * .55), said: fit(bare(m.reply!.title || m.reply!.figure || ''), each * .4), ...(m === last ? facts(m) : {}) });
   if (page) {
-    const r = page.reply!, asked = page.asked || ASKED; if (long(page)) before.push({ asked, said: '', old: true }); else { let said = bare(fit([r.title, r.figure, r.says].filter((x): x is string => !!x).map(bare).join('. '), g.page)); for (const l of r.blocks.flatMap((b) => lines(b, ROWS[o.size])).filter(Boolean)) { const more = `${said}. ${bare(l)}`; if (tokens(more) > g.page) { if (tokens(said) < g.page * .8) said = fit(more, g.page); break; } said = more; } before.push({ asked, said, ...(page.change ? { change: waitingSaid(page.change).join('; ') } : {}), ...facts(page) }); }
+    const r = page.reply!, asked = page.asked || ASKED; if (long(page)) before.push({ asked, said: '', old: true }); else { let said = bare(fit([r.title, r.figure, r.says].filter((x): x is string => !!x).map(bare).join('. '), g.page)); for (const l of r.blocks.flatMap((b) => lines(b, ROWS[o.size])).filter(Boolean)) { const more = `${said}. ${bare(l)}`; if (tokens(more) > g.page) { if (tokens(said) < g.page * .8) said = fit(more, g.page); break; } said = more; } before.push({ asked, said, ...(page.change ? { change: waitingSaid(page.change).join('; ') } : {}), ...facts(page), ...(FACTS.on && page.built ? { built: { ask: page.built.ask, title: page.built.title.id } } : {}) }); }
   }
   /* (a week away is seven days and one thing said) */ const holds: string[] = []; for (const l of [...new Map(o.limits.map((x) => [x.said, x])).values()].slice(-g.limits).reverse()) if (tokens([l.said, ...holds].join('\n')) <= g.holds) holds.unshift(l.said); return { before, holds };
 }

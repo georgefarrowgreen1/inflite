@@ -144,6 +144,8 @@ private struct MindAnswered: View {
   let mind: MindPart
   let ground: MindSums.Ground
   let room: MindRoom
+  /// Where the words at the top end, for what’s lifted off the page to come under them.
+  @State private var headEnds: CGFloat = 0
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.mindLooks) private var looks
 
@@ -177,12 +179,13 @@ private struct MindAnswered: View {
         .padding(.top, isLow ? 0 : mind.picture == nil || isUnder ? 26 : 16)
         .padding(.horizontal, side)
         // (they’re what they’re talking about, so they’re still there while they do)
-        .modifier(MindDims())
+        .modifier(MindDims(mind: mind, talks: true))
       if hasLine { MindGoldLast(mind: mind) }
     }
     .padding(.bottom, foot)
     .frame(minHeight: room.tall, alignment: .top)
     .animation(still ? .easeOut(duration: 0.2) : .spring(response: 0.5, dampingFraction: 0.88), value: mind)
+    .modifier(MindHeldOver(mind: mind, under: headEnds))
   }
 
   private var head: some View {
@@ -192,6 +195,7 @@ private struct MindAnswered: View {
       .transition(.opacity)
       .padding(.top, isUnder ? 6 : 10)
       .padding(.horizontal, side)
+      .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(MindPlace.page)).maxY } action: { headEnds = $0 }
       .frame(minHeight: least, alignment: .top)
   }
 
@@ -206,6 +210,7 @@ private struct MindAnswered: View {
         default: MindSkyPicture(picture: its)
         }
       }
+      .modifier(MindDims(mind: mind, talks: false))
       .id(its.kind)
       .transition(.opacity)
     }
@@ -239,13 +244,16 @@ extension MindAnswered {
   }
 }
 
-/// Fades to a quarter while they talk, with their own words coming up under it. (By itself, so that nothing else is drawn again as they do)
+/// Fades to a quarter while they talk, with their own words coming up under it, and while a figure’s held, behind where that’s from. (By itself, so that nothing else is drawn again as they do)
 private struct MindDims: ViewModifier {
+  let mind: MindPart
+  /// It fades as they talk too, and not only behind what’s held.
+  let talks: Bool
   @Environment(\.mindLooks) private var looks
 
   func body(content: Content) -> some View {
-    let isDim: Bool = looks != .before && MindTalk.shared.isOn
-    content.opacity(isDim ? 0.25 : 1).animation(.easeInOut(duration: 0.25), value: isDim)
+    let isBehind: Bool = MindHolds.shared.on(mind) != nil, isDim: Bool = looks != .before && (isBehind || talks && MindTalk.shared.isOn)
+    content.opacity(isDim ? 0.25 : 1).animation(.easeInOut(duration: 0.25), value: isDim).accessibilityHidden(isBehind)
   }
 }
 

@@ -167,8 +167,8 @@ struct PageMenu: View {
   /// One piece of glass, whatever’s in it: what’s in it comes and goes as it grows and draws in.
   private func slot(_ line: MindFootNow?) -> some View {
     ZStack {
-      if let line, let saying = mind?.pill.line {
-        MindLineInside(saying: saying, line: line.line, field: mind?.pill.field ?? "say", typed: typed, wide: screen.width).transition(.opacity)
+      if let line, let saying = mind?.lineNow {
+        MindLineInside(saying: saying, line: line.line, field: mind?.fieldNow ?? "say", typed: typed, wide: screen.width).transition(.opacity)
       } else if foot == .places { tabs.transition(.opacity) } else { MindPillView(foot: foot, isSmall: isSmall).transition(.opacity) }
     }
     // (only the line’s ever taller, for what’s typed in it)
@@ -261,9 +261,9 @@ struct PageMenu: View {
     let isGold: Bool = if case .gold(_, _, false) = mind?.pill.slot { true } else { false }
     let its = mind
     return MindLineEnd(
-      wide: screen.width, sign: hasWords || hears ? "arrow.up" : isDeaf ? "keyboard" : "mic", hasWords: hasWords, isDeaf: isDeaf, about: its?.pill.line?.about, hasSaid: its?.said != nil, hasGold: isGold,
+      wide: screen.width, sign: hasWords || hears ? "arrow.up" : isDeaf ? "keyboard" : "mic", hasWords: hasWords, isDeaf: isDeaf, about: its?.lineNow?.about, hasSaid: its?.said != nil, hasGold: isGold,
       press: {
-        if hasWords { typed.ask(native, field: its?.pill.field ?? "say") } else if isDeaf { MindTalk.shared.isIn = true } else { MindTalk.shared.tap(on: path) }
+        if hasWords { typed.ask(native, field: its?.fieldNow ?? "say") } else if isDeaf { MindTalk.shared.isIn = true } else { MindTalk.shared.tap(on: path) }
       })
   }
 }

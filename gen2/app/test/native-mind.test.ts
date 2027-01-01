@@ -82,6 +82,9 @@ test('a page the app couldn’t draw, or that would mislead, isn’t a good one'
   // (and how they are, which is a line of InFlite's own, and for somebody who hears it as well)
   const how = (say: string, is: { says: string; heard: string }) => put(say, (m) => { m.pill = { field: 'say', line: { words: 'Say more about Saturday', less: ['Say more'], about: 'Saturday' }, slot: { s: 'quiet', items: [{ id: 'next:0', label: 'Make it easy' }] } }; m.how = { says: 'Not well, since today', heard: 'How you are: not well, since today' }; isMind(m); m.how = is; });
   how('how they are, at more length than a line has', { says: 'Not well, and it’s been like that since a week last Tuesday', heard: 'How you are: not well' }); how('how they are, and nobody who hears it’s told what it is', { says: 'Not well, since today', heard: 'Not well, since today' });
+  // (and what can be held: it's found in the words by what it says, so it has to be in them)
+  const held = (say: string, f: (x: NonNullable<MindParts['held']>[number]) => unknown) => { const m = structuredClone(mind(made('held').paper)); isMind(m); f(m.held![0]!); bad.push({ say, part: m }); };
+  held('a figure that isn’t in the title', (x) => { x.put = '7:45'; }); held('a figure that’s from nowhere', (x) => { x.rows = []; });
   for (const b of bad) assert.throws(() => isMind(b.part), /./, b.say); isMind(day()); file('mind-bad', bad);
 });
 test('what InFlite offers itself is one line on Today, that opens it and can be put away', () => { const p = offerPart(ASKED.first!.of!) as Extract<Paper['parts'][number], { k: 'list' }>; assert.deepEqual(p.rows, [{ id: 'offer', title: 'Ride today, rest tomorrow?', detail: 'It’s the other way round at the moment.', glyph: 'repeat', href: '/ask?first=m1', acts: [{ id: 'offer:no', label: 'Not now' }] }]); });

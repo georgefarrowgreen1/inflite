@@ -350,6 +350,8 @@ struct HelloAnswer: Codable, Equatable {
     var picks: Bool?
     /// Its pages of Ask’s have a line at the foot to say more in, so the page tells it what that says (Native/Sums/MindFootSums.swift). Left out where they haven’t, and in an app from before.
     var talk: Bool?
+    /// A figure on those pages can be held to see where it’s from, so the page tells it of each (Native/Sums/MindHeldSums.swift). Only where there’s the line, and left out in an app from before.
+    var held: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String

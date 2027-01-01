@@ -64,7 +64,7 @@ final class MindPageTests: XCTestCase {
   func testTheMadeUpAnswersAreRead() throws {
     let all: [(String, MindSums.Ground)] = [
       ("hear", .lake), ("look", .lake), ("day", .lake), ("again", .lake), ("photo", .photo), ("mail", .plain), ("trip", .map), ("first", .lake), ("plan", .sky(.dusk)), ("life", .sky(.day)), ("session", .sky(.night)),
-      ("after", .sky(.red)), ("back", .sky(.day)), ("wrote", .plain), ("table", .plain), ("ready", .lake), ("done", .lake),
+      ("after", .sky(.red)), ("back", .sky(.day)), ("wrote", .plain), ("table", .plain), ("ready", .lake), ("done", .lake), ("held", .lake),
     ]
     for (name, ground) in all {
       let at = try XCTUnwrap(Bundle(for: MindPageTests.self).url(forResource: "paper-mind-\(name)", withExtension: "json"), name)
