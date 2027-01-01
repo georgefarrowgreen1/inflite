@@ -184,9 +184,9 @@ private struct GalleryScreen: View {
         try? await Task.sleep(nanoseconds: 1_200_000_000)
         if !Task.isCancelled { MindSoFar.shared.isOpen = true }
       }
-      // (and where a figure’s from)
+      // (and where a figure’s from. A test holds it itself)
       .task {
-        guard UserDefaults.standard.string(forKey: "IFGallery") == "mind-held" else { return }
+        guard UserDefaults.standard.string(forKey: "IFGallery") == "mind-held", !UserDefaults.standard.bool(forKey: "IFHeard") else { return }
         try? await Task.sleep(nanoseconds: 1_200_000_000)
         if !Task.isCancelled, let mind = native.papers["/ask"]?.mind, let first = mind.holds.first { MindHolds.shared.hold(first, on: mind) }
       }

@@ -130,6 +130,26 @@ import XCTest
     XCTAssertTrue(says("press new"), told)
   }
 
+  /// A figure that’s held shows what it comes from. Pressed beside it, or on its own button, it goes back; and the page isn’t gone to until it’s asked for.
+  func testAFigureIsHeld() {
+    open("mind-held", sees: "Yes, if you’re out by 7:30")
+    let from = button("Open Ada’s email")
+    for back in ["Close", ""] {
+      XCTAssertFalse(from.exists, "it’s open before it’s held")
+      its("Yes, if you’re out by 7:30").press(forDuration: 1.2)
+      XCTAssertTrue(from.waitForExistence(timeout: 5), "nothing’s shown of where 7:30 is from")
+      XCTAssertTrue(its("2 minutes to spare").exists)
+      XCTAssertTrue(app.windows.firstMatch.frame.contains(from.frame), "its last row is off the page: \(from.frame)")
+      if back.isEmpty { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap() } else { button(back).tap() }
+      XCTAssertTrue(from.waitForNonExistence(timeout: 5), "it stayed open\(back.isEmpty ? " when it was pressed beside" : "")")
+    }
+    its("Yes, if you’re out by 7:30").press(forDuration: 1.2)
+    XCTAssertTrue(from.waitForExistence(timeout: 5))
+    from.tap()
+    XCTAssertTrue(from.waitForNonExistence(timeout: 5), "it stayed open as its page was gone to")
+    XCTAssertTrue(says("go /mail/thr_ada"), told)
+  }
+
   // MARK: -
 
   private var field: XCUIElement {
