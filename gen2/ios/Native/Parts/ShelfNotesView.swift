@@ -101,7 +101,7 @@ private struct ShelfNote: View {
 
   private var says: String {
     let name = [item.title, item.sealed == true && !isShut ? "sealed" : nil, item.when].compactMap { $0 }.joined(separator: ", ")
-    return [name, isShut ? shut : item.isNamed ? "What it says isn’t here yet" : item.words].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
+    return [name, isShut ? shut : item.isNamed ? "What it says isn’t here yet" : item.words ?? ""].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
   }
 }
 
