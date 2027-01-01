@@ -15,6 +15,7 @@ import { fits } from './fits-day.ts';
 import type { DayIn, Thing } from './lines-day.ts';
 import { mayBe, type DayAsk } from './sort.ts';
 import { found } from './way-page.ts';
+import { told as told_ } from './own-day.ts';
 import { ageOn, counted, daysBetween, freeOf, gap, minus, type Gap } from './sums.ts';
 
 /** As long as a gap has to be for anybody to be called free. */
@@ -94,8 +95,8 @@ export async function gather(a: DayAsk, g: Gathering): Promise<Gathered | null> 
       /* (two things are looked at by when each of them really begins and is over: ./way-page.ts) */ else return new Set(a.on ?? []).size === 2 ? gather({ ...a, want: 'both', from: c.today, to: addDays(c.today, 61) }, g) : null; two.sort((x, y) => dayOf(x.day!).localeCompare(dayOf(y.day!))); const [x, y] = two as [Thing, Thing], of = { of: 'Between', says: (p: string) => `${p} between ${x.name.put} and ${y.name.put}` };
       /* (how long it is in days is no answer to how many hours or years) */ if (a.unit && !/^day/.test(a.unit)) return null; const between = dayOf(x.day!) !== dayOf(y.day!) && daysBetween(f.facts, x.day!, y.day!, of); if (between) f.of.gap = between; return made({ two: [x, y] });
     }
-    case 'fits': return fits(a, g, f, made);
-    case 'thing': case 'both': case 'either': case 'who': return found(a, g, f, { made, read, task, person, birthday, birthdayRow });
+    case 'fits': return fits(a, g, f, made); case 'told': return told_(a, g, f, made);
+    case 'thing': case 'both': case 'either': case 'who': if (a.own?.is === 'noone') f.of.day = f.add({ kind: 'day', value: { day: a.from, ...(a.to > a.from ? { to: a.to } : {}) }, of: 'The day', put: spanPut(a, c.today), says: `How ${spanPut(a, c.today)} looks`, from: { look: 'read_day', href: `/day/${a.from}` }, use: 5 }); return found(a, g, f, { made, read, task, person, birthday, birthdayRow });
   }
   /** What's free of a day, around all that's on it: from when they usually begin, or from now. */
   async function openOf(all: readonly Placed[]): Promise<Gap[]> { if (all.some((m) => through(m, c.zone) || m.slot === 'all-day' && !clocked(m) && forDays(m, f))) return []; const [lo, hi] = a.part ? PARTS[a.part].map(minutesOf) as [number, number] : [await early(g), 1440], start = a.from === c.today ? Math.max(lo, up(f.now + 10, 15)) : lo; return start >= hi ? [] : freeOf(f.facts, a.from, all.filter((m) => m.slot !== 'to-do' && clocked(m)).map((m) => busy(f, m, f.thing(m, false))), [start, hi], LEAST, start > lo ? { look: 'now' } : a.part ? { look: 'part' } : lo === EARLY ? { look: 'day' } : { look: 'read_likes', href: '/settings' }); }

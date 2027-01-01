@@ -29,7 +29,7 @@ const LIST = [0, 1, 2, 3], nth = (x: DayIn, i: number): Thing | undefined => x.l
   oneDay = (x: DayIn): boolean => !!x.list && new Set(x.list.map((t) => (t.day?.value as { day: string } | undefined)?.day)).size === 1;
 
 /* ---- somebody ---- */
-const P = (x: DayIn, i = 0) => x.people?.[i], alone = (x: DayIn): boolean => who(x) && x.people?.length === 1, years = (x: DayIn, i = 0): Said | null => { const p = P(x, i); return !p?.age ? null : p.turns ? say`${p.who} is ${p.age}, and ${p.turns} ${on(p.day)}` : say`${p.who} is ${p.age} ${p.day}`; }, born = (x: DayIn, i = 0): Said | null => say`${P(x, i)?.who}’s birthday is ${on(P(x, i)?.day)}`, seen = (x: DayIn, i = 0): Said | null => { const p = P(x, i); return !p?.seen ? null : p.named ? say`${p.seen.name} is ${on(p.seen.day)}` : say`You’re next with ${p.who} ${on(p.seen.day)}, for ${p.seen.name}`; };
+const P = (x: DayIn, i = 0) => x.people?.[i], alone = (x: DayIn): boolean => who(x) && x.people?.length === 1 && !x.ask.own, years = (x: DayIn, i = 0): Said | null => { const p = P(x, i); return !p?.age ? null : p.turns ? say`${p.who} is ${p.age}, and ${p.turns} ${on(p.day)}` : say`${p.who} is ${p.age} ${p.day}`; }, born = (x: DayIn, i = 0): Said | null => say`${P(x, i)?.who}’s birthday is ${on(P(x, i)?.day)}`, seen = (x: DayIn, i = 0): Said | null => { const p = P(x, i); return !p?.seen ? null : p.named ? say`${p.seen.name} is ${on(p.seen.day)}` : say`You’re next with ${p.who} ${on(p.seen.day)}, for ${p.seen.name}`; };
 const asksAge = (x: DayIn): boolean => x.ask.way === 'age' || !P(x)?.seen && x.ask.way !== 'seen' && !!P(x)?.day;
 
 export const FOUND: readonly M[] = [

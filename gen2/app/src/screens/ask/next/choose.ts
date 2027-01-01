@@ -9,7 +9,7 @@ export const CHOOSE = 'Somebody asked something about their own days. Every titl
 /** `titles`: as many as there are to pick from. `all`: with no more things than this, they're all shown and nobody's asked. `show`: how many it may pick. `near`: two titles no further apart than this in InFlite's own order are as good as each other. `over`: one this good is the answer to a plain question by itself. */
 export const PICK = { titles: 6, all: 6, show: 8, near: .1, over: .85, wait: { large: 6000, small: 4000 } } as const;
 /** When, where, until, and to leave: what's asked for is one thing, so nobody waits for it to be picked. */
-const PLAIN: ReadonlySet<Want> = new Set(['next', 'one', 'until', 'leave', 'age', 'between', 'todo', 'thing', 'both', 'either', 'who']);
+const PLAIN: ReadonlySet<Want> = new Set(['next', 'one', 'until', 'leave', 'age', 'between', 'todo', 'thing', 'both', 'either', 'who', 'told']);
 
 export interface Choosing { asked: string; want?: Want; titles: readonly Line[]; /** the names of what there is to show, in the day's order */ things: readonly Fact[]; facts: readonly Fact[]; size: 'large' | 'small'; asks?: Asks; /** how long there is left, in ms */ left(): number }
 /** `show`: the facts of those to be shown, the first it picked first. Left out: all of them, as they are. */
