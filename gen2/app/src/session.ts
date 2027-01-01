@@ -220,7 +220,7 @@ export async function signIn(/** they're in: their key may still take a moment *
 }
 /** `as`: whoever is in here already. They've looked at whose it is, but it could have changed since, and nobody carries on as somebody else. `out`: told why, before they're signed out for it, which can take a while and be heard of first. */
 export async function carryOn(as?: string, out?: (why: string) => void): Promise<Entered & { first: boolean }> {
-  const r = await anew(() => call('signin.gen1', { body: { device: deviceName(), zone: zone() } })); if (as && r.me.account !== as) { const why = 'Somebody else is signed in to the older InFlite in this browser now, so you’ve been signed out here.'; out?.(why); await call('signout').catch(() => {}); void refresh(() => true); throw no(why, 'account'); }
+  let not = ''; const r = await anew(async () => { const r = await call('signin.gen1', { body: { device: deviceName(), zone: zone() } }); if (!as || r.me.account === as) return r; const why = 'Somebody else is signed in to the older InFlite in this browser now, so you’ve been signed out here.'; not = why; out?.(why); /* (before anybody can sign in again: an answer to this that came after would put them out) */ await call('signout').catch(() => {}); return r; }); if (not) { void refresh(() => true); throw no(not, 'account'); }
   return { ...await entered(r.me, r.sealed, null), first: r.first };
 }
 const remember = (p: Proof) => { last = p; clearTimeout(forgetting); forgetting = setTimeout(forgetProof, 5 * 60e3); };
