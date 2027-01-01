@@ -42,3 +42,8 @@
 @media (forced-colors: active) { .i-ribbon-light { border: 1px solid CanvasText; } .i-ribbon-light > span { border: 1px solid CanvasText; } .i-ribbon-light > [data-is="free"], .i-ribbon-light > [data-is="best"] { border: 2px solid Highlight; } }
 /* what's to be asked of other people */
 .i-ask-times h2 { font-size: var(--t4); overflow-wrap: anywhere; } .i-ask-times > p { color: var(--ink); font-size: inherit; } .i-ask-times ul { list-style: none; margin: var(--s2) 0 0; padding: 0; } .i-ask-times li { padding-block: var(--s2); border-block-start: 1px solid var(--line); }
+/* weeks or days as bars: done is filled, what isn't over is pale, and what was missed is only its outline */
+.i-ask-bars { display: flex; align-items: flex-end; gap: var(--s2); height: 9rem; padding-block-start: 1.2rem; max-width: 30rem; } .i-ask-bars > span { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.i-ask-bars small { font-size: var(--t1); line-height: 1.2rem; white-space: nowrap; color: var(--mut); } .i-ask-bars i { flex: none; width: 100%; max-width: 3.5rem; height: calc((100% - 1.2rem) * var(--part)); min-height: 4px; border-radius: 5px 5px 2px 2px; background: var(--good); }
+.i-ask-bars [data-is="next"] { background: var(--rain); } .i-ask-bars [data-is="pale"] { background: color-mix(in srgb, var(--mut) 45%, transparent); } .i-ask-bars [data-is="missed"] { background: none; border: 2px dashed var(--mut); }
+@media (forced-colors: active) { .i-ask-bars i { background: CanvasText; } .i-ask-bars [data-is] { background: none; border: 1px solid CanvasText; } .i-ask-bars [data-is="missed"] { border-style: dashed; } }

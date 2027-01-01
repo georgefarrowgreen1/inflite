@@ -40,6 +40,8 @@ const SUITS: [RegExp, string, Group, true?][] = [
 export const suited = (asked: string, before: readonly { asked: string }[] = []): { name: string; group: Group; at: number }[] => [...(asksDone(asked, before) ? [{ name: 'what_they_did', group: 'days' as const, at: -20 }] : []), ...SUITS.flatMap(([r, name, group, first], i) => { const m = r.exec(asked); return m ? [{ name, group, at: first ? i - 9 : m.index }] : []; })].sort((a, b) => a.at - b.at);
 const PLACE: [RegExp, Group][] = [[/^\/(?:day|week|month|weather|$)/, 'days'], [/^\/(?:fitness|season|astra)/, 'training'], [/^\/mail/, 'letters'], [/^\/money/, 'money'], [/^\/trip/, 'trips'], [/^\/(?:note|list|file|library|people|item)/, 'finding']];
 export interface Asked { asked: string; on: string; before: readonly { asked: string }[]; change?: Change; seen?: unknown }
+/** The groups that what they said has words of. */
+export const says = (asked: string): Group[] => (Object.keys(SAYS) as Group[]).filter((g) => asked.search(SAYS[g]) >= 0);
 /** The groups in order, the likeliest first, and whether that's more than a guess. */
 export function likely(a: Asked): { groups: Group[]; sure: boolean } {
   const n = new Map<Group, number>(), put = (g: Group, by: number) => n.set(g, (n.get(g) ?? 0) + by), hits = (s: string, g: Group) => new Set((s.toLowerCase().match(SAYS[g]) ?? []).map((x) => x.trim())).size; for (const g of Object.keys(SAYS) as Group[]) { const h = hits(a.asked, g); if (h) put(g, h); }

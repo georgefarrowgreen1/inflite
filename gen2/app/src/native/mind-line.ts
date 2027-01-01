@@ -46,7 +46,7 @@ export const namesIn = (asked: string): string[] => [...new Set([...asked.matchA
 
 /* ---- what it's about ---- */
 const DAY = /(?:\/day\/|[?&]day=)(\d{4}-\d\d-\d\d)\b/, OWN = /\b(recipe|poem|speech|letter|list)\b/i, COOKS = /\b(?:recipe|cook|cooking|bake|baking)\b/i, THING = /^\/(?:item|note|list|file)\//;
-const WEEKDAY = /^(?:mon|tue|wed|thu|fri|sat|sun|[mtwfs]$)/i, PHASE = new Set<unknown>(['base', 'race', 'taper', 'easier']);
+const WEEKDAY = /^(?:mon|tue|wed|thu|fri|sat|sun|today$|[mtwfs]$)/i, PHASE = new Set<unknown>(['base', 'race', 'taper', 'easier']);
 /** Its first name, where what it's called is a name: somebody else may have written it, so it's one short word or nothing. */
 const nameOf = (who: string): string | undefined => { const w = who.trim().split(/\s+/); return w.length <= 4 && /^\p{Lu}[\p{L}-]{1,13}$/u.test(w[0]!) ? w[0] : undefined; };
 /** The day it's about, where there's only one it could be. `several`: what it would do is on more than one. */
