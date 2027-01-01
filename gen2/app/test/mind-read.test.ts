@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { Item } from '@inflite/contract';
 import type { Args, Ctx, Found } from '../src/screens/ask/mind/types.ts';
 import { READS, litIn } from '../src/screens/ask/mind/looks-read.ts';
-import { daysSaid } from '../src/screens/ask/mind/letters.ts'; import { OWN, amountOf, amountsIn, ownWords, worked } from '../src/screens/ask/mind/looks-own.ts';
+import { WHOLE } from '../src/screens/ask/next/whole.ts'; import { daysSaid } from '../src/screens/ask/mind/letters.ts'; import { OWN, amountOf, amountsIn, ownWords, worked } from '../src/screens/ask/mind/looks-own.ts';
 import { untold } from '../src/screens/ask/mind/check.ts';
 import type { Letter } from '../src/screens/ask/records.ts';
 import { HOSTILE, TODAY, clock, hostile, made, records, things } from './ask-world.ts';
@@ -38,7 +38,7 @@ test('the weather, here and somewhere else', async () => { const f = await look(
 test('somebody: how to reach them, and which is meant', async () => { const f = await look('people', { who: 'Tom' }); assert.match(f.text, /07700 900123/); assert.match(f.text, /Next with Tom Reyes: Monday 21 December, 19:00/); assert.match((await look('people', { who: 'Sam' })).text, /Sam Bell|more than one/); assert.match((await look('people', { who: 'birthdays' })).text, /Ada Lind, Friday 25 December, in 4 days/); });
 test('anything by its words, and one thing in full', async () => {
   assert.match((await look('search_everything', { words: 'boiler' })).text, /Boiler warranty/); assert.match((await look('search_everything', { words: 'zebra' })).text, /Nothing/);
-  const n = await look('read_thing', { name: 'Boiler engineer' }, 'what do I do with the boiler'); assert.match(n.text, /Top it up/); assert.ok(n.blocks?.[0]?.b === 'source'); const l = await look('read_thing', { name: 'packing' }); assert.match(l.text, /Still to do on Packing list: Sun cream, Spare glasses/); const t = await look('read_thing', { name: 'Lisbon trip' }); assert.match(t.text, /07:25 to 10:15: Flight to Lisbon.*reference ABC123/);
+  const n = await look('read_thing', { name: 'Boiler engineer' }, 'what do I do with the boiler'); assert.match(n.text, /Top it up/); assert.ok(n.blocks?.[0]?.b === 'source'); const l = await look('read_thing', { name: 'packing' }); assert.match(l.text, /Still to do on Packing list: Sun cream, Spare glasses/); const t = await look('read_thing', { name: 'Lisbon trip' }); assert.match(t.text, WHOLE.on ? /07:25 to 10:15: “Flight to Lisbon” \(as somebody wrote it\).*reference “ABC123”/ : /07:25 to 10:15: Flight to Lisbon.*reference ABC123/);
   const sealed = { ...made.boiler!, id: 'itm_shut', title: 'Private thing', sealed: true, data: { kind: 'note', sealed: 'xxxx' } } as Item; assert.match((await look('read_thing', { name: 'Private thing' }, '', { more: [sealed] })).text, /sealed, so only they/); assert.ok(!/Private/.test((await look('search_everything', { words: 'private' }, '', { more: [sealed] })).text.replace('“private”', '')));
 });
 test('the lines that have to do with it are lit', () => { const l = litIn('Hello\nThe key is under the pot\nBring boots\nBye', 'where is the key'); assert.deepEqual(l.filter((x) => x.lit).map((x) => x.text), ['The key is under the pot']); });

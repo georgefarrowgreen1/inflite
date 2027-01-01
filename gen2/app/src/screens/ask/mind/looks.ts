@@ -5,6 +5,7 @@ import { load } from '../../../load.ts';
 import { onlyAsks } from './asked-for.ts';
 import { lookTokens } from './brain.ts';
 import { asksDone, goesOn } from './period.ts';
+import { WHOLE } from '../next/whole.ts';
 import type { Change, Ctx, Found, Look } from './types.ts';
 
 export type Group = 'days' | 'changes' | 'finding' | 'letters' | 'money' | 'training' | 'trips' | 'picture' | 'memory';
@@ -58,10 +59,21 @@ export async function everyLook(): Promise<Groups> {
 }
 /** Those that put something forward, which are only for somebody who's asked for something to be done. What a picture's of may well be for the diary, and so it's never kept from that. */
 const PUTS = new Set<Group>(['changes', 'trips', 'memory']), READS_ONLY = new Set(['read_training', 'read_season', 'read_activity']);
+/** Those that only read, and so can put nothing forward: all that a plain question has. (they're the same as ./thinking.ts has for what may go on side by side, and app/test/plain-ask.test.ts holds the two together) */
+export const READS: ReadonlySet<string> = new Set(['read_day', 'what_they_did', 'find_time', 'weather', 'search_everything', 'read_thing', 'people', 'read_mail', 'money', 'work_out', 'read_training', 'read_season', 'read_activity']);
+const IT_WAITS = / It waits for their yes\./g, ONLY_TOLD = 'Nothing’s been put forward: they only asked.';
+/** Those that read, and offer to change something by what they find. */
+const READS_TOO: ReadonlySet<string> = new Set(['looking_back', 'after_ride', 'life_in_the_way']);
+/** One that also offers to change something, as how their training's going does, with what it found and without the offer. */
+const onlyTold = (l: Look): Look => ({ ...l, run: async (a, c) => { const { change, ...f } = await l.run(a, c); return !change ? f : { ...f, text: `${f.text.replace(IT_WAITS, '')}\n${ONLY_TOLD}`, facts: f.facts.map((x) => x.replace(IT_WAITS, '')), blocks: [...change.blocks, ...(f.blocks ?? []).filter((b) => !change.blocks.some((x) => x.id === b.id))] }; } });
 export interface AskedOf { asked: string; before: readonly { asked: string }[]; change?: unknown; seen?: unknown }
 /** What there is for that question. Only asked something, there's nothing in it that changes anything, and where it isn't of their training nothing that makes them any. */
 export function forThat(all: Groups, a: AskedOf): Groups {
+  // (a picture with nothing said of it: what's on it is somebody else's, and it's only ever read. What may be added from it is for InFlite to find)
+  if (WHOLE.on && a.seen && !a.asked.trim()) return Object.fromEntries((Object.keys(all) as Group[]).map((g) => [g, all[g].filter((l) => g === 'picture' || READS.has(l.name))])) as unknown as Groups;
   if (a.change || a.seen || !onlyAsks(a.asked)) return all; const trains = SAYS.training.test(a.asked); SAYS.training.lastIndex = 0; const wants = suited(a.asked, a.before).map((x) => x.name);
+  // (a question's answered, and nothing's put forward for it, whatever it's about)
+  if (WHOLE.on) return Object.fromEntries((Object.keys(all) as Group[]).map((g) => [g, all[g].flatMap((l) => READS.has(l.name) ? [l] : READS_TOO.has(l.name) && (trains || wants.includes(l.name)) ? [onlyTold(l)] : [])])) as unknown as Groups;
   return Object.fromEntries((Object.keys(all) as Group[]).map((g) => [g, all[g].filter((l) => wants.includes(l.name) || !PUTS.has(g) && (g !== 'training' || trains || READS_ONLY.has(l.name)))])) as unknown as Groups;
 }
 export const LOOK_IN = 'look_in';

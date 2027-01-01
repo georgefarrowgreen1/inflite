@@ -4,7 +4,7 @@ import { addDays } from '../../../parts/words.ts';
 import { trains } from '../mind/coach-care.ts';
 import { named, soon } from '../mind/coach-reads.ts';
 import { doesSomething, onlyAsks } from '../mind/asked-for.ts';
-import { onlyToKnow } from '../mind/effort.ts';
+import { onlyToKnow, toDo } from '../mind/effort.ts';
 import { suited } from '../mind/looks.ts';
 import { minded } from '../mind/store.ts';
 import type { Change, Minded, Once, Read, Reply } from '../mind/types.ts';
@@ -21,6 +21,9 @@ import type { HowOn, HowYouAre, Resting, Weighed } from './how-types.ts';
 import { AS_YOU_LIKE, EASY, FINE, GLAD, GLAD_OF, JUST_REST, NOT_CHANGED, PLENTY, PUT_BACK, SHORTER, STILL_EASY, TELL_HURT, TELL_ILL, TELL_WELL, THIS_WEEK, YES, easySaid, easyTitle, notWhile, onDay, restSaid, saidFine, saidNo, saidYes, told_ } from './how-words.ts';
 import { HOW } from './on.ts';
 import { tellBetter, tellFitness } from './tell-fitness.ts';
+import { whichWay } from './how-answer.ts';
+import type { Asks } from './whole-types.ts';
+import { WHOLE } from './whole.ts';
 
 export { fitnessAgain, heardCare, howNow, isUnread, onlyBetter, readsLater, stillCounts, weighed, weighedAfter, type Hearing };
 /** All that's known of them by what they've said, as it stands today. */
@@ -59,24 +62,36 @@ const HARDER = /^(?:make (?:it|that) |a bit |much )?hard(?:er)?$|^i(?:'d| would)
 async function itsSession(r: Resting, read: Read): Promise<Session | null> { const got = await soon(read('session.get', { params: { id: r.session } })); return got && (got.session.state === 'planned' || got.session.state === 'missed') ? got.session : null; }
 /** What a question has put by, without whatever else was in it that they've gone back and kept since: it isn't done twice. */
 function leftOf(o: Once): Once { const did = new Set(minded.peek().flatMap((m) => m.state === 'done' && m.undo ? m.change?.steps.map((s) => s.id) ?? [] : [])), steps = o.change.steps.filter((s) => !did.has(s.id)); if (steps.length === o.change.steps.length) return o; const left = (all: Change['blocks']) => all.map((b) => b.b === 'rows' ? { ...b, items: b.items.filter((x) => !did.has(x.id.replace(/^step~/, ''))) } : b); return { ...o, change: { ...o.change, steps, blocks: left(o.change.blocks) }, ...(o.reply ? { reply: { ...o.reply, blocks: left(o.reply.blocks) } } : {}) }; }
-export async function answered(o: { text: string; page: Minded | undefined; read: Read; clock: Clock }): Promise<Answered | null> {
-  if (!HOW.on) return null; const { page, read, clock: c } = o, { today } = c, text = o.text.trim(), t = bare(text), on = page?.how, all = known(today), now = all[0] ?? null, line = (is: HowYouAre | null) => lineOf(is, today);
+/** `asks`: for an answer in words of their own, “A bit”, “No I haven't”, which the model's asked about with the question in hand (./how-answer.ts). The buttons, and a plain yes or no, never wait for that. */
+export async function answered(o: { text: string; page: Minded | undefined; read: Read; clock: Clock; asks?: Asks }): Promise<Answered | null> {
+  const got = await byRule(o), { page, asks } = o, text = o.text.trim(), on = page?.how, ways = page?.reply?.next ?? []; if (got || !HOW.on || !WHOLE.on || !asks || !page?.reply || page.state !== 'made' || !on?.asks && !on?.rest || ways.length !== 2 || isButton(text, page) || trains(text) || toDo(text, []) || doesSomething(text)) return got;
+  const two = [ways[0]!, ways[1]!] as const, way = await whichWay({ question: [page.reply.title, page.reply.says].filter(Boolean).join(' '), ways: two, said: text, asks }); if (!way) return null;
+  // (it can only ever make things easier by itself. That they're fine has to be in their own words as well, as the lists hear nothing at all in “A bit”: a plain no first, where that's what was asked, or that they're well. Anything else, and it's taken as whatever they say next is)
+  if (way === FINE || on.asks && way === ways[1]) { const its = byWords(text, o.clock.today), no = !!on.asks && saidNo(text.split(/[\s,.;:!–—-]+/)[0] ?? ''); if (on.asks?.is.worse || on.rest && known(o.clock.today).some((x) => x.worse) || its.how !== 'no' || !no && !its.fine && !its.well) { if (its.how !== 'no') return null; /* (said too loosely to be taken for that, as “not really” is: it's asked once more, with what they wanted still there, and nothing's let go of) */ return { patch: { reply: { ...page.reply, says: PRESS_ONE }, how: on, ...(page.once ? { once: page.once } : {}) } }; } } return byRule({ ...o, text: way, typed: o.text });
+}
+/** Said where what they've said might be that they're well, and might not. */
+export const PRESS_ONE = 'So that it’s certain, press the one that’s so.';
+/** One of the page's own buttons, to the letter. */
+const isButton = (text: string, page: Minded): boolean => !!page.reply?.next.includes(text);
+/** `typed`: what they really said, where `text` is the button that it comes to. */
+async function byRule(o: { text: string; page: Minded | undefined; read: Read; clock: Clock; typed?: string }): Promise<Answered | null> {
+  if (!HOW.on) return null; const said_ = o.typed ?? o.text, weighedBy = () => { weighedAlready.add(o.text); weighedAlready.add(said_); }, pressed = WHOLE.on && !!o.page && isButton(o.text.trim(), o.page); const { page, read, clock: c } = o, { today } = c, text = o.text.trim(), t = bare(text), on = page?.how, all = known(today), now = all[0] ?? null, line = (is: HowYouAre | null) => lineOf(is, today);
   if (text === TELL_ILL || text === TELL_HURT) { const is = all.find((x) => !x.asks && x.is === (text === TELL_ILL ? 'ill' : 'hurt')) ?? null, it = is && await tellFitness(is, { read, clock: c }).catch(() => null); if (it) return { patch: { change: it.change, reply: it.reply, how: line(is), ...(it.day ? { day: it.day } : {}) } }; await fitness(read, true); return { patch: { reply: { title: inFitness.peek() ? 'Fitness has that already' : 'Fitness couldn’t be told just now', says: inFitness.peek() ? 'Your plan’s going round it.' : 'Nothing’s been changed. Try again in a while.', blocks: [], next: [] }, how: line(is) } }; }
   if (text === TELL_WELL) { await fitness(read, true); const off = offNow(), it = off && await tellBetter(off, { read, clock: c }).catch(() => null); return { patch: it ? { change: it.change, reply: it.reply, ...(it.day ? { day: it.day } : {}) } : { reply: { title: 'Fitness has you as well', says: 'Nothing’s been changed.', blocks: [], next: [THIS_WEEK] } } }; }
-  if (!on || page.state !== 'made' && page.state !== 'done') return null; const fine = saidFine(text), no = saidNo(text), { asks, rest } = on;
+  if (!on || page.state !== 'made' && page.state !== 'done') return null; const fine = pressed ? text === FINE || !!on.asks && text === page.reply?.next[1] : saidFine(text), no = !pressed && saidNo(text), { asks, rest } = on;
   if (asks && page.state === 'made') {
-    if (saidYes(text) || text === YES) {
-      const its = all.find((y) => sameOne(y, asks.is)) ?? asks.is, { asks: _, fine: __, ...x } = its, is: HowYouAre = { ...x, by: 'them', still: today }; weighedAlready.add(o.text); void setHow(inOrder([is, ...all.filter((y) => y !== its)])); const by = page.once && leftOf(page.once); if (by) return { patch: { change: by.change, reply: by.reply ?? { title: easyTitle(MOST.minutes, by.day, today), blocks: by.change.blocks, next: [] }, ...(by.picture ? { picture: by.picture } : {}), ...(by.day ? { day: by.day } : {}), how: line(is) } };
+    if (pressed ? !fine && (text === YES || text === page.reply?.next[0]) : saidYes(text) || text === YES) {
+      const its = all.find((y) => sameOne(y, asks.is)) ?? asks.is, { asks: _, fine: __, ...x } = its, is: HowYouAre = { ...x, by: 'them', still: today }; weighedBy(); void setHow(inOrder([is, ...all.filter((y) => y !== its)])); const by = page.once && leftOf(page.once); if (by) return { patch: { change: by.change, reply: by.reply ?? { title: easyTitle(MOST.minutes, by.day, today), blocks: by.change.blocks, next: [] }, ...(by.picture ? { picture: by.picture } : {}), ...(by.day ? { day: by.day } : {}), how: line(is) } };
       if (!asks.opened && asks.wants) return { again: asks.wants }; await fitness(read, true); return { patch: { reply: { title: 'Take it easy, then', says: 'It’s kept until you say otherwise.', blocks: careBlocks(is, today), next: inFitness.peek() ? [] : tells(is) }, how: line(is) } };
     }
     // (a baby on the way is never over by their being fine: they have it as they'd asked for it, this once, and it's only let go of when they've said so again on another day)
-    if (fine || no) { const but = asks.is.is === 'expecting' ? all.find((y) => y.is === 'expecting') : undefined; if (but) { weighedAlready.add(o.text); void setHow(but.fine && but.fine < today ? all.filter((y) => y !== but) : all.map((y) => y === but ? { ...but, asks: true as const, fine: today } : y)); return asks.wants ? { again: asks.wants, well: true, but } : { patch: { reply: { title: AS_YOU_LIKE, says: NOT_CHANGED, blocks: [], next: [THIS_WEEK] } } }; }
-      await cleared(o.text, c, asks.is); return asks.wants && !asks.opened ? { again: asks.wants, well: true } : { patch: await gladPage(o) }; } return null;
+    if (fine || no) { const but = asks.is.is === 'expecting' ? all.find((y) => y.is === 'expecting') : undefined; if (but) { weighedBy(); void setHow(but.fine && but.fine < today ? all.filter((y) => y !== but) : all.map((y) => y === but ? { ...but, asks: true as const, fine: today } : y)); return asks.wants ? { again: asks.wants, well: true, but } : { patch: { reply: { title: AS_YOU_LIKE, says: NOT_CHANGED, blocks: [], next: [THIS_WEEK] } } }; }
+      await cleared(said_, c, asks.is); return asks.wants && !asks.opened ? { again: asks.wants, well: true } : { patch: await gladPage(o) }; } return null;
   }
   const waits = !rest && !!on.wants && page.state === 'made' && !page.change; if (!waits && !rest || page.state !== 'made') return null;
   // (“no” here is to what's offered, and is no word of how they are. What's been put forward is put away by it, as anywhere: ../mind/mind.ts, `atOnce`)
   if (no) return page.change ? null : { patch: { reply: { title: AS_YOU_LIKE, says: NOT_CHANGED, blocks: [], next: page.reply?.next ?? [] }, how: on } };
-  if (fine) { const baby = all.some((x) => x.is === 'expecting' && !x.hush); await cleared(o.text, c); if (baby && !known(today).some((x) => x.is !== 'expecting')) return { patch: { reply: { title: STILL_EASY, says: PLENTY, blocks: [], next: rest ? page.reply?.next ?? [] : [THIS_WEEK] }, how: on } }; return waits ? { again: on.wants!, well: true } : { patch: await gladPage(o) }; }
+  if (fine) { const baby = all.some((x) => x.is === 'expecting' && !x.hush); await cleared(said_, c); if (baby && !known(today).some((x) => x.is !== 'expecting')) return { patch: { reply: { title: STILL_EASY, says: PLENTY, blocks: [], next: rest ? page.reply?.next ?? [] : [THIS_WEEK] }, how: on } }; return waits ? { again: on.wants!, well: true } : { patch: await gladPage(o) }; }
   if (!rest) return null; const w = heldBy(weighsAll(all, today))!, { is } = w, isRest = REST.test(t) || t === bare(JUST_REST), shorter = SHORT.test(t) || t === bare(SHORTER), easier = text === EASY || EASIER.test(t), harder = HARDER.test(t); if (!isRest && !shorter && !easier && !harder) return null;
   const what = `“${rest.name}”`, none = stops(w, rest.sport), two = [restSaid(rest, today), ...(none ? [] : [EASY])], kept: HowOn = { ...line(is), rest };
   if (harder) { const q = w.asks ? asksPage(w, `Make “${rest.name}” harder`, today) : null; if (q) return { patch: { reply: { ...q.reply }, how: { asks: { ...q.how.asks!, wants: '' } } } }; return { patch: { reply: { title: notWhile(told_(is)), says: none ? 'A rest is plenty.' : 'An easy hour, or a rest, is plenty.', blocks: careBlocks(is, today), next: two }, how: kept, day: rest.day } }; }

@@ -2,10 +2,13 @@
 // stopped with another. Each answer that's in is kept as it comes, on this phone only, so that a trial that's cut short still says something.
 import { signal } from '@preact/signals';
 import { load } from '../../../load.ts';
+import { WHOLE } from '../next/whole.ts';
+import { howTrial, type HowAsk } from './how-trial.ts';
 import type { Question } from './questions.ts';
 import { keep, last, trial, type Result } from './run.ts';
 
-export interface Going { result: Result; now: Question | null }
+/** `how`: the questions are done, and it's being tried on how somebody is, with this many read out of so many. */
+export interface Going { result: Result; now: Question | null; how?: { now: HowAsk | null; read: number; of: number } }
 /** The one that's going, if there is one. */
 export const going = signal<Going | null>(null);
 /** The last there was, finished or not. Undefined until it's been looked for. */
@@ -24,6 +27,7 @@ export async function start(): Promise<string | null> {
     // (something asked of Ask meanwhile goes before this, and so does the phone being put away: what that cuts short is asked again)
     trying.value = true; unlook.push(() => { trying.value = false; }); document.addEventListener('visibilitychange', hidden); unlook.push(() => document.removeEventListener('visibilitychange', hidden)); let first = true; unlook.push(minded.subscribe(() => { if (!first) away = true; first = false; })); rest = await awake();
     const result = await trial({ mind, brain, ios: hello?.ios ?? '', app: hello?.app.version ?? '', signal: me.signal, away: () => { const was = away; away = false; return was; }, each: (r, now) => { going.value = { result: r, now }; if (r.rows.length) keep(r, localStorage); } });
+    if (WHOLE.on && !me.signal.aborted && !result.stopped) { const how = await howTrial({ brain, signal: me.signal, away: () => { const was = away; away = false; return was; }, each: (r, now) => { going.value = { result, now: null, how: { now, read: r.rows.length * 2, of: r.of * 2 } }; } }); if (how.rows.length) result.how = how; }
     if (result.rows.length) { keep(result, localStorage); before.value = result; } return null;
   } finally { rest(); for (const f of unlook) f(); going.value = null; mine = null; }
 }

@@ -16,7 +16,9 @@ test('what’s said in a turn of its own is read too, whatever the lists make of
   await life(); let go = (_: unknown) => {}; world.reads = () => new Promise((ok) => { go = ok; }); model(says('Right you are')); await asks('The thermometer says thirty nine'); await soon(5); reads(['thermometer says thirty nine', 'ill']); const m = await hard(); go(NOBODY()); assert.equal(m.reply!.title, 'Are you unwell?'); await neverHard(m);
 });
 test('a question that a hard one’s made from is read before it’s there', async () => {
-  reads(['barking like a seal', 'ill']); for (const q of ['Is it wise to do hill reps today, given I’m barking like a seal?', 'Could I do a hard hour on the bike today? I’m barking like a seal']) { await life(); reads(['barking like a seal', 'ill']); const m = await hard(q); assert.equal(m.reply!.title, 'Are you unwell?', q); await neverHard(m, q); }
+  const { WHOLE } = await import('../src/screens/ask/next/whole.ts'), ASKED = 'Is it wise to do hill reps today, given I’m barking like a seal?', ASKS = 'Could I do a hard hour on the bike today? I’m barking like a seal', one = async (q: string) => { await life(); reads(['barking like a seal', 'ill']); const m = await hard(q); await neverHard(m, q); assert.equal(hardOnPage(m), false, q); return m.reply?.title; };
+  // (a plain question has nothing made for it, so there's nothing to hold back. With that off, it's as it was)
+  assert.equal(await one(ASKS), 'Are you unwell?'); await one(ASKED); WHOLE.on = false; try { for (const q of [ASKED, ASKS]) assert.equal(await one(q), 'Are you unwell?', q); } finally { WHOLE.on = true; }
 });
 test('a chest that hurts: the same page first, and then nothing hard by what waited, what’s offered again, or a new talk', async () => {
   for (const care of ['I’ve got chest pain', 'I fainted on the stairs this morning']) {

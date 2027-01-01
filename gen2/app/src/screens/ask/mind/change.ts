@@ -19,6 +19,7 @@ import { saidDraft, spokenTime } from '../planner.ts';
 import { daysFromThings, firstName, flat, minutesOf, recordOf, type Answer, type Forecast, type Moment, type Records, type Step } from '../records.ts';
 import type { Clock } from '../when.ts';
 import { TO_MAKE, amiss, mended, orders, sentences, tidied } from './check.ts'; import { wordsOf } from './figures.ts'; import { seen } from './others.ts'; import { closed, lately, opened, private_, spoken } from './tell.ts'; export { private_, spoken };
+import { leftSaid, putIn } from '../next/message.ts';
 import type { Change, Ctx, Found } from './types.ts';
 
 /* ---- what it's made with ---- */
@@ -36,7 +37,7 @@ export const called = (title: string) => orders(title) ? 'something in the diary
 export interface Someone { id: string; name: string; mail?: string; account?: string; chat?: string; via?: 'mail' | 'chat' }
 type Sent = NonNullable<import('@inflite/client').Ask<'mail.send'>['body']>;
 /** A message that goes once it's kept. `plan`: something they're asked to, which arrives as a card to say yes or no on. */
-export interface Word { is: 'word'; id: string; to: Someone[]; text: string; subject: string; via: 'mail' | 'chat'; plan?: Sent['plan']; /** the thing they're asked to, which that follows */ of?: string; /** what it was asked to say, for writing it again */ say?: string; /** its subject is only how it begins, so it's as the words now begin */ begins?: true }
+export interface Word { is: 'word'; id: string; to: Someone[]; text: string; subject: string; via: 'mail' | 'chat'; plan?: Sent['plan']; /** the thing they're asked to, which that follows */ of?: string; /** what it was asked to say, for writing it again */ say?: string; /** its subject is only how it begins, so it's as the words now begin */ begins?: true; /** what they'd have said, word for word, which it was written from (../next/message.ts): it never leaves here, and nor does the next */ points?: string[]; /** what they typed that isn't in it, for them to see and to put in */ kept?: string[] }
 /** A subject made of a message's own first words. */
 export function beginning(t: string): string { const first = t.replace(/^[^,]{1,40},\s*/, '').replace(/^(?:but|and|so|or|also|then)\b,?\s+/i, '').split(/[.?!](?=\s|$)|\n/)[0]!.trim(), w = first.split(' '); return cap(w.slice(0, 8).join(' ')) + (w.length > 8 ? '…' : ''); }
 /** A message saying something else now, and called by what it says now if that's how it was called. */
@@ -85,6 +86,10 @@ export function movedSince(x: Change, now: (id: string) => Item | undefined): { 
   return { says: n ? `${was.title} has changed since this was written. Read it again before you send it.` : `${was.title} isn’t in your diary now. Read this again before you send it.`, change: { ...x, from: (x.from ?? []).flatMap((i) => i.id !== was.id ? [i] : n ? [n] : []), parts: (x.parts ?? []).map((p) => put.get(p as Word) ?? p), acts: (x.acts ?? []).map((a) => { const w = [...put].find(([y]) => `act~${y.id}` === (a as Act).id); return w ? actOf(w[1]) : a; }) } };
 }
 export const actOf = (w: Word): Act => ({ id: `act~${w.id}`, say: w.via === 'mail' ? `Email ${named(w)}` : `Write to ${named(w)} in Chat`, go: () => sends[w.via](w) });
+/** What was kept out of it, and what puts that in. */
+const leftOf = (w: Word): Block[] => w.kept?.length ? [{ id: `left~${w.id}`, b: 'words', quiet: true, text: leftSaid(w.kept) }, { id: `put~${w.id}`, b: 'chips', items: [{ id: 'put', label: putIn(w.kept) }] }] : [], shownAs = (w: Word): Block[] => [draftOf(w), ...leftOf(w)];
+/** Gone, or written by themselves, there's nothing to be put in it. */
+export const isLeftOut = (b: Pick<Block, 'id'>): boolean => /^(?:left|put)~/.test(b.id);
 const draftOf = (w: Word): Block => ({ id: `draft~${w.id}`, b: 'draft', to: named(w), ...(w.to.length === 1 ? { face: { id: w.to[0]!.id, name: w.to[0]!.name } } : {}), text: w.text, via: w.via, /* (what a letter's called goes with it, so it's there to be read with it) */ ...(w.via === 'mail' && w.subject ? { subject: w.subject } : {}) });
 
 /* ---- the days as they'd be ---- */
@@ -207,7 +212,7 @@ function swapPicture(fresh: Line[], c: Clock): MindPicture | undefined {
 }
 /** What's written, or on a list, to be read before it's kept. */
 const written = (s: Step): Block[] => { const i = s.do === 'create' ? s.item : undefined; return i?.type !== 'document' ? [] : i.data.kind === 'note' ? [{ id: `wrote~${s.id}`, b: 'wrote', title: i.title, text: plainOf(i.data.body ?? '') || i.title }] : i.data.kind === 'list' ? [{ id: `list~${s.id}`, b: 'list', title: i.title, items: (i.data.checks ?? []).map((k) => k.text), ticks: true }] : []; };
-const OWN = /^(?:rows|draft|wrote|list|trip)~/;
+const OWN = /^(?:rows|draft|wrote|list|trip|left|put)~/;
 /** One that's put here, and so is drawn again when any of it changes. */
 export const isOurs = (b: Block) => OWN.test(b.id);
 
@@ -232,7 +237,7 @@ export async function changeOf(m: Making, c: Ctx): Promise<Made> {
   const plain = m.steps.filter((s) => !written(s).length && s.do !== 'draft' && !fresh.some((l) => l.step === s) && !off.some((l) => l.step === s) && !(s.item?.type === 'document' && s.item.data.kind === 'route') && !(s.do === 'change' && fresh.some((l) => PAIRED(l.item) === s.target)) && !(s.target && fresh.some((l) => l.m.item === s.target))), said: Row[] = plain.map((s) => ({ id: `step~${s.id}`, time: s.when ?? '', title: s.say.replace(/\.$/, ''), new: true as const }));
   const rows = m.bare ? [] : [...(whole ? rowsOf(lines, k).slice(0, 14) : rowsOf([...fresh, ...off].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.m.at ?? '') < (b.m.at ?? '') ? -1 : 1), k, true).filter((x) => !x.id.startsWith('go~'))), ...said], docs = m.steps.flatMap(written), picture = m.picture ?? (m.bare ? undefined : swapPicture(fresh, k) ?? (whole && lines.some((l) => l.m.slot === 'timed' && (l.fresh || l.off)) ? dayPicture(day!, lines, sky!, k) : undefined));
   const asked = words.some((w) => w.plan), under = (m.under ?? []).map((b) => b.b === 'chips' && asked ? { ...b, items: b.items.filter((i) => !i.id.startsWith('say:Ask ')) } : b).filter((b) => b.b !== 'chips' || b.items.length);
-  const blocks: Block[] = [...(m.over ?? []), ...(rows.length ? [{ id: `rows~${m.steps[0]?.id ?? 'day'}`, b: 'rows' as const, items: rows }] : []), ...(m.bare ? [] : docs), ...words.map(draftOf), ...under, ...(m.theirs?.blocks ?? [])], acts: Act[] = [...words.map(actOf), ...(m.theirs?.acts ?? [])], parts = [...(m.parts ?? []), ...words, ...(worked.length ? [{ is: 'noted', notes: worked } satisfies Noted] : [])];
+  const blocks: Block[] = [...(m.over ?? []), ...(rows.length ? [{ id: `rows~${m.steps[0]?.id ?? 'day'}`, b: 'rows' as const, items: rows }] : []), ...(m.bare ? [] : docs), ...words.flatMap(shownAs), ...under, ...(m.theirs?.blocks ?? [])], acts: Act[] = [...words.map(actOf), ...(m.theirs?.acts ?? [])], parts = [...(m.parts ?? []), ...words, ...(worked.length ? [{ is: 'noted', notes: worked } satisfies Noted] : [])];
   const change: Change = { steps: m.steps, ...(acts.length ? { acts } : {}), ...(picture ? { picture } : {}), blocks, keep: words.length ? m.steps.length ? 'Keep and send' : 'Send it' : m.keep ?? keepFor(m.steps), ...(day ? { day } : {}), ...(notes.length ? { notes } : {}), parts, ...(m.go ? { go: m.go } : {}) };
   /* what may be said of it */
   const clock = (n: number) => timeAt(k.zone, n), gaps = fresh.flatMap((l) => { if (!timed(l)) return []; const { to } = span(l), next = all.get(l.day)!.filter((x) => timed(x) && x !== l && span(x).leave >= to).sort((a, b) => span(a).leave - span(b).leave)[0]; if (!next) return []; const v = span(next); return [`${called(l.m.title)} ends at ${clock(to)}, ${lengthName((v.leave - to) / MIN)} before ${v.leave < v.from ? `leaving for ${called(next.m.title)} at ${clock(v.leave)}` : `${called(next.m.title)} at ${clock(v.from)}`}`]; });
@@ -262,7 +267,7 @@ export function retold(change: Change, block: string, text: string): Change {
   // (one Ask's own rules put forward, by its step: ./reply.ts)
   const step = change.steps.find((s) => s.draft && block === `draft-${s.id}`), was = change.blocks.find((b) => b.id === block);
   if (step?.draft && was?.b === 'draft') { const now: Step = { ...step, draft: { ...step.draft, text: said }, say: saidDraft(step.say.replace(/^to /, '').split(': “')[0]!, said) }; return { ...change, steps: change.steps.map((s) => s === step ? now : s), blocks: put({ ...was, text: said }) }; }
-  if (kind === 'draft') { const w = wordsIn(change).find((x) => x.id === id); if (!w) return change; /* (written again from here, it's from what they've put, not from what they took out) */ const now = reworded(w, said, said); return { ...change, parts: (change.parts ?? []).map((p) => p === w ? now : p), acts: (change.acts ?? []).map((a) => (a as Act).id === `act~${id}` ? actOf(now) : a), blocks: put(draftOf(now)) }; }
+  if (kind === 'draft') { const w = wordsIn(change).find((x) => x.id === id); if (!w) return change; /* (written again from here, it's from what they've put, not from what they took out) */ const { points: _, kept: __, ...bare_ } = w, now = reworded(bare_, said, said); return { ...change, parts: (change.parts ?? []).map((p) => p === w ? now : p), acts: (change.acts ?? []).map((a) => (a as Act).id === `act~${id}` ? actOf(now) : a), blocks: put(draftOf(now)).filter((b) => b.id !== `left~${id}` && b.id !== `put~${id}`) }; }
   if (kind !== 'wrote' && kind !== 'list') return change; const s = change.steps.find((x) => x.id === id), i = s?.item; if (!s || i?.type !== 'document') return change;
   const now: Step = kind === 'wrote' ? { ...s, item: { ...i, data: { ...i.data, body: asBody(said) } } } : { ...s, item: { ...i, data: { ...i.data, checks: checksOf(said, key) } } }, [b] = written(now); return { ...change, steps: change.steps.map((x) => x === s ? now : x), blocks: b ? put(b) : change.blocks };
 }
@@ -280,7 +285,7 @@ const OCCASION = /^(?:his|her|their) (?:birthday|wedding|anniversary|retirement|
 /** Where one thing they've said gives way to another: why, when, in spite of what, or what Ask's to be careful of. */
 const GIVES_WAY = /^(?:but|though|although|because|cos|since|as|while|whilst|so|unless|except|apart|despite|given|considering|seeing|even|which|who|whose|privately|secretly|unaware|knowing|instead|minus|rather|yet|or|otherwise|hopefully|obviously|frankly|honestly|plus)$/i, ENDS = /^(?:when|if|until|till|before|after|without|with|not|never|only|just|in[- ]case|now|once|then|like|by|under|behind)$/i;
 /** "And the new shed" is more of what it's about. Anything with somebody doing something in it is something else. */
-const MORE_OF = /^(?:(?:the|an?|some|his|her|their|my|our|all|both|those|these|two|three|four|\d+)\s+[\p{L}-]+|\p{Lu}[\p{L}-]+)(?:\s+(?:and\s+)?(?:(?:the|an?|of|in|for|at|on|from|his|her|their|my|our)\s+)*[\p{L}-]+){0,5}$/u, DOES = /\b(?:i|we|he|she|they|it|you|me|us|is|are|was|were|be|been|has|have|had|will|won|can|could|would|should|do|does|did|not|never|mustn|don|didn|isn|\p{L}+ing)\b|[’']/iu;
+export const MORE_OF = /^(?:(?:the|an?|some|his|her|their|my|our|all|both|those|these|two|three|four|\d+)\s+[\p{L}-]+|\p{Lu}[\p{L}-]+)(?:\s+(?:and\s+)?(?:(?:the|an?|of|in|for|at|on|from|his|her|their|my|our)\s+)*[\p{L}-]+){0,5}$/u, DOES = /\b(?:i|we|he|she|they|it|you|me|us|is|are|was|were|be|been|has|have|had|will|won|can|could|would|should|do|does|did|not|never|mustn|don|didn|isn|\p{L}+ing)\b|[’']/iu;
 const DET = /^(?:the|an?|some|his|her|their|my|our|that|this|those|these)$/i, /** What "to" goes on with, and no reason for it: "happy to come", "ask him to ring". */ MEANT = /^(?:wants?|wanted|like|likes|love|loves|need|needs|have|has|had|having|going|able|unable|happy|sorry|glad|pleased|ready|used|hop(?:e|es|ing)|try|trying|got|ought|how|what|where|which|when|whether|him|her|them|us|me|you|keen|planning|plans?|due|meant|supposed|free|easy|time|chance|back|over|round|along|welcome|next|not|go|goes|went|come|comes|move|on|up|it|offered|promised|agreed|decided|forgot|remember|\p{Lu}\p{L}*)$/u;
 /** All of it but one thing, or something that somebody isn't to know: there's no telling what's safe to hand on. */
 const ALL_BUT = /\b(?:other than|bar (?:the|his|her|my|our|their|one)|sav(?:e|ing) (?:the|for|his|her|my|our|their|one))\b/i, NOT_THEIRS = /\b(?:(?:nobody|no[- ]one) (?:else )?(?:knows?|must|should|can|is to|has)|\p{Lu}\p{L}+ (?:mustn[’']?t|must not|isn[’']t to|shouldn[’']?t))\b/iu;
@@ -325,10 +330,16 @@ const ASIDE = new RegExp([
 ].join('|'), 'iu');
 /** That what's just been said was an aside: "keep that to yourself", "but he'd be cross". */
 const THAT_WAS = /^\W*(?:(?:but|and|so|please) )*(?:keep(?:ing)? (?:that|it|this) (?:to yourself|quiet|secret|between us)|(?:that|it)[’']s (?:between us|private|a secret|just for you|not for (?:him|her|them))|(?:don[’']?t|do not|never) (?:tell|say|let) (?:(?:him|her|them) )?(?:that|so|this|it|know)\b|(?:he|she|they)(?:[’']ll|[’']d| will| would) (?:be (?:\p{L}+ )?(?:cross|upset|hurt|furious|angry|annoyed)|mind|go mad|hate)\b)/iu, /** "I overslept, but tell her it's traffic". */ SAY_INSTEAD = /^\W*(?:but|so|and just|just) (?:tell|say to) (?:him|her|them) (?:it|that|I|we|there)\b/i;
+/** Nothing but an order to Ask, or a word on what's just been said, with nothing of its own in it to keep back: “not a word”, “but she mustn’t know”. */
+export const onlyAside = (x: string): boolean => (ASIDE.test(x) || THAT_WAS.test(x)) && !wordsOf(x.replace(ASIDE, ' ').replace(THAT_WAS, ' ')).size;
+/** What an aside's of, without the words that only say to keep it back: “don’t mention the party” is of the party. It's all of it where that can't be told. */
+export const asideOf = (x: string): string => { const m = ASIDE.exec(x), t = m?.index === 0 ? x.slice(m[0].length).replace(/^[\s,;:–—-]*(?:(?:him|her|them|that|about|of)\s+)*/iu, '') : ''; return wordsOf(t).size ? t : x; };
 /** Another thing they do want said: "and ask him to bring the ladder", "and to keep the dog quiet". */
 const AS_WELL = /^\W*(?:(?:and|then|also|please|but)\s+)*(?:(?:ask|tell|thank|wish|remind|say) (?!nothing|not\b)|let (?:him|her|them) know|that\b|to \p{Ll})/iu;
 /** Who's to be told, and nothing yet to tell them: "Tell Ada," */
-const ONLY_WHO = /^\W*(?:(?:[Pp]lease|[Cc]an you|[Cc]ould you) )*(?:[Tt]ell|[Tt]ext|[Mm]essage|[Ee]-?mail|[Ww]rite to|[Ll]et|[Aa]sk|[Ss]end)(?: (?:\p{Lu}[\p{L}’'-]*|and|my \p{L}+|him|her|them))*(?: know)?(?: an? (?:message|text|note|e-?mail))?\W*$/u, OPENING = /^\W*(?:(?:[Pp]lease|[Cc]an you|[Cc]ould you|[Ww]ill you) )*(?:[Tt]ell|[Tt]ext|[Mm]essage|[Ee]-?mail|[Ww]rite to|[Ll]et|[Rr]emind)\s+(?:\p{Lu}[\p{L}’'-]*(?:\s+(?:and\s+)?(?!(?:I|I[’']\p{L}+)\b)\p{Lu}[\p{L}’'-]*)*|my \p{L}+|him|her|them)(?:\s+know)?(?:\s+to say)?(?:\s+that)?\s*,?\s*/u;
+export const ONLY_WHO = /^\W*(?:(?:[Pp]lease|[Cc]an you|[Cc]ould you) )*(?:[Tt]ell|[Tt]ext|[Mm]essage|[Ee]-?mail|[Ww]rite to|[Ll]et|[Aa]sk|[Ss]end)(?: (?:\p{Lu}[\p{L}’'-]*|and|my \p{L}+|him|her|them))*(?: know)?(?: an? (?:message|text|note|e-?mail))?\W*$/u, OPENING = /^\W*(?:(?:[Pp]lease|[Cc]an you|[Cc]ould you|[Ww]ill you) )*(?:[Tt]ell|[Tt]ext|[Mm]essage|[Ee]-?mail|[Ww]rite to|[Ll]et|[Rr]emind)\s+(?:\p{Lu}[\p{L}’'-]*(?:\s+(?:and\s+)?(?!(?:I|I[’']\p{L}+)\b)\p{Lu}[\p{L}’'-]*)*|my \p{L}+|him|her|them)(?:\s+know)?(?:\s+to say)?(?:\s+that)?\s*,?\s*/u;
+/** What anybody says to be civil, and nobody has to have been told to. */
+export const CIVIL = /\b(?:hope|sorry|thank\w*|love|see you|let me know|look(?:ing)? forward|cheers|please|apologi\w*|take care|all the best|best wishes|is that (?:ok|all right)|hear from|well done|lovely|great)\b/i;
 /** Where one thing that's to be said gives way to the next. */
 const PIECE = /(\s*[,;–—]\s+(?:(?:and|but|because|as|since|so|cos|though) )?|\s+(?:because of|because|cos|due to|thanks to)\s+|\s+(?:and|but|since|as|so) (?=(?:I|we|he|she|they|it|the|my|our|there|that|you)(?:[’']\p{L}+)?\s|\p{Lu}))/u;
 /** With only the pieces of it that may stay, or what `cut` leaves of one: each goes with what joins it to the one in front. */

@@ -11,6 +11,7 @@ import { account, minded, whenOut } from './store.ts';
 import { afterOf } from './talk-after.ts';
 import { DAYS, HOURS, TALK, isOver, rests, talkOf, waitsIn } from './talk-now.ts';
 import { sending } from './talk-wait.ts';
+import { WHOLE } from '../next/whole.ts';
 import type { Change, Did, Minded, Reply } from './types.ts';
 
 /** `write`: how long after the last of it changes. `most`: bytes it may take once it's written, which is under what the vault holds. `whole`: pages with everything on them; the rest are only what was asked and its title. */
@@ -24,7 +25,7 @@ export interface Held { v: 1; account: string; epoch: number; at: number; pages:
 
 /* ---- what may be held ---- */
 const SHUT = /\bsomething sealed\b|\bsomething that[’']s sealed\b|\bonly your devices can open this\b|(?:\b(?:is|are|was|were|stays?)|[’']s) sealed\b/i, CHAT = /^\/(?:people\/)?chat(?:\/|$)/;
-const written = (m: Minded): string => JSON.stringify([m.asked, m.reply, m.finds, m.picture, m.facts, m.change && { ...m.change, acts: m.change.acts?.map((a) => a.say) }, m.after, m.day]) ?? '';
+const written = (m: Minded): string => JSON.stringify([m.asked, m.reply, m.finds, m.picture, m.facts, m.change && { ...m.change, acts: m.change.acts?.map((a) => a.say) }, m.after, m.day, m.sheet]) ?? '';
 /** Whether what's sealed is named in it, by its id or what it's called. A short name has to be a word by itself, as "GP" is in "GPS" too. */
 const names = (all: string, sealed: ReadonlySet<string>): boolean => { const low = all.toLowerCase(); return [...sealed].some((s) => { const n = s.trim().toLowerCase(); return n.length > 3 ? low.includes(n) : n.length > 1 && new RegExp(`(?<![\\p{L}\\d])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'u').test(low); }); };
 /** Only their words are left of it, or are all there is yet: it's held as those. */
@@ -107,8 +108,13 @@ async function write(): Promise<boolean> {
     const last = Math.max(...h.pages.map((p) => p.at)), until = last + (waitsIn(all) || h.pages.some((p) => p.doing || p.unsent) ? DAYS : HOURS); await box.edit({ mutate: () => [{ id: 'talk', text: JSON.stringify(h), until }] }); if (mine !== life) { swept(); return false; } return held = true;
   }).catch(() => { if (mine === life) swept(); return false; }).finally(() => { under--; }); writing = turn; return turn;
 }
-/** Holds it as it is now. Asked as anything of it changes; it writes a moment after the last. */
-export function holdTalk(all: readonly Minded[]): void { if (!here) return; if (!talkOf(all).length && !all.some((m) => m.state === 'look' && m.asked)) { if (held && !all.some((m) => m.state === 'look' || m.state === 'busy')) { clearTimeout(timer); void write(); } return; } clearTimeout(timer); timer = setTimeout(() => void write(), KEEPS.write); }
+/** Those still being answered, or done, when this was last asked. */
+let unfinished = new Set<string>();
+/** Holds it as it is now. Asked as anything of it changes; it writes a moment after the last, and at once when something's been answered or done: InFlite may be shut in that very moment, and it would come back as if it never had been. */
+export function holdTalk(all: readonly Minded[]): void {
+  if (!here) return; const was = unfinished; unfinished = new Set(all.flatMap((m) => m.state === 'look' || m.state === 'busy' ? [m.id] : [])); const over = WHOLE.on && all.some((m) => was.has(m.id) && !unfinished.has(m.id)); if (!talkOf(all).length && !all.some((m) => m.state === 'look' && m.asked)) { if (held && !all.some((m) => m.state === 'look' || m.state === 'busy')) { clearTimeout(timer); void write(); } return; }
+  clearTimeout(timer); if (over) { void write(); return; } timer = setTimeout(() => void write(), KEEPS.write);
+}
 /** Null: it's taking too long. */
 const within = async (g: Promise<boolean>): Promise<boolean | null> => { let t: ReturnType<typeof setTimeout>; try { return await Promise.race([g, new Promise<null>((ok) => { t = setTimeout(() => ok(null), KEEPS.slow); })]); } finally { clearTimeout(t!); } };
 /** At once, and waited for, but not for long: something's about to be done that it has to know of. */

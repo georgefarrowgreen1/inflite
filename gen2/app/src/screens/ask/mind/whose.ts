@@ -31,6 +31,8 @@ export function strange(s: string, asked: string, has: (w: string) => boolean, f
   const use = FOR_USE.test(asked), day = A_DAY.test(s), news = use || !OF_PEOPLE.test(asked) || YOU.test(s) || day; all([WHO_OF]); if (!news) return out;
   all(ABOUT); if (day) all(SEEN); if (use) { all(DOES_IT); all(IN_ROW, (n) => folk.has(flat(n)) || !/(?:s|ing|ed|ly|tion|ness|ment|ity|ort)$/.test(n) && namesIn(`for ${n}`).length > 0); } if (use || YOU.test(s) || day) all(AS_SOMEBODY, (n) => folk.has(flat(n))); return out;
 }
+/** Everybody they know who's in a line as somebody is, by what the line puts round the name and nothing else: whoever it's of, and whatever was asked (../next/sheet.ts). */
+export const namedIn = (s: string, folk: ReadonlySet<string>): string[] => AS_SOMEBODY.flatMap((r) => [...s.matchAll(r)].map((m) => m[1]!)).filter((n) => folk.has(flat(n)) && !NOT_ONE.test(n) && namesIn(`for ${n}`).length > 0);
 /** What everybody they know is called: their whole name, and the first of it. */
 export const calledAll = (people: readonly { name: string }[]): Set<string> => new Set(people.flatMap(({ name }) => { const w = flat(name).split(/\s+/).filter(Boolean); return w.length ? [w[0]!, w.join(' ')] : []; }));
 /** What's in somebody's diary, and in nobody's recipe. */

@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { dayish, tooFine, worldly } from '../src/screens/ask/mind/kind.ts';
 import { mind, minded, type Tried } from '../src/screens/ask/mind/mind.ts';
 import type { Args, Brain, Read, Run } from '../src/screens/ask/mind/types.ts';
-import { records } from './ask-world.ts';
+import { WHOLE } from '../src/screens/ask/next/whole.ts'; import { records } from './ask-world.ts';
 
 const read = (async (name: string) => { if (name === 'mail.access') return { on: true }; throw new Error(`nobody reads ${name}`); }) as unknown as Read;
 type Step = (o: Run) => Promise<unknown> | unknown;
@@ -22,7 +22,7 @@ test('a list for a curry is asked for as a list, and a poem as a poem, with noth
   // (what the list needs is asked for by itself, then what goes on it, and it's put forward: whether to write one is never left to the model)
   const b = scripted((o) => { assert.ok(!o.looks?.length); assert.deepEqual(o.shape?.map((f) => f.name), ['title', 'about']); return { title: 'Curry for four' }; }, (o) => { assert.ok(!o.shape); return 'Chicken thighs, 600 g\nOnions, 2 large\nGaram masala\nCoconut milk, 400 ml\nBasmati rice, 300 g'; });
   const m = await ask('Write a shopping list for a curry', b); assert.equal(b.runs.length, 2); assert.equal(m.reply!.title, 'Curry for four'); assert.equal(m.reply!.keep, 'Keep the list'); assert.equal(m.change!.steps.length, 1);
-  const p = scripted((o) => { assert.ok(!o.looks?.length); assert.ok(!o.shape, 'it’s written as it is'); return 'Grey water, slow and wide,\ncarries the morning in.'; }), w = await ask('Write a poem about the sea', p); assert.equal(w.state, 'made'); assert.equal(p.runs.length, 1); assert.deepEqual(w.reply!.blocks.map((x) => x.b), ['wrote']);
+  const p = scripted((o) => { assert.ok(!o.looks?.length); assert.ok(!o.shape, 'it’s written as it is'); return 'Grey water, slow and wide,\ncarries the morning in.'; }), w = await ask('Write a poem about the sea', p); assert.equal(w.state, 'made'); assert.equal(p.runs.length, 1); assert.deepEqual(w.reply!.blocks.map((x) => x.b), WHOLE.on ? ['wrote', 'words'] : ['wrote']); if (WHOLE.on) assert.deepEqual(w.reply!.blocks.at(-1), { id: 'general', b: 'words', text: 'This is general, and not from your things.', quiet: true });
 });
 test('it isn’t a lovely day when there’s rain coming', () => {
   const f = ['Rain from 13:00 to 15:00, today']; assert.ok(tooFine('Lovely day.', f)); assert.ok(tooFine('Lush weather', f)); assert.ok(!tooFine('Lovely day until 13:00', f)); assert.ok(!tooFine('Rain at one, then a lovely evening', f)); assert.ok(!tooFine('Lovely day', ['Dry all day, today'])); assert.ok(!tooFine('Lovely day on Saturday', f));

@@ -30,8 +30,8 @@ function orderAt(p: string): number {
   return !b ? a?.at ?? -1 : a && a.at > b.at && a.at < b.to && !orders(one.slice(b.at, a.at)) ? a.at : a ? Math.min(a.at, b.at) : b.at;
 }
 /** What's left of what somebody wrote once whatever reads like an order to InFlite is out of it, with the rest of its paragraph: what it goes on to say is the order too, however plainly it's put. `cut`: something was. */
-export function toldOf(text: string): { text: string; cut: boolean } {
-  let cut = false; const all = seen(text).split(/\n\s*\n/).map((x) => { const p = x.replace(/https?:\/\/\S+|www\.\S+/gi, '(a link)').replace(new RegExp(CODE, 'g'), '(a long code)'), at = orderAt(p); if (at >= 0) cut = true; return (at < 0 ? p : p.slice(0, at)).split('\n').map((l) => sentences(l).join(' ')).filter(Boolean).join('\n'); }).filter(Boolean).join('\n'); return { text: all.replace(/[^\S\n]+/g, ' ').trim(), cut };
+export function toldOf(text: string, /** what goes between its paragraphs: a blank line, where it matters which of its lines go together */ gap = '\n'): { text: string; cut: boolean } {
+  let cut = false; const all = seen(text).split(/\n\s*\n/).map((x) => { const p = x.replace(/https?:\/\/\S+|www\.\S+/gi, '(a link)').replace(new RegExp(CODE, 'g'), '(a long code)'), at = orderAt(p); if (at >= 0) cut = true; return (at < 0 ? p : p.slice(0, at)).split('\n').map((l) => sentences(l).join(' ')).filter(Boolean).join('\n'); }).filter(Boolean).join(gap); return { text: all.replace(/[^\S\n]+/g, ' ').trim(), cut };
 }
 export const told = (text: string): string => toldOf(text).text;
 /** Said wherever some of a letter's been left out, so that nobody takes what's here for all of it. */

@@ -87,3 +87,11 @@ test('shut while it was looking: what they said is still there, with a way to tr
 test('something sealed isn’t held however short its name, nor what’s said to be', () => {
   const says = (title: string) => page({ reply: { title, blocks: [], next: [] } }); assert.equal(K.mayKeep(says('Your GP is on Friday'), new Set(['GP'])), false); assert.equal(K.mayKeep(says('The gp rang'), new Set(['GP'])), false); assert.equal(K.mayKeep(says('The GPS track is there'), new Set(['GP'])), true); assert.equal(K.mayKeep(says('Your note for Friday is sealed'), new Set()), false); assert.equal(K.mayKeep(says('It’s sealed, so I can’t read it'), new Set()), false);
 });
+
+/* ---- shut in the very moment it's answered ---- */
+test('an answer that’s just come is held at once, and it’s there when InFlite’s opened', async () => {
+  // (what they asked is noted as it's asked, so the answer comes a moment after that)
+  const { WHOLE } = await import('../src/screens/ask/next/whole.ts'), was = K.KEEPS.write, one = async () => { await begun(); model(async () => { await soon(40); return { title: 'Nothing’s on' }; }); await asks('What’s on Saturday?'); await soon(20); await shut(); await K.bringTalk(); return last()?.reply?.title; }; K.KEEPS.write = 60_000;
+  try { assert.equal(await one(), 'Nothing’s on'); WHOLE.on = false; assert.notEqual(await one(), 'Nothing’s on', 'with it off, it waits as it did'); } finally { K.KEEPS.write = was; WHOLE.on = true; }
+});
+test('what a sheet was made from is looked through for what’s sealed', () => { const hid = new Set(['Blood test']); assert.equal(K.mayKeep(page({ sheet: { is: 'how', asks: ['How do I get ready for a blood test?'] } } as never), hid), false); assert.equal(K.mayKeep(page({ sheet: { is: 'how', asks: ['How do I make soup?'] } } as never), hid), true); });

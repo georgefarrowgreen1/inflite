@@ -63,7 +63,7 @@ export function private_(text: string, asked: string, toYou = false, body = aske
 /* ---- in a message, now ---- */
 /** Everything they've said themselves so far: what's so. (What they've asked to have said is less: `lately`.) */
 export const spoken = (c: Ctx) => [...c.before.map((b) => b.asked), c.asked].join('\n');
-const WRITES = /\b(?:tell|let|message|e-?mail|text|write|send|reply|ask|invite|say)\b/i, POINTS = /\b(?:that|this|it)\b(?=\s*(?:$|[.,?!]|too\b|as well\b|please\b|now\b))|\bwhy\b|\breason\b|\bthe same\b|\bwhat (?:you|i)(?:'ve)? (?:just )?(?:said|told|found)\b/i;
+export const WRITES = /\b(?:tell|let|message|e-?mail|text|write|send|reply|ask|invite|say)\b/i, POINTS = /\b(?:that|this|it)\b(?=\s*(?:$|[.,?!]|too\b|as well\b|please\b|now\b))|\bwhy\b|\breason\b|\bthe same\b|\bwhat (?:you|i)(?:'ve)? (?:just )?(?:said|told|found)\b/i;
 /** What they've just asked to have said: this, the one before it when that was for a message too or this points back at it, and what the message that's waiting was asked to say. A question of an hour ago isn't leave to tell somebody the answer. */
 export const lately = (c: Ctx): string => { const last = c.before.at(-1); return [c.asked, ...(last && (WRITES.test(last.asked) || POINTS.test(c.asked.replace(/[’‘]/g, "'"))) ? [last.asked] : []), ...(c.change?.parts ?? []).flatMap((p) => { const w = p as { is?: string; say?: string } | null; return w?.is === 'word' && w.say ? [w.say] : []; })].join('\n'); };
 /** The words that say how they are, looked for only when something that was found and is private says it so: "resting" and "form" are ordinary words, until InFlite has said that theirs is down. */

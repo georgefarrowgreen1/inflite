@@ -16,7 +16,9 @@ export interface Given { /** what's said so far, for `Question.before`: the page
 /** What somebody else may have called something: one that reads like an order isn't passed on. */
 const name = (s: string) => orders(s) ? 'something' : seen(s).replace(/\s+/g, ' ').trim();
 /** What's on a page as short lines, its rows among them. A letter's words are only ever as a quote of whoever wrote it. */
-const lines = (b: Block, rows: number): string[] => b.b === 'words' ? [b.text] : b.b === 'list' ? [b.items.join(', ')] : b.b === 'finds' ? b.items.map((f) => f.quote && f.detail ? quoted(f.detail, f.title, 200) || name(f.title) : [name(f.title), f.detail && name(f.detail)].filter(Boolean).join(': ')) : b.b === 'rows' ? b.items.slice(0, rows).map((r) => [`${r.time} ${name(r.title)}`.trim(), r.detail && name(r.detail)].filter(Boolean).join(', ')) : [];
+/** What InFlite says of a page, and what was kept out of a message: neither is for a model to have. */
+export const unsaid = (b: Pick<Block, 'id'>): boolean => /^(?:general$|left~|put~)/.test(b.id);
+const lines = (b: Block, rows: number): string[] => unsaid(b) ? [] : b.b === 'words' ? [b.text] : b.b === 'list' ? [b.items.join(', ')] : b.b === 'finds' ? b.items.map((f) => f.quote && f.detail ? quoted(f.detail, f.title, 200) || name(f.title) : [name(f.title), f.detail && name(f.detail)].filter(Boolean).join(': ')) : b.b === 'rows' ? b.items.slice(0, rows).map((r) => [`${r.time} ${name(r.title)}`.trim(), r.detail && name(r.detail)].filter(Boolean).join(', ')) : [];
 export function givenOf(o: { all: readonly Minded[]; on?: Minded; limits: readonly Limit[]; clock: Clock; size: 'large' | 'small' }): Given {
   const g = GIVEN[o.size], c = o.clock, long = (m: Minded) => dayAt(c.zone, m.at) !== c.today || c.now - m.at > HOURS, all = o.all.filter((m) => m.reply && m.state !== 'wrong' && m.state !== 'look'), page = o.on && all.find((m) => m.id === o.on!.id) || (o.on ? undefined : all.at(-1)), others = all.filter((m) => m !== page).slice(-g.turns), each = Math.floor(g.last / g.turns);
   /** What was found for the last two is still what's known. */

@@ -5,7 +5,8 @@ import type { Brain, Field } from '../mind/types.ts';
 import { keywords } from '../read.ts';
 import { DAYS_ON, mayHaveGone } from './how-words.ts';
 import { addDays } from '../../../parts/words.ts';
-import { bodyIn, byWords, sayIll, type ByWords } from './how-lists.ts';
+import { bodyIn, byWords, onePart, sayIll, type ByWords } from './how-lists.ts';
+import { WHOLE } from './whole.ts';
 import type { HowYouAre, Is, NotSo, Read1, Weighed } from './how-types.ts';
 export type { ByWords };
 
@@ -34,13 +35,17 @@ let failed = 0;
 /** InFlite's just been opened, or somebody else is here: it's as if it had never been asked. */
 export const readAfresh = (): void => { failed = 0; };
 export const mayRead = (brain: Brain | null): brain is Brain => !!brain && failed < READING.tries;
-/** What it made of it, held to their own words. Null: it couldn't, it took too long, it isn't one of the choices, or what it says they said isn't there. It never throws. */
-export async function readHow(o: { said: string; brain: Brain | null; signal: AbortSignal }): Promise<Read1 | null> {
-  const { brain, signal } = o, said = o.said.trim(); if (!mayRead(brain) || !said || signal.aborted) return null; const stop = new AbortController(), end = () => stop.abort(); signal.addEventListener('abort', end); let t: ReturnType<typeof setTimeout> | undefined;
+/** One reading of it. `read`: what it made of it, held to their own words. `shaped`: it answered in the shape it was given, so it isn't broken, whatever it said. Nothing's counted by this, and it never throws. */
+export async function readOnce(o: { said: string; brain: Brain; signal: AbortSignal; /** the same choices, put another way round (../trial/how-trial.ts) */ shape?: readonly Field[] }): Promise<{ read: Read1 | null; shaped: boolean }> {
+  const { brain, signal, said } = o, stop = new AbortController(), end = () => stop.abort(); signal.addEventListener('abort', end); let t: ReturnType<typeof setTimeout> | undefined;
   try {
-    const got = await Promise.race([brain.run({ instructions: READS, text: `“${given(said)}”`, shape: READ_SHAPE, most: READING.most, signal: stop.signal }), new Promise<null>((ok) => { t = setTimeout(() => { stop.abort(); ok(null); }, READING[brain.size]); }), new Promise<null>((ok) => { stop.signal.addEventListener('abort', () => ok(null)); })]);
-    const json = got && (got.json ?? parsed(got.text)), read = got && heldTo(json, said); if (read || got && shaped(json)) failed = 0; else if (!signal.aborted) failed++; return read;
-  } catch { if (!signal.aborted) failed++; return null; } finally { clearTimeout(t); signal.removeEventListener('abort', end); }
+    const got = await Promise.race([brain.run({ instructions: READS, text: `“${given(said)}”`, shape: o.shape ?? READ_SHAPE, most: READING.most, signal: stop.signal }), new Promise<null>((ok) => { t = setTimeout(() => { stop.abort(); ok(null); }, READING[brain.size]); }), new Promise<null>((ok) => { stop.signal.addEventListener('abort', () => ok(null)); })]);
+    const json = got && (got.json ?? parsed(got.text)); return { read: got ? heldTo(json, said) : null, shaped: !!got && shaped(json) };
+  } catch { return { read: null, shaped: false }; } finally { clearTimeout(t); signal.removeEventListener('abort', end); }
+}
+/** What it made of it. Null: it couldn't, it took too long, it isn't one of the choices, or what it says they said isn't there. It never throws. */
+export async function readHow(o: { said: string; brain: Brain | null; signal: AbortSignal }): Promise<Read1 | null> {
+  const { brain, signal } = o, said = o.said.trim(); if (!mayRead(brain) || !said || signal.aborted) return null; const got = await readOnce({ said, brain, signal }); if (got.read || got.shaped) failed = 0; else if (!signal.aborted) failed++; return got.read;
 }
 
 /* ---- the two put together ---- */
@@ -89,14 +94,15 @@ export function together(o: { words: ByWords; model: Read1 | null; had: HowYouAr
   let now = all, over = false, doubt: HowYouAre | undefined;
   if (all.length) {
     const before = all.filter((x) => !at || !x.at || x.at <= at), baby = before.find((x) => x.is === 'expecting'), rest = before.filter((x) => x !== baby), named = rest.filter((x) => names(x, said)), born = w.is?.is === 'expecting' || w.fine && !!w.born, told = w.fine || !!o.only && w.how !== 'surely', sure = well && told && (w.fine || w.how === 'no') || past && told && w.how !== 'surely' && rest.some((x) => x.is === m.is && (named.includes(x) || rest.length === 1)) || !m && ofThem(said, w);
-    /* what's over, and what's only to be asked about from now on */ const gone = new Set<HowYouAre>(), maybe = new Set<HowYouAre>();
+    /* what's over, and what's only to be asked about from now on */ const gone = new Set<HowYouAre>(rest.filter((x) => x.is === 'hurt' && !!x.part && w.mended?.includes(x.part))), maybe = new Set<HowYouAre>();
     if (sure && !born) { if (named.length || rest.length === 1) for (const x of named.length ? named : rest) gone.add(x); /* (being over a cold, or feeling well again, says nothing certain of a knee) */ else for (const x of rest) (x.is === 'hurt' ? maybe : gone).add(x); } else if (w.fine) doubt = named[0] ?? rest[0];
     // (a baby on the way isn't something that they get better from: being fine says nothing of it. Anything else they say of their own body may be that it's over, and then nothing ever says again that they are)
     let hushed: HowYouAre | undefined; if (baby) { if (w.how !== 'surely' && (told && past && m.is === 'expecting' || born && (well || past || !m && !!w.born))) gone.add(baby); else if (!w.fine && (mine ? !(m.is === 'expecting' && m.when === 'now') : !m && w.how !== 'no')) hushed = { ...baby, hush: true, ...(well && told && w.how === 'no' ? { asks: true as const } : {}) }; }
     if (gone.size || maybe.size || hushed) { over = gone.size > 0; now = inOrder(all.filter((x) => !gone.has(x)).map((x) => maybe.has(x) ? { ...x, asks: true as const } : x === baby && hushed ? hushed : x)); }
     if (w.fine && !me || over && !me && (w.how === 'no' || w.is?.is === 'expecting')) return ends(now);
   }
-  /** (its kind's by the lists where they've a name for it, and otherwise by the model) */ const its = (by: HowYouAre['by'], asks?: true): HowYouAre => ({ ...(w.is && (w.named || !me) ? w.is : { ...bodyIn(m!.is, by === 'model' ? m!.words : said, today), ...(w.is?.worse ? { worse: true as const } : {}) }), since: o.day ?? today, quote: by === 'model' ? m!.words : said, by, ...(at ? { at } : {}), ...(asks ? { asks } : {}) });
+  /** (its kind's by the lists where they've a name for it, and otherwise by the model) */ const its = (by: HowYouAre['by'], asks?: true): HowYouAre => ({ ...(w.is && (w.named || !me) ? w.is : { ...bodyIn(m!.is, by === 'model' ? m!.words : said, today), ...(w.is?.worse ? { worse: true as const } : {}) }), since: o.day ?? today, quote: by === 'model' ? m!.words : said, by, ...(at ? { at } : {}), ...(asks ? { asks } : {}), ...of_() });
+  /** (which part it is, where they've named more than one, is the one in the few words that were copied out: “my knee was sore last week but it's my shoulder now”. What any of them stops is stopped all the same) */ function of_(): { part?: string } { const part = WHOLE.on && me && m.is === 'hurt' && w.is?.is === 'hurt' && !onePart(said) ? onePart(m.words) : undefined; return part ? { part } : {}; }
   const put = (x: HowYouAre): Put => { const next = withThis(now, x), keep = next !== now ? next.find((y) => sameOne(y, x)) : undefined; return { weighed: { ...weighsAll(next, today), just: true }, ...(keep ? { keep } : {}), ...(next !== was && (next !== all || all.length !== was.length) ? { all: next } : {}), ...(over ? { clear: true as const } : {}) }; };
   if (w.how === 'no' || w.fine && all.length) { if (!me) return changed(now, {}); const x = bare(m.words); if (w.how === 'no' && not.some((y) => y === x || flat(said).includes(y) && y.includes(x))) return changed(now, {}); if (doubt && doubt.is === its('model', true).is) return ends(now); return put(its('model', true)); }
   return me ? put(its('both')) : w.how === 'surely' && !m ? put(its('words')) : put(its('words', true));

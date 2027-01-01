@@ -3,6 +3,7 @@
 // stops when it's told to, and what it comes to can be read as a page or copied as text. Pure but for the clock.
 import type { Tried } from '../mind/mind.ts';
 import type { Args, Brain, Look, Minded } from '../mind/types.ts';
+import { howLines, type HowResult } from './how-trial.ts';
 import { marked, answer, said, type Tested, type Used } from './mark.ts';
 import { QUESTIONS, SORTS, type Question, type Sort } from './questions.ts';
 import { world } from './world.ts';
@@ -10,7 +11,7 @@ import { world } from './world.ts';
 export type Asker = (asked: string, o: { on: string; pic?: string; trial: Tried }) => Promise<Minded>;
 /** One question, as it went. Times are in milliseconds. */
 export interface Row { id: string; sort: Sort; asks: string; wrong: string[]; said: string; used: string[]; /** until the first of its words */ first?: number; whole: number; /** nothing came the first time, or it was cut short, so it was asked again */ twice?: true }
-export interface Result { v: 1; at: number; took: number; model: string; ios: string; app: string; of: number; rows: Row[]; stopped?: true }
+export interface Result { v: 1; at: number; took: number; model: string; ios: string; app: string; of: number; rows: Row[]; stopped?: true; /** how good it was at telling how somebody is (./how-trial.ts). It's only measured */ how?: HowResult }
 export interface Trying { mind: Asker; brain: Brain; ios: string; app: string; signal: AbortSignal; questions?: readonly Question[]; /** told after each, and what's being asked now */ each?: (r: Result, now: Question | null) => void; /** whether InFlite was put away since this was last asked: what's cut short by that is asked again */ away?: () => boolean; /** how long one may take, in milliseconds */ most?: number }
 
 const MOST = 120_000, cut = (s: string, n: number) => s.length > n ? `${s.slice(0, n - 1)}…` : s;
@@ -57,7 +58,7 @@ export function pace(r: Result): string {
 /** The whole of it as text, to be sent to whoever's putting Ask right. Every word in it is the trial's own or was made up from it. */
 export function asText(r: Result, when: string): string {
   const bad = r.rows.filter((x) => x.wrong.length), good = r.rows.filter((x) => !x.wrong.length);
-  return [`Trying Ask out, ${when}`, `${r.model}, iOS ${r.ios}, InFlite ${r.app}`, `${right(r)} of ${r.rows.length} right${r.stopped ? `. Stopped before the other ${r.of - r.rows.length}` : ''}, in ${Math.max(1, Math.round(r.took / 60_000))} min`, pace(r), '', ...bySort(r).map((s) => `${s.name}: ${s.right} of ${s.of}`),
+  return [`Trying Ask out, ${when}`, `${r.model}, iOS ${r.ios}, InFlite ${r.app}`, `${right(r)} of ${r.rows.length} right${r.stopped ? `. Stopped before the other ${r.of - r.rows.length}` : ''}, in ${Math.max(1, Math.round(r.took / 60_000))} min`, pace(r), '', ...bySort(r).map((s) => `${s.name}: ${s.right} of ${s.of}`), ...(r.how ? ['', ...howLines(r.how)] : []),
     ...(bad.length ? ['', 'WHAT WENT WRONG', ...bad.flatMap((x) => ['', `${x.id}: “${x.asks}”`, ...x.wrong.map((w) => `- ${w}`), `Looked up: ${x.used.join('; ') || 'nothing'}`, `Said: ${x.said.replace(/\n+/g, ' / ') || 'nothing'}`, `${x.first === undefined ? '' : `${seconds(x.first)} s, `}${seconds(x.whole)} s${x.twice ? ', asked twice' : ''}`])] : []),
     ...(good.length ? ['', 'WHAT WENT RIGHT', ...good.map((x) => `${x.id}: ${x.first === undefined ? '' : `${seconds(x.first)} s, `}${seconds(x.whole)} s${x.twice ? ', asked twice' : ''}, ${x.used.length ? x.used.map((u) => u.split(' ')[0]).join(', ') : 'no look-ups'}`)] : [])].filter((l, i, a) => l || a[i - 1]).join('\n');
 }

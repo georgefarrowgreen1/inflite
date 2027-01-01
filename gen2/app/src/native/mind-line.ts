@@ -17,7 +17,7 @@ export interface Foot { line: Saying; slot?: Slot; next?: Act[]; says: Record<st
 /* ---- what's on the page ---- */
 /** What an answer's called once something's been put back (../screens/ask/mind/mind.ts), and the block that says who to ring (../screens/ask/mind/coach-care.ts): a test holds these to what's there. */
 export const BACK = 'It’s all back as it was', CARE = 'care-now';
-const blocksOf = (m: Minded): Block[] => { const own = m.change?.blocks ?? [], had = new Set(own.map((b) => b.id)); return [...own, ...(m.reply?.blocks ?? []).filter((b) => !had.has(b.id))]; }, pictureOf = (m: Minded) => m.picture ?? m.change?.picture;
+const blocksOf = (m: Minded): Block[] => { const own = m.change?.blocks ?? [], had = new Set(own.map((b) => b.id)), all = [...own, ...(m.reply?.blocks ?? []).filter((b) => !had.has(b.id))]; /* (once a message has gone, there's nothing to be put in it) */ return m.state === 'done' ? all.filter((b) => !/^(?:left|put)~/.test(b.id)) : all; }, pictureOf = (m: Minded) => m.picture ?? m.change?.picture;
 /** It's still being thought about, whether or not there are words yet. */
 export const isLooking = (m: Minded): boolean => m.state === 'look' || m.state === 'idle' && !m.reply;
 export const isCare = (m: Minded): boolean => !!m.reply?.blocks.some((b) => b.id === CARE);

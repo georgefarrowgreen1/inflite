@@ -40,11 +40,11 @@ type Lines = Extract<Block, { b: 'source' }>['lines'];
 const COST = /£|€|\$|\b(?:costs?|prices?|how much|quoted?|charg(?:e|es|ed|ing)|pay|paid|owed?|owing|total|bills?|invoices?|fees?|deposit|all in|cheap(?:er)?|expensive)\b/i, SUM = /[£€$]\s?\d/;
 /** Long lines are cut to the sentences that are the reason they're here, or to their start. */
 const short = (l: string, why: (s: string) => boolean): string => { if (l.length <= 240) return l; const its = sentences(l).filter(why).join(' '), cut = its && its.length < l.length ? its : l; return cut.length > 240 ? `${cut.slice(0, 239).replace(/\s+\S*$/, '')}…` : cut; };
-/** The lines of a letter that have to do with what was asked, lit, with those beside them: enough to see where it came from. What something costs is where its amounts are, whatever words they used. */
-export function litLines(text: string, want: string, asked: string, most = 5): Lines {
-  const all = clean(text).split('\n').map((l) => l.trim()).filter(Boolean), words = keywords(want).map(flat).filter((w) => w.length > 2), n = (l: string) => { const f = flat(l); return words.filter((w) => f.includes(w)).length; }, top = Math.max(0, ...all.map(n)), sums = COST.test(asked) && all.some((l) => SUM.test(l)), is = (l: string) => sums ? SUM.test(l) : top > 0 && n(l) === top;
+/** The lines of a letter that have to do with what was asked, lit, with those beside them: enough to see where it came from. What something costs is where its amounts are, whatever words they used. `on`: those the answer's from, where that's known already (../next/letter.ts). */
+export function litLines(text: string, want: string, asked: string, most = 5, on: readonly string[] = []): Lines {
+  const all = clean(text).split('\n').map((l) => l.trim()).filter(Boolean), words = keywords(want).map(flat).filter((w) => w.length > 2), n = (l: string) => { const f = flat(l); return words.filter((w) => f.includes(w)).length; }, top = Math.max(0, ...all.map(n)), sums = COST.test(asked) && all.some((l) => SUM.test(l)), is = (l: string) => on.length ? on.includes(l) : sums ? SUM.test(l) : top > 0 && n(l) === top;
   const first = all.findIndex(is), from = first < 0 ? 0 : Math.max(0, Math.min(first - 1, all.length - most)); let some = all.slice(from, from + most); const later = all.slice(from + most).filter(is); if (later.length) some = [...some.filter(is), ...later].slice(0, most);
-  return some.map((l) => ({ text: short(l, sums ? (s) => SUM.test(s) : (s) => n(s) > 0), ...(is(l) ? { lit: true as const } : {}) }));
+  return some.map((l) => ({ text: short(l, on.length ? (s) => on.includes(s) : sums ? (s) => SUM.test(s) : (s) => n(s) > 0), ...(is(l) ? { lit: true as const } : {}) }));
 }
 const TOLD = new Set<Fig['is']>(['money', 'time', 'far', 'long', 'share']), keyOf = (f: Fig) => `${f.is}${f.is === 'time' ? f.n % 720 : f.n}`;
 /** Those of the amounts that make this one: £1,840 and £120 are where £1,960 is from. The fewest of them, and none when it's more than can be known. */

@@ -12,6 +12,7 @@ import type { Clock } from '../when.ts';
 import { quoted, sentences, told } from './check.ts';
 import { ask, called, changeOf, dated, foundOf, key, remade, type Frame, type Made } from './change.ts';
 import { cannot, made, plan, text } from './looks-change.ts';
+import { handed } from '../next/letter.ts'; import { WHOLE } from '../next/whole.ts';
 import type { Change, Ctx, Found, Look } from './types.ts';
 
 /* ---- read off it ---- */
@@ -63,6 +64,10 @@ function titleOf(given: string, words: string, today: string): { title: string; 
 function placeOn(given: string, words: string): string { const put = told(given).replace(/\n/g, ' ').slice(0, 120).trim(); if (put && flat(words).includes(flat(put))) return put; const m = /^(?:.*\b)?(?:venue|where|location|address|hq|start(?:s|ing)? (?:from|at)|held (?:at|in))\s*:?\s+(\p{Lu}[^\n]{2,80})/imu.exec(words) ?? /\b(?:at|in)[ \t]+((?:the[ \t]+)?\p{Lu}[\p{L}’'-]+(?:[ \t]+(?:of[ \t]+)?\p{Lu}[\p{L}’'-]+){0,4})/u.exec(words); return m ? m[1]!.replace(/[.,;]+$/, '').trim() : ''; }
 /** What it says of itself, a line each, with nothing in it that's meant for whatever's reading. */
 const linesOn = (words: string) => told(words).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 40);
+/** What whoever's answering has of its words: the pieces that were read out alone, where they were (../next/letter.ts), and otherwise as much of it as there's room for. */
+const wordsOn = (c: Ctx, most: number): string => WHOLE.on && c.seen?.read ? handed(c.seen.read, { text: c.seen.words, name: 'The picture', clock: c.r.clock, most }).text : quoted(c.seen?.words ?? '', 'The picture', most);
+/** And what goes on from here into whatever's asked next. */
+const factsOn = (c: Ctx): string[] => WHOLE.on && c.seen?.read ? c.seen.read.pieces.map((p) => p.words) : linesOn(c.seen?.words ?? '');
 
 /* ---- a race ---- */
 type Season = AnswerOf<'season.try'>['season'];
@@ -91,7 +96,7 @@ async function race(c: Ctx, o: { title: string; day: SeenDay; time?: string; pla
 /* ---- all of it ---- */
 const pictureOf = (c: Ctx): MindPicture | undefined => c.seen?.pic ? { p: 'photo', pic: c.seen.pic, says: 'The picture you took.' } : undefined;
 /** It with what was read, and where it was read from. */
-function shown(c: Ctx, m: Made, facts: string[], what: string): Found { const f = foundOf(m), photo = pictureOf(c), notes = (m.change.notes ?? []).map(called); return { ...f, ...(photo ? { picture: photo } : {}), text: `The picture is ${what}. This is ready to add, and waits for their yes.\n${facts.join('\n')}${notes.length ? `\nWorth knowing: ${notes.join(' ')}` : ''}\n${quoted(c.seen?.words ?? '', 'The picture', 500)}`.slice(0, 1200), facts: [...new Set([...facts, ...f.facts, ...linesOn(c.seen?.words ?? '')])] }; }
+function shown(c: Ctx, m: Made, facts: string[], what: string): Found { const f = foundOf(m), photo = pictureOf(c), notes = (m.change.notes ?? []).map(called); return { ...f, ...(photo ? { picture: photo } : {}), text: `The picture is ${what}. This is ready to add, and waits for their yes.\n${facts.join('\n')}${notes.length ? `\nWorth knowing: ${notes.join(' ')}` : ''}\n${wordsOn(c, 500)}`.slice(0, 1200), facts: [...new Set([...facts, ...f.facts, ...factsOn(c)])] }; }
 const PAST = (d: SeenDay, k: Clock) => d.day < k.today;
 const HOW: Partial<Record<SeenKind, string>> = { race: 'a poster for a race', bill: 'a bill', ticket: 'a ticket', appointment: 'an appointment', invitation: 'an invitation', letter: 'a letter' };
 
@@ -104,7 +109,7 @@ export const read_picture: Look = {
     /* (what the model saw counts where it's there to be read. Anything else it saw is said to be so) */
     const { title, there } = titleOf(text(a, 'title', 80), words, k.today), saw = text(a, 'date', 60), mine = daysIn(words, k.today), theirs = saw ? daysIn(saw, k.today) : [], days = theirs.length && mine.some((d) => d.day === theirs[0]!.day) ? [mine.find((d) => d.day === theirs[0]!.day)!, ...mine.filter((d) => d.day !== theirs[0]!.day)] : mine.length ? mine : theirs, seenTimes = timesIn(words), one = timesIn(text(a, 'time', 30))[0], time = one && seenTimes.includes(one) ? one : seenTimes[0], place = placeOn(text(a, 'place', 120), words); if (!mine.length && theirs.length) notes.push('InFlite couldn’t read the day itself, so check it against the picture.');
     const by = (re: RegExp) => { for (const l of words.split('\n')) if (re.test(l)) { const d = daysIn(l, k.today)[0]; if (d) return d; } return undefined; }, day = kind === 'bill' ? by(/\b(?:due|by|pay|before)\b/i) ?? days.find((d) => !PAST(d, k)) : days.find((d) => !PAST(d, k)) ?? days[0], lines = linesOn(c.seen.words); if (day?.odd) notes.push(`It says ${day.put}, and that date isn’t that day of the week, so check it.`); if (!there && title) notes.push('InFlite couldn’t read its name for certain, so check it.');
-    const nothing = (say: string, ask_: string): Found => ({ text: `The picture is ${HOW[kind] ?? 'something with words on it'}. ${say}\n${ask_}\n${quoted(c.seen!.words, 'The picture', 800)}`.slice(0, 1200), facts: [...lines, ...notes], ...(photo ? { picture: photo } : {}), blocks: [{ id: `seen~${key()}`, b: 'source', who: 'Your picture', glyph: 'image', lines: lines.slice(0, 12).map((t) => ({ text: t.slice(0, 200), ...(day && t.includes(day.put) || time && timesIn(t).includes(time) ? { lit: true as const } : {}) })) }] });
+    const nothing = (say: string, ask_: string): Found => ({ text: `The picture is ${HOW[kind] ?? 'something with words on it'}. ${say}\n${ask_}\n${wordsOn(c, 800)}`.slice(0, 1200), facts: [...factsOn(c), ...notes], ...(photo ? { picture: photo } : {}), blocks: [{ id: `seen~${key()}`, b: 'source', who: 'Your picture', glyph: 'image', lines: lines.slice(0, 12).map((t) => ({ text: t.slice(0, 200), ...(day && t.includes(day.put) || time && timesIn(t).includes(time) ? { lit: true as const } : {}) })) }] });
     if (kind === 'race') { if (!day) return nothing('No day could be read on it.', 'Ask them when it is.'); if (PAST(day, k)) return nothing(`It was ${dayShort(day.day, k.today)}, so it’s been.`, 'Say so, and offer to look for the next one in their words.'); const far = farIn(words) ?? undefined, given = farIn(text(a, 'distance', 30)), climb = climbIn(words); return race(c, { title: title || 'A race', day, ...(time ? { time } : {}), place, ...(far && given && [...words.matchAll(/\d[\d,.]*\s*(?:km|miles?)/gi)].some((m) => farIn(m[0]) === given) ? { far: given } : far ? { far } : {}), ...(climb ? { climb } : {}), words, notes }); }
     if (kind === 'bill') {
       const due = dueIn(words); if (!due) return nothing('No amount could be read on it.', 'Ask them how much it is.'); const had = (await c.r.things()).find((i) => i.type === 'money' && i.data.kind === 'bill' && !i.data.paid && Math.abs(i.data.amount) === due.amount && (!day || i.data.due === day.day)); if (had) return nothing(`${called(had.title)}, ${money(due.amount, due.currency)}, is in their bills already.`, 'Say that it’s there already.'); if (day && PAST(day, k)) notes.push(`It was due ${dayShort(day.day, k.today)}, so it’s late.`); if (!day) notes.push('No day to pay it by could be read, so it has none.');

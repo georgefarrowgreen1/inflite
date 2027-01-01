@@ -8,6 +8,7 @@ import type { Reads } from '../reads.ts';
 import type { Records, Step } from '../records.ts';
 import type { After, Sort } from './talk-types.ts';
 import type { HowOn, Trains } from '../next/how-types.ts';
+import type { Asks, LetterRead, SheetOn } from '../next/whole-types.ts';
 import type { Wellness } from './well.ts';
 
 /** One thing asked for, of a look-up or of an answer. `may`: it can be left out. */
@@ -41,11 +42,12 @@ export interface Ctx {
   /** A look-up reads InFlite through this and never through data.ts, as the trial answers it from a life that's made up (./reading.ts has the real one). A route that gives bytes gives its Response */ read: Read;
   /** what's been found so far this time, by any look-up */ facts?: readonly string[]; /** those of them that only say nothing was found */ misses?: readonly string[]; /** those of them that are how their body is, which nothing's written for somebody else from */ hidden?: ReadonlySet<string>; /** what stands in for InFlite when a change is kept, in tests */ tell?: Telling;
   r: Reads | Records; signal: AbortSignal; /** what they said, and what was said before it */ asked: string; before: Turned[]; /** all they've asked today, first to last, whatever came of it: how they said they are still counts (./effort.ts) */ today?: readonly string[]; /** how they are, once that's been weighed (../next/how-you-are.ts): it's gone by in place of anything read here */ how?: Wellness; /** where they were when they asked, as a path */ on: string; /** what's waiting to be kept, which this may change */ change?: Change;
-  /** what they've told it to remember */ known: string[]; /** the words read off a picture they took, and the picture's key */ seen?: { words: string; pic: string };
-  /** has the model write something by itself: a message, a list. Null when it couldn't */ write(o: { about: string; from: string; shape?: readonly Field[]; loose?: true; /** a recipe's in it: its amounts are of the world */ amounts?: true; /** tokens it may take, for something long */ most?: number }): Promise<string | null>;
+  /** what they've told it to remember */ known: string[]; /** the words read off a picture they took, and the picture's key */ seen?: { words: string; pic: string; /** the pieces of them that were read out alone (../next/letter.ts) */ read?: LetterRead };
+  /** asks the model one small thing by itself, by set choices or to copy words out (../next/small.ts). None: there's no model to ask */ small?: Asks; /** which of Apple's models that is, as the smaller one has less room */ size?: 'large' | 'small';
+  /** has the model write something by itself: a message, a list. Null when it couldn't */ write(o: { about: string; from: string; shape?: readonly Field[]; loose?: true; /** a recipe's in it: its amounts are of the world */ amounts?: true; /** tokens it may take, for something long */ most?: number; /** what it's told in place of what it always is: it's written once, and whoever asked holds it to what it should be */ how?: string }): Promise<string | null>;
 }
 /** A turn of what's been said so far, for the model to have. */
-export interface Turned { asked: string; said: string; change?: string; /** what it was answered from */ facts?: readonly string[]; /** from an earlier day: what they asked then is here to go on from, and nothing's shown by it */ old?: true }
+export interface Turned { asked: string; said: string; change?: string; /** what it was answered from */ facts?: readonly string[]; /** the messages it wrote, by what they'd have said and what was kept out (../next/message.ts): for the next one, and never for the model */ wrote?: readonly { points: readonly string[]; kept: readonly string[] }[]; /** from an earlier day: what they asked then is here to go on from, and nothing's shown by it */ old?: true }
 
 /** The model, whichever it is. The app's is Apple's (./brain.ts), and tests and the trial can put another in its place. */
 export interface Brain {
@@ -81,4 +83,5 @@ export interface Minded {
   /** what it put forward, once something said since has taken its place or it's been put back */ once?: Once;
   /** it was stopped before there was an answer, and only its words are left: they're no page, and what they rule out still holds */ heard?: true;
   /** how they are, as this page has it: ../next/how-types.ts */ how?: HowOn;
+  /** the general sheet that's on it, for what they say next to change: ../next/sheet.ts */ sheet?: SheetOn;
 }

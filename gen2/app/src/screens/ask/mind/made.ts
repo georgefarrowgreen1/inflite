@@ -2,6 +2,7 @@
 // with only what that sort of thing has in it, as a model fills in whatever it's given a place for: asked for a page that could hold anything, it puts a
 // recipe under the title and a reason where there's none. Something to be read as it is (a letter, a poem) isn't put in a shape at all. Pure.
 import { cap } from '../../../parts/words.ts';
+import type { SheetKind } from '../next/whole-types.ts';
 import type { Field } from './types.ts';
 
 const VOICE = 'Plain, warm British English, with British spelling and measures. Real things by name, never “some” or “various”. No exclamation marks and no emoji. Never make up anything about them or people they know.';
@@ -43,6 +44,9 @@ export const calledFor = (asked: string): string => {
 };
 /** Of anybody's body or training: what's told how to answer that is ./words.ts, which says it's no doctor, and how much is safe is InFlite's to say. (A poem about a ride is only a poem.) */
 const BODY = /\b(?:train(?!s\b)(?:ing|ed)?|work ?outs?|exercis\w*|stretch\w*|fitness|fitter|tempo|intervals?|marathon|run(?:s|ning)?|rid(?:es?|ing)|swim\w*|cycling|weight|diet\w*|calories|heart\w*|sleep\w*|pains?|painful|sore|hurts?|injur\w*|sprain\w*|ill|sick|fever|nosebleed|burns?|wound|medic\w*|doctors?|pregnan\w*|symptoms?|anxi\w*|depress\w*)\b/i;
+export const ofBody = (s: string): boolean => BODY.test(s);
+/** What's some time in the writing, and is waited for as long as it takes. */
+export const SLOW = /\b(?:write|draft|compose|speech|toast|eulogy|essay|story|letter|poem|song|note|plan)\b/i;
 /** A question, which is to be answered: "How long should a wedding speech be?" wants no speech, and "How do you set a table?" no table. */
 const ASKS = /^\W*(?:(?:so|and|but|ok(?:ay)?|hey|please|well)\b,? *)*(?:(?:what|how|why|which|who|whose|when|where|is|are|was|were|does|do|did|should|has|have|(?:can|could|would|will) (?!you\b))\b|(?:(?:can|could|would|will) you )?(?:please )?(?:explain|tell (?:me|us) (?:about|how|why|what|when|where|who|which|if|whether))\b|what[’'])/i;
 /** And another thing as well as the first: one shape holds only the one, so a page is made that has room for both. */
@@ -54,3 +58,7 @@ export const madeFor = (asked: string): Made | undefined => {
   const m = ASKS.test(asked) ? HOWS.find(([r]) => r === RECIPE ? /\brecipe\b(?= for\b)/i.test(asked) || r.test(asked) && FOOD.test(asked) : r === IDEAS ? /\bideas (?:for|of)\b|\bthings to\b/i.test(asked) : r === last[0] && r.test(asked)) : HOWS.filter(([r]) => r !== ANY && r !== last[0] && (r === RECIPE ? /\brecipe\b/i.test(asked) || r.test(asked) && FOOD.test(asked) : r.test(asked))).sort((a, b) => at(a[0]) - at(b[0]))[0] ?? HOWS.find(([r]) => (r === ANY || r === last[0]) && r.test(asked)); const its = m?.[1];
   return its?.shape && BODY.test(asked) ? undefined : its;
 };
+/** Which sort one of them is, by its name, and each by that name. `asked`: for something to be read as it is, which has a length of its own by what it is. */
+const SORTS = ['recipe', 'table', 'ideas', 'plan'] as const;
+export const sortOfMade = (m: Made): SheetKind => !m.shape ? 'written' : SORTS[HOWS.findIndex(([, x]) => x === m)] ?? 'explain';
+export const madeAs = (is: Exclude<SheetKind, 'answer'>, asked = ''): Made => (is === 'explain' ? HOWS.at(-1)! : is === 'written' ? HOWS.find(([r, x]) => !x.shape && (r === ANY || r.test(asked)))! : HOWS[SORTS.indexOf(is)]!)[1];

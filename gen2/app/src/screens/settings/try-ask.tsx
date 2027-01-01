@@ -13,14 +13,14 @@ import { hello } from '../../native.ts';
 export default function TryAsk() {
   const doing = useDoing(), now = going.value, was = before.value; useEffect(look, []);
   if (!hello.value?.can.mind) return <Empty title="Not on this iPhone">Ask can only be tried out where it thinks for itself, and this iPhone hasn’t what it takes.</Empty>;
-  if (now) return <Going at={now.result} asks={now.now?.asks} />; if (doing.busy) return <Waiting label="Getting Ask ready" />;
+  if (now) return <Going at={now.result} asks={now.now?.asks ?? now.how?.now?.says} how={now.how} />; if (doing.busy) return <Waiting label="Getting Ask ready" />;
   const go = () => { void doing.run(start).then((r) => { if (r.ok && r.got) say(r.got); }); };
   return <Stack gap={4}><Text tone="mut">{`Asks it ${QUESTIONS.length} things about a made-up life, and marks each answer. Nothing of yours is read, changed or sent, and what comes of it stays on this iPhone until you copy it. Give it about ten minutes, with InFlite open.`}</Text>
     <Line><Button kind={was ? undefined : 'go'} onClick={go}>{was ? 'Try it again' : 'Try Ask out'}</Button></Line><Trouble of={doing.error} />{was && <Came of={was} />}</Stack>;
 }
-function Going({ at: r, asks }: { at: Result; asks?: string }) {
+function Going({ at: r, asks, how }: { at: Result; asks?: string; how?: { read: number; of: number } }) {
   const n = Math.min(r.of, r.rows.length + 1), wrong = r.rows.length - right(r);
-  return <Stack gap={4}><Progress label={`Question ${n} of ${r.of}`} value={r.rows.length / r.of} />{asks && <Text>{`“${asks}”`}</Text>}<Text tone="mut">{`${r.rows.length ? `${right(r)} right and ${wrong} wrong so far. ` : ''}You can look at something else in InFlite, but keep it open.`}</Text><Line><Button onClick={stop}>Stop</Button></Line></Stack>;
+  return <Stack gap={4}><Progress label={how ? `Reading ${Math.min(how.of, how.read + 1)} of ${how.of}` : `Question ${n} of ${r.of}`} value={how ? how.read / how.of : r.rows.length / r.of} />{asks && <Text>{`“${asks}”`}</Text>}<Text tone="mut">{`${r.rows.length ? `${right(r)} right and ${wrong} wrong so far. ` : ''}You can look at something else in InFlite, but keep it open.`}</Text><Line><Button onClick={stop}>Stop</Button></Line></Stack>;
 }
 /** The day it was, the hour, and what answered. */
 const whenOf = (r: Result, zone: string, today: string) => `${dateName(dayAt(zone, r.at), today)} at ${timeAt(zone, new Date(r.at).toISOString())}`;
