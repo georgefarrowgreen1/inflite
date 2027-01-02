@@ -15,7 +15,7 @@ import { LOOKS, chatHref, markOf } from '../../parts/talk.ts';
 import { listOf, timeAt } from '../../parts/words.ts';
 import { go, useTitle, type ScreenProps } from '../../router.ts';
 import { Compose, boxHere, type Changing } from './compose.tsx';
-import { Details, Message, canEdit, copy, type Want } from './message.tsx';
+import { Details, Message, copy, type Want } from './message.tsx';
 import { Large, Once } from './photos.tsx';
 import { ChatPick } from './pick.tsx';
 import { Block, Report } from './report.tsx';
@@ -23,7 +23,7 @@ import { Safety } from './safety.tsx';
 import { SearchChat } from './search.tsx';
 import { Sure } from './sure.tsx';
 import { Everyone, NotMatching, Top, WhoRead, useHue } from './who.tsx';
-import { copied, first, happenedSaid, isOut, lineSaid, newOf, pieces, standsSaid } from './words.ts';
+import { answerSaid, canEdit, copied, first, happenedSaid, isOut, newOf, pieces, standsSaid } from './words.ts';
 
 /** What's open over it. */
 type Doing = { is: 'back' | 'hide' | 'details' | 'why' | 'read'; of: Line } | { is: 'hideAll' | 'forward'; ids: string[] } | { is: 'large'; line: string; file: string } | { is: 'once'; of: Line; file: string } | { is: 'safety' | 'block'; account: string } | { is: 'report'; account: string; why?: Told['why']; line?: Line } | { is: 'everyone' | 'add' } | null;
@@ -102,7 +102,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
       {p.lines.map((l) => <Message key={l.id} of={l} chat={chat} answers={l.body?.re && nameOf(l.body.re.by)} shut={cannot} pick={picked ? { on: picked.includes(l.id), onChange: on.onPick } : undefined} onDo={on.onDo} onTo={on.onTo} onFile={on.onFile} />)}</TalkGroup>; });
 
   /* ---- the box, and what may be in its place ---- */
-  const waits = useLate(who.state === 'looking', 1500), many = lines.filter((l) => picked?.includes(l.id)), words = copied(many, clock), answered = re === undefined ? undefined : [...lines, ...base.lines].find((l) => l.id === re);
+  const waits = useLate(who.state === 'looking', 1500), many = lines.filter((l) => picked?.includes(l.id)), words = copied(many, clock);
   const instead = picked ? <Side spread><Text strong live>{`${many.length} chosen`}</Text><Side><Button glyph="forward" disabled={!many.length || many.some((l) => !l.can.forward)} onClick={() => set({ is: 'forward', ids: many.map((l) => l.id) })}>Forward</Button><Button glyph="file" disabled={!words} onClick={() => { copy(words); pick(null); }}>Copy</Button><Button glyph="bin" disabled={!many.length} onClick={() => set({ is: 'hideAll', ids: many.map((l) => l.id) })}>Delete for me</Button><Button onClick={() => pick(null)}>Done</Button></Side></Side>
     : searching ? <SearchChat chat={id} onAt={(l) => { if (l) to(l); }} onClose={unsearch} />
     : chat.over ? <Text tone="mut">{`${chat.over === 'left' ? 'You’re not in this group any more.' : group ? 'This group has ended.' : `You and ${called} can’t chat now.`}${bare ? '' : chat.over === 'left' ? ' What was said while you were is still here.' : ' What’s been said is still here.'}`}</Text>
@@ -122,7 +122,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
     case 'forward': return <ChatPick title={doing.ids.length > 1 ? `Forward ${doing.ids.length} messages` : 'Forward'} onSend={async (to, words) => { await forward(doing.ids, to, words || undefined); pick(null); }} onClose={shut} />;
   } };
   return <><ChatPane head={head} bar={<>{foot.far && !opening && <JumpDown count={fresh} onGo={toNewest} />}<ChatsAway />
-    <Compose chat={chat} draft={base.draft} waiting={base.later} answering={re === undefined ? undefined : { id: re, who: `Answering ${!answered ? 'an earlier message' : answered.mine ? 'yourself' : group ? answered.name : first(answered.name)}`, text: answered ? lineSaid(answered, me) : '' }} changing={changing} fill={query.say} onFilled={() => go(at ? `${path}?at=${encodeURIComponent(at)}` : path, { replace: true })} instead={instead}
+    <Compose chat={chat} draft={base.draft} waiting={base.later} answering={re === undefined ? undefined : { id: re, ...answerSaid(re, [...lines, ...base.lines], group, me) }} changing={changing} fill={query.say} onFilled={() => go(at ? `${path}?at=${encodeURIComponent(at)}` : path, { replace: true })} instead={instead}
       onAnswering={setRe} onDone={() => change(undefined)} onEditLast={() => { const l = base.lines.findLast((x) => x.mine && !x.happened && !isOut(x)); if (l?.body?.t && canEdit(l) && !cannot) doIt('edit', l); }} onChangeLater={(l) => change({ id: l.id, t: l.body?.t ?? '', at: l.body?.at, due: l.due })} /></>}>
     {opening ? <Waiting lines={4} label="Opening your chat" /> : <>
       {bare && <Empty title={chat.fresh ? 'Nothing’s been said yet' : `Nothing’s been said in the last ${chatDays} days`}>{!chat.fresh ? `Messages go ${chatDays} days after they’re sent.` : /* (there's no box to write in, and the bar says why) */ chat.over || gone ? undefined : group && chat.fresh.by ? `${first(nameOf(chat.fresh.by))} added you. You can read what’s said from now on.` : `What you write is sealed on this device. Only ${group ? 'the people in this group' : `you and ${called}`} can read it.`}</Empty>}
