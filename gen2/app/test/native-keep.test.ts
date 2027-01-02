@@ -30,9 +30,9 @@ test('one the app won’t take isn’t sent over and over', () => world((w, k, t
 /* ---- taken back ---- */
 /** The app's own side of it, as ios/Native/Frame/KeptPages.swift has it: one that's over by the time it's got to is turned away, and so isn't written over what's there; and on opening, one that's over is thrown away. `slow`: how long it takes to get to one. */
 function phone() {
-  const files = new Map<string, { paper: Paper; till: number }>(), it = { slow: 0, asked: 0, can: true, who: 'acc_ada' as string | undefined };
-  const k = keeping({ can: () => it.can, who: () => it.who, till: () => TILL, keep: async (paper, till) => { it.asked++; if (it.slow) await new Promise((ok) => setTimeout(ok, it.slow)); if (Date.parse(till) > Date.now()) files.set(paper.at, { paper, till: Date.parse(till) }); } });
-  return { it, k, /** what it opens on */ opens: (at: string) => { const x = files.get(at); return x && Date.now() < x.till ? x.paper : undefined; }, /** all that's written on it, good or not */ text: () => JSON.stringify([...files]) };
+  const files = new Map<string, { paper: Paper; till: number }>(), it = { slow: 0, asked: 0, open: false, can: true, who: 'acc_ada' as string | undefined };
+  const k = keeping({ can: () => it.can, who: () => it.who, till: () => TILL, open: () => it.open, keep: async (paper, till) => { it.asked++; if (it.open) return; if (it.slow) await new Promise((ok) => setTimeout(ok, it.slow)); if (Date.parse(till) > Date.now()) files.set(paper.at, { paper, till: Date.parse(till) }); } });
+  return { it, k, /** something's locked for the first time, and is open still: it throws away all it had */ locks: () => { files.clear(); it.open = true; k.forgot(); }, /** what it opens on */ opens: (at: string) => { const x = files.get(at); return x && Date.now() < x.till ? x.paper : undefined; }, /** all that's written on it, good or not */ text: () => JSON.stringify([...files]) };
 }
 /** Everything that's waiting on nothing but its turn. */
 const turns = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
@@ -50,7 +50,24 @@ test('an app that’s too slow to have taken the empty one is told again, and no
   const { k, it, opens, text } = phone(); for (const at of KEEPS) k.put(at, page('With Jo Reyes')); mock.timers.tick(3000); await turns(); it.slow = 2500; it.asked = 0; k.again(); await turns(); mock.timers.tick(2500); await turns(); assert.match(text(), /Jo Reyes/); it.slow = 0; mock.timers.tick(2500); await turns(); mock.timers.tick(1); await turns(); assert.doesNotMatch(text(), /Jo Reyes/); mock.timers.tick(2000); assert.equal(opens('/people'), undefined);
   it.slow = 2500; it.asked = 0; k.again(); for (let i = 0; i < 12; i++) { await turns(); mock.timers.tick(2500); } assert.equal(it.asked, KEEPS.length * 3); k.drop();
 }));
+test('with something that’s locked open the app keeps nothing, and isn’t taken to have; the one from before is still good', () => clocked(async () => {
+  const own = new Map<string, string>(); Object.assign(globalThis, { localStorage: { getItem: (n: string) => own.get(n) ?? null, setItem: (n: string, v: string) => { own.set(n, v); } } });
+  const { it, k, opens, locks } = phone(), both = (at: string) => [!!opens(at), k.has(at)]; k.put('/week', page('Your week')); mock.timers.tick(3000); await turns(); assert.deepEqual(both('/week'), [true, true]); k.today(true); assert.equal(k.has('/'), true);
+  locks(); assert.deepEqual([both('/week'), k.has('/')], [[false, false], false]); k.today(true); k.put('/week', page('Your week')); k.put('/people', page('People')); mock.timers.tick(3000); await turns(); assert.deepEqual([both('/week'), both('/people'), k.has('/')], [[false, false], [false, false], false]);
+  // (shut again, each is kept as it's next said, and that stays good while it's open)
+  it.open = false; k.anew(); k.today(true); k.put('/week', page('Your week')); mock.timers.tick(3000); await turns(); assert.deepEqual([both('/week'), k.has('/')], [[true, true], true]); it.open = true; k.today(true); k.put('/week', page('Your week, later')); mock.timers.tick(3000); await turns(); assert.deepEqual([both('/week'), opens('/week')!.title, k.has('/')], [[true, true], 'Your week', true]); k.drop(); Reflect.deleteProperty(globalThis, 'localStorage');
+}));
+test('somebody who’s taken away while something that’s locked is open goes from what’s kept as it’s shut', () => clocked(async () => {
+  const { it, k, text } = phone(); k.put('/people', page('With Jo Reyes')); mock.timers.tick(3000); await turns(); it.open = true; k.again(); await turns(); assert.match(text(), /Jo Reyes/, 'it isn’t heard then'); it.open = false; k.anew(); await turns(); assert.doesNotMatch(text(), /Jo Reyes/); assert.equal(k.has('/people'), false); k.drop();
+}));
 test('until something’s been taken back an old answer may be kept, and after that only one that’s been asked for since', () => clocked(async () => {
   const { k, it } = phone(), old = { stale: true }, now = { stale: false }; k.drop(); assert.ok(sure(old, now)); k.again(); assert.deepEqual([sure(now, now), sure(now, old)], [true, false]); k.drop(); assert.ok(sure(old), 'they’ve signed out, and it went with them');
   it.can = false; it.asked = 0; k.again(); it.can = true; it.who = undefined; k.again(); await turns(); assert.equal(it.asked, 0, 'an app that keeps none, and nobody here'); k.drop();
+}));
+test('which the app has to show already is known by whose it is and until when, and never in an app that keeps none', () => world((w, k, _took, on) => {
+  const held = new Map<string, string>(); Object.assign(globalThis, { localStorage: { getItem: (x: string) => held.get(x) ?? null, setItem: (x: string, y: string) => { held.set(x, y); } } });
+  try {
+    w.can = false; k.today(true); assert.equal(k.has('/'), false, 'it keeps none'); w.can = true; k.today(true); assert.equal(k.has('/'), true); k.today(false); assert.equal(k.has('/'), false, 'only what stands in for it was given'); k.today(true);
+    w.who = 'acc_tom'; assert.equal(k.has('/'), false, 'somebody else’s'); w.who = 'acc_ada'; on(12 * 36e5 + 1000); assert.equal(k.has('/'), false, 'it’s from too long ago'); k.today(true); k.drop(); k.today(true); k.drop(true); assert.equal(k.has('/'), false, 'they’ve signed out'); assert.doesNotMatch([...held.values()].join(''), /title|parts/);
+  } finally { Reflect.deleteProperty(globalThis, 'localStorage'); }
 }));

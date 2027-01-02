@@ -151,8 +151,8 @@ private struct AskDays: View {
       GeometryReader { room in bars(all, room.size.width) }
         .frame(height: tall + 66)
         .fitsKeeps("days")
-      HStack(alignment: .firstTextBaseline, spacing: 9) {
-        Text(week).font(.system(size: min(size, 72), weight: .bold)).tracking(-1.8).monospacedDigit().foregroundStyle(Ink.main).contentTransition(still ? .identity : .numericText()).animation(still ? nil : Animation.small, value: week)
+      HStack(alignment: .firstTextBaseline, spacing: 7) {
+        Text.close(week, by: -1.8).font(.system(size: min(size, 72), weight: .bold)).monospacedDigit().foregroundStyle(Ink.main).contentTransition(still ? .identity : .numericText()).animation(still ? nil : Animation.small, value: week)
         Text(its.unit).font(.title3.weight(.medium)).foregroundStyle(Ink.soft)
       }
       .lineLimit(1)

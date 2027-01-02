@@ -6,19 +6,11 @@ import XCTest
   private var app = XCUIApplication()
   /// As long as a page may take to be there, on a Mac that’s only just started (PretendTests has more of this).
   private static let long: TimeInterval = 150
-  private static var isWarm = false
 
   override func setUp() async throws {
     continueAfterFailure = false
     XCUIDevice.shared.orientation = .portrait
-    guard !Self.isWarm else { return }
-    Self.isWarm = true
-    for _ in 0..<3 {
-      opens(isNew: true)
-      let its = words("Today, pretending").waitForExistence(timeout: 300)
-      app.terminate()
-      if its { break }
-    }
+    FirstPage.comes()
   }
   override func tearDown() async throws { app.terminate() }
 

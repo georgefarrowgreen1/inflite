@@ -10,8 +10,8 @@ import { go } from '../router.ts';
 import { openOut } from './out.ts';
 import { UP, type Over } from './settled-bits.ts';
 import { Not, tried, usePaper, useShellSaid } from './wires.tsx';
-/** An older app, and "Look at it" over a change that couldn't be kept, are given what's read. `may`: whose page it is. */
-export const settledAs = (Page: ComponentType<MakerProps>, may?: (who: Me) => boolean): Maker => (p) => !me.value || !deep14() || 'whole' in p.query ? <Not say={p.say} wait={false} /> : may && !may(me.value) ? <Gone {...p} /> : <Page {...p} />;
+/** An older app never has these. Whatever's after the ? in the address, one from 14 on has this page. `may`: whose page it is. */
+export const settledAs = (Page: ComponentType<MakerProps>, may?: (who: Me) => boolean): Maker => (p) => !me.value || !deep14() ? <Not say={p.say} wait={false} /> : may && !may(me.value) ? <Gone {...p} /> : <Page {...p} />;
 /** One that isn't a setting, or isn't for them: the web says the same of both. */
 function Gone({ say }: MakerProps) { usePaper(say, { title: 'Settings', look: 'plain', up: UP, parts: [{ id: 'stand:gone', k: 'say', text: 'That setting isn’t here. They’re all in the list.' }, { id: 'stand:to', k: 'acts', acts: [{ id: 'see', label: 'Go to Settings', href: '/settings' }] }] }); return null; }
 export const Absent = settledAs(Gone), notGuest = (who: Me): boolean => who.role !== 'guest', runsIt = (who: Me): boolean => who.role === 'owner';

@@ -28,3 +28,4 @@ test('warnings are drawn where they cover, and said where they’re in force; an
   assert.deepEqual(edgeOf([1, 2, 3, 4, 5, 6]), [1, 2, 3, 4, 5, 6]);
 });
 test('with no hours there are no quarters', () => { assert.equal(stepsOf([], ZONE).length, 0); });
+test('an app that draws every page is never sent to the web’s own: the layers it has nothing to draw with aren’t offered', () => { const p = paper({ opens: true }); isPaper({ at: '/weather/map', ...p }); assert.deepEqual(p.acts!.map((a) => a.id), paper().acts!.map((a) => a.id).filter((x) => x !== 'layers')); assert.ok(paper().acts!.some((a) => a.id === 'layers')); assert.ok(!JSON.stringify(p).includes('whole=1')); });

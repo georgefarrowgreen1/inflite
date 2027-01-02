@@ -1,6 +1,6 @@
 // Reads any page or sheet of InFlite's as a paper, for the iPhone app to draw: every page is made of @inflite/ui's parts, so what's on it can be read off it.
 // It's for whatever has no maker of its own (pages.ts). What it finds: the words, the rows, what's typed in, what's pressed; and a picture that's drawn
-// here is said as its shapes and words, so that it's drawn there too. What it can't read (a map, a letter, somewhere to write by hand) makes it say so, and the web page shows.
+// here is said as its shapes and words, so that it's drawn there too. What it can't read is one line in its place (unread.ts), and counted; for an app from before those, `lost` has the web page show.
 import { pathOf, wayOf } from './path.ts';
 import { chartOf, done, mapped } from './chart.ts';
 import { ENGINE, enginePart, setsOff, type Tools } from './engine.ts';
@@ -8,13 +8,17 @@ import { rest8 } from './here.ts';
 import { linesOf, wrote } from './lines.ts';
 import type { Does } from './made.ts';
 import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
+import { letterIn } from '@inflite/ui/more/letter-held.ts';
+import { LINK, placeOf, wordsOf, type Shown } from './letter-words.ts';
+import { openOut } from './out.ts';
 import { NOTES, inside, noted } from './tidy.ts';
 import { deep14 } from './here.ts';
 import { framedIn, wholeIn } from './whole.ts';
+import { SAYS, keptBack, plays, unkept } from './unread.ts';
 
 /** `parts` and what each thing in them does. `lost`: what couldn't be read, by what it is. */
 export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]; does: Does; waiting: boolean; lost: string[] }
-export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined; /** and a flat drawing, as a picture */ draws?: (c: HTMLCanvasElement) => string | undefined; /** for the app that was built from the ground up */ whole?: boolean; /** who's in a space, by its id, where that's known */ who?: (space: string) => { faces: Face[]; names: string } | undefined }
+export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined; /** and a flat drawing, as a picture */ draws?: (c: HTMLCanvasElement) => string | undefined; /** a picture by its address, and not on the page */ drew?: (src: string) => string | undefined; /** how a film looks just now */ still?: (v: HTMLVideoElement) => string | undefined; /** for the app that was built from the ground up */ whole?: boolean; /** who's in a space, by its id, where that's known */ who?: (space: string) => { faces: Face[]; names: string } | undefined }
 
 const WRITES = '.i-library-write[contenteditable]', STYLES = /^(Style|Text style|Bold|Italic|Link|Change the link|Bulleted list|Numbered list|Quote|Heading|Small heading)$/;
 const LOST = 'canvas, iframe, video, [contenteditable]:not([contenteditable="false"]), .maplibregl-map', PRESS = 'a[href], button, [role="button"], summary', FIELD = 'input, textarea, select';
@@ -60,12 +64,14 @@ function lasting(e: Typed, root: Element, label: string, next: () => string): st
 
 /** Reads what's in `root`. */
 export function read(root: Element, eyes: Eyes): Read {
-  const own = root.matches('dialog') ? null : root.querySelector('.i-title'), does: Does = {}, used = new Map<string, number>(), lost: string[] = [], corner: Act[] = []; let waiting = false;
+  const own = root.matches('dialog') ? null : root.querySelector('.i-title'), does: Does = {}, used = new Map<string, number>(), lost: string[] = [], menus = new Set<Element>(), corner: Act[] = []; let waiting = false, keys = false;
   const id = (kind: string, name: string) => { const k = `${kind}:${tidy(name).slice(0, 60)}`, n = (used.get(k) ?? 0) + 1; used.set(k, n); return n > 1 ? `${k}:${n}` : k; };
   const can = (kind: string, name: string, f: (v?: string) => unknown) => { const it = id(kind, name); does[it] = f; return it; };
   const named: Parameters<typeof wholeIn>[1] = (kind, called_, f, again) => { const k = can(kind, called_, f); if (again) does[`${k}:again`] = again; return k; };
   const glyphOf = (e: Element | null | undefined) => { const g = e?.matches('svg.i-glyph') ? e : e?.querySelector('svg.i-glyph'); return g ? eyes.glyph(g.innerHTML) : undefined; };
   const press = (e: Element) => () => { (e as HTMLElement).click?.(); };
+  /** What can't be read: one line where it is, and the rest is there. (Something that's only there to be looked at is nothing to miss.) */
+  const miss = (what: string, text: string = SAYS.other, e?: Element): Part[] => { if (eyes.whole && e?.closest('[aria-hidden="true"]')) return []; lost.push(what); return eyes.whole ? [say(text, { quiet: true })] : []; };
 
   function act(e: Element): Act {
     const label = called(e), kind = e.getAttribute('data-kind'), glyph = glyphOf(e), href = inside(e), pops = e.getAttribute('aria-haspopup') === 'menu';
@@ -149,7 +155,7 @@ export function read(root: Element, eyes: Eyes): Read {
       if (n instanceof SVGGraphicsElement && !(n instanceof SVGSVGElement)) {
         const m = n.getScreenCTM(); if (!m) return; const by = { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e - box.x, f: m.f - box.y }, scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
         if (n.localName === 'text') { const b = n.getBoundingClientRect(), a = c.textAnchor as 'start' | 'middle' | 'end'; write(tidy(n.textContent ?? ''), { x: a === 'middle' ? b.x + b.width / 2 : a === 'end' ? b.right : b.x, y: b.y + b.height / 2 }, { fontSize: `${Number.parseFloat(c.fontSize) * scale}px`, fontWeight: c.fontWeight } as CSSStyleDeclaration, much, inked(c.fill, much * Number(c.fillOpacity)), a); return; }
-        if (n.localName === 'image' || n.localName === 'foreignObject') { lost.push(n.localName); return; } const d = pathOf(n.localName, (k) => n.getAttribute(k) ?? (['cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'width', 'height'].includes(k) ? c.getPropertyValue(k) : null));
+        if (n.localName === 'image' || n.localName === 'foreignObject') { if (!eyes.whole) lost.push(n.localName); return; } const d = pathOf(n.localName, (k) => n.getAttribute(k) ?? (['cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'width', 'height'].includes(k) ? c.getPropertyValue(k) : null));
         if (d) { const fill = c.fill === 'none' ? undefined : paint(c.fill, much * Number(c.fillOpacity)), line = c.stroke === 'none' ? undefined : paint(c.stroke, much * Number(c.strokeOpacity)), way = fill || line ? wayOf(d, by) : ''; if (way) shapes.push({ d: way, ...(fill ? { fill } : {}), ...(line ? { line, wide: one(Number.parseFloat(c.strokeWidth) * (c.vectorEffect === 'non-scaling-stroke' ? 1 : scale)) } : {}), ...(line && c.strokeDasharray !== 'none' ? { dash: c.strokeDasharray.split(/[ ,]+/).map((x) => one(Number.parseFloat(x) * scale)) } : {}), ...(line && c.strokeLinecap === 'round' ? { round: true } : {}) }); }
         for (const k of n.children) go(k, much); return;
       }
@@ -157,7 +163,7 @@ export function read(root: Element, eyes: Eyes): Read {
         const fill = inked(c.backgroundColor, much), line = Number.parseFloat(c.borderTopWidth) > 0 && c.borderTopStyle !== 'none' ? inked(c.borderTopColor, much) : undefined, x = r.x - box.x, y = r.y - box.y, w = r.width, h = r.height, round = Math.min(Number.parseFloat(c.borderTopLeftRadius) * (c.borderTopLeftRadius.endsWith('%') ? w / 100 : 1) || 0, w / 2, h / 2);
         const grad = /gradient\((.*)\)/.exec(c.backgroundImage)?.[1]?.match(/rgba?\([^)]+\)|color\([^)]+\)/g), fade = grad ? `${inked(grad[0], much) ?? '#00000000'}>${inked(grad.at(-1), much) ?? '#00000000'}` : undefined;
         if (fill || line || fade) shapes.push({ d: wayOf(pathOf('rect', (k) => String({ x, y, width: w, height: h, rx: round, ry: round }[k] ?? ''))), ...(fill || fade ? { fill: fade ?? fill! } : {}), ...(line ? { line, wide: one(Number.parseFloat(c.borderTopWidth)) } : {}) });
-        if (n instanceof HTMLImageElement) { lost.push('a picture in a drawing'); return; }
+        if (n instanceof HTMLImageElement) { if (!eyes.whole) lost.push('a picture in a drawing'); return; }
         for (const t of n.childNodes) if (t.nodeType === 3 && tidy(t.textContent ?? '')) { const at = document.createRange(); at.selectNodeContents(t); const b = at.getBoundingClientRect(), a = c.textAlign === 'center' ? 'middle' : c.textAlign === 'right' || c.textAlign === 'end' ? 'end' : 'start'; write(tidy(t.textContent!), { x: a === 'middle' ? b.x + b.width / 2 : a === 'end' ? b.right : b.x, y: b.y + b.height / 2 }, c, much, inked(c.color, much), a); }
       }
       for (const k of n.children) go(k, much);
@@ -178,14 +184,34 @@ export function read(root: Element, eyes: Eyes): Read {
   const list = (rows: Row[]): Part[] => rows.length ? [{ id: id('list', rows[0]!.title), k: 'list', rows }] : [];
   const acts = (all: Act[]): Part[] => all.length ? [{ id: id('acts', all[0]!.label), k: 'acts', acts: all }] : [];
 
-  const tools: Tools | null = root.closest(ENGINE) ? { part, inner, act, acts, list, add, can, id, press, field, called, unseen: (e) => !!unseen(e), say, said, draws: (c) => eyes.draws?.(c), lose: (w) => { lost.push(w); } } : null;
+  const tools: Tools | null = root.closest(ENGINE) ? { part, inner, act, acts, list, add, can, id, press, field, called, unseen: (e) => !!unseen(e), say, said, draws: (c) => eyes.draws?.(c), lose: (w) => miss(w) } : null;
+
+  /** A letter in its frame: its words, its links and the pictures it brought, and those from outside once they've been asked for. Nothing of it is ever put on this page to be read. */
+  function letter(e: Element): Part[] | null {
+    const its = eyes.whole && e.matches('.i-mail-frame') ? letterIn.get(e) : undefined; if (!its) return null; const t = document.createElement('template'); t.innerHTML = its.html; const all: Shown[] = [], out: Record<string, string> = {};
+    for (const img of t.content.querySelectorAll('img')) { const n = (k: string) => Number.parseFloat(img.getAttribute(k) ?? '') || 0, src = img.getAttribute('src') ?? ''; if (src.startsWith('data:image/') || its.images) img.replaceWith(placeOf(all.push({ src, says: tidy(img.alt), wide: n('width'), tall: n('height') }) - 1)); else if (img.closest('a[href]')) img.replaceWith(tidy(img.alt) || LINK); }
+    return wordsOf(t.content, all, { pic: (src) => eyes.drew?.(src), out: (to, name) => { const it = can('link', name, () => openOut(to)); out[it] = to; return it; } }).map((p) => ({ ...p, id: id('letter', p.id) }));
+  }
+  /** A film or a recording: how it looks, where that's known yet, and a row that plays it. */
+  function film(e: HTMLMediaElement): Part[] {
+    const sound = e.localName === 'audio', name = tidy(e.getAttribute('aria-label') ?? '') || (sound ? 'A recording' : 'A film'), r = e.getBoundingClientRect(), pic = sound ? undefined : eyes.still?.(e as HTMLVideoElement);
+    return [...(pic ? [{ id: id('image', name), k: 'image' as const, pic, says: name, shape: Math.round(r.width / Math.max(1, r.height) * 100) / 100 }] : []), ...list([{ id: id('row', name), title: name, detail: sound ? e.paused ? 'Play this recording' : 'Playing. Press to stop' : 'Play this film', glyph: sound && !e.paused ? 'pause' : 'play', press: can('play', name, () => plays(e, name)) }])];
+  }
+  /** A picture or a film over everything: which it is, itself, and what can be done with it. (Making it bigger is the app's own to do.) */
+  function view(e: Element): Part[] {
+    const about = said(e.querySelector('.i-view-h p')), on = e.querySelector('.i-view-one[data-on]'), ways = [...e.querySelectorAll('.i-view-do > .i-round')].filter((x) => !off(x)).map(act), its = [...e.querySelectorAll('.i-view-h > .i-round, .i-view-h > .i-anchor > button')].filter((x) => called(x) !== 'Close' && !unseen(x)).map(act), foot = e.querySelector('.i-view-say'), out: Part[] = [];
+    if (on?.querySelector('.i-view-block')) waiting = true; for (const p of [...(about ? [say(about, { quiet: true })] : []), ...(on ? inner(on) : []), ...acts([...ways, ...its]), ...(foot ? inner(foot) : [])]) add(out, p); return out;
+  }
+
+  /** A menu that's been opened in a sheet: it's in the sheet, by what opened it, as the app shows one thing over a page at a time. (Over a page, it's that one thing: reads.ts) */
+  function menuOf(e: Element): Part[] { const m = eyes.whole && root.matches('dialog') && !tools ? e.querySelector('.i-pop[role="menu"]') : null; if (!m || unseen(m) || menus.has(m)) return []; menus.add(m); return inner(m); }
 
   function part(e: Element): Part[] {
     if (e !== own && has(e, 'i-title') && !unseen(e)) { const t = said(e.querySelector('h1')), its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act); return t ? [{ id: id('head', t), k: 'head', text: t, ...(its.length ? { acts: its } : {}) }] : acts(its); }
     if (unseen(e) || e === own || e.matches('.i-slim, .i-back, .i-reach-mark, .i-live, .i-pop, .i-dock, .i-side, script, style, template, input[type="file"], hr')) return [];
     // (the app has its own bold, lists and links over its keyboard)
     if (e.matches('.i-library-tool') && STYLES.test(called(e))) return [];
-    if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { /* (more than the app's own keyboard has room for, or something in it that it can't change: it's there to be read) */ const its = deep14() ? framedIn(e.innerHTML, label, false, named) : null; if (its) return [{ id: id('unwritten', label), k: 'note', text: lines ? 'This is too long to change on your iPhone, so it’s here to read. You can change it at inflite.ai.' : 'There’s something in this that can’t be changed on your iPhone, so it’s here to read. You can change it at inflite.ai.' }, its]; lost.push('writing'); return []; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
+    if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { /* (more than the app's own keyboard has room for, or something in it that it can't change: it's there to be read) */ const its = deep14() ? framedIn(e.innerHTML, label, false, named) : null; if (its) return [{ id: id('unwritten', label), k: 'note', text: lines ? 'This is too long to change on your iPhone, so it’s here to read. You can change it at inflite.ai.' : 'There’s something in this that can’t be changed on your iPhone, so it’s here to read. You can change it at inflite.ai.' }, its]; /* (only to read: what the app gave back would be less than what's there) */ return [...miss('writing', SAYS.long), ...(eyes.whole ? inner(e) : [])]; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
     if (tools) { const its = enginePart(e, tools); if (its) return its; }
     if (e.matches('.i-mail-to')) return [to(e)];
     // (something new, said in a line: what each of its words came to is beside it, and not a list by itself)
@@ -197,8 +223,10 @@ export function read(root: Element, eyes: Eyes): Read {
       const p = mapped(e); if (!p) return []; const label = p.label, foot = e.querySelector('.i-map-card'), its = [...e.querySelectorAll('.i-map-tools > *')].flatMap((x) => x.matches(PRESS) ? [x] : [...x.querySelectorAll(PRESS)]).filter((x) => !unseen(x) && !/^(Closer|Farther away|Show it all)$/.test(called(x)) && !(p.me && called(x) === 'Where I am')).map(act);
       return [{ id: can('chart', label, (v) => done(e, v)), ...chartOf(e, p, { ink: inked, foot: foot ? inner(foot) : [], acts: its }) }];
     }
-    /* (what can't be read off it, but says what it's of) */ if (deep14() && e.matches('.i-mail-frame, .i-crop-all, .i-b1-qr, [data-secret]')) { const its = wholeIn(e, named); if (its) return [its]; }
-    if (e.matches(LOST)) { lost.push(e.matches('.maplibregl-map') ? 'map' : e.localName === 'canvas' ? 'canvas' : e.localName === 'iframe' ? 'iframe' : e.localName === 'video' ? 'video' : 'writing'); return []; }
+    /* (what can't be read off it, but says what it's of) */ if (deep14() && e.matches('.i-mail-frame, .i-crop-all, .i-b1-qr, [data-secret]')) { const its = wholeIn(e, named); if (its) { /* (a key that's shown there can be kept from there) */ if (its.k === 'secret') keys = true; return [its]; } }
+    const words_ = letter(e); if (words_) return words_; if (eyes.whole && has(e, 'i-view-all')) return view(e); if (eyes.whole && e.matches('video, audio')) return e.closest('[aria-hidden="true"]') ? [] : film(e as HTMLMediaElement);
+    if (eyes.whole && e instanceof HTMLCanvasElement) { const pic = eyes.draws?.(e), label = e.getAttribute('aria-label') ?? '', r = e.getBoundingClientRect(); if (pic && !e.closest('[aria-hidden="true"]')) return [{ id: id('image', label || 'drawing'), k: 'image', pic, says: label, shape: Math.round(r.width / Math.max(1, r.height) * 100) / 100 }]; }
+    if (e.matches(LOST)) return miss(e.matches('.maplibregl-map') ? 'map' : e.localName === 'canvas' ? 'canvas' : e.localName === 'iframe' ? 'iframe' : e.localName === 'video' ? 'video' : 'writing', SAYS.other, e);
     if (has(e, 'i-skel') || e.getAttribute('role') === 'status' && e.querySelector('.i-skel')) { waiting = true; return []; }
     if (has(e, 'i-orb')) return [];
     // (who a letter's from is a row, as it is in the app's own page for one; and what's done with it all is in the corner)
@@ -216,17 +244,17 @@ export function read(root: Element, eyes: Eyes): Read {
     if (has(e, 'i-empty')) { const its = [...e.querySelectorAll(PRESS)].map(act), t = said(e.querySelector('b')); return [{ id: id('none', t), k: 'none', title: t, ...(e.querySelector('p') ? { text: said(e.querySelector('p')) } : {}), ...(its.length ? { acts: its } : {}) }]; }
     if (e.matches(NOTES)) { const t = has(e, 'i-banner') && said(e.querySelector('span')) || said(e), its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act); return [{ id: id('note', t), ...noted(e, t, its) }]; }
     if (e.matches('.i-progress, progress')) { const p = (e.matches('progress') ? e : e.querySelector('progress')) as HTMLProgressElement | null, t = p?.getAttribute('aria-label') ?? said(e), more = p?.getAttribute('aria-valuetext'); return [{ id: id('going', t), k: 'going', label: t, ...(p && p.position >= 0 ? { part: p.position } : {}), ...(more ? { said: more } : {}) }]; }
-    // (a recovery key is shown by the web's own page or sheet, and nowhere else)
-    if (e.hasAttribute('data-secret')) { lost.push('secret'); return []; }
+    // (a recovery key isn't for the app to draw: it's copied from where it is, and until it has been there's nothing that says it's been kept, `unkept`)
+    if (e.hasAttribute('data-secret')) { const name = said(e.querySelector('span')); return [...miss('secret', `${name}. ${keptBack(e)}`), ...(eyes.whole ? acts([...e.querySelectorAll('button')].map(act)) : [])]; }
     if (has(e, 'i-b1-copy')) { const code = said(e.querySelector('code')), its = [...e.querySelectorAll('button')].map(act), hint = said(e.querySelector('p')); return [{ id: id('code', code), k: 'code', label: said(e.querySelector('span')), text: code, ...(e.hasAttribute('data-brief') ? { brief: true } : {}), ...(hint ? { hint } : {}), ...(its.length ? { acts: its } : {}) }]; }
     if (has(e, 'i-fold') || e.matches('details')) { const b = e.querySelector('.i-fold-b, summary'), open = b?.getAttribute('aria-expanded') === 'true' || (e as HTMLDetailsElement).open === true, t = b ? said(b) : ''; return [{ id: id('fold', t), k: 'fold', label: t, open, press: can('fold', t, () => (b as HTMLElement | null)?.click()), parts: open ? inner(e).filter((p) => !(p.k === 'acts' && p.acts.every((a) => a.label === t))) : [] }]; }
-    if (has(e, 'i-anchor')) { const b = e.querySelector('[aria-haspopup]'); return b ? b.matches('.i-library-tool') && STYLES.test(called(b)) ? [] : acts([act(b)]) : inner(e); }
+    if (has(e, 'i-anchor')) { const b = e.querySelector('[aria-haspopup]'); return b ? b.matches('.i-library-tool') && STYLES.test(called(b)) ? [] : [...acts([act(b)]), ...menuOf(e)] : inner(e); }
     // (a chart, with what's written up its side and along it, and then the way along it)
     if (has(e, 'i-chart-body') && !e.matches(DRAWN)) { const p = drawn(e), along = e.querySelector('input[type="range"]'); return [...(p ? [p] : []), ...(along ? field(along) : [])]; }
     // (somebody's letters by themselves, beside what says who it is)
     if (has(e, 'i-av')) return [];
     if (e.matches(DRAWN)) { const p = drawn(e); return p ? [p] : []; }
-    if (e instanceof HTMLImageElement) { const key = eyes.pic(e); if (!key) { if (e.complete && e.naturalWidth) lost.push('picture'); return []; } const r = e.getBoundingClientRect(); return [{ id: id('image', key), k: 'image', pic: key, says: e.alt, shape: Math.round(r.width / Math.max(1, r.height) * 100) / 100 }]; }
+    if (e instanceof HTMLImageElement) { const key = eyes.pic(e); if (!key) { return e.complete && e.naturalWidth ? miss('picture', SAYS.picture, e) : []; } const r = e.getBoundingClientRect(); return [{ id: id('image', key), k: 'image', pic: key, says: e.alt, shape: Math.round(r.width / Math.max(1, r.height) * 100) / 100 }]; }
     if (e.matches(PRESS)) {
       const pic = e.querySelector(`${DRAWN}, img`); if (pic && !has(e, 'i-btn') && !has(e, 'i-round')) { const to = inside(e); return [{ id: id('card', called(e)), k: 'card', parts: inner(e), says: called(e), ...(to ? { href: to } : { press: can('open', called(e), press(e)) }) }]; }
       return e.matches('.i-btn, .i-round, .i-about') || [...texts(e)].length < 2 ? acts([act(e)]) : list([row(e)]);
@@ -245,8 +273,8 @@ export function read(root: Element, eyes: Eyes): Read {
 
   const head = root.querySelector(':scope .i-title'), dialog = root.matches('dialog'), detail = root.querySelector('.i-detail > .i-detail-h'), its = head?.querySelector('.i-title-is'), title = dialog ? said(root.querySelector(':scope > header h2') ?? root.querySelector('h2')) : said(its?.querySelector('h1')) || said(detail?.querySelector('h2')) || tidy(root.querySelector<HTMLTextAreaElement>('.i-library-name')?.value ?? '') || said(root.querySelector('h1')) || (root.matches('#main, #pane') ? tidy(document.title.replace(/ [·|–-] InFlite$/, '')) : said(root.querySelector('h2')));
   const says = dialog ? '' : said(its?.querySelector(':scope > p')); if (head && !unseen(head)) for (const b of head.querySelectorAll(PRESS)) { if (unseen(b) || b.matches('.i-back *, [aria-label="Settings"]') || b.closest('.i-pop')) continue; const back = b === head.firstElementChild; if (!back) corner.push(has(b, 'i-menu-title') ? { ...act(b), label: tidy(b.querySelector('.i-sr')?.textContent ?? 'Sections'), glyph: 'more' } : act(b)); }
-  if (dialog) { const parts: Part[] = []; for (const c of root.children) if (!c.matches('header, .i-live')) for (const p of tools ? part(c) : inner(c)) add(parts, p); const off = tools && setsOff(root), sets = off && !unseen(off) ? [{ ...act(off), kind: 'go' as const }] : [];
+  if (dialog) { const parts: Part[] = []; for (const c of root.children) if (!c.matches('header, .i-live')) for (const p of tools || has(c, 'i-view-all') ? part(c) : inner(c)) add(parts, p); /* (and one that's in its heading, before the rest) */ const first = menuOf(root); if (first.length) parts.unshift(...first); if (eyes.whole && !keys) parts.splice(0, parts.length, ...unkept(root, parts)); const off = tools && setsOff(root), sets = off && !unseen(off) ? [{ ...act(off), kind: 'go' as const }] : [];
     // (the garage has it at its foot, in an app that draws that as a page of its own)
     if (sets.length && rest8() && parts.some((p) => p.k === 'model')) return { title, parts: [...parts, { id: 'foot', k: 'acts', acts: sets }], acts: [], does, waiting, lost }; return { title, parts, acts: sets, does, waiting, lost }; }
-  return { title, ...(says ? { says } : {}), parts: inner(root), acts: corner, does, waiting, lost };
+  const all = inner(root); return { title, ...(says ? { says } : {}), parts: eyes.whole && !keys ? unkept(root, all) : all, acts: corner, does, waiting, lost };
 }

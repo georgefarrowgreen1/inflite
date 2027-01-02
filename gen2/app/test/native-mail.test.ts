@@ -1,6 +1,6 @@
 // The inbox as the app draws it (../src/native/mail-paper.ts). What the guard found has to be there in words. Nobody in it is real.
 import assert from 'node:assert/strict'; import { test } from 'node:test';
-import type { Row } from '../src/parts/mail.ts'; import { laidOut, letterRow, mailPaper, type LineIn, type MailIn } from '../src/native/mail-paper.ts'; import type { Part } from '../src/native/paper.ts'; import { isPaper, madeUp } from './native-good.ts';
+import type { Row } from '../src/parts/mail.ts'; import { laidOut, foundPaper, letterRow, mailPaper, type LineIn, type MailIn } from '../src/native/mail-paper.ts'; import type { Part } from '../src/native/paper.ts'; import { isPaper, madeUp } from './native-good.ts';
 const now = Date.parse('2026-12-21T12:00:00Z'), row = (o: Partial<Row> = {}): Row => ({ id: 'thr_1', subject: 'Dinner', from: 'Maya Lane', address: 'maya@lane.example', preview: 'Dinner. Is eight all right?', at: '2026-12-21T10:00:00Z', unread: true, count: 1, labels: [], files: 0, found: [], ...o });
 const of: LineIn = { now, zone: 'Europe/London', usual: 'ada@inflite.ai', who: () => undefined, face: () => 'pic:maya', added: () => false }, lay = (rows: Row[], strange: Row[] = [], o: Partial<Parameters<typeof laidOut>[2]> = {}) => laidOut(rows, strange, { moving: [], now, next: false, gone: new Set(), isIn: () => false, apart: () => false, ...o });
 const page = (o: Partial<MailIn> = {}) => mailPaper({ ...of, at: '/mail', letters: lay([row()]), every: false, next: false, busy: false, stuck: '', left: null, unread: 1, addresses: ['ada@inflite.ai'], out: 0, mayRead: true, crossing: false, step: [], waits: [], notes: [], ...o }), lists = (p: { parts: Part[] }) => p.parts.flatMap((x) => x.k === 'list' ? [x] : []);
@@ -37,4 +37,11 @@ test('the made-up Mail is a page this would say', () => { const p = madeUp('mail
 test('what’s worth knowing about a letter is on a line of its own under its subject, which the app gives each a line of', () => {
   const flow = { ...of, flow: true }; assert.equal(letterRow(row({ subject: 'Your wheel’s ready', preview: '', flag: true, files: 2 }), flow).detail, 'Your wheel’s ready\nFlagged · 2 files'); assert.equal(letterRow(row({ labels: ['No answer yet', 'club@ada.example'] }), flow).detail, 'Dinner\nNo answer yet · club@ada.example');
   const seen = lists(madeUp('mail')).find((l) => l.id === 'seen')!.rows.map((r) => r.detail!.split('\n').at(-1)); assert.deepEqual(seen, ['Flagged · 2 files', 'No answer yet']);
+});
+test('an app that draws every page is never sent to the web’s own: mail is looked through, and another mailbox kept in step, on the page', () => {
+  const p = page({ opens: true, step: ['ada@other.example'] }); isPaper({ at: '/mail', ...p }); assert.ok(!JSON.stringify(p).includes('whole=1')); assert.deepEqual([p.acts![0]!.id, p.acts![0]!.href], ['search', undefined]); assert.deepEqual(lists(p).find((l) => l.id === 'step')!.rows[0]!.acts!.map((a) => a.id), ['step:yes', 'step:no']);
+  // (with the rebuilt pages a search is one of them, so it's gone to, and the same's done with the rest)
+  const d = page({ opens: true, deep: true, step: ['ada@other.example'] }); isPaper({ at: '/mail', ...d }); assert.equal(d.acts![0]!.href, '/mail?q='); assert.deepEqual(lists(d).find((l) => l.id === 'step')!.rows[0]!.acts!.map((a) => a.id), ['step:yes', 'step:no']);
+  const o = { ...of, at: '/mail', typed: '', asked: '', letters: undefined, next: false, busy: false, stuck: '', wrong: '', notes: [] }, none = foundPaper(o), found = foundPaper({ ...o, typed: 'din', asked: 'din', letters: [row()] }), not = foundPaper({ ...o, typed: 'x', asked: 'x', letters: [] }); for (const x of [none, found, not]) isPaper({ at: '/mail', ...x });
+  assert.equal(none.focus, 'find'); assert.equal(found.focus, undefined, 'what they’re typing isn’t begun again'); assert.equal(lists(found)[0]!.rows[0]!.href, '/mail/thr_1'); assert.match(JSON.stringify(not), /Nothing says “x”/);
 });

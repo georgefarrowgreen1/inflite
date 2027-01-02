@@ -17,6 +17,9 @@ export const glassy = (): boolean => (hello.value?.can.native ?? 0) >= 2;
 export const daily = (): boolean => (hello.value?.can.native ?? 0) >= 3;
 /** Whether it's the app that was built from the ground up: a month, a plan, a person and an activity are its own pages too. */
 export const whole = (): boolean => (hello.value?.can.native ?? 0) >= 4;
+/** Whether a `?` after an address is for the web's page to answer, which is then read, and the app draws what's read. `knows`: what that page does something with and the app's own doesn't. An app that draws every page takes no notice of any
+ *  other, as from a link that's been through somewhere else, or an address that's out of date; for one from before, any at all is the web's. There's only this one rule: a page that answers one of them itself from 14 on asks it only before then. */
+export const asksMore = (query: Record<string, string>, knows: readonly string[] = []): boolean => Object.keys(query).some((k) => !whole() || knows.includes(k));
 /** Whether it draws the weather a day at a time, and anywhere's as well as home's. */
 export const skied = (): boolean => (hello.value?.can.native ?? 0) >= 5;
 /** Whether recording a ride is its own page, and it looks for their sensors as that opens. */
@@ -43,11 +46,13 @@ export const marked = (): boolean => whole() && !!hello.value?.can.marks;
 export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
 /** Whether Library is seven pages side by side, in one paper, with Search and + over the menu. Before that (10 to 12) it's ./rooms.tsx's. */
 export const shelf13 = (): boolean => (hello.value?.can.native ?? 0) >= 13;
-/** Whether something after the ? in an address makes it another page than the app has: with 14 only “Look at it” does (`whole`), and an app from before is given the web's own for any. */
-export const astray = (query: Record<string, string>): boolean => deep14() ? 'whole' in query : Object.keys(query).length > 0;
+/** (only for Lock with Face ID, where an app from before 14 is given the web's for any at all: every other page goes by `asksMore`) */
+export const astray = (query: Record<string, string>): boolean => !deep14() && Object.keys(query).length > 0;
 /** Whether it has the rebuilt pages' own parts (parts-deep.ts), the eight shapes of a sheet, and pages for what was still the web's, signing in among them. What's made only of those says it has nothing to an app from before, which reads the web's own as it did. */
 export const deep14 = (): boolean => (hello.value?.can.native ?? 0) >= 14;
 shapesIf(deep14); onceIf(deep14);
+/** Whether Money there can be gone into: a colour, a cost tried, the year, and what Files take up. So it's told of them. It's a word of its own, as Library is still the seven pages it was (ios: `ShelfPurse.isOn`). */
+export const purses = (): boolean => shelf13() && !!hello.value?.can.purse;
 /** Whether Money, Mail and Chats can be put behind Face ID there. An app from before has no such thing, and nothing's said of it. */
 export const locksHere = (): boolean => hello.value?.can.locks === true;
 /** (the week is what Today asks for as well, so it's one question between them) */

@@ -10,6 +10,7 @@ import XCTest
   override func setUp() async throws {
     continueAfterFailure = false
     XCUIDevice.shared.orientation = .portrait
+    FirstPage.comes()
   }
 
   private func opens(_ with: [String], locks: String, face: String = "yes", more: [String] = []) {
@@ -224,6 +225,28 @@ import XCTest
     sees("Money is locked")
   }
 
+  /// A picture’s drawn over everything and isn’t a sheet, so it goes with what it was over: what says that it’s locked, and opens it, is there to be pressed. It’s back once that’s opened.
+  func testAPictureOverWhatsLockedGoesWithIt() {
+    pretends("lock", locks: "money", more: ["-IFAgain", "now"])
+    sees("Today, pretending", within: Self.long)
+    app.buttons.matching(NSPredicate(format: "label CONTAINS 'What’s to pay'")).firstMatch.tap()
+    sees("Money is locked")
+    open.tap()
+    sees("Boiler cover")
+    app.buttons.matching(NSPredicate(format: "label CONTAINS 'See the receipt'")).firstMatch.tap()
+    sees("This needs a connection")
+    leaves(for: 3)
+    sees("Money is locked")
+    waits(2)
+    XCTAssertFalse(words("This needs a connection").exists, "the picture’s still there: \(tree)")
+    XCTAssertFalse(words("Boiler cover").exists, "the bill can be read all the same: \(tree)")
+    // (what’s opened is as they left it, picture and all)
+    open.tap()
+    sees("This needs a connection")
+    app.buttons["Close"].firstMatch.tap()
+    sees("Boiler cover")
+  }
+
   func testShutAgainTheRestOfItIsSaidAgain() {
     pretends("lock", locks: "money", more: ["-IFAgain", "now"])
     sees("Today, pretending", within: Self.long)
@@ -249,8 +272,12 @@ import XCTest
       XCTAssertFalse(app.buttons["Library"].exists, "\(how): the menu’s there, and leads nowhere: \(tree)")
       XCTAssertFalse(words("The page itself").exists, "\(how): the web page can be read underneath: \(tree)")
       keeps("all-\(how)")
+      // (as long as a page that’s only slow is given, and more: that was counted under here too, and the web’s own page was what it opened to)
+      waits(10)
       open.tap()
-      sees("Today, pretending", within: Self.long)
+      XCTAssertTrue(words("Today, pretending").waitForExistence(timeout: Self.long), "\(how): opened, and Today isn’t there: \(tree)")
+      waits(8)
+      XCTAssertTrue(words("Today, pretending").exists, "\(how): opened, and Today went again: \(tree)")
       app.terminate()
     }
   }

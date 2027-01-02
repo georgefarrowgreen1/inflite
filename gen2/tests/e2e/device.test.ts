@@ -21,7 +21,8 @@ const page = async (c: BrowserContext, path = '') => { const p = await c.newPage
 const kept = (p: Page) => p.evaluate(async () => (await (await it.client.openDb()).all<{ id: string; did: string; from?: { title: string }; patch?: { title?: string } }>('queue')).map(([, o]) => o));
 const signIn = (p: Page) => p.evaluate(() => it.data.signedIn(it.person()));
 
-test('two changes made as the page goes are both kept, on a phone six times slower too', { timeout: 60_000 }, async () => {
+// (twenty-four pages opened, half of them six times slower: about a minute of work in itself)
+test('two changes made as the page goes are both kept, on a phone six times slower too', { timeout: 180_000 }, async () => {
   const c = await open(() => 'gone'), p = await page(c); await signIn(p); const cdp = await c.newCDPSession(p);
   for (const rate of [1, 6]) for (const wait of [0, 1, 6]) for (let i = 0; i < 4; i++) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate }); await p.evaluate(() => it.data.open());

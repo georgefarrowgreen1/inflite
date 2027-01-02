@@ -10,7 +10,7 @@ import { paintsOf } from './studio-inks.ts';
 export interface Tools {
   part: (e: Element) => Part[]; inner: (e: Element) => Part[]; act: (e: Element) => Act; acts: (all: Act[]) => Part[]; list: (rows: Row[]) => Part[]; add: (out: Part[], p: Part) => void;
   can: (kind: string, name: string, f: (v?: string) => unknown) => string; id: (kind: string, name: string) => string; press: (e: Element) => () => void; field: (e: Element, label: string) => Part[];
-  said: (e: Node | null | undefined) => string; called: (e: Element) => string; unseen: (e: Element) => boolean; say: (text: string, more?: { quiet?: true }) => Part; draws: (c: HTMLCanvasElement) => string | undefined; lose: (what: string) => void;
+  said: (e: Node | null | undefined) => string; called: (e: Element) => string; unseen: (e: Element) => boolean; say: (text: string, more?: { quiet?: true }) => Part; draws: (c: HTMLCanvasElement) => string | undefined; lose: (what: string) => Part[];
 }
 /** What the engine says its garage is a picture of (garageView, in alpine-scene.js). */
 interface Seen { kit: number[]; style: Record<string, unknown>; angle: number; focus: string; record: () => Float32Array }
@@ -18,6 +18,8 @@ type Drawn = HTMLCanvasElement & { astraModel?: Seen };
 
 /** The screens of it that are read. `STUDIO` is a page of its own, whatever address it's at; the others open over it. */
 export const STUDIO = 'dialog.rr.as-studio', ENGINE = `${STUDIO}, dialog.as-route-browser, dialog.ax-board`;
+/** What only the engine can draw: the world a ride's in, and the other windows on it, which are a road looked along before it's ridden, a ride that's watched, and a few people setting off together. The one thing of the web's the app ever lets be seen. */
+export const WORLD = 'dialog.rr:not(.as-studio)[open], dialog.aj-scout[open], dialog.al-theatre[open], dialog.as-friend-countdown[open]';
 const NONE = 'header.rr-bar, summary, .as-backdrop, .rr-eyebrow, .ag-rotate, .as-swatch, .as-trace, .as-brand';
 
 const text64 = (a: Float32Array) => base64(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
@@ -36,7 +38,7 @@ export function enginePart(e: Element, t: Tools): Part[] | null {
     if (!m) { const pic = t.draws(c); return pic ? [{ id: t.id('image', 'rider'), k: 'image', pic, says: 'Your rider and bike', shape: c.width / Math.max(1, c.height) }] : []; }
     return [{ id: t.can('turn', 'rider', (v) => { const n = Number(v); if (!turn || !Number.isFinite(n)) return; turn.value = String(((Math.round(n) % 360) + 360) % 360); turn.dispatchEvent(new Event('input', { bubbles: true })); }), k: 'model', says: c.getAttribute('aria-label') ?? 'Your rider and bike', record: text64(m.record()), angle: Math.round(m.angle), focus: m.focus in FOCUS ? m.focus : 'all' }];
   }
-  if (e instanceof HTMLCanvasElement) { if (t.unseen(e)) return []; const pic = t.draws(e), says = e.getAttribute('aria-label') ?? ''; if (!pic) { t.lose('canvas'); return []; } return [{ id: t.id('image', says || 'drawing'), k: 'image', pic, says, shape: Math.round(e.width / Math.max(1, e.height) * 100) / 100 }]; }
+  if (e instanceof HTMLCanvasElement) { if (t.unseen(e)) return []; const pic = t.draws(e), says = e.getAttribute('aria-label') ?? ''; if (!pic) return t.lose('canvas'); return [{ id: t.id('image', says || 'drawing'), k: 'image', pic, says, shape: Math.round(e.width / Math.max(1, e.height) * 100) / 100 }]; }
   if (e.matches('dl.ag-data')) return [{ id: t.id('figures', e.getAttribute('aria-label') ?? ''), k: 'figures', items: [...e.querySelectorAll('dt')].map((d) => ({ value: t.said(d.nextElementSibling), label: t.said(d) })) }];
   if (has('aj-places')) return [t.say([...e.children].map(t.said).join(', '), { quiet: true })];
   // (a few numbers, each with what it is of; or a few things, each with more to say of it)

@@ -70,7 +70,7 @@ const Asked: Maker = (p) => {
   return its ? <Knot key={its.id} {...p} of={its} last={its === last} others={undecided(turns).filter((t) => t !== its)} bring={bring} send={send} /> : <Plainly {...p} bring={bring} />;
 };
 const Plainly = ({ at, query, say, bring }: MakerProps & { bring: (turn: string) => void }) => {
-  const { id, turns } = talk.value, last = turns.at(-1), shell = useShellSaid(at), waits = useRoute('plans.list', {}), whole = 'whole' in query && !deep14(), [first, have] = useState<readonly Own[]>(), was = past.value, mine = useMemo(() => { const { now, zone } = nowHere(); return tries(hourAt(now, zone)); }, [id]);
+  const { id, turns } = talk.value, last = turns.at(-1), shell = useShellSaid(at), waits = useRoute('plans.list', {}), whole = 'whole' in query && !newest(), [first, have] = useState<readonly Own[]>(), was = past.value, mine = useMemo(() => { const { now, zone } = nowHere(); return tries(hourAt(now, zone)); }, [id]);
   useEffect(() => { void lookBack(); void look(); }, []);
   // (what's theirs goes first, and isn't waited for long: buttons that change under a finger are worse than ones that are anybody's)
   useEffect(() => {

@@ -64,6 +64,8 @@
   --logo-claude: #d97757; --logo-gemini: #1b6ef3; --logo-openai: light-dark(#000000, #ffffff); --on-logo-openai: light-dark(#ffffff, #000000);
   --hue-navy: light-dark(#2e3a70, #5f6fc1); --hue-red: #d1453a; --hue-blue: #2b69de; --hue-teal: #0f827e;
   --hue-violet: light-dark(#5a4fe0, #6b61ec); --hue-amber: #9d6700; --hue-slate: #6b7180; --hue-green: #177f47;
+  /* what money went on, and sorts of file: six to tell apart whoever's looking, each with its name beside it. The iPhone app's are the same (ios/Native/Sums/ShelfHue.swift) */
+  --sort-1: light-dark(#1c79fd, #5ba3ff); --sort-2: light-dark(#10846b, #3ecf9a); --sort-3: light-dark(#d99a00, #ffc64d); --sort-4: light-dark(#7d1fc0, #7c4dff); --sort-5: light-dark(#e65cb8, #e07bd0); --sort-6: light-dark(#c04009, #ff6a4d);
   --app-weather: linear-gradient(#5aa9ff, #2b69de);
   --app-fitness: linear-gradient(#ff8f62, #ef5236);
   --app-money: linear-gradient(#4bd487, #199a55);

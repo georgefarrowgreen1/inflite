@@ -75,7 +75,7 @@ function Find({ q, onInput, mails, talks, everyone, whose, face }: { everyone: L
       {busy && !found.length && !groups.length && !hits.length && !threads.length ? <Waiting lines={2} label="Looking" /> : !found.length && !groups.length && !hits.length && !threads.length && <NoMatch words={s} />}</>}</>;
 }
 /** How far back older messages have come, while they still are: what's before that can't be found yet. */
-function useLookingBack(on: boolean): string | null {
+export function useLookingBack(on: boolean): string | null {
   const [chat, got] = useState<typeof import('../chat/index.ts') | null>(null); useEffect(() => { if (!on || !live.value) return got(null); let here = true; void load.quietly(() => import('../chat/index.ts')).then((m) => { if (here) got(m); }, () => {}); return () => { here = false; }; }, [on, live.value]);
   return on ? chat?.lookingBack.value ?? null : null;
 }

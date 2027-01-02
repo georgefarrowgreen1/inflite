@@ -273,9 +273,8 @@ private struct AstraFigures: View {
   private func big(_ item: FiguresPart.Item) -> some View {
     let size: CGFloat = tall == .compact ? 96 : isLess ? 118 : 150
     return VStack(spacing: -4) {
-      Text(item.value)
+      Text.close(item.value, by: -6)
         .font(.system(size: size, weight: .bold))
-        .tracking(-6)
         .monospacedDigit()
         .lineLimit(1)
         .minimumScaleFactor(0.4)

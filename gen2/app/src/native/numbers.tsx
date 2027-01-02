@@ -9,13 +9,13 @@ import { ORDER, doneSaid, suggestedOf, zonesWait } from '../screens/fitness/numb
 import { One } from '../screens/fitness/numbers.tsx';
 import { useFitnessHome } from '../screens/fitness/reads.ts';
 import { older } from './bits.ts';
-import type { Maker, MakerProps } from './made.ts';
+import { asksMore, deep14 } from './here.ts'; import type { Maker, MakerProps } from './made.ts';
 import { isZoned, numbersPaper, type Zoned } from './numbers-paper.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
 const again = () => { void refresh((_, service) => service === 'core'); };
-const Numbers: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || Object.keys(p.query).length || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <Whole {...p} />; };
+const Numbers: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || !deep14() && asksMore(p.query, ['show', 'sport']) || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <Whole {...p} />; };
 export default Numbers;
 function Whole({ at, say }: MakerProps) {
   const clock = useNow(), { today } = clock, of = useRoute('fitness.numbers', {}), d = of.data, waits = numbers.all.value, shell = useShellSaid(at), [refused, refuse] = useState<number | null | undefined>(undefined), [using, use] = useState(false), [zoned, zone] = useState<Zoned | null>(null), s = d ? suggestedOf(d.suggest, refused, waits) : null;

@@ -89,6 +89,7 @@ import XCTest
     // (the 6th, five days along)
     month.coordinate(withNormalizedOffset: CGVector(dx: 0.164, dy: 0.5)).tap()
     XCTAssertTrue(words("Bike shop £190").waitForExistence(timeout: 3), "it doesn’t say what went that day")
+    // (a colour, a cost and the year change it. A finger along the month never does)
     XCTAssertTrue(words("£412").exists, "the figure isn’t what’s left now")
     keeps("shelf-day")
     XCTAssertTrue(words("Bike shop £190").waitForNonExistence(timeout: 6), "it didn’t go back to today")
@@ -105,6 +106,171 @@ import XCTest
     for _ in 0..<4 where !(its.exists && its.isHittable) { app.swipeUp(velocity: .slow) }
     its.tap()
     XCTAssertTrue(says("go /item/visit"), told)
+  }
+
+  // MARK: What Money has more of
+
+  func testBothBillsAreInSightAsItOpens() {
+    opensPurse()
+    let find = app.buttons["Find"].firstMatch
+    for name in ["Hollin Plumbing", "Gym"] {
+      let its = button(name, under: true)
+      XCTAssertTrue(its.exists && its.isHittable, name)
+      XCTAssertLessThan(its.frame.midY, find.frame.minY, "\(name) is behind Search")
+    }
+  }
+
+  func testAColourAndBack() {
+    opensPurse()
+    button("Food, £286", under: true).tap()
+    XCTAssertTrue(words("on food, £24 less than usual").waitForExistence(timeout: 4), "it doesn’t say what went on it")
+    XCTAssertTrue(words("£286").exists)
+    XCTAssertTrue(button("Food, £286", under: true).isSelected)
+    XCTAssertFalse(button("Hollin Plumbing", under: true).exists, "the bills are still there")
+    keeps("shelf-colour")
+    let paid = button("Greengrocer", under: true)
+    for _ in 0..<4 where !(paid.exists && paid.isHittable) { app.swipeUp(velocity: .slow) }
+    rests(paid)
+    paid.tap()
+    XCTAssertTrue(says("press sort:"), told)
+    opensPurse()
+    button("Food, £286", under: true).tap()
+    XCTAssertTrue(words("on food, £24 less than usual").waitForExistence(timeout: 4))
+    button("Food, £286", under: true).tap()
+    XCTAssertTrue(words("about £40 a day after bills").waitForExistence(timeout: 4), "the same again isn’t the month")
+    // (and its line is the other way back)
+    button("Bikes, £190", under: true).tap()
+    let line = any("£190 on bikes")
+    XCTAssertTrue(line.waitForExistence(timeout: 4))
+    line.tap()
+    XCTAssertTrue(words("about £40 a day after bills").waitForExistence(timeout: 4), "its line isn’t the way back")
+  }
+
+  /// From one colour to another, and then a finger along its days: they’re its own, and the page beside it never comes.
+  func testASecondColoursDaysAreItsOwnToo() {
+    opensPurse()
+    button("Food, £286", under: true).tap()
+    XCTAssertTrue(words("on food, £24 less than usual").waitForExistence(timeout: 4))
+    button("Bikes, £190", under: true).tap()
+    let line = any("£190 on bikes")
+    XCTAssertTrue(line.waitForExistence(timeout: 4))
+    rests(line)
+    // (once the first has faded right out)
+    _ = words("on food, £24 less than usual").waitForNonExistence(timeout: 4)
+    line.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).press(
+      forDuration: 0.05, thenDragTo: line.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    isOpen("Money")
+    XCTAssertTrue(line.exists, "the page beside it came")
+  }
+
+  func testACostIsPulledDown() {
+    opensPurse()
+    pulls(60)
+    XCTAssertTrue(words("a day, if you spend").waitForExistence(timeout: 4), "the line wasn’t taken")
+    isOpen("Money")
+    let cost = any("The cost")
+    XCTAssertTrue(cost.exists)
+    keeps("shelf-cost")
+    let was = cost.value as? String
+    app.buttons["More"].firstMatch.tap()
+    XCTAssertNotEqual(cost.value as? String, was, "+ did nothing")
+    app.buttons["Less"].firstMatch.tap()
+    XCTAssertEqual(cost.value as? String, was, "− isn’t the other way")
+    let never = button("Never mind")
+    for _ in 0..<4 where !never.isHittable { app.swipeUp(velocity: .slow) }
+    never.tap()
+    XCTAssertTrue(words("about £40 a day after bills").waitForExistence(timeout: 4), "it’s not the month again")
+    XCTAssertFalse(told.contains("try:"), "the page was told of it: \(told)")
+  }
+  func testACostIsTriedByItsRow() {
+    opensPurse()
+    let row = button("Try a cost", under: true)
+    for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+    rests(row)
+    row.tap()
+    let says = words("a day, if you spend")
+    XCTAssertTrue(says.waitForExistence(timeout: 4))
+    rests(says)
+    XCTAssertTrue(says.isHittable, "the picture isn’t back in sight")
+    let remind = button("Remind me then")
+    for _ in 0..<4 where !(remind.exists && remind.isHittable) { app.swipeUp(velocity: .slow) }
+    remind.tap()
+    XCTAssertTrue(self.says("press try:remind"), told)
+    XCTAssertTrue(words("about £40 a day after bills").waitForExistence(timeout: 4))
+  }
+
+  func testTheYearIsPinchedEitherWay() {
+    opensPurse()
+    let month = any("The month so far"), year = any("The year, a month at a time")
+    XCTAssertTrue(month.waitForExistence(timeout: 6))
+    for scale in [1.8, 0.5] as [CGFloat] {
+      month.pinch(withScale: scale, velocity: scale > 1 ? 2 : -2)
+      XCTAssertTrue(words("kept this year so far").waitForExistence(timeout: 4), "\(scale): it didn’t turn over")
+      XCTAssertTrue(year.exists)
+      isOpen("Money")
+      keeps("shelf-year")
+      year.pinch(withScale: scale, velocity: scale > 1 ? 2 : -2)
+      XCTAssertTrue(words("about £40 a day after bills").waitForExistence(timeout: 4), "\(scale): it didn’t turn back")
+    }
+    // (and the page isn’t left held still)
+    let gym = button("Gym", under: true), was = gym.frame.minY
+    app.swipeUp(velocity: .slow)
+    XCTAssertLessThan(gym.frame.minY, was - 40, "it doesn’t scroll any more")
+  }
+  func testTheYearByItsRow() {
+    opensPurse()
+    let row = button("The year, £1,750", under: true)
+    for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+    rests(row)
+    row.tap()
+    let says = words("kept this year so far")
+    XCTAssertTrue(says.waitForExistence(timeout: 4))
+    rests(says)
+    XCTAssertTrue(says.isHittable, "the picture isn’t back in sight")
+    let year = any("The year, a month at a time")
+    // (May, the fifth of twelve)
+    year.coordinate(withNormalizedOffset: CGVector(dx: 0.375, dy: 0.5)).tap()
+    XCTAssertTrue(words("£315 kept").waitForExistence(timeout: 3), "it doesn’t say how that month was")
+    let back = button("Back to December", under: true)
+    for _ in 0..<5 where !(back.exists && back.isHittable) { app.swipeUp(velocity: .slow) }
+    rests(back)
+    back.tap()
+    XCTAssertTrue(words("about £40 a day after bills").waitForExistence(timeout: 4))
+  }
+
+  /// Nothing of this is ever in the way of the page: it’s read down from the picture, the line as well, and it turns from the strip and the figure.
+  func testThePageStillScrollsAndTurns() {
+    for dx in [0.3, 0.9] {
+      opensPurse()
+      let month = any("The month so far"), was = month.frame.minY
+      month.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.66)).press(forDuration: 0.02, thenDragTo: month.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: -0.3)), withVelocity: .default, thenHoldForDuration: 0.1)
+      XCTAssertLessThan(month.frame.minY, was - 60, "it isn’t read down from \(dx) along the picture")
+      XCTAssertFalse(words("a day, if you spend").exists)
+      // (read down, the line’s only part of the page)
+      month.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.66)).press(forDuration: 0.02, thenDragTo: month.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 1.2)), withVelocity: .default, thenHoldForDuration: 0.1)
+      XCTAssertFalse(words("a day, if you spend").exists, "a cost was tried by somebody going back up")
+    }
+    opensPurse()
+    let food = button("Food, £286", under: true), at = food.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    at.withOffset(CGVector(dx: 120, dy: 0)).press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: -80, dy: 0)))
+    isOpen("Files")
+    bar("Money").tap()
+    isOpen("Money")
+    let figure = words("£412").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    figure.withOffset(CGVector(dx: 160, dy: 0)).press(forDuration: 0.05, thenDragTo: figure.withOffset(CGVector(dx: -40, dy: 0)))
+    isOpen("Files")
+  }
+
+  private func opensPurse() {
+    opens(["-IFOpen", "money"], gallery: "shelf-purse")
+    isOpen("Money")
+    rests(any("The month so far"))
+  }
+  private func any(_ label: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch }
+  /// The dotted line, half-way to payday, taken hold of and pulled that far down.
+  private func pulls(_ down: CGFloat) {
+    let month = any("The month so far"), from = month.coordinate(withNormalizedOffset: CGVector(dx: 0.83, dy: 0.66))
+    from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: down)), withVelocity: .slow, thenHoldForDuration: 0.2)
   }
 
   // MARK: Search and +

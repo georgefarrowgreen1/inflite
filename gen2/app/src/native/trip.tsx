@@ -2,7 +2,7 @@
 // own sheets. The map of it, and one that's only here to be looked at from somewhere else, are left to that page.
 import { useState } from 'preact/hooks';
 import type { Item } from '@inflite/contract';
-import { did, failed, items, me, online, useItem, useRoute } from '../data.ts';
+import { did, failed, items, load, me, online, useItem, useRoute } from '../data.ts';
 import { act, putBack } from '../parts/acts.tsx';
 import { faceOf } from '../parts/faces.ts';
 import { footOf, leadOf, plainOf } from '../parts/facts.ts';
@@ -20,16 +20,17 @@ import { closePane } from '../router.ts';
 import { Over, goesWith, startPacking, useStretches, type Open } from '../screens/trip.tsx';
 import { say as pass } from '@inflite/ui';
 import { older } from './bits.ts';
-import { whole } from './here.ts';
+import { asksMore, deep14, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import type { Face } from './paper.ts';
 import type { MenuOne } from './plan-paper.ts';
 import { bookedId, momentAct, tripPaper } from './trip-paper.ts';
 import { openOut } from './out.ts';
-import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
+import { Till } from './till.tsx';
+import { Not, picOf, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
 const Page: Maker = (p) => {
-  const ok = whole() && !!p.id && !Object.keys(p.query).length, { item } = useItem(ok ? p.id! : null), of = useRoute('items.get', ok ? { params: { id: p.id! } } : null), clock = useNow();
+  const ok = whole() && !!p.id && (deep14() || !asksMore(p.query, ['on'])), { item } = useItem(ok ? p.id! : null), of = useRoute('items.get', ok ? { params: { id: p.id! } } : null), clock = useNow();
   if (!me.value || !ok || item === null || item && (item.type !== 'trip' || item.sealed || item.readonly) || !item && of.error && !of.waiting) return <Not say={p.say} wait={false} />; if (!item || item.type !== 'trip') return <Not say={p.say} wait />;
   return <One key={p.id} {...p} trip={item} history={of.data?.history ?? []} notes={older(of, online.value, clock, 'trip:again')} again={() => of.refresh()} />;
 };
@@ -42,11 +43,11 @@ function One({ at, say, trip, history, notes, again }: MakerProps & { trip: Trip
   const id = trip.data.packing ?? null, { item: pack } = useItem(id), locked = !!useWhyNot(pack), because = stillNews(trip.because, now) ? trip.because : undefined, whyNot = useWhyNot(because?.by === 'rule' ? { space: trip.space } : trip), back = async (journal: string) => { if (await putBack(journal)) void again(); };
   const open = (first: Open) => sheet((shut) => <Sheets trip={trip} first={first} linked={all} shut={shut} />), checks = pack?.type === 'document' ? pack.data.checks ?? [] : [], routes = linked.filter((x) => x.type === 'document' && !x.sealed && x.data.kind === 'route' && x.data.line).length;
   const menu: (MenuOne & { does?: () => unknown })[] = [...(fixed ? [] : [{ label: 'Change', glyph: 'edit', does: () => open('change') }, ...(writable(spaces).length ? [{ label: 'Who can see it', glyph: 'people', does: () => open('share') }] : [])]), ...chat.entry.map((m) => ({ label: m.label, ...(m.glyph ? { glyph: m.glyph } : {}), does: m.onPick })), ...(fixed ? [] : [{ label: 'Remove', glyph: 'bin', danger: true, does: () => { did(removedSaid(`“${trip.title}”`), items.remove(trip.id)); closePane(); } }])];
-  const does: Does = { 'trip:again': again, add: () => open('add'), pack: () => startPacking(trip), 'because:undo': () => because?.journal ? back(because.journal) : undefined, ...Object.fromEntries(menu.flatMap((m, i) => m.does ? [[`menu:${i}`, m.does]] : [])), ...Object.fromEntries(history.map((e) => [`undo:${e.id}`, () => back(e.id)])) };
+  const does: Does = { 'trip:again': again, map: () => tried(() => load(() => import('./trip-map.tsx'))).then((x) => { if (x.ok) { const Of = x.got.default; sheet((shut) => <Till shut={shut}><Of trip={trip} linked={linked} onClose={shut} /></Till>); } }), add: () => open('add'), pack: () => startPacking(trip), 'because:undo': () => because?.journal ? back(because.journal) : undefined, ...Object.fromEntries(menu.flatMap((m, i) => m.does ? [[`menu:${i}`, m.does]] : [])), ...Object.fromEntries(history.map((e) => [`undo:${e.id}`, () => back(e.id)])) };
   for (const s of runs.flatMap((r) => r.stops)) { if (s.part) { const { part } = s; does[bookedId(s)] = () => open({ part }); } const m = s.moment; m?.actions.forEach((x, i) => { does[momentAct(m, i)] = () => x.href && !x.route ? openOut(x.href) : act(x, m.title); }); }
   for (const c of checks) does[`pack:${c.id}`] = (v) => { try { items.change(id!, { data: { checks: checks.map((x) => x.id === c.id ? { ...x, done: v !== 'off' } : x) } }); } catch (e) { pass(failed(e).message); } };
   usePaper(say, tripPaper({
-    at, trip, clock: a, today, lead: [leadOf(trip, a), trip.data.place && !trip.title.includes(trip.data.place) && trip.data.place].filter(Boolean).join(', '), people: who.map(face), detail: (i) => detailOf(i, zone, now), face, days: runs, notes: plainOf(trip.data.notes), missing: plans?.missing, groups, costs, cost: costOf(costs), map: { places: placed.filter((x) => x.type === 'place' && !x.sealed).length, routes },
+    at, opens: true, trip, clock: a, today, lead: [leadOf(trip, a), trip.data.place && !trip.title.includes(trip.data.place) && trip.data.place].filter(Boolean).join(', '), people: who.map(face), detail: (i) => detailOf(i, zone, now), face, days: runs, notes: plainOf(trip.data.notes), missing: plans?.missing, groups, costs, cost: costOf(costs), map: { places: placed.filter((x) => x.type === 'place' && !x.sealed).length, routes },
     packing: !id || pack === null ? 'none' : pack?.type === 'document' ? { id: pack.id, sealed: !!pack.sealed, title: pack.title || 'Sealed list', checks, locked } : null, changes: !fixed, ...(fixed && ready ? { fixed } : {}), ...(because ? { because: { text: changedSaid(because, zone, now, trip.owner && trip.owner !== own ? names.of(trip.owner) : undefined), undo: !!because.undo && !!because.journal && !whyNot } } : {}), menu, history, foot: footOf(trip, spaces, own), over: [...shell, ...notes],
   }), does);
   return <>{chat.sheet}</>;

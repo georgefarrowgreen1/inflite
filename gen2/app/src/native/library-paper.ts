@@ -2,12 +2,13 @@
 // said to be one here, whatever this device can open: its name is for the web's own page, which opens it. Pure.
 import { glyphOf, hrefOf } from '../parts/kinds.ts';
 import { addActs } from './add-acts.ts';
-import { list, more, quietly, wholeOf } from './bits.ts';
+import { list, more, onward, quietly } from './bits.ts';
 import { cardOf, type Inside, type Tile } from './library-look.ts';
 import type { Act, Paper, Part, Row } from './paper.ts';
 
 export interface Kept { id: string; type: 'person' | 'event' | 'task' | 'place' | 'document' | 'message' | 'activity' | 'money' | 'trip'; kind?: string; title: string; detail?: string; end?: string; space: string; sealed?: boolean }
 export interface LibraryIn {
+  /** it draws every page (`whole()`): what was the web's own page is a sheet over this one */ opens?: boolean;
   at: string; title: string; about: string; kinds: { id: string; label: string }[]; kind: string; /** whose: only where there's anyone to share with */ whose: { id: string; label: string }[]; space: string; label: string;
   pinned: Kept[]; items: Kept[]; next: boolean; busy: boolean; /** the next page couldn't be read */ stuck: string; /** nothing in it: what to say, and what to do */ none: [string, string]; /** it's narrowed to one space */ narrowed: boolean;
   /** on this device, and in their Drive */ here: ReadonlySet<string>; there: ReadonlySet<string>; may: (space: string) => boolean; /** sealed notes can't be opened here until they've shown it's them */ locked: boolean; /** what those this device has opened are called, as the web's page shows */ opened: ReadonlyMap<string, { title: string; gist?: string }>;
@@ -46,7 +47,7 @@ export function libraryPaper(o: LibraryIn): Omit<Paper, 'at'> {
     ...comingPart(o), ...upsPart(o),
     ...list('top', o.pinned.map((x) => keptRow(x, o, true, true)), { title: 'At the top' }), ...list('kept', o.items.map((x) => keptRow(x, o, at.has(x.id))), { title: g && whole && !o.narrowed ? 'Everything' : o.label, ...more('more', o.next && !o.busy) }), ...quietly('more:busy', o.busy ? 'Loading' : o.stuck),
     ...(!o.items.length ? list('none', [o.narrowed ? { id: 'none', title: 'Nothing here', detail: 'Nothing of this kind is kept here. Show everything to see the rest.' } : { id: 'none', title: o.none[0], detail: o.none[1] }]) : []),
-    ...(sealed ? list('sealed', [{ id: 'sealed', title: 'Open your sealed notes here', glyph: 'lock', href: wholeOf(o.at) }]) : []),
+    ...(sealed ? list('sealed', [{ id: 'sealed', title: 'Open your sealed notes here', glyph: 'lock', ...onward(o.at, 'sealed', o.opens) }]) : []),
     ...(g ? [] : [{ id: 'add', k: 'acts', acts: adds } satisfies Part]), ...list('rest', [{ id: 'bin', title: 'Bin', detail: 'What you remove waits here for 30 days', glyph: 'bin', href: o.kind === 'all' ? '/bin' : `/bin?kind=${o.kind}` }])],
     acts: [...(first ? [] : [{ id: 'search', label: 'Search', glyph: 'search', href: '/search' }]), g ? menu : { id: 'add:note', label: 'Write a note', glyph: 'plus' }] };
 }

@@ -2,12 +2,12 @@
 import type { Race } from '@inflite/contract'; import { Sheet } from '@inflite/ui';
 import { me, online } from '../data.ts'; import { useNow } from '../parts/now.ts'; import { go } from '../router.ts';
 import { Pacing } from '../screens/fitness/pacing.tsx'; import { likeliest } from '../screens/fitness/race.ts'; import { mine, removeRace, useCourse, usePacing, useRace, useRaces, useThatDay, useTheDay } from '../screens/fitness/race-reads.ts'; import { RaceSheet, ResultSheet } from '../screens/fitness/race-sheets.tsx'; import { useFitness } from '../screens/fitness/reads.ts'; import { lookAt } from '../screens/fitness/routes/start.ts';
-import { older } from './bits.ts'; import { deep14 } from './here.ts'; import type { Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { racePaper, type Press } from './race-paper.ts'; import { Against } from './race-plan-page.tsx'; import { notYet } from './races-paper.ts'; import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
+import { older } from './bits.ts'; import { asksMore, deep14 } from './here.ts'; import type { Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { racePaper, type Press } from './race-paper.ts'; import { Against } from './race-plan-page.tsx'; import { notYet } from './races-paper.ts'; import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
 const LIST = '/fitness/races', UP = { href: LIST, label: 'Races' };
 /** From 14 on, one that's been is held up beside its plan on a page of its own. */
 const isPlan = (query: MakerProps['query']): boolean => deep14() && query.show === 'plan';
-const Page: Maker = (p) => !me.value || !p.id || Object.keys(p.query).length && !isPlan(p.query) ? <Not say={p.say} wait={false} /> : <Asks key={p.id} {...p} id={p.id} />;
+const Page: Maker = (p) => !me.value || !p.id || asksMore(p.query) ? <Not say={p.say} wait={false} /> : <Asks key={p.id} {...p} id={p.id} />;
 export default Page;
 function Asks({ id, ...p }: MakerProps & { id: string }) {
   const r = useRace(id), clock = useNow(), race = r.data?.race; if (mine() && race) return <One {...p} race={race} notes={older(r, online.value, clock)} again={() => r.refresh()} />;

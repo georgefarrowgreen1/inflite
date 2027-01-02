@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks'; import { say as pass } from '@inflite/ui'; import type { Brief, Item } from '@inflite/contract';
 import { me, useRoute } from '../data.ts'; import { faceOf } from '../parts/faces.ts'; import { recentsBack, snippetOf } from '../parts/find.ts'; import { kindOf } from '../parts/kinds.ts'; import { useUnlock } from '../parts/locked.tsx'; import { plainOf } from '../parts/note.ts'; import { useNow } from '../parts/now.ts'; import { key } from '../parts/sealed.ts'; import { useSearch } from '../parts/search.ts';
 import { foundAs } from '../parts/mail.ts'; import { useMailAccess } from '../parts/mail-access.ts'; import { chatHref } from '../parts/talk.ts'; import { ago } from '../parts/words.ts'; import { last, lately, latelyKept, putLately, remember } from '../screens/library/lately.ts';
-import { useInside } from './library-cards.tsx'; import { shutAreas } from './locks.ts'; import type { Maker, MakerProps } from './made.ts'; import type { Face } from './paper.ts'; import { bestOf, searchPaper, wordsFound } from './search-paper.ts'; import { Not, picOf, usePaper, useShellSaid } from './wires.tsx';
+import { asksMore } from './here.ts'; import { useInside } from './library-cards.tsx'; import { shutAreas } from './locks.ts'; import type { Maker, MakerProps } from './made.ts'; import type { Face } from './paper.ts'; import { bestOf, searchPaper, wordsFound } from './search-paper.ts'; import { Not, picOf, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => { const { q: _, ...rest } = p.query; return !me.value || Object.keys(rest).length ? <Not say={p.say} wait={false} /> : <Find {...p} />; };
+const Page: Maker = (p) => { const { q: _, ...rest } = p.query; return !me.value || asksMore(rest) ? <Not say={p.say} wait={false} /> : <Find {...p} />; };
 export default Page;
 function Find({ at, query, say }: MakerProps) {
   const [q, set] = useState(query.q ?? last.peek()), [sort, setSort] = useState(''), mine = useRef(q), r = useSearch(q), { s, on, all, whose, total } = r, { now, zone } = useNow(), lock = useUnlock(), shell = useShellSaid(at); useEffect(() => { last.value = mine.current = q; }, [q]);

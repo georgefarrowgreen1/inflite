@@ -6,6 +6,7 @@ import { changes, me, online } from '../data.ts';
 import { putBack } from '../parts/acts.tsx';
 import { linksOf, offeredTo } from '../parts/getting-in.ts';
 import { useNow } from '../parts/now.ts';
+import { newAt } from '../parts/home.ts';
 import { addDays } from '../parts/words.ts';
 import { canSend } from '../screens/fitness/answer.tsx';
 import { Asked } from '../screens/fitness/change.tsx';
@@ -21,17 +22,19 @@ import { seasonBy } from './fits-race.ts';
 import { useLooked } from './disk-first.ts';
 import { useBehind } from './front.ts';
 import { NIGHTS } from './heart-paper.ts';
-import { fits12, front9, glassy, insides, useScene, whole } from './here.ts';
+import { asksMore, deep14, fits12, front9, glassy, insides, useScene, whole } from './here.ts';
 import { sure } from './keep.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import type { Paper } from './paper.ts';
 import { useBlocks } from './outing-blocks.ts';
 import { FITS_IDS, type FitsId } from './parts-fits.ts';
+import { Onward } from './settled.tsx';
 import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
 /** While someone's training is in the older InFlite still, its own pages have it, and the app shows those. */
-const Fitness: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || Object.keys(p.query).length || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <Front {...p} />; };
+/** (what the older Fitness had after a ? here is a page of its own now, and from 14 it's gone straight to, as on the web) */
+const Fitness: Maker = (p) => { const { is, error } = useFitnessHome(), to = deep14() && is === 'here' && p.shows ? newAt({}, p.query) : null; return to ? <Onward say={p.say} to={to} /> : !me.value || !deep14() && asksMore(p.query, ['from', 'plan', 'show']) || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <Front {...p} />; };
 export default Fitness;
 /** How long Fitness shows before the rest of its seven pages is asked for: nobody who only goes by waits on it, or has it asked for. */
 const REST = 1000;

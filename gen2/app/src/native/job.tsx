@@ -1,10 +1,10 @@
 // One job, for the app to draw. It's changed as the web's own page changes it (../screens/jobs.tsx), whose sheets it opens; given to another assistant only on the page where all of it's read first.
 import { useEffect, useRef, useState } from 'preact/hooks'; import type { ComponentChildren } from 'preact'; import { say as pass } from '@inflite/ui';
 import { call, me, online, refresh, useRoute } from '../data.ts'; import { useDoing } from '../parts/doing.tsx'; import { clockSaid, type Job } from '../parts/jobs-said.ts'; import { useNow } from '../parts/now.ts'; import { at as where, go } from '../router.ts'; import { Say, When, Who, useThose } from '../screens/jobs.tsx';
-import { older } from './bits.ts'; import { LIST, isChanged, jobPaper, unkept } from './jobs-paper.ts'; import { astray } from './here.ts';
+import { older } from './bits.ts'; import { LIST, isChanged, jobPaper, unkept } from './jobs-paper.ts'; import { asksMore } from './here.ts';
 import type { Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => !me.value || !p.id || astray(p.query) ? <Not say={p.say} wait={false} /> : <One key={p.id} {...p} />;
+const Page: Maker = (p) => !me.value || !p.id || asksMore(p.query) ? <Not say={p.say} wait={false} /> : <One key={p.id} {...p} />;
 export default Page;
 type Times = Pick<Job, 'days' | 'at'>; const UP = { href: LIST, label: 'Jobs' }, again = () => refresh((n) => n === 'jobs.list');
 const put = async (j: Job, to: Partial<Pick<Job, 'say' | 'days' | 'at'>>) => { await call('jobs.set', { params: { id: j.id }, body: { name: j.name, say: j.say, days: j.days, at: j.at, ...to } }); await again(); };

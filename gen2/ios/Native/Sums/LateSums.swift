@@ -29,8 +29,9 @@ enum LateSums {
   /// Each moment there’s something new to say.
   static let steps = [slow, late, silent]
 
-  /// `isNone`: the web page has nothing for it. `isCut`: the phone has no connection, whatever the web page says.
-  static func why(after seconds: Double, trouble: LateTrouble?, isNone: Bool, isCut: Bool, stands: LateWhy?) -> LateWhy {
+  /// `isNone`: the web page has nothing for it. `isCut`: the phone has no connection, whatever the web page says. `isHeld`: something’s locked and the web page hasn’t said that it knows, so what it says is put aside, and nothing’s late
+  /// for that, nor is anything from before then to be gone by.
+  static func why(after seconds: Double, trouble: LateTrouble?, isNone: Bool, isCut: Bool, isHeld: Bool = false, stands: LateWhy?) -> LateWhy {
     if let stands { return stands }
     switch trouble {
     case .off: return .off
@@ -38,6 +39,7 @@ enum LateSums {
     case .silent: return .silent
     case nil: break
     }
+    if isHeld { return .waits }
     // (so does one that there’s none of: it may have been the last thing said of it, and it’s on its way again)
     if seconds < slow { return .waits }
     if isNone { return .cannot }

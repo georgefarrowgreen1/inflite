@@ -9,7 +9,7 @@ import { paidSaid } from './before.ts'; import { under, type Cash } from './sums
 
 type Found = AnswerOf<'money.past'>; type Maybe = Found['maybe'][number];
 const comesRound = (d: Cash['data']) => (d.kind === 'bill' || d.kind === 'subscription') && !!d.repeat && !!d.due;
-const usePast = (item: Cash) => useRoute('money.past', comesRound(item.data) ? { params: { id: item.id } } : null);
+export const usePast = (item: Cash) => useRoute('money.past', comesRound(item.data) ? { params: { id: item.id } } : null);
 const cashOf = (m: { payment: Found['kept'][number]['payment'] }) => m.payment as Cash;
 const looksLike = (n: number) => `${count(n, 'earlier payment')} ${n === 1 ? 'looks' : 'look'} like`;
 /** The day it was paid, and which day it was for when that's another. */

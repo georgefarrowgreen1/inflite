@@ -92,6 +92,11 @@ test('Settings has what’s locked, and its page turns one on or off only once t
 test('People says what’s locked in a row with the way to open it, and opening it there brings its messages back', { timeout: 60_000 }, async () => {
   await locked(['chats']); await go('/people'); const x = await paper('/people', (x) => words(x).includes('"lock:chats"')); assert.ok(words(x).includes('Chats are locked') && !words(x).includes(WORDS)); await press('/people', 'lock:chats'); await paper('/people', (x) => words(x).includes(WORDS) && !words(x).includes('"lock:chats"')); assert.deepEqual(maya.d.errors.splice(0), []);
 });
+test('a locked page that’s slow, isn’t there or can’t be made says none of that while it’s locked, and is told of as soon as it’s open', { timeout: 90_000 }, async () => {
+  const gone = '/people/chat/cht_nobodyatall', about = async (at: string) => (await all()).filter((m) => { const o = JSON.parse(m) as Says; return (o.paper?.at ?? (o.do === 'native.none' ? o.path : undefined)) === at; }); await locked(AREAS); await go(gone); await p.waitForTimeout(2600); assert.deepEqual(await about(gone), []);
+  for (const at of ['/money', '/mail/nothing-there']) { await p.evaluate((to) => hands.router.go(to), at); await p.waitForTimeout(2200); assert.deepEqual(await about(at), [], at); }
+  await p.evaluate((to) => hands.router.go(to), gone); await p.waitForTimeout(400); await p.evaluate(() => pretendPhone.open('money', 'mail', 'chats')); await paper(gone, (x) => !!x.parts.length || !!x.waiting); assert.deepEqual((await about(gone)).filter((m) => m.includes('native.none')), []); assert.deepEqual(maya.d.errors.splice(0), []);
+});
 test('an app that has no locks is asked nothing of them, and is told of everything', { timeout: 60_000 }, async () => {
   await locked(null); await go('/'); await paper('/', (x) => words(x).includes(BILL)); await round(['/settings', '/people']); const said = await all(); assert.ok(!said.some((m) => m.includes('"locks.') || m.includes('Lock with') || m.includes('/settings/lock'))); assert.ok((await where())[1]!.includes('native.paper /people')); assert.deepEqual(maya.d.errors.splice(0), []);
 });

@@ -39,8 +39,10 @@ export function Waiting({ all, onChange }: { all: Later[]; onChange(of: Later): 
   return <>{held ? <Banner tone="bad" action={<Button onClick={() => set(true)}>{held === 1 ? 'Look at it' : 'Look at them'}</Button>}>{`${count(held, 'message')} to be sent later ${held === 1 ? 'needs' : 'need'} you`}</Banner> : <Line><Button kind="plain" glyph="clock" popup="dialog" onClick={() => set(true)}>{`${all.length} to be sent later`}</Button></Line>}
     {open && <ToGo all={all} onChange={onChange} onClose={() => set(false)} />}</>;
 }
-/** Each of them, with what can be done about it. */
-export function ToGo({ all, onChange, onClose }: { all: Later[]; onChange(of: Later): void; onClose(): void }) { return <Sheet title="To be sent later" onClose={onClose}><Stack>{[...all].sort((a, b) => a.due - b.due).map((l) => <One key={l.id} of={l} onWords={() => { onClose(); onChange(l); }} />)}</Stack></Sheet>; }
+/** Each of them, in a sheet, which goes before one's words are changed. */
+export function ToGo({ all, onChange, onClose }: { all: Later[]; onChange(of: Later): void; onClose(): void }) { return <Sheet title="To be sent later" onClose={onClose}><Waits all={all} onChange={(l) => { onClose(); onChange(l); }} /></Sheet>; }
+/** Each of them, soonest first, with what can be done about it. The iPhone app has them in a sheet of its own as well (../../native/chat-more.tsx). */
+export const Waits = ({ all, onChange }: { all: Later[]; onChange(of: Later): void }) => <Stack>{[...all].sort((a, b) => a.due - b.due).map((l) => <One key={l.id} of={l} onWords={() => onChange(l)} />)}</Stack>;
 function One({ of, onWords }: { of: Later; onWords(): void }) {
   const c = useNow(), does = useDoing(), [sheet, open] = useState<'' | 'when' | 'drop'>(''), said = of.body ? inShort(of.body) : 'This can’t be opened on this device', why = heldBy(of), dead = of.stuck === 'ended' || of.stuck === 'people' || !of.body, busy = !!does.busy, now = async () => { if ((await does.run(() => changeLater(of.id, { due: 'now' }))).ok) say(online.value ? 'It’s on its way' : 'It’ll be sent when you’re back online'); };
   // (what's only on this device so far can't be sent by the clock)

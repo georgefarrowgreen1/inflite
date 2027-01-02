@@ -2,9 +2,10 @@
 import { glyphOf, hrefOf } from '../parts/kinds.ts';
 import { cap, dateName, dayAt, daysFrom } from '../parts/words.ts';
 import { chatHref, isNew, waitingSaid, type Conversation, type Listed, type Request, type Way } from '../parts/talk.ts';
-import { list, more, quietly, wholeOf } from './bits.ts';
-import { LOCKED, type Area } from './locks.ts';
+import { list, more, quietly, upTo, wholeOf } from './bits.ts';
+import { LOCKED, lockedSaid, type Area } from './locks.ts';
 import type { Act, Paper, Part, Row } from './paper.ts';
+import type { KeptFound } from './parts-kept.ts';
 
 export type Shared = { id: string; type: 'person' | 'event' | 'task' | 'place' | 'document' | 'message' | 'activity' | 'money' | 'trip'; kind?: string; title: string; detail?: string; end?: string; sealed?: boolean };
 export interface PeopleIn {
@@ -80,7 +81,7 @@ export function peoplePaper(o: PeopleIn): Omit<Paper, 'at'> {
   // (somebody who's only an address so far is in the list and not among the faces. What's new is over what's been read, whichever's pinned: the faces have those)
   const pool = o.whole ? closest(talks, everyone ?? [], o.clock?.now ?? Date.now()) : [], faces = o.whole ? [] : o.glassy ? talks.filter((t) => !t.name.includes('@')).slice(0, 4) : [], lines = o.glassy ? talks.toSorted((a, b) => Number(isNew(b)) - Number(isNew(a)) || b.at - a.at) : talks, menu = menuOf(o);
   return { title: 'People', ...(says ? { says } : {}), look: o.whole ? 'plain' : 'strip',
-    parts: [...o.notes, ...list('locked', shut.map((a) => ({ id: `locked:${a}`, title: LOCKED[a], glyph: 'lock', acts: [{ id: `lock:${a}`, label: 'Open' }] }))), ...(s ? list('standing', [{ id: 'standing', title: s.title, detail: s.text, glyph: 'chat', tone: 'late', ...(s.way === 'again' ? { acts: [{ id: 'chats:again', label: 'Try again' }] } : wide ? { acts: [{ id: 'chats:open', label: s.way === 'open' ? 'Open them' : s.way === 'setup' ? 'Make my key' : 'Bring them', ...(o.opens ? o.opens.off ? { off: true as const } : {} : { href: wholeOf(o.at) }) }] } : {}) }]) : []),
+    parts: [...o.notes, ...list('locked', shut.map((a) => ({ id: `locked:${a}`, title: LOCKED[a], glyph: 'lock', acts: [{ id: `lock:${a}`, label: 'Open' }] }))), ...(s ? list('standing', [{ id: 'standing', title: s.title, detail: s.text, glyph: 'chat', tone: 'late', ...(s.way === 'again' ? { acts: [{ id: 'chats:again', label: 'Try again' }] } : wide ? { acts: [{ id: 'chats:open', label: s.way === 'open' ? 'Open them' : s.way === 'setup' ? 'Make my key' : 'Bring them', ...(o.opens ? o.opens.off ? { off: true as const } : {} : o.whole ? {} : { href: wholeOf(o.at) }) }] } : {}) }]) : []),
       ...list('asked', asks), ...(asks.length && o.away ? quietly('asked:away', 'Answering needs a connection.') : []),
       ...(pool.length ? [{ id: 'faces', k: 'faces', items: pool.map(({ id, name, group, near, talk: t }) => { const pic = t ? o.face(t) : o.photo(everyone?.find((p) => p.id === id)?.account), fresh = t && isNew(t), href = t?.chat || t?.group ? t.href : `/people/${encodeURIComponent(id)}`;
         return { id: `face:${id}`, name: group ? name : first(name), ...faceIs(id, name, pic), ...(t && o.there?.(t) ? { on: true } : {}), href: t?.chat && t.via === 'mail' ? chatHref(t.chat.id, t.chat.kind === 'group') : href, near, ...(fresh ? { count: Math.max(1, t.unread), says: `${t.unread ? `${t.unread} new` : 'Marked as unread'}${t.detail ? `. ${t.detail}` : ''}` } : {}) }; }) } satisfies Part] : []),
@@ -92,6 +93,18 @@ export function peoplePaper(o: PeopleIn): Omit<Paper, 'at'> {
       ...(o.lost ? list('lost', [{ id: 'lost', title: o.lost.title, detail: o.lost.text, glyph: 'people', tone: 'late', acts: [{ id: 'people:again', label: 'Try again' }] }]) : []),
       ...(o.glassy ? [] : [{ id: 'start', k: 'acts', acts: start } satisfies Part]), ...list('rest', [BIN])],
     acts: [findOf(o.at), ...(o.glassy ? [{ id: 'new', label: 'New', glyph: 'plus', acts: menu }] : o.chats ? [{ id: 'chat', label: 'New chat', glyph: 'plus' }] : [])] };
+}
+
+/** Looking for someone, or for something that was said, for an app with the rebuilt pages (people-find.tsx). `q`: as it's typed. `s`: what's been looked for by it, and `on` whether that's enough to go on. */
+export interface FindIn extends Pick<PeopleIn, 'at' | 'here' | 'away' | 'notes' | 'face' | 'photo'> { q: string; s: string; on: boolean; busy: boolean; /** chats and groups by their name */ groups: Conversation[]; people: Listed[]; chats: KeptFound[]; mail: KeptFound[]; /** what wasn't looked in, as it's locked on this iPhone */ shut: readonly Area[]; /** how far back older messages have come, while they still are */ back: string; /** why mail couldn't be looked through */ wrong: string }
+export function findPaper(o: FindIn): Omit<Paper, 'at'> {
+  const who: KeptFound[] = [...o.groups.map((t): KeptFound => ({ id: `talk:${t.key}`, title: t.name, ...(t.detail ? { detail: t.draft ? `Draft: ${t.detail}` : t.detail } : {}), ...(t.end ? { end: t.end } : {}), ...faceIs(t.key, t.name, o.face(t)), href: t.href })), ...o.people.slice(0, 12).map((p): KeptFound => { const said = under(p.detail); return { id: `one:${p.id}`, title: p.name, ...(said ? { detail: said } : {}), ...faceIs(p.id, p.name, o.photo(p.account)), href: `/people/${encodeURIComponent(p.id)}` }; })];
+  const some = (id: string, title: string, rows: KeptFound[]): Part[] => rows.length ? [{ id, k: 'found', title, rows }] : [], any = who.length + o.chats.length + o.mail.length > 0, chats = o.shut.includes('chats');
+  return { title: 'Find someone', look: 'plain', up: { href: o.at, label: 'People' }, parts: [{ id: 'find', k: 'find', label: 'Find someone, or something they said', value: o.q, holds: 'A name, or a few words', most: 200, ...(o.q ? {} : { first: true as const }) }, ...o.notes,
+    ...some('people', 'People', who), ...some('chats', 'In your chats', o.chats), ...some('mail', 'In your mail', o.mail),
+    ...(!o.on || any ? [] : o.busy ? [{ id: 'looking', k: 'going', label: 'Looking' } satisfies Part] : [{ id: 'none', k: 'none', glyph: 'search', title: `Nothing matches “${o.s.length > 60 ? `${upTo(o.s, 60)}…` : o.s}”`, text: 'Try one word, or the start of a name.' } satisfies Part]),
+    ...quietly('about', !o.on && !chats && (o.here ? 'Chats are looked through on this device.' : 'Chats are looked through on this device, so only what’s been opened here can be found.')), ...quietly('back', o.here && !chats && o.back), ...quietly('wrong', !!o.wrong && `Your mail couldn’t be looked through. ${o.wrong}`),
+    ...quietly('shut', !!o.shut.length && `${lockedSaid(o.shut)}, so ${o.shut.length > 1 || chats ? 'they aren’t' : 'it isn’t'} searched.`)] };
 }
 
 /** All that the kept page is made from. `face`, `there` and the like aren't here: a face is by somebody's own account, and nothing's said of when they were last heard from. */

@@ -40,7 +40,7 @@ struct ShelfPage: View {
     switch id.flatMap({ pages[$0] }) {
     case .all(let p)?: ShelfAllView(p, pages: pages) { way.turn(to: $0.rawValue) }
     case .mail(let p)?: ShelfMailView(p)
-    case .money(let p)?: ShelfMoneyView(p)
+    case .money(let p)?: ShelfMoneyView(p) { way.tops += 1 }
     case .files(let p)?: ShelfFilesView(p)
     case .notes(let p)?: ShelfNotesView(p)
     case .lists(let p)?: ShelfListsView(p)

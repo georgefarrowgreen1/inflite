@@ -8,13 +8,13 @@ import { RaceSheet } from '../screens/fitness/race-sheets.tsx';
 import { breakId, setBreak, useFitness, useFitnessHome, useSeason, useTraining, useTry } from '../screens/fitness/reads.ts';
 import { linesOf, mondayOf } from '../screens/fitness/week.ts';
 import { older } from './bits.ts';
-import { glassy, useScene, whole } from './here.ts';
+import { asksMore, glassy, useScene, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { askOf, climbOf, seasonPaper, type If, type Press } from './season-paper.ts';
 import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
-const Season: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || Object.keys(p.query).length || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <Year {...p} />; };
+const Season: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || asksMore(p.query) || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <Year {...p} />; };
 export default Season;
 function Year({ at, say }: MakerProps) {
   const clock = useNow(), { today, zone } = clock, r = useSeason(), s = r.data?.season, w = useTraining(mondayOf(today)), f = useFitness(), shell = useShellSaid(at), [trying, tries] = useState<If | null>(null), [busy, set] = useState(false), [id, fresh] = useState(breakId), it = useTry(trying && online.value ? { do: 'break', ...askOf(trying, today) } : null), then = it.ready ? it.of : null, scene = useScene('ridge', s ? { climb: climbOf(s, then?.season) } : undefined);

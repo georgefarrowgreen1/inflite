@@ -65,9 +65,12 @@ struct NativeScreen: View {
     let isAwaited: Bool
     let tries: Int
   }
-  private var word: Word { Word(isAwaited: !native.hasSpoken && phase == .active && web.state != .trouble(.offline) && web.state != .trouble(.broken), tries: stage.tries) }
-  /// Something’s locked, and the page is up and hasn’t said that it knows.
-  private var awaits: Bool { !locks.state.trusts && web.state == .up && phase == .active }
+  private var word: Word { Word(isAwaited: !native.hasSpoken && !isHeld && phase == .active && web.state != .trouble(.offline) && web.state != .trouble(.broken), tries: stage.tries) }
+  /// Something’s locked, and the page is up and hasn’t said that it knows. What it says is put aside till it does, so nothing’s counted as late, nor said to be: it’s all covered instead, once it’s had long enough (`locks.late`).
+  private var isHeld: Bool { !locks.state.trusts && web.state == .up }
+  private var awaits: Bool { isHeld && phase == .active }
+  /// Nobody’s known to be here, and it’s the page that they’re waiting for.
+  private var isOpening: Bool { shows == .opening && !isHeld }
 
   var body: some View {
     if let paper = Gallery.paper {
@@ -113,9 +116,9 @@ struct NativeScreen: View {
       }
       .onChange(of: isWeb) { _, now in if now { FrameCounts.web(native.whose == nil || isStep ? "signing in" : native.path == FrameSums.world ? "the world in a ride" : "put away") } }
       .task(id: shows == .web) { await bares() }
-      .task(id: shows == .opening) {
+      .task(id: isOpening) {
         isStuck = false
-        guard shows == .opening else { return }
+        guard isOpening else { return }
         try? await Task.sleep(nanoseconds: Self.long(LateSums.late))
         if !Task.isCancelled { isStuck = true }
       }
@@ -157,7 +160,7 @@ struct NativeScreen: View {
   }
 
   /// Nobody’s known to be here, and it’s been so long that there’s something to say.
-  private var opening: LateWhy? { shows == .opening && (silence == .late || isStuck) ? .late : nil }
+  private var opening: LateWhy? { isOpening && (silence == .late || isStuck) ? .late : nil }
   private var whole: LateWhy {
     switch trouble {
     case .off: return .off

@@ -26,7 +26,8 @@ struct ShelfFilesView: View {
       // (as it was kept, when may not be here yet. Its line is, so that nothing under it moves)
       FitsSay(title: its.title, text: its.when ?? " ").lineLimit(type.isAccessibilitySize ? 5 : 2).padding(.top, 16)
       if let act = got.act { ShelfActs(acts: [act]).padding(.top, 18) }
-      rows(got).padding(.top, 12)
+      if let space = got.space { ShelfRoomTaken(space: space).padding(.top, 24) }
+      rows(got).padding(.top, got.space == nil ? 12 : 18)
     }
     .shelfDraws(.files)
   }
@@ -43,6 +44,26 @@ struct ShelfFilesView: View {
         ShelfRow(its.title, text: its.says, says: "\(its.title), folder, \(its.says)", does: { native.open(its.href) }) { ShelfFolder(two: its.two) } end: { ShelfArrow() }
           .grows(its.href, corner: 16)
       }
+    }
+  }
+}
+
+/// How many there are and how much room they take, and what sort of files that is. Nothing to press.
+private struct ShelfRoomTaken: View {
+  let space: ShelfSpace
+  @Environment(\.dynamicTypeSize) private var type
+
+  var body: some View {
+    let across = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    VStack(alignment: .leading, spacing: 14) {
+      across {
+        ShelfFig(value: space.value)
+        Text(space.says).font(.body).monospacedDigit().foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, FitsRoom.side)
+      .accessibilityElement(children: .combine)
+      if let sorts = space.sorts { ShelfStrip(all: sorts.map { ShelfStrip.Part(id: $0.id, label: $0.label, value: $0.value, part: $0.part, ink: $0.ink) }) }
     }
   }
 }

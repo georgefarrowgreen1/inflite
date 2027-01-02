@@ -161,9 +161,8 @@ struct HeatHead: View {
   }
 
   private var figure: some View {
-    Text(title)
+    Text.close(title, by: -4)
       .font(.system(size: min(size, 150), weight: .semibold))
-      .tracking(-4)
       .monospacedDigit()
       .lineLimit(1)
       .minimumScaleFactor(0.4)

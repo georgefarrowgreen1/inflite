@@ -11,10 +11,10 @@ import { useHome } from '../parts/rooms.tsx';
 import { putAway } from '../parts/setup.tsx';
 import ShowsSheet from '../parts/shows.tsx';
 import { NONE } from '../parts/shows.ts';
-import { dayAt } from '../parts/words.ts';
+import { dayAt, isDay } from '../parts/words.ts';
 import { addDoes } from './add-menu.tsx';
 import { older } from './bits.ts';
-import { glassy, whole } from './here.ts';
+import { asksMore, deep14, glassy, whole } from './here.ts';
 import type { Does, Maker } from './made.ts';
 import { useNeeds } from './needs.tsx';
 import { useOffered } from './offered.ts';
@@ -22,8 +22,11 @@ import { AGAIN, lost } from './page-bits.ts';
 import { ofDay, sceneOf, skyOf } from './scene.ts';
 import { todayPaper, type Press } from './today-paper.ts';
 import { openOut } from './out.ts';
+import { Onward } from './settled.tsx';
 import { picOf, sheet, useOnItsWay, usePaper, useShellSaid } from './wires.tsx';
 
+/** (another day, asked for after a ?, is that day's own page from 14, as it's what the web shows) */
+const Page: Maker = (p) => { const { today } = useNow(), day = deep14() && p.shows ? p.query.day ?? '' : ''; return isDay(day) && day !== today ? <Onward say={p.say} to={`/day/${day}`} /> : <Today {...p} />; };
 const Today: Maker = ({ at, query, shows, say }) => {
   const clock = useNow(), { today, now } = clock, [week, next] = ahead(today, 0), r = useDays(week!), n = useDays(next!), show = useShown(), folds = useFolds(today), { isOn, does: ticks } = useTicks(), astra = useHome('astra.home').is === 'here', shell = useShellSaid(at), onWay = useOnItsWay('diary');
   const all = r.data?.days, days = all ? show([...all, ...n.data?.days ?? []]) : [], d = days.find((x) => x.date === today), needs = useNeeds(!!d?.moments.length), offered = useOffered(shows);
@@ -42,6 +45,6 @@ const Today: Maker = ({ at, query, shows, say }) => {
   };
   const does: Does = { ...adds, ...needs.does, ...offered.does, [AGAIN]: () => r.refresh(), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, run(p)])) }, err = !r.data && !r.waiting ? r.error : null;
   // (/new and the like are this page with a sheet open, which is the web's to show)
-  usePaper(say, !me.value || Object.keys(query).length ? null : err ? lost('Your day', err, online.value) : got?.paper, does); return null;
+  usePaper(say, !me.value || !deep14() && asksMore(query, ['day', 'title']) ? null : err ? lost('Your day', err, online.value) : got?.paper, does); return null;
 };
-export default Today;
+export default Page;

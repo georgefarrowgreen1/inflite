@@ -1,5 +1,5 @@
 // A plan, something to do, or a session that's planned, for the app to draw. It asks for what the web's own page does (../screens/item.tsx) and does the same things with it. Anything
-// else that opens there (a bill, a place, a file, something done, something sealed) is that page's own to say, and is read off it.
+// else that opens there (a bill, a place, a file, something done, something sealed) is that page's own to say, and is read off it, in an app from before 14.
 import { useEffect, useMemo } from 'preact/hooks';
 import type { Brief, Item } from '@inflite/contract';
 import { letterOf } from '@inflite/contract/whence.ts';
@@ -40,18 +40,20 @@ import type { Does, Maker, MakerProps } from './made.ts';
 import { only } from './near-ask.ts';
 import { AGAIN, hoursOf, lost } from './page-bits.ts';
 import type { Act, Face } from './paper.ts';
-import { actId, menuId, planPaper, type MenuOne, type Plan } from './plan-paper.ts';
+import { actId, menuId, planPaper, reminds, type MenuOne, type Plan } from './plan-paper.ts';
 import { openOut } from './out.ts';
 import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
 const Page: Maker = (p) => {
-  const { on: asked, ...rest } = p.query, on = asked !== undefined && isDay(asked) ? asked : undefined, ok = whole() && !!p.id && (deep14() || !Object.keys(rest).length && on === asked), { item } = useItem(ok ? p.id! : null), of = useRoute('items.get', ok ? { params: { id: p.id! } } : null), clock = useNow();
+  const on = p.query.on !== undefined && isDay(p.query.on) ? p.query.on : undefined, ok = whole() && !!p.id, { item } = useItem(ok ? p.id! : null), of = useRoute('items.get', ok ? { params: { id: p.id! } } : null), clock = useNow();
   const its = item && !item.sealed && (item.type === 'event' || item.type === 'task' || item.type === 'activity' && item.data.planned && !item.data.done) || item && deep14() && ownHere(item) ? item : null;
   // (a bill that's locked on this iPhone: Money's own page has the way in)
-  const area = p.id && !its ? areaOf(p.id) : null, isBill = !!area && (area === 'money' || deep14()) && isShut(area) && p.shows; useEffect(() => { if (isBill) go(area === 'money' ? '/money' : area === 'mail' ? '/mail' : '/people', { replace: true }); }, [isBill]);
+  const area = p.id && !its ? areaOf(p.id) : null, shut = !!area && (area === 'money' || deep14()) && isShut(area), isBill = shut && p.shows; useEffect(() => { if (isBill) go(area === 'money' ? '/money' : area === 'mail' ? '/mail' : '/people', { replace: true }); }, [isBill]);
   // (from 14 on there's nothing here that isn't the app's own: what's gone says so, and what has a page of its own is gone to)
   const moves = useOwnScreen(deep14() && ok && p.shows ? item : null), to = deep14() && item ? hrefOf(item) : ''; useEffect(() => { if (to.startsWith('/file/') && p.shows) go(to, { replace: true }); }, [to, p.shows]);
-  if (deep14() && me.value && p.id && !isBill && !moves && (item === null || of?.error?.code === 'not_found' || !item && of.error && !of.waiting)) return <Nowhere say={p.say} gone={item === null || of.error?.code === 'not_found'} error={of.error} again={() => of.refresh()} />;
+  // (while it's shut nothing's said of it, here or behind another page: that it's gone would be something of it, and wouldn't be so)
+  if (deep14() && shut) return <Not say={p.say} wait />;
+  if (deep14() && me.value && p.id && !moves && (item === null || of?.error?.code === 'not_found' || !item && of.error && !of.waiting)) return <Nowhere say={p.say} gone={item === null || of.error?.code === 'not_found'} error={of.error} again={() => of.refresh()} />;
   if (deep14() && me.value && ok && item && !its) return <Not say={p.say} wait />;
   if (!me.value || !ok || item === null || item && !its || !item && of.error && !of.waiting) return <Not say={p.say} wait={false} />; if (!its) return <Not say={p.say} wait />;
   return <One key={p.id} {...p} item={its} on={on} linked={of.data?.linked ?? []} weather={of.data?.weather ?? null} history={of.data?.history ?? []} notes={older(of, online.value, clock, 'plan:again')} again={() => of.refresh()} />;
@@ -71,7 +73,7 @@ function One({ at, say, item, on, linked, weather, history, notes, again }: Make
   const session = useSessionOf(plan && !fixed && plan.data.sport !== 'strength' ? plan.id : null, day), looked = useLooked(!!session, 36e5), way = useRouteLine(plan?.data.route), steps = useMemo(() => session ? drawnOf(session.workout, usedOf(looked.data?.numbers)) : [], [session, looked.data]);
   const told = plan && line?.detail && /^(Dry|Rain|Wet|Wind|Snow)/.test(line.detail) ? line.detail : undefined, facts = factsOf(item, a, { on, linked, drawn: !item.sealed }), who = facts.flatMap((f) => f.people ?? []), people = useRoute('people.list', who.length ? {} : null, { fresh: 60e3 }).data?.people ?? [];
   const faces = who.flatMap((id): { id: string; face: Face }[] => { const p = people.find((x) => x.id === id), pic = p && picOf(faceOf(p.account)); return p ? [{ id, face: { id, name: p.name, ...(pic ? { pic } : {}) } }] : []; });
-  const bill = item.type === 'money', all = fixed && !(bill && paysHere(item, spaces)) ? [] : actionsFor(item, line, now, (i) => ({ owed: owedAfter(i, own, today) })).filter((x) => !fixed || x.kind === 'pay' || x.kind === 'undo'), said = new Set(facts.flatMap((f) => [...f.people ?? [], ...(f.ways ?? []).map((w) => w.href)])), others = linked.filter((x) => !said.has(x.id) && !said.has(hrefOf(x))), poll = event?.data.poll, open = !!poll && !poll.settled, there = plan ? webOf(plan.data.outside) : undefined, kind = addKindOf(item), sky = useRoute('weather.get', item.type === 'place' && !item.sealed ? { query: { place: item.id } } : null, { fresh: 600e3 }).data, mine = !!plan && !plan.data.planned && item.space === 'me', first = all.slice(0, there ? 1 : 2);
+  const bill = item.type === 'money', all = fixed && !(bill && paysHere(item, spaces)) ? [] : actionsFor(item, line, now, (i) => ({ owed: owedAfter(i, own, today) })).filter((x) => !fixed || x.kind === 'pay' || x.kind === 'undo'), said = new Set(facts.flatMap((f) => [...f.people ?? [], ...(f.ways ?? []).map((w) => w.href)])), others = linked.filter((x) => !said.has(x.id) && !said.has(hrefOf(x))), poll = event?.data.poll, open = !!poll && !poll.settled, there = plan ? webOf(plan.data.outside) : undefined, kind = addKindOf(item), sky = useRoute('weather.get', item.type === 'place' && !item.sealed ? { query: { place: item.id } } : null, { fresh: 600e3 }).data, mine = !!plan && !plan.data.planned && item.space === 'me', first = all.slice(0, there || reminds(item) ? 1 : 2);
   const moves = writable(spaces).length > 0 && !item.sealed && item.type !== 'message', again_ = !!event?.data.repeat, remove = () => { did(removedSaid(`“${item.title}”`), items.remove(item.id)); closePane(); }, change = () => sheet((shut) => changesHere(item) ? <ChangeSheet item={item} onClose={shut} /> : <AddSheet item={item} on={on} onClose={shut} onDone={shut} />);
   const its4 = [...(out.menu.map((m) => ({ ...m }))), ...chat.entry], menu: (MenuOne & { does?: () => unknown })[] = [...(there ? [{ label: 'Open it where it was recorded', glyph: 'link', does: () => { openOut(there); } }] : []), ...all.slice(first.length).map((x) => ({ label: x.label, ...(x.href && !x.route && x.href.startsWith('/') ? { href: x.href } : { does: () => x.href && !x.route ? openOut(x.href) : act(x, item.title) }) })),
     ...(!fixed && moves ? [mine ? { label: 'Share', glyph: 'people', does: () => sheet((shut) => <ShareSheet item={item} onClose={shut} />) } : { label: 'Who can see it', glyph: 'people', does: () => sheet((shut) => <MoveSheet item={item} onClose={shut} />) }] : []), ...(!fixed && item.type !== 'message' ? [{ label: 'Link something', glyph: 'link', does: () => sheet((shut) => <LinkSheet item={item} onClose={shut} />) }] : []), ...its4.map((m) => ({ label: m.label, ...(m.glyph ? { glyph: m.glyph } : {}), ...(m.href ? { href: m.href } : {}), does: m.onPick })),

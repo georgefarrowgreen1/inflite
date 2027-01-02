@@ -11,7 +11,7 @@ import { NONE } from '../parts/shows.ts';
 import { addDays, dayAt, dayName, isDay } from '../parts/words.ts';
 import { addDoes } from './add-menu.tsx';
 import { older } from './bits.ts';
-import { deep14, whole } from './here.ts';
+import { asksMore, deep14, whole } from './here.ts';
 import { dayPaper, whenOf } from './day-paper.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
@@ -20,7 +20,7 @@ import type { Press } from './today-paper.ts';
 import { openOut } from './out.ts';
 import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
-const Day: Maker = (p) => { const { today } = useNow(), date = p.id ?? ''; return !isDay(date) || !deep14() && Object.keys(p.query).length ? <Not say={p.say} wait={false} /> : date === today ? <Not say={p.say} wait /> : <One key={date} {...p} date={date} />; };
+const Day: Maker = (p) => { const { today } = useNow(), date = p.id ?? ''; return !isDay(date) || !deep14() && asksMore(p.query, ['day', 'title']) ? <Not say={p.say} wait={false} /> : date === today ? <Not say={p.say} wait /> : <One key={date} {...p} date={date} />; };
 const One = ({ at, date, say }: MakerProps & { date: string }) => {
   const clock = useNow(), { now, today } = clock, [week, after] = ahead(date, 0), r = useDays(week!), /* (the day after a Sunday is in the next) */ then = useDays(after!), show = useShown(), { isOn, does: ticks } = useTicks(), shell = useShellSaid(at), [every, all] = useState(false), all7 = r.data && show(r.data.days), d = all7?.find((x) => x.date === date), new4 = whole(), next = all7?.find((x) => x.date === addDays(date, 1)) ?? show(then.data?.days ?? []).find((x) => x.date === addDays(date, 1));
   const some = !!d?.moments.some((m) => m.with?.length || m.type === 'person'), people = useRoute('people.list', some ? {} : null, { fresh: 60e3 }).data?.people, accountOf = (id: string) => people?.find((x) => x.id === id)?.account;

@@ -7,13 +7,13 @@ import { choose, length, useDated, useGoing, useSports } from '../screens/fitnes
 import { useFitnessHome } from '../screens/fitness/reads.ts';
 import { doorsOf, isLength, spanOf, type Length, type Measured } from '../screens/fitness/says.ts';
 import { older } from './bits.ts';
-import type { Maker, MakerProps } from './made.ts';
+import { asksMore, deep14 } from './here.ts'; import type { Maker, MakerProps } from './made.ts';
 import { AGAIN, lost, type Page } from './page-bits.ts';
 import { isMeasure, progressPaper, type Measure } from './progress-paper.ts';
 import { Not, usePaper, useShellSaid } from './wires.tsx';
 
 const NIGHTS = 42, UP = { href: '/fitness', label: 'Fitness' };
-const Progress: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || Object.keys(p.query).length || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <Whole {...p} />; };
+const Progress: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || !deep14() && asksMore(p.query, ['from', 'show', 'to']) || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <Whole {...p} />; };
 export default Progress;
 function Whole({ at, say }: MakerProps) {
   const clock = useNow(), { today } = clock, year = Number(today.slice(0, 4)), over = length.value, fit = useRoute('fitness.get', {}), got = useGoing('all', over, true), days = useGoing('all', '12m'), sports = useSports(), shell = useShellSaid(at), [by, count] = useState<Measure>('distance'), [what, show] = useState<Measured>('minutes');
