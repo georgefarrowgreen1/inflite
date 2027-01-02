@@ -23,9 +23,24 @@ test('every shader that’s asked for is there, and taken by its own number', ()
   const taken = [...draws.matchAll(/built\[(\d+)\]/g)].map((m) => Number(m[1])); assert.deepEqual(taken, plans.map((_, i) => i)); const last = { shadowShader: 'valley_shadow_f', showShader: 'valley_show_f', cloudShader: 'valley_clouds_f' };
   for (const [name, f] of Object.entries(last)) assert.equal(plans[Number(new RegExp(`${name} = built\\[(\\d+)\\]`).exec(draws)![1])]![2], f);
 });
-test('the clouds’ shadows are thrown by the cloud that’s in the sky, on all of the ground, the trees and the water', () => {
+test('the clouds’ shadows are of the cloud that’s in the sky, and everything that’s lit asks for them', () => {
+  const does = (name: string) => between(metal, `static inline float ${name}(`, '\n}\n').split(') {\n')[1]!;
   const sky = between(metal, 'static float3 sky(', '\n}\n'), cast = shader('valley_clouds_f').does; for (const f of ['drifts(p, u, grain)', 'heaps(p, wa, u)', 'least(']) { assert.ok(sky.includes(f), `the sky’s ${f}`); assert.ok(cast.includes(f), `the shadows’ ${f}`); }
-  for (const name of ['valley_ground_f', 'valley_ground_mirror_f', 'valley_tree_v', 'valley_water_f', 'valley_water_rays_f']) { const s = shader(name); assert.match(s.given, /texture2d<float> clouds \[\[texture\(9\)\]\]/, name); assert.match(s.does, /\bclouds\)/, name); }
+  // The light on a place is what both the mountains and the clouds let past. The ground and each tree have it so; the water keeps its glint and its depths from the clouds' part alone.
+  assert.match(does('past'), /clouds\.sample\(flat_s, guv\(p\)/); assert.match(does('shade'), /^ *return rocks\(p, u, shadow, traced\) \* past\(p, u, clouds\);$/);
+  assert.match(between(metal, 'static float3 ground(', '\n}\n'), /float sh = shade\(xz, u, shadow, traced, clouds\);/); assert.match(shader('valley_tree_v').does, /o\.sha = shade\(.+, clouds\);/);
+  for (const name of ['valley_ground_f', 'valley_ground_mirror_f', 'valley_water_rays_f']) assert.match(shader(name).does, /\bground\(.+, clouds\);/, name);
+  for (const name of ['valley_water_f', 'valley_water_rays_f']) { const { does } = shader(name); assert.match(does, /float sun = past\(.+, u, clouds\);/, name); assert.match(does, /shining\(.+\) \* sun\b/, name); assert.match(does, /\blake\(.*\bsun\b.*\)/, name); }
+});
+test('their picture’s drawn before what’s lit by it, by its own shader, with all that it reads', () => {
+  const begin = between(draws, 'private func begin(', '\n  }\n'), pass = between(begin, '    if one.cast.x >= 0.002 {\n', '\n    }\n'), reads = [...shader('valley_clouds_f').given.matchAll(/texture2d<float> (\w+) \[\[texture\((\d+)\)\]\]/g)];
+  // (where Swift draws none, the shader has to read none: what's there is some other moment's)
+  assert.ok(metal.includes('return u.cast.x < 0.002f ? 1.0f : clouds.sample(')); assert.equal(reads.length, 2);
+  const last = pass.indexOf('e.drawPrimitives('), set = (line: string) => { const i = pass.indexOf(line); assert.ok(i >= 0 && i < last, line); };
+  for (const [, name, at] of reads) set(`e.setFragmentTexture(${name}, index: ${at})`);
+  for (const line of ['cloudPass.colorAttachments[0].texture = clouds', 'buffer.makeRenderCommandEncoder(descriptor: cloudPass)', 'e.setRenderPipelineState(cloudShader)', 'e.setFragmentBuffer(said, offset: base, index: 0)']) set(line);
+  assert.ok(pass.includes('e.endEncoding()')); const at = begin.indexOf(pass); for (const world of ['scene(e, two, base + Self.slot, shadows, clouds,', 'scene(e, one, base, shadows, clouds,']) assert.ok(begin.indexOf(world) > at, world);
+  for (const name of ['valley_ground_f', 'valley_ground_mirror_f', 'valley_tree_v', 'valley_water_f', 'valley_water_rays_f']) assert.match(shader(name).given, /texture2d<float> clouds \[\[texture\(9\)\]\]/, name);
   const scene = between(draws, 'private func scene(', '\n  }\n'); for (const stage of ['Vertex', 'Fragment']) assert.ok(scene.includes(`e.set${stage}Texture(clouds, index: 9)`), `${stage}: a picture that isn’t set stops the app`);
 });
 test('and they’re on', () => assert.match(draws, /^ {4}var casts = true$/m));
