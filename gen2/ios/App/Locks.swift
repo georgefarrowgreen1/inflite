@@ -10,7 +10,7 @@ import UIKit
 /// drawn until it’s said that it knows (`locks.known`). In doubt it’s shut.
 @MainActor @Observable final class Locks {
   /// Whether this app has them at all, which is what the page is told as `can.locks`.
-  nonisolated static let isOn = true
+  nonisolated static let isOn = LockArea.isHere
   static let shared = Locks()
 
   enum Wrong { case failed, noPasscode }

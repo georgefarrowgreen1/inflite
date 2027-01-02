@@ -37,6 +37,15 @@ test('what was answered from records goes too, and their own words stay', async 
 test('nobody’s written to by a way that’s locked, and it says which', async () => {
   await R.person('Ben Nolan', 'ben@nolan.example'); const to = async () => { const x = await C.someone({ r: reads(), asked: 'Email Ben', known: [] } as never, 'Ben', 'mail'); return 'no' in x ? x.no.say : x.mail; }; await lock(['mail', 'chats']); assert.equal(await to(), 'Mail is locked. Open it and ask again.'); await lock([]); assert.equal(await to(), 'ben@nolan.example');
 });
+test('a message that goes another way for something being locked says so, and only then', async () => {
+  await R.person('Ben Nolan', 'ben@nolan.example'); const { wordsFor } = await import('../src/screens/ask/mind/looks-change.ts'); let has = true;
+  const goes = async (asked = 'Tell Ben I’m running late', way?: 'mail' | 'chat') => { const r = reads(), all = await r.people(), c = { r: { ...r, people: async () => all.map((p) => has ? { ...p, account: 'acc_ben' } : p), mail: async () => [] }, asked, before: [], on: '/', known: [], write: async () => null, read: async (n: string) => n === 'chat.sync' ? { home: 'here', chats: [BEN] } : { on: true }, signal: new AbortController().signal }, x = await wordsFor(c as never, { names: ['Ben'], say: 'I’m running late', way }); return 'no' in x ? JSON.stringify(x.no) : [x.words.map((w) => w.via).join(), ...x.notes].join(' | '); };
+  const BEN = { id: 'cht_1', kind: 'pair', people: [{ account: 'acc_ben' }], last: '2026-12-21T09:30:00Z', ended: null, left: null };
+  await lock([]); assert.equal(await goes(), 'chat'); await lock(['chats']); assert.equal(await goes(), 'mail | Chats are locked, so this goes by mail.'); await lock(['mail']); assert.equal(await goes(), 'chat | Mail is locked, so this goes in Chat.');
+  await lock(['chats', 'mail']); assert.match(await goes(), /are locked\. Open them and ask again/); await lock(['money']); assert.equal(await goes(), 'chat');
+  // (named, it's as they said; and nobody's told of a chat with somebody who isn't on InFlite)
+  await lock(['chats']); assert.equal(await goes('Email Ben that I’m running late', 'mail'), 'mail'); has = false; assert.equal(await goes(), 'mail');
+});
 
 const { areasAsked } = await import('../src/screens/ask/mind/locked.ts');
 test('which a question’s of goes by its own words, however it’s put', () => {

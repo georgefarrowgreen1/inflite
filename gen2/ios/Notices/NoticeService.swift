@@ -30,7 +30,7 @@ final class NoticeService: UNNotificationServiceExtension {
           let notice = try? OpenNotice.open(box, keys: keys), !notice.title.isEmpty,
           let out = content.mutableCopy() as? UNMutableNotificationContent else { return content }
     // (something that’s locked on this iPhone is only said to be there, whether or not it’s open just now: another process can’t know, and it may be somebody else who’s looking)
-    if let hushed = NoticeHush(on: LockKept.now().on).said(url: notice.url, tag: notice.tag, chat: notice.chat, kind: notice.k) {
+    if let hushed = NoticeHush(on: LockArea.isHere ? LockKept.now().on : []).said(url: notice.url, tag: notice.tag, chat: notice.chat, kind: notice.k) {
       out.title = hushed.title
       out.body = hushed.body
       out.threadIdentifier = hushed.thread

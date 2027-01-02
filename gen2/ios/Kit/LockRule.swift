@@ -7,6 +7,9 @@ import Foundation
 enum LockArea: String, Codable, CaseIterable, Comparable {
   case money, mail, chats
 
+  /// Whether this app has locks at all. Kept here, as what puts notices on the screen heeds it too.
+  static let isHere = true
+
   static func < (a: LockArea, b: LockArea) -> Bool { allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)! }
 
   var name: String { rawValue.capitalized }
