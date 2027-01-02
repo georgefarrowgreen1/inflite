@@ -46002,6 +46002,37 @@
            "minimum": -9007199254740991,
            "maximum": 9007199254740991
           },
+          "changed": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "title": {
+              "type": "string"
+             },
+             "was": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "now": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "currency": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "title",
+             "was",
+             "now",
+             "currency"
+            ]
+           }
+          },
           "journal": {
            "type": "string",
            "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
@@ -46016,7 +46047,8 @@
           "matched",
           "passed",
           "skipped",
-          "marked"
+          "marked",
+          "changed"
          ]
         }
        }

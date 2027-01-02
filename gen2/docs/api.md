@@ -2015,7 +2015,7 @@ Read a bank statement (CSV, OFX or QIF). `money.import`
 
 - Who: signed in, not a guest. At most 10 a minute
 - Sent in the body: `{ account: string, text: string, save?: boolean, currency?: string }`
-- Answer: `{ found: whole number, fresh: whole number, first: string | null, last: string | null, sample: { date: string, payee: string, amount: whole number, currency: string }[], matched: whole number, passed: { title: string, days: string[] }[], skipped: whole number, marked: whole number, journal?: string }`
+- Answer: `{ found: whole number, fresh: whole number, first: string | null, last: string | null, sample: { date: string, payee: string, amount: whole number, currency: string }[], matched: whole number, passed: { title: string, days: string[] }[], skipped: whole number, marked: whole number, changed: { title: string, was: whole number, now: whole number, currency: string }[], journal?: string }`
 
 ### GET /v2/money/company
 
