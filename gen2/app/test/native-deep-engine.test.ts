@@ -14,7 +14,7 @@ test('a line in steps, each from the day it was so, and on to the goal', () => {
   assert.deepEqual(part<DeepSplit>(p, 'way').items[0], { id: 'been', part: .53, ink: 1, value: '53%', label: 'of the way to 260 W' });
 });
 test('the same heartbeat and after two hours are figures, and the first opens its own picture', () => {
-  const [same, two] = part<DeepFacts>(made(), 'more').items; assert.match(same!.value, /^\d+ W more$/); assert.equal(same!.label, 'at 140 beats a minute'); assert.equal(same!.href, `${AT}?show=beats`); assert.deepEqual([two!.value, two!.label, two!.href], ['95%', 'kept after two hours', '/fitness/activities/itm_loop']); assert.match(part<DeepSay>(made(), 'two').text!, /^245 W for 20 minutes after two hours/);
+  const [same, two] = part<DeepFacts>(made(), 'more').items; assert.match(same!.value, /^\d+ W more$/); assert.equal(same!.label, 'at 140 beats a minute'); assert.equal(same!.href, `${AT}?show=beats`); assert.deepEqual([two!.value, two!.label, two!.href], ['95%', 'kept after two hours', '/fitness/activities/itm_loop']); assert.match(part<DeepSay>(made(), 'two').text!, /^245 W for 20 minutes after two hours.+all the way through\.$/);
   const b = good({ at: AT, ...beatsPaper({ got, today: TODAY, notes: [] }) }), d = part<Deep>(b, 'beats'); assert.equal(d.mark, 'curve'); assert.equal(d.stops.length, 24); assert.match(d.title, /^\d+ W more than at the start$/); assert.equal(b.up!.href, AT);
   const few = good(made({ got: { ...got, efficiency: got.efficiency.slice(0, 2) }, long: null })); assert.equal(part(few, 'more'), undefined); assert.match(part<DeepSay>(few, 'same').text!, /^Two more steady rides/); assert.match(part<DeepSay>(few, 'two').text!, /two and a half hours or longer/);
 });
