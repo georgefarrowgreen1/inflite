@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Avatar, Moment as Line, Person, PictureRoom, Rows, Thing, say, type MenuItem } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
 import { home } from '../chat/home.ts';
+import { sifted } from '@inflite/client';
 import { failed, load, useHad, useRoute } from '../data.ts';
 import { at, besideNow, go } from '../router.ts';
 import { Acts } from './acts.tsx';
@@ -52,7 +53,7 @@ const SENDS = new Set(['event', 'task', 'place', 'trip', 'note', 'list', 'file']
 const sends = (i: Item) => !i.sealed && i.type !== 'message' && (i.space !== 'me' || SENDS.has(i.type === 'document' ? i.data.kind : i.type));
 /** "Send in a chat", for the menu of whatever's open, and the sheet it opens. Nothing at all while chats are in the older InFlite. `on`: the day it was opened at. `first`: waited for, so that what's sent is what was just written. */
 export function useSendChat(item: Item | null | undefined, { on, first }: { on?: string; first?: () => Promise<unknown> } = {}): { entry: MenuItem[]; sheet: ComponentChildren } {
-  const [Sheet, set] = useState<{ is: ComponentType<{ item: Item; on?: string; onClose: () => void }> } | null>(null); if (!item || home.value !== 'here' || !sends(item)) return { entry: [], sheet: null };
+  const [Sheet, set] = useState<{ is: ComponentType<{ item: Item; on?: string; onClose: () => void }> } | null>(null); if (!item || home.value !== 'here' || !sifted('chats', true) || !sends(item)) return { entry: [], sheet: null };
   const open = async () => { try { await first?.(); const { SendChat } = await load(() => import('./send-chat.tsx')); set({ is: SendChat }); } catch (e) { say(failed(e).message); } };
   return { entry: [{ label: item.type === 'document' && item.data.kind === 'file' ? 'Send it in a chat' : 'Send in a chat', glyph: 'chat', onPick: () => { void open(); } }], sheet: Sheet && <Sheet.is item={item} on={on} onClose={() => set(null)} /> };
 }

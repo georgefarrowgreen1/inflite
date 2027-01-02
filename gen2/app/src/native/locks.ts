@@ -103,16 +103,18 @@ let following = false; function follows(stirred: ReadonlySignal<number>): void {
 
 /** What else has to let go of what it had: each part adds its own as it's loaded (./run.tsx, ../screens/ask/mind/store.ts). `shut`: those that have just shut. `on`: those that have just been turned on, which are open still, but what was said before then has nothing to say that it's to go when they shut. */
 export const shutting = new Set<(shut: Area[], on: Area[]) => void>();
-/** Whatever was made from what's been taken out is to be made again: each page reads it, and says itself once more (./wires.tsx). */
+/** Each page reads it, and says itself once more as it changes (./wires.tsx): the app has let go of what it had, and shows nothing that was said before it heard `known`. */
 export const turned = signal(0);
 /** Settles once the app's been told. The sieve's in place before this waits for anything, so whoever's answered by what had this in it reads nothing that's shut.
- *  The app shows nothing that this page says until it has heard `known`, so what was drawn just before has to have gone by then: that's the two turns of the clock. */
-export async function take(now: LocksNow, tell: (n: number) => Promise<unknown>, pause = () => new Promise<void>((ok) => { setTimeout(ok, 0); })): Promise<void> {
+ *  The app shows nothing that this page says until it has heard `known`, so what was drawn just before has to have gone by then: that's the two turns of the clock, and then as long as Preact may leave what a page does once it's drawn (35 ms), for one that had a copy of its own. */
+export async function take(now: LocksNow, tell: (n: number) => Promise<unknown>, pause = (ms = 0) => new Promise<void>((ok) => { setTimeout(ok, ms); })): Promise<void> {
   const was = said.peek(); if (was && now.n < was.n || !Array.isArray(now.shut) || !Array.isArray(now.on)) return; if (was && now.n === was.n) { said.value = now; return; }
   const shut = now.shut.filter((a) => !was?.shut.includes(a)), on = was ? now.on.filter((a) => !was.on.includes(a)) : []; batch(() => { said.value = now; put(); });
   if (shut.length || on.length) for (const f of shutting) try { f(shut, on); } catch { /* the rest still do */ }
-  if (shut.length) void fill(); if (was && (shut.length || was.shut.length !== now.shut.length)) turned.value++;
-  await pause(); await pause(); if (said.peek()?.n === now.n) await tell(now.n).catch(() => {});
+  if (shut.length) void fill(); if (was && shut.length) drawn = false; if (was && (shut.length || was.shut.length !== now.shut.length)) again = true;
+  await pause(); await pause(); if (!drawn) await pause(60); if (said.peek()?.n !== now.n) return; drawn = true; await tell(now.n).catch(() => {}); if (again) { again = false; turned.value++; }
 }
+/** Whether what was on a page before something shut has gone from it, and whether they're all to be said again. (Another change can come before the last one's done, and then it's that one's to see to) */
+let drawn = true, again = false;
 /** (as they sign out, whoever comes next has none of it) */
 export const forgetLocks = (): void => { known.clear(); filling++; };

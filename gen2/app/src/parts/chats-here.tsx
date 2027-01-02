@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Avatar, Banner, Button, Card, CopyBox, Field, Glyph, Hidden, Label, Line, Menu, Person, QrCode, Row, Rows, Sheet, Stack, Text, Thing, Waiting, say, type GlyphName } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
-import { friends, live, mine, pictureOf, requests } from '../chat.ts';
+import { chatsShut, friends, live, mine, pictureOf, requests } from '../chat.ts';
 import { home } from '../chat/home.ts';
-import { call, failed, load, me, online, onLive, refresh, useRoute } from '../data.ts';
+import { CallFailed, call, failed, load, me, online, onLive, refresh, useRoute } from '../data.ts';
 import { at, go } from '../router.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { until } from './getting-in.ts';
@@ -18,7 +18,7 @@ import { CHAT_DOES, LOOKS, chatHref, doesFor, isWith, quietFor, quietSaid, type 
 import { useSpaces } from './where.tsx';
 
 /** Chat's own client. It's at work already when there's anything to ask it. */
-export const theirs = () => load(() => import('../chat/index.ts'));
+export const theirs = () => chatsShut() ? Promise.reject(new CallFailed('cannot', 'Chats are locked.')) : load(() => import('../chat/index.ts'));
 export const firstOf = (name: string) => name.trim().split(/\s+/)[0] || 'They';
 /* ---- those they've blocked ---- */
 const blocksAgain = () => refresh((n) => n === 'chat.blocks'), SELDOM = 5e3; let asked = 0, soon = false;

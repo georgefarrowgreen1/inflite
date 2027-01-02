@@ -12,7 +12,8 @@ import { MEMORY, remembering } from './looks-own.ts';
 import { readerOver } from './reading.ts';
 import { COULDNT, cutShort, replyOfTurn } from './reply.ts';
 import { CARE, careBlock, careFor } from './coach-care.ts';
-import { at, mine as its, minded, patch, put, trim, waitingIn, whenOut } from './store.ts';
+import { at, every, lay, mine as its, minded, patch, put, trim, waitingIn, whenOut } from './store.ts';
+import { LOCKED, locks, openSaid, shutting } from '../../../native/locks.ts'; import { lockedFor } from './looks.ts';
 import { TRY_AGAIN, helped, readied, same, think, type Question, type Thought } from './thinking.ts'; import { LASTS, type Talk } from './going-on.ts';
 import { afterOf } from './talk-after.ts'; import { onceOf, putAgain, sameThing as sameOne } from './talk-back.ts'; import { freshened, isStale } from './talk-fresh.ts'; import { givenOf, unsaid } from './talk-given.ts'; import { carried, couldnt, heldTo, instead, joinedOn, only, takenOver, type Joined } from './talk-join.ts'; import { bringTalk, dropTalk, goesNow, holdNow, isBrought } from './talk-keep.ts'; import { against, letBy, limitsNow, limitsOf, mayName, without } from './talk-limits.ts';
 import { byHand, mender } from './talk-move.ts'; import { isAsking, sortOf } from './talk-sort.ts'; import type { Limit } from './talk-types.ts'; import { noneSending, tenSeconds, willSend, wontSend } from './talk-wait.ts';
@@ -41,6 +42,8 @@ let later: AbortController | null = null;
 const data = () => load.quietly(() => import('../../../data.ts')), talking = () => load.quietly(() => import('../talk.ts')), why = async (e: unknown): Promise<string> => { try { return (await data()).failed(e).message; } catch { return 'That couldn’t be done just now. Try again.'; } };
 /** Signed out, there's nothing left of it, and nothing that's still being thought about. */
 whenOut(() => { going?.stop.abort(); going = null; later?.abort(); later = null; overtaken = null; talk = null; isReadied = false; noneSending(); });
+/** Something's been locked on this iPhone: what was being thought about may have it in it, and so may what the model was told of. */
+shutting.add(() => { stopMind(); isReadied = false; });
 /** What's said long after is hardly ever about what was. */
 export const LONG_AGO = 2 * 3600e3;
 /** What's been said so far, as the model has it. Of an earlier day, or from hours ago, only what they asked: what was true of "tomorrow" then isn't now. */
@@ -96,6 +99,8 @@ export async function mind(text: string, o: Asking): Promise<Minded> {
     const question = (): Omit<Question, 'brain'> => { /* (only where there's something to train by: nobody's cold is anything to do with their dentist) */ const unwell_ = !!hw && hw.how !== 'no' && hear.trains; return { asked: wants, on: o.on, r, read, known, before: given.before, ...(given.holds.length || unwell_ ? { holds: [...given.holds, ...(unwell_ ? [NOT_AT_BEST] : [])] } : {}), today, ...(hw ? { how: hw.how } : {}), ...(whole.length > 2000 ? { part: true as const } : {}), ...(wait ? { change: wait.change } : {}), ...(seen ? { seen } : {}), signal, found: (finds, busy, picture) => { if (on()) patch(id, { finds, busy: busy ?? at(id)?.busy, ...(picture ? { picture } : {}) }); } }; };
     /** What was surely found in what they've asked, for where nobody had an answer to it (../next/way-in.ts). */
     const anyway = async (last: WayIn['last'] = 'all'): Promise<Thought | null> => FACTS.on && !o.pic && !wait ? await byFacts({ ...question(), brain: null }, last) : null;
+    // (it's of something that's locked here, and an answer without that would be wrong: so that's all it says, and no model's asked. Opening it asks again)
+    const shut = o.pic || wait && sorted.sort !== 'ask' ? undefined : lockedFor({ asked: wants, on: o.on, before: given.before }); if (shut) { patch(id, { state: 'made', busy: undefined, finds: [], opens: shut, reply: says(LOCKED[shut], { says: shut === 'mail' || shut === 'money' ? 'Open it and ask again.' : 'Open them and ask again.', next: [openSaid(locks.peek()?.how)] }) }); return at(id) ?? first; }
     // (only what's to be different: it's worked into what waits, or into what's just been kept, with nothing to wait for)
     const sure = sorted.sort === 'change' && sorted.sure && !o.pic; let hand: Promise<Joined | null> | undefined; const byRules = () => hand ??= byHand(c, { id, ...(page ? { page } : {}), ...(wait ? { wait } : {}), limits }).then((j) => { /* (and whether that's still in time, where that's what the page was about) */ const x = FACTS.on && page?.built && j?.sort === 'change' && j.patch.change && j.patch.reply ? redone(page.built, page.reply, { change: j.patch.change, reply: j.patch.reply }, clock) : null; return x ? { ...j!, patch: { ...j!.patch, ...x } } : j; }).catch(() => null), fits = (j: Joined) => !j.takes || !!wait && at(wait.id)?.change === wait.change;
     // (said of a figure they're holding, and of nothing else: where it's from is on the page already)
@@ -323,7 +328,7 @@ function remade(c: Change, block: string, text: string): Change { const x = reme
 /** Stops what it's thinking about. What's been written stays, if it's an answer. `over`: it's only that they've said more, so what they'd said is asked with that. */
 export function stopMind(over = false): void { talk = null; later?.abort(); later = null; const g = going; if (!over) overtaken = null; if (!g) return; going = null; g.stop.abort(); if (over) g.over = true; ended(g.id, g); }
 /** Begins again, with nothing said before. Whatever InFlite has offered itself is still there. */
-export function afresh(): void { stopMind(); void dropTalk(); minded.value = minded.peek().filter((m) => m.state === 'busy' || m.first && m.state === 'made' && !!m.change); void talking().then((t) => t.startAfresh()).catch(() => {}); }
+export function afresh(): void { stopMind(); void dropTalk(); lay(every().filter((m) => m.state === 'busy' || m.first && m.state === 'made' && !!m.change)); void talking().then((t) => t.startAfresh()).catch(() => {}); }
 /** What most questions are told and given, for the phone to have read before there's one: only where it's the same for them all, and once. An app that doesn't know of it is as it was. */
 export async function readyMind(): Promise<void> {
   await Promise.all([bringTalk(), bringHow()]); otherwise();

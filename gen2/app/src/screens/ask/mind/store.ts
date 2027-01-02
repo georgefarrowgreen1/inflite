@@ -4,18 +4,27 @@
 // them turns up afterwards.
 import { computed, signal, type ReadonlySignal } from '@preact/signals';
 import { load } from '../../../load.ts';
+import { locks, openLocks, shutting } from '../../../native/locks.ts';
 import { waitsIn } from './talk-now.ts';
 import type { Change, Minded } from './types.ts';
 
 export const minded = signal<Minded[]>([]);
-export const at = (id: string): Minded | undefined => minded.peek().find((m) => m.id === id);
+/** What was made from something that's locked on this iPhone now (../../../native/locks.ts). Nobody's shown it, and it's as it was once that's open again. */
+let away: readonly Minded[] = []; const isAway = (m: Minded): boolean => !!m.locked?.some((a) => locks.peek()?.shut.includes(a));
+/** All of it, for what's held on this device: that has to have what isn't shown as well. */
+export const every = (): Minded[] => away.length ? [...away, ...minded.peek()].sort((a, b) => a.at - b.at) : minded.peek();
+/** Puts some among the rest, each where it may be. */
+export const lay = (all: Minded[]): void => { away = all.filter(isAway); minded.value = away.length ? all.filter((m) => !isAway(m)) : all; };
+const marked = (m: Minded): Minded => { const open = openLocks().filter((a) => !m.locked?.includes(a)); return open.length ? { ...m, locked: [...m.locked ?? [], ...open] } : m; };
+locks.subscribe(() => { if (away.length || minded.peek().some(isAway)) lay(every()); }); shutting.add((_, on) => { if (on.length) clear(); });
+export const at = (id: string): Minded | undefined => every().find((m) => m.id === id);
 /** Whose this page is, once that's known. */
 let whose: string | undefined;
 /** Whether it's theirs. Nobody's given what was somebody else's, whichever way it got here. */
 export const mine = (m: Pick<Minded, 'account'>): boolean => !m.account || !whose || m.account === whose;
 export const account = (): string | undefined => whose;
-export const put = (it: Minded): void => { if (!mine(it)) return; const m = whose && !it.account ? { ...it, account: whose } : it;  minded.value = minded.peek().some((x) => x.id === m.id) ? minded.peek().map((x) => x.id === m.id ? m : x) : [...minded.peek(), m]; };
-export const patch = (id: string, p: Partial<Minded>): void => { if (at(id)) minded.value = minded.peek().map((m) => m.id === id ? { ...m, ...p } : m); };
+export const put = (it: Minded): void => { if (!mine(it)) return; const m = marked(whose && !it.account ? { ...it, account: whose } : it), all = every(); lay(all.some((x) => x.id === m.id) ? all.map((x) => x.id === m.id ? m : x) : [...all, m]); };
+export const patch = (id: string, p: Partial<Minded>): void => { if (at(id)) lay(every().map((m) => m.id === id ? marked({ ...m, ...p }) : m)); };
 /** It's being tried out on a made-up life (../trial/start.ts), which has the model to itself: InFlite offers nothing meanwhile. */
 export const trying = signal(false);
 const MOST = 40, ALL = 200;
@@ -24,7 +33,7 @@ export const trim = (): void => { const all = minded.peek(); if (all.length <= M
 /** What's waiting to be kept, and whose it is, however much has been said since. */
 export const waitingIn = (all: readonly Minded[]): (Minded & { change: Change }) | undefined => { const m = waitsIn(all), first = all.findLast((x) => x.first); /* (one InFlite offered is only among these once it's been opened, and then it's the last) */ return (first && first === all.findLast((x) => !x.heard) && first.change && first.state === 'made' ? first : m) as (Minded & { change: Change }) | undefined; };
 export const waiting = computed(() => waitingIn(minded.value));
-export const clear = (): void => { minded.value = []; };
+export const clear = (): void => { away = []; minded.value = []; };
 
 /* ---- one person's ---- */
 const leaving = new Set<() => void>();

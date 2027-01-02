@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Empty, Glyph, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
 import * as chat from '../chat/index.ts';
 import { home } from '../chat/home.ts';
+import { chatsShut } from '../chat.ts';
 import { items, me } from '../data.ts';
 import { asks, at, go } from '../router.ts';
 import { ChatPick } from '../screens/chat/pick.tsx';
@@ -19,7 +20,7 @@ import { putUp } from './uploads.ts';
 
 type As = 'files' | 'note' | 'todo' | 'event' | 'chat';
 function Shared({ what, files, onDone }: { what: What; files: File[]; onDone: () => void }) {
-  const [as, is] = useState<As | null>(null), mails = useMayMail(), guest = me.value?.role === 'guest', called = calledOf(what), rest = restOf(what), chats = home.value === 'here', used = useRef(false), back = () => { if (!used.current) is(null); };
+  const [as, is] = useState<As | null>(null), mails = useMayMail(), guest = me.value?.role === 'guest', called = calledOf(what), rest = restOf(what), chats = home.value === 'here' && !chatsShut(), used = useRef(false), back = () => { if (!used.current) is(null); };
   // (it's theirs who shared it: whoever's here now may not be)
   const mine = me.value?.account === what.who; useEffect(() => { if (!mine) onDone(); }, [mine]);
   /** What's been chosen has it now. */

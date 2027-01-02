@@ -18,6 +18,7 @@ import { quietly, wholeOf } from './bits.ts';
 import { chatPaper, plainOne } from './chat-paper.ts';
 import { ask } from '../native.ts';
 import { glassy, whole } from './here.ts';
+import { isShut } from './locks.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { sendPic } from './run.tsx';
 import { small } from './small.ts';
@@ -44,7 +45,7 @@ function useLate(is: boolean, ms: number): boolean { const [on, set] = useState(
 const away = new Set<string>();
 
 function Talking({ at, query, say, shows, chat }: MakerProps & { chat: Of }) {
-  const id = chat.id, clock = useNow(), talk = useTalk(id), hue = useHue(), blocked = useBlocked(), shell = useShellSaid(at), [most, show] = useState(FEW), [had, have] = useState<ReadonlySet<string>>(new Set()), [back, put] = useState<string>(), [large, see] = useState<string>(), [days, know] = useState<Record<string, Then>>({}), new4 = whole(), late = useLate(talk.who.state === 'looking', 1500), looking = seen.value;
+  const id = chat.id, clock = useNow(), talk = useTalk(id), hue = useHue(), blocked = useBlocked(), shell = useShellSaid(at), [most, show] = useState(FEW), [had, have] = useState<ReadonlySet<string>>(new Set()), [back, put] = useState<string>(), [large, see] = useState<string>(), [days, know] = useState<Record<string, Then>>({}), new4 = whole(), late = useLate(talk.who.state === 'looking', 1500), looking = seen.value && !isShut('chats');
   // (drawn once its words are open, or it'd be drawn twice)
   const drawn = useRef(false), slow = useLate(!drawn.current, 500), opening = talk.chat === undefined || !drawn.current && !slow && (talk.lines.some((l) => l.not === 'opening') || !!talk.coming && chat.unread > 0); if (!opening) drawn.current = true;
   const from = useRef<string | undefined>(undefined); if (talk.chat && !from.current && !talk.coming) from.current = (chat.unread ? newOf(talk.lines, chat.unread) : undefined) ?? talk.newFrom;

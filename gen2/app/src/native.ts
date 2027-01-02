@@ -19,6 +19,7 @@ import { veiled } from './parts/veiled.ts';
 import type { NoticeAct } from './native/acts.ts';
 import type { Field } from './screens/ask/mind/types.ts';
 import type { Find } from './native/finds.ts';
+import { forgetLocks, take as takeLocks, type Again, type Area, type LocksNow } from './native/locks.ts';
 import type { Act, Paper } from './native/paper.ts';
 import type { TrainingGiven } from './native/training.ts';
 import { wasGlass, wear } from './native/skin.ts';
@@ -28,7 +29,7 @@ export { inApp };
 
 export type Theme = 'light' | 'dark' | 'auto'; export type HomeIcon = 'porcelain' | 'daybreak' | 'petal';
 export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot'; export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
-export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean; /** it draws pages of its own (native/paper.ts), and which version of a paper it reads */ native?: number; /** what it's given can be found from the Home Screen */ finds?: boolean; /** it finds and steers an indoor trainer */ trainer?: boolean; /** it can say how fast it is on this phone */ pace?: boolean; /** Apple's model there can look things up: which it is, and how many tokens it has room for */ mind?: { size: 'large' | 'small'; room: number; name: string }; /** they can talk to it, and it stays on the phone */ hears?: boolean; /** (each of these four is no, or isn't said, in an app that doesn't) it keeps pages to open on: `native.keep` */ keeps?: boolean; /** it takes away notices of chats read elsewhere: `notices.read` */ reads?: boolean; /** its notices heed what they're to show: `notices.show` */ shows?: boolean; /** it can put sessions on their Watch: `watch.keep` */ watch?: boolean; /** a file that's asked for is chosen in the app, from where they pressed */ picks?: boolean; /** its pages of Ask's have a line at the foot to say more in (native/parts-mind.ts, `Saying`). Left out by an app from before, and by one that's been put back to the foot it had */ talk?: boolean; /** a figure on them can be held to see where it's from (native/parts-mind.ts, `HeldFigure`). Left out as `talk` is */ held?: boolean }; /** there's a widget of their training on the phone */ training?: true; /** whether its own pages are used */ native?: 'on' | 'off'; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** how many InFlite wouldn't take, which aren't among those: an app from before says nothing of them */ refused?: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
+export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean; /** it draws pages of its own (native/paper.ts), and which version of a paper it reads */ native?: number; /** what it's given can be found from the Home Screen */ finds?: boolean; /** it finds and steers an indoor trainer */ trainer?: boolean; /** it can say how fast it is on this phone */ pace?: boolean; /** Apple's model there can look things up: which it is, and how many tokens it has room for */ mind?: { size: 'large' | 'small'; room: number; name: string }; /** they can talk to it, and it stays on the phone */ hears?: boolean; /** (each of these four is no, or isn't said, in an app that doesn't) it keeps pages to open on: `native.keep` */ keeps?: boolean; /** it takes away notices of chats read elsewhere: `notices.read` */ reads?: boolean; /** its notices heed what they're to show: `notices.show` */ shows?: boolean; /** it can put sessions on their Watch: `watch.keep` */ watch?: boolean; /** a file that's asked for is chosen in the app, from where they pressed */ picks?: boolean; /** its pages of Ask's have a line at the foot to say more in (native/parts-mind.ts, `Saying`). Left out by an app from before, and by one that's been put back to the foot it had */ talk?: boolean; /** a figure on them can be held to see where it's from (native/parts-mind.ts, `HeldFigure`). Left out as `talk` is */ held?: boolean; /** Money, Mail and Chats can be put behind Face ID here: `locks.set` */ locks?: boolean }; /** how those are now (native/locks.ts) */ locks?: LocksNow; /** there's a widget of their training on the phone */ training?: true; /** whether its own pages are used */ native?: 'on' | 'off'; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** how many InFlite wouldn't take, which aren't among those: an app from before says nothing of them */ refused?: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
 /** Something shared as words or a link, for this page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
 /** A training file that was shared: the thing's `id`, and which of its files. */
@@ -37,7 +38,7 @@ export type NoticeShow = 'names' | 'none';
 export interface NoticePlace { endpoint: string; keys: { p256dh: string; auth: string } }
 /** What can be asked, what goes with it and what comes back. */
 export interface Asks {
-  'hello': [{ account: string | null }, Hello]; 'token.set': [{ account: string; id: string; token: string; expires: string }, Hello]; 'out': [{}, null];
+  /** `locks: 1`: this page knows what to do when something's locked here. An app from before doesn't look at it, and one that has locks shows nothing of a page that doesn't say so */ 'hello': [{ account: string | null; locks: 1 }, Hello]; 'token.set': [{ account: string; id: string; token: string; expires: string }, Hello]; 'out': [{}, null];
   'health.ask': [{}, null]; 'health.on': [{ key: string }, Hello]; 'health.off': [{}, Hello]; 'health.now': [{}, { sent: number }];
   'model.run': [{ id: string; instructions: string; text: string }, { text: string }]; 'model.stop': [{ id: string }, null];
   'notices.ask': [{}, NoticePlace]; 'notices.off': [{}, { endpoint: string | null }];
@@ -61,6 +62,8 @@ export interface Asks {
   /** A picture they take or choose, which stays in the app under its key for as long as it's open, and the words on it. Null: they thought better of it */ 'eye.take': [{ from: 'camera' | 'photos' }, { pic: string; words: string; wide: number; high: number } | null];
   /** Apple's model chooses what a page answering a question is made of, by what each part is and never what's in it */ 'make.pick': [{ id: string; question: string; parts: Offer[]; views: Offer[] }, { parts: string[]; view: string }];
   /** the week for its widget of training, as they're to show it, or null for none; what was pressed on a notification that only this page can do; and those it's done */ 'widgets.keep': [{ account: string; training: TrainingGiven | null }, null]; /** (only an app whose `can.finds` says so) what the iPhone's own search can find, in place of what it had */ 'finds.keep': [{ account: string; finds: Find[] }, null]; 'acts.take': [{}, { acts: NoticeAct[] }]; 'acts.done': [{ ids: string[] }, null];
+  /** (only where `can.locks`) Money, Mail and Chats, behind Face ID (native/locks.ts). `known`: everything this page says from here on is without what was shut at `n`. To open one, to turn one on or off, and when they shut again: the app asks for their face itself, and says `stopped` when they think better of it, `off` where the phone has no passcode */
+  'locks.known': [{ n: number }, null]; 'locks.open': [{ area: Area }, Hello]; 'locks.set': [{ area: Area; on: boolean } | { again: Again }, Hello];
   'trainer': [{ how: 'find' } | { how: 'use' | 'forget'; id: string } | { how: 'aim'; watts: number } | { how: 'aim'; grade: number } | { how: 'aim'; free: true }, TrainerNow]; 'tv': [{ on: boolean }, { here: boolean; on: boolean }];
 }
 /** A ride the app's recording, as it is now. `ms` of it, `moving` for so many of them. What a sensor hasn't said is left out. `rows`: how many readings it has. */
@@ -72,7 +75,7 @@ export interface WatchPart { kind: 'warmup' | 'work' | 'steady' | 'rest' | 'cool
 export type WatchPlan = { id: string; title: string; sport: 'ride' | 'run'; steps: (WatchPart | { repeat: number; steps: WatchPart[] })[] } & ({ starts: string; day?: undefined } | { day: string; starts?: undefined });
 export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away'; /** (from `near`) it's one of theirs, and what it says now */ mine?: boolean; now?: Partial<Record<'hr' | 'pwr' | 'cad', number>> }
 export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello } | { t: 'ride'; now: RideNow }
-  | { t: 'press'; at: string; id: string; value?: string } | { t: 'back'; to?: string } | { t: 'trainer'; now: TrainerNow } | { t: 'tv'; here: boolean; on: boolean } | { t: 'acts' }
+  | /** the moment any of them changes */ { t: 'locks'; locks: LocksNow } | { t: 'press'; at: string; id: string; value?: string } | { t: 'back'; to?: string } | { t: 'trainer'; now: TrainerNow } | { t: 'tv'; here: boolean; on: boolean } | { t: 'acts' }
   | { t: 'look'; id: string; call: string; name: string; /** JSON */ args: string } | { t: 'wrote'; id: string; text: string } | /** they held the orb and said this, on the page at `on` */ { t: 'asked'; text: string; on: string }
   | /** how warm the phone is, 0 to 3, and whether it's saving power: only while Astra's open, which hears it for itself (screens/astra/host.ts) */ { t: 'heat'; level: 0 | 1 | 2 | 3; low: boolean };
 export interface Offer { id: string; what: string }
@@ -88,20 +91,27 @@ export type BridgeCode = keyof typeof WHY;
 export class AppFailed extends Error { code: BridgeCode; constructor(code: BridgeCode) { super(code); this.name = 'AppFailed'; this.code = code; } }
 export async function ask<K extends keyof Asks>(what: K, body: Asks[K][0]): Promise<Asks[K][1]> {
   const to = bridge(); if (!to || !inApp()) throw new AppFailed('off');
-  try { return await to.postMessage({ v: 1, do: what, ...body }) as Asks[K][1]; } catch (e) { const said = (e as Error | null)?.message ?? ''; throw new AppFailed(Object.hasOwn(WHY, said) ? said as BridgeCode : 'failed'); }
+  try { const got = await to.postMessage({ v: 1, do: what, ...body }) as Asks[K][1]; /* (before whoever asked has it, so that nothing's ever drawn by what's shut) */ locked(got); return got; } catch (e) { const said = (e as Error | null)?.message ?? ''; throw new AppFailed(Object.hasOwn(WHY, said) ? said as BridgeCode : 'failed'); }
 }
 export const plainly = async <T>(going: Promise<T>): Promise<T> => { try { return await going; } catch (e) { if (e instanceof AppFailed) throw new CallFailed('cannot', WHY[e.code]); throw e; } };
+/** What's locked, in anything the app says of itself. */
+const locked = (x: unknown): void => { const { locks } = (x && typeof x === 'object' ? x : {}) as { locks?: LocksNow }; if (locks) void takeLocks(locks, (n) => ask('locks.known', { n })); };
 const quietly = (going: Promise<unknown>) => { going.catch(() => {}); };
 
 /* ---- what it says of itself ---- */
 export const hello: Signal<Hello | null> = signal(null);
 let nth = 0;
 /** Tells the app who's signed in here. `null` empties it, so it's only ever said once InFlite has said so. */
-async function tell(account: string | null): Promise<Hello> { const mine = ++nth, h = await ask('hello', { account }); if (mine === nth) hello.value = h; return h; }
+async function tell(account: string | null): Promise<Hello> { const mine = ++nth, h = await ask('hello', { account, locks: 1 }); if (mine === nth) hello.value = h; return h; }
 /** Whose this page is: also while nothing of theirs is shown, until InFlite says it's still them (native/shut.ts), as what's theirs in the app stays theirs. */
 const whose = () => state.value === 'in' ? me.value?.account : state.value === 'shut' ? shut() || undefined : undefined;
 /** As it is now, for something that may have been changed outside the page. */
 export async function latest(): Promise<Hello | null> { const account = untracked(whose); if (!account) return hello.peek(); return tell(account).catch(() => hello.peek()); }
+
+/* ---- what's locked ---- */
+/** What's asked of their face. False: they thought better of it, and nothing's said of that. */
+async function byFace(going: Promise<Hello>): Promise<boolean> { const mine = ++nth; try { const h = await going; if (mine === nth) hello.value = h; return true; } catch (e) { const { code } = e as AppFailed; if (code === 'stopped') return false; throw new CallFailed('cannot', code === 'off' ? 'Set a passcode on this iPhone first, in iOS Settings.' : WHY[code] ?? WHY.failed); } }
+export const openLock = (area: Area) => byFace(ask('locks.open', { area })), setLock = (area: Area, on: boolean) => byFace(ask('locks.set', { area, on })), setAgain = (again: Again) => byFace(ask('locks.set', { again }));
 
 /* ---- its pass ---- */
 /** What widgets and sharing get in with: a token with only what those need, which ends when this device is signed out. */
@@ -255,7 +265,8 @@ function heard(e: Event) {
   if (d.t === 'go' && typeof d.url === 'string' && /^\/(?![/\\])/.test(d.url)) { const u = new URL(d.url, location.origin); if (u.origin === location.origin && isPlace(u.pathname)) go(u.pathname + u.search + u.hash, /* (Reply, in the chat they have open already) */ { replace: u.searchParams.has('write') && u.pathname === location.pathname }); }
   else if (d.t === 'shares') void takeShares();
   else if (d.t === 'acts') void takeActs();
-  else if (d.t === 'state' && d.hello?.can) { nth++; hello.value = d.hello; if (d.hello.waiting > 0) void takeShares(); }
+  else if (d.t === 'locks') locked(d);
+  else if (d.t === 'state' && d.hello?.can) { locked(d.hello); nth++; hello.value = d.hello; if (d.hello.waiting > 0) void takeShares(); }
   else if (d.t === 'ride' && isRide(d.now)) riding.value = d.now;
   // (at once where it can be: a passkey is only asked for in the same moment as something's pressed)
   else if (d.t === 'press') { const p = d as Extract<FromApp, { t: 'press' }>; toDrawing((n) => n.pressed(p.at, p.id, p.value)); }
@@ -303,6 +314,6 @@ export function begin(): void {
   // ('out' may only mean that there's no connection and nothing kept here, so InFlite is asked before anything's erased)
   effect(() => {
     if (state.value !== 'out' || !online.value) return;
-    void call('me.get').catch((e) => { if (failed(e).code === 'signed_out' && state.peek() === 'out') quietly(tell(null)); });
+    void call('me.get').catch((e) => { if (failed(e).code === 'signed_out' && state.peek() === 'out') { forgetLocks(); quietly(tell(null)); } });
   });
 }

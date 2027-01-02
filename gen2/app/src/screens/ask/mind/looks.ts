@@ -2,6 +2,7 @@
 // has the likely ones, from what was asked and where; the rest are a step away, by asking for the group they're in (`look_in`). Each
 // group's file is fetched the first time something in it is wanted.
 import { load } from '../../../load.ts';
+import { isShut, locks, type Area } from '../../../native/locks.ts';
 import { onlyAsks } from './asked-for.ts';
 import { lookTokens } from './brain.ts';
 import { asksDone, goesOn } from './period.ts';
@@ -49,15 +50,23 @@ export function likely(a: Asked): { groups: Group[]; sure: boolean } {
   const sure = n.size > 0 || !!a.change || !!a.seen; const last = a.before.at(-1); if (last) for (const g of Object.keys(SAYS) as Group[]) { const h = hits(last.asked, g); if (h) put(g, goesOn(a.asked) ? h : Math.min(.6, h * .3)); } for (const [r, g] of PLACE) if (r.test(a.on)) put(g, .4);
   if (a.change) put('changes', 5); if (a.seen) put('picture', 9); put('days', .5); put('finding', .3); put('changes', .25); put('letters', .1); return { groups: [...n].sort((x, y) => y[1] - x[1]).map(([g]) => g), sure };
 }
+/** Said plainly of money, or of what somebody's written. “How much” alone is as much of a ride as of a bill. */
+const PLAINLY: [Area & Group | 'mail', Group, RegExp][] = [['money', 'money', /[£€$]\s?\d|\b(?:money|bills?|owed?|owes|costs?|spend(?:ing)?|spent|pay(?:ing|ments?)?|paid|subscriptions?|balance|savings?|afford|budget|shares|invest\w*|dividends?)\b/i], ['mail', 'letters', /\b(?:e-?mail(?:s|ed)?|mail|letters?|inbox|wrote|written)\b/i]];
+/** What it's about that's locked on this iPhone, when that's what it's likeliest about. Only asked for where there's something shut. */
+export function lockedFor(a: Asked): Area | undefined {
+  if (!locks.peek()?.shut.length) return undefined; const { groups } = likely(a), first = groups.filter((g) => g !== 'finding')[0]; return PLAINLY.find(([area, g, is]) => isShut(area) && g === first && is.test(a.asked))?.[0];
+}
 export type Groups = Record<Group, readonly Look[]>;
 /** Those that couldn't be fetched just now aren't offered: the rest still work. */
 const some = async <T>(from: Promise<T>, of: (m: T) => readonly Look[]): Promise<readonly Look[]> => { try { return of(await from) ?? []; } catch { return []; } };
 let had: Groups | null = null;
+/** Those that there's something to look in for: what's locked on this iPhone is as if there were none. (`work_out` only adds up) */
+const unlocked = (all: Groups): Groups => ({ ...all, ...(isShut('mail') ? { letters: [] } : {}), ...(isShut('money') ? { money: all.money.filter((l) => l.name === 'work_out') } : {}) });
 export async function everyLook(): Promise<Groups> {
-  if (had) return had; const named = (all: readonly Look[], ...names: string[]) => names.flatMap((x) => all.filter((l) => l.name === x));
+  if (had) return unlocked(had); const named = (all: readonly Look[], ...names: string[]) => names.flatMap((x) => all.filter((l) => l.name === x));
   const [read, own, changes, trips, seen, coach] = await Promise.all([some(load.quietly(() => import('./looks-read.ts')), (m) => m.READS), some(load.quietly(() => import('./looks-own.ts')), (m) => m.OWN), some(load.quietly(() => import('./looks-change.ts')), (m) => m.CHANGES), some(load.quietly(() => import('./looks-trip.ts')), (m) => m.TRIPS), some(load.quietly(() => import('./looks-seen.ts')), (m) => m.SEEN), some(load.quietly(() => import('./looks-coach.ts')), (m) => m.COACH)]);
   const all: Groups = { days: named(read, 'read_day', 'find_time', 'weather', 'what_they_did'), changes, finding: named(read, 'search_everything', 'read_thing', 'people'), letters: named(own, 'read_mail'), money: named(own, 'money', 'work_out'), training: coach, trips, picture: seen, memory: named(own, 'remember', 'forget') };
-  if (read.length && own.length && changes.length && trips.length && seen.length && coach.length) had = all; return all;
+  if (read.length && own.length && changes.length && trips.length && seen.length && coach.length) had = all; return unlocked(all);
 }
 /** Those that put something forward, which are only for somebody who's asked for something to be done. What a picture's of may well be for the diary, and so it's never kept from that. */
 const PUTS = new Set<Group>(['changes', 'trips', 'memory']), READS_ONLY = new Set(['read_training', 'read_season', 'read_activity']);

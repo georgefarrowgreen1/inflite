@@ -15,6 +15,7 @@ import type { Intent } from '../screens/ask/read.ts';
 import { again, ask, lookBack, past, startAfresh, stop, talk, type Turn } from '../screens/ask/talk.ts';
 import { VIEWS, askPaper, askedOf, checked, hasMore, heardHere, leaves, meantBy, menuOf, nightMenu, nightOf, openers, ruled, sceneThen, warnedOf, type Made, type Menu, type More, type Picked, type Seen } from './ask-parts.ts';
 import { glassy, mind11, useScene, whole as newest } from './here.ts';
+import { shutting } from './locks.ts';
 import type { Does, Maker } from './made.ts';
 import { asksHow } from './offered.ts';
 import type { Scene, View } from './paper.ts';
@@ -23,6 +24,8 @@ import { Not, usePaper, useShellSaid } from './wires.tsx';
 /** What was made of each answer, by its turn. Null: nothing could be. It lasts as long as the conversation does, so coming back is to the same page. */
 const made = signal<Record<string, Made | null>>({}), named = new Map<string, string>(), nights = new Set<string>(), making = new WeakSet<object>();
 effect(() => { if (state.value === 'out' || !talk.value.turns.length) { made.value = {}; named.clear(); nights.clear(); } });
+// (made of what was read when something was open: it's asked again)
+shutting.add(() => { made.value = {}; named.clear(); });
 
 const none = () => null, more: More = {
   progress: (from, to) => answer('fitness.progress', { query: { sport: 'all', from, to } }).then((x) => x.data, none), line: (id) => answer('fitness.activity', { params: { id } }).then((x) => x.data.line ?? null, none),

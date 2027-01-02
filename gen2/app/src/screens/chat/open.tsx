@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Banner, Button, ChatHead, ChatPane, DayMark, Empty, JumpDown, Line as Side, Menu, NewLine, RoundButton, Sheet, TalkGroup, TalkThread, TalkTyping, Text, Waiting, say, type MenuItem, type TalkHold } from '@inflite/ui';
 import { chats, forward, here, hide, mine, read, readBy, takeBack, useTalk, type Chat, type Line, type Report as Told } from '../../chat/index.ts';
 import { online, seen, useRoute } from '../../data.ts';
+import { isShut } from '../../native/locks.ts';
 import { AddToGroup, ChatsAway } from '../../parts/chats.tsx';
 import { unblock, useBlocked } from '../../parts/chats-here.tsx';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
@@ -55,7 +56,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   useLayoutEffect(() => { if (!at && newest.current && !opening) { newest.current = false; hold.current?.foot(); } });
 
   /* ---- being here, and having read it ---- */
-  const looking = seen.value, hid = underApp.value, last = lines.findLast((l) => !isOut(l));
+  /* (behind its cover it isn't being looked at, and nothing that comes has been read) */ const looking = seen.value && !isShut('chats'), hid = underApp.value, last = lines.findLast((l) => !isOut(l));
   useEffect(() => { if (!looking || chat.over) return; here(id, true); const t = setInterval(() => here(id, true), 45e3); return () => { clearInterval(t); here(id, false); }; }, [id, looking, !chat.over]);
   // (under the app's own page it's that one they're reading: ../../native/chat.tsx)
   useEffect(() => { if (!last || opening || !looking || hid || !foot.at || talk.newer) return; upto.current = last.at; if (chat.unread || chat.again) void read(id, last.at).catch(() => {}); }, [last?.at, opening, looking, hid, foot.at, !talk.newer, chat.unread, chat.again]);
