@@ -1,0 +1,57 @@
+{
+ "at": "/~over",
+ "title": "Come back later",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "rows",
+   "k": "list",
+   "rows": [
+    {
+     "id": "tonight",
+     "title": "Tonight",
+     "press": "press:tonight",
+     "end": "18:00"
+    },
+    {
+     "id": "tomorrow",
+     "title": "Tomorrow",
+     "press": "press:tomorrow",
+     "end": "Friday, 08:00"
+    },
+    {
+     "id": "week",
+     "title": "Next week",
+     "press": "press:week",
+     "end": "Monday, 08:00"
+    }
+   ]
+  },
+  {
+   "id": "type:Another day",
+   "k": "input",
+   "label": "Another day",
+   "kind": "date",
+   "value": "2026-12-29"
+  },
+  {
+   "id": "type:At",
+   "k": "input",
+   "label": "At",
+   "kind": "time",
+   "value": "09:00"
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "set",
+     "label": "Come back then",
+     "kind": "go"
+    }
+   ]
+  }
+ ],
+ "shape": "w"
+}

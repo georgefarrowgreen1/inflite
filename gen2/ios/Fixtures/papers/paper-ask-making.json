@@ -1,0 +1,32 @@
+{
+ "at": "/fitness/plan/new",
+ "title": "Making your plan",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "making",
+   "k": "ask1",
+   "step": 5,
+   "of": 5,
+   "title": "Making your plan",
+   "answer": {
+    "is": "choice",
+    "on": [],
+    "items": []
+   },
+   "making": {
+    "part": 0.4,
+    "text": "You can leave this. I’ll tell you when it’s done."
+   },
+   "next": {
+    "id": "leave",
+    "label": "Carry on elsewhere",
+    "kind": "go"
+   }
+  }
+ ]
+}

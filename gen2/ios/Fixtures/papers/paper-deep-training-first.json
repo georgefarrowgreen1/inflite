@@ -1,0 +1,149 @@
+{
+ "at": "/fitness/progress/training",
+ "title": "Training",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "parts": [
+  {
+   "id": "training",
+   "k": "deep",
+   "mark": "bars",
+   "name": "Training, 2 weeks",
+   "inks": [
+    0.03,
+    0.33,
+    0.84,
+    null
+   ],
+   "stops": [
+    {
+     "id": "2026-12-14",
+     "at": 0,
+     "values": [
+      0.75,
+      0.167,
+      0.083,
+      0
+     ],
+     "top": "2 h",
+     "foot": "14 Dec",
+     "figs": [
+      "1 h 30",
+      "20 min",
+      "10 min"
+     ],
+     "said": "Week of 14 December. 2 hours: 1 hour 30 minutes easy, 20 minutes in the middle and 10 minutes hard"
+    },
+    {
+     "id": "2026-12-21",
+     "at": 1,
+     "values": [
+      0,
+      0,
+      0,
+      0.25
+     ],
+     "top": "30 min",
+     "foot": "21 Dec",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "This week so far",
+     "text": "Four activities, 13 km",
+     "said": "This week. 30 minutes: without power or heart rate"
+    }
+   ],
+   "rest": "2026-12-14",
+   "axis": [],
+   "figs": [
+    {
+     "id": "easy",
+     "label": "Easy",
+     "ink": 0.03,
+     "part": 0
+    },
+    {
+     "id": "middle",
+     "label": "Middle",
+     "ink": 0.33,
+     "part": 1
+    },
+    {
+     "id": "hard",
+     "label": "Hard",
+     "ink": 0.84,
+     "part": 2
+    }
+   ],
+   "title": "About 2 hours a week",
+   "text": "A few more weeks and this fills in.",
+   "scale": {
+    "low": 0,
+    "high": 2,
+    "unit": "hours"
+   }
+  },
+  {
+   "id": "mix",
+   "k": "deepSplit",
+   "title": "The last 2 weeks",
+   "end": "2 h",
+   "items": [
+    {
+     "id": "easy",
+     "part": 0.75,
+     "ink": 0.03,
+     "value": "1 h 30 easy",
+     "label": "75%"
+    },
+    {
+     "id": "middle",
+     "part": 0.1667,
+     "ink": 0.33,
+     "value": "20 min middle",
+     "label": "17%"
+    },
+    {
+     "id": "hard",
+     "part": 0.0833,
+     "ink": 0.84,
+     "value": "10 min hard",
+     "label": "8%"
+    }
+   ],
+   "text": "Easy is when you can still talk. Hard is about as much as you could hold for an hour, and above. Another 30 min had no power or heart rate."
+  },
+  {
+   "id": "row",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "row",
+     "value": "1",
+     "label": "week in a row",
+     "text": "Two or more in each.",
+     "said": "One week so far with two or more in it."
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "k": "deepSay",
+   "title": "Your plan",
+   "small": true,
+   "text": "With a plan, how much of it you’ve done is here.",
+   "acts": [
+    {
+     "id": "make",
+     "label": "Make a plan",
+     "href": "/fitness/plan/new"
+    }
+   ]
+  }
+ ]
+}

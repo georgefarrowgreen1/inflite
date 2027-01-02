@@ -10,6 +10,6 @@ export const hilly: Season = ((): Season => {
     races: [{ ...first, day: on(80), days: 80, fitness: 53, low: 50, high: 56 }, { ...first, id: 'rac_spring', name: 'Spring ten', day: on(33), days: 33, matters: 'other' as never }], title: '80 days to Hills of the south', say: 'You’re on time, and still building' });
 })();
 /** Written with WRITE=1, and as it's written otherwise. */
-export function fixture(name: string, p: Paper): void {
-  isPaper(p); const file = new URL(`../../ios/Fixtures/papers/paper-${name}.json`, import.meta.url), text = `${JSON.stringify(p, null, 1)}\n`; if (process.env.WRITE) writeFileSync(file, text); assert.equal(readFileSync(file, 'utf8'), text, name);
+export function fixture(name: string, p: Paper, read = false): void {
+  isPaper(p, read); const file = new URL(`../../ios/Fixtures/papers/paper-${name}.json`, import.meta.url), text = `${JSON.stringify(p, null, 1)}\n`; if (process.env.WRITE) writeFileSync(file, text); assert.equal(readFileSync(file, 'utf8'), text, name);
 }

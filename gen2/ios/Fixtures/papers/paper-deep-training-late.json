@@ -1,0 +1,22 @@
+{
+ "at": "/fitness/progress/training",
+ "title": "Your training couldn’t be opened",
+ "says": "InFlite took too long to answer.",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "try",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "again",
+     "label": "Try again"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ }
+}

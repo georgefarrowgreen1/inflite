@@ -1,0 +1,187 @@
+{
+ "at": "/space/spc_kitchen",
+ "title": "Kitchen",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "things",
+   "k": "rows",
+   "says": "9 things, with Ada Lind",
+   "faces": [
+    {
+     "id": "ada",
+     "name": "Ada Lind"
+    }
+   ],
+   "chips": {
+    "id": "kind",
+    "on": "all",
+    "items": [
+     {
+      "id": "all",
+      "label": "All",
+      "n": "9"
+     },
+     {
+      "id": "pictures",
+      "label": "Pictures",
+      "n": "4"
+     },
+     {
+      "id": "papers",
+      "label": "Papers",
+      "n": "3"
+     },
+     {
+      "id": "notes",
+      "label": "Notes",
+      "n": "2"
+     }
+    ]
+   },
+   "groups": [
+    {
+     "id": "week",
+     "head": "This week",
+     "rows": [
+      {
+       "id": "tiles",
+       "title": "Tiles by the window",
+       "detail": "Picture",
+       "glyph": "image",
+       "href": "/file/fil_tiles",
+       "swipe": [
+        {
+         "id": "move:tiles",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:tiles",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "quote",
+       "title": "Quote from Hollin Plumbing for the boiler, the sink and everything under it",
+       "detail": "Paper, 2 pages",
+       "glyph": "file",
+       "href": "/file/fil_quote"
+      },
+      {
+       "id": "need",
+       "title": "What we still need",
+       "detail": "Note, 5 of 8 done",
+       "glyph": "note",
+       "href": "/note/nte_need"
+      }
+     ]
+    },
+    {
+     "id": "earlier",
+     "head": "Earlier",
+     "rows": [
+      {
+       "id": "e0",
+       "title": "Worktop, oak",
+       "detail": "Picture",
+       "glyph": "image",
+       "press": "e0",
+       "swipe": [
+        {
+         "id": "bin:e0",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "e1",
+       "title": "Old sink",
+       "detail": "Picture",
+       "glyph": "image",
+       "press": "e1",
+       "swipe": [
+        {
+         "id": "bin:e1",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "e2",
+       "title": "Measurements",
+       "detail": "Picture",
+       "glyph": "image",
+       "press": "e2",
+       "swipe": [
+        {
+         "id": "bin:e2",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "e3",
+       "title": "Boiler guarantee",
+       "detail": "Paper, runs out in March",
+       "glyph": "image",
+       "press": "e3",
+       "swipe": [
+        {
+         "id": "bin:e3",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "e4",
+       "title": "Paint colours",
+       "detail": "Picture",
+       "glyph": "image",
+       "press": "e4",
+       "swipe": [
+        {
+         "id": "bin:e4",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "e5",
+       "title": "Oven leaflet",
+       "detail": "Picture",
+       "glyph": "image",
+       "press": "e5",
+       "swipe": [
+        {
+         "id": "bin:e5",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "next": "more"
+  }
+ ]
+}

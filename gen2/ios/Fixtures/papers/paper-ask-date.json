@@ -1,0 +1,40 @@
+{
+ "at": "/fitness/plan/new",
+ "title": "When does it start?",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "when",
+   "k": "ask1",
+   "step": 1,
+   "of": 3,
+   "title": "When do you want to begin?",
+   "answer": {
+    "is": "date",
+    "value": "2026-12-28",
+    "least": "2026-12-24",
+    "quick": [
+     {
+      "value": "2026-12-25",
+      "label": "Tomorrow",
+      "end": "Friday"
+     },
+     {
+      "value": "2026-12-28",
+      "label": "Next week",
+      "end": "Monday"
+     }
+    ]
+   },
+   "next": {
+    "id": "next",
+    "label": "Next",
+    "kind": "go"
+   }
+  }
+ ]
+}

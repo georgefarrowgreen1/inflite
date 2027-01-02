@@ -1,0 +1,62 @@
+{
+ "at": "/fitness/plan/new",
+ "title": "How long have you got?",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "long",
+   "k": "ask1",
+   "step": 3,
+   "of": 5,
+   "title": "How long is the longest you’d ride?",
+   "text": "On your best day of the week.",
+   "answer": {
+    "is": "wheel",
+    "on": "4",
+    "items": [
+     {
+      "id": "1",
+      "label": "1 hour"
+     },
+     {
+      "id": "2",
+      "label": "2 hours"
+     },
+     {
+      "id": "3",
+      "label": "3 hours"
+     },
+     {
+      "id": "4",
+      "label": "4 hours"
+     },
+     {
+      "id": "5",
+      "label": "5 hours"
+     },
+     {
+      "id": "6",
+      "label": "6 hours"
+     }
+    ]
+   },
+   "back": {
+    "id": "back",
+    "label": "Back"
+   },
+   "skip": {
+    "id": "skip",
+    "label": "I don’t know yet"
+   },
+   "next": {
+    "id": "next",
+    "label": "Next",
+    "kind": "go"
+   }
+  }
+ ]
+}

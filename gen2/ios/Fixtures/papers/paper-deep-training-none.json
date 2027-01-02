@@ -1,0 +1,31 @@
+{
+ "at": "/fitness/progress/training",
+ "title": "Training",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "Nothing in the last half a year",
+   "text": "Once you’ve recorded something, how much you do and how hard are here."
+  },
+  {
+   "id": "plan",
+   "k": "deepSay",
+   "title": "Your plan",
+   "small": true,
+   "text": "With a plan, how much of it you’ve done is here.",
+   "acts": [
+    {
+     "id": "make",
+     "label": "Make a plan",
+     "href": "/fitness/plan/new"
+    }
+   ]
+  }
+ ]
+}

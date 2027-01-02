@@ -177,7 +177,7 @@ export type Hard = 'all' | 'easy' | 'middle' | 'hard'; type Part = Exclude<Hard,
 export const HARD: { value: Hard; label: string }[] = [{ value: 'all', label: 'All' }, { value: 'easy', label: 'Easy' }, { value: 'middle', label: 'Middle' }, { value: 'hard', label: 'Hard' }], LEVEL: Record<Part, EffortLevel> = { easy: 2, middle: 3, hard: 5 };
 const PARTS = ['easy', 'middle', 'hard'] as const, SAID: Record<Part, string> = { easy: 'easy', middle: 'in the middle', hard: 'hard' };
 /** Minutes of each: by power, or by heart rate where that says more of the week. Zones 1 and 2 are easy, 3 is the middle, and all above are hard. */
-function partsOf(w: Week): Record<Part, number> | null {
+export function partsOf(w: Week): Record<Part, number> | null {
   const power = sum(w.power ?? []), heart = sum(w.heart ?? []), z = power >= heart ? w.power : w.heart; if (!z || !(power || heart)) return null; return { easy: ((z[0] ?? 0) + (z[1] ?? 0)) / 60, middle: (z[2] ?? 0) / 60, hard: sum(z.slice(3)) / 60 };
 }
 export function weekPoints(weeks: Week[], which: Hard, today: string): ReadPoint[] {
@@ -198,13 +198,18 @@ export function rowSaid(now: number, weeks: Week[]): string {
   let best = 0, run = 0, last = ''; for (const w of weeks) { run = w.count >= 2 ? last && daysFrom(last, w.from) === 7 ? run + 1 : 1 : 0; last = w.count >= 2 ? w.from : ''; best = Math.max(best, run); }
   return now < 1 ? 'Two or more in a week starts a run of weeks.' : now === 1 ? 'One week so far with two or more in it.' : `${cap(few(now))} weeks in a row with two or more in each.${best > now ? ` Your longest in the last year is ${few(best)}.` : ''}`;
 }
-/** This week isn't over, so it says nothing of what's usual. */
-export function trainedSaid(weeks: Week[], today: string): string { const all = weeks.filter((w) => w.from < mondayOf(today)).map((w) => w.minutes).sort((a, b) => a - b); if (!all.length) return ''; const usual = Math.round((all[all.length >> 1]! + all[all.length - 1 >> 1]!) / 2 / 5) * 5;
+/** Minutes in a usual week: null where none's over yet. This week isn't, so it says nothing of what's usual. */
+export function usualWeek(weeks: Week[], today: string): number | null { const all = weeks.filter((w) => w.from < mondayOf(today)).map((w) => w.minutes).sort((a, b) => a - b); return all.length ? Math.round((all[all.length >> 1]! + all[all.length - 1 >> 1]!) / 2 / 5) * 5 : null; }
+export function trainedSaid(weeks: Week[], today: string): string { const usual = usualWeek(weeks, today), all = weeks.filter((w) => w.from < mondayOf(today)).map((w) => w.minutes); if (usual === null) return '';
   return usual ? `${lengthName(usual)} in a usual week` : `You’ve trained in ${few(all.filter((m) => m > 0).length)} of the last ${few(all.length)} weeks`;
 }
+/** Those of a plan there's anything to say of yet. Today's isn't counted until it's been done. */
+const kept = (all: Session[], today: string) => all.filter((s) => s.is.minutes > 0 && s.day <= today && s.state !== 'planned');
+/** Each of them as it went, oldest first: d done, l shorter or easier, m not. */
+export const planMarks = (all: Session[], today: string): string => kept(all, today).toSorted((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0).map((s) => s.state === 'done' ? 'd' : s.state === 'reduced' ? 'l' : 'm').join('');
 export interface PlanDone { of: number; done: number; less: number; not: number }
-/** What's come of what was planned. Today's isn't counted until it's been done. */
-export function planDone(all: Session[], today: string): PlanDone | null { const had = all.filter((s) => s.is.minutes > 0 && s.day <= today && s.state !== 'planned'), n = (...of: Session['state'][]) => had.filter((s) => of.includes(s.state)).length; return had.length ? { of: had.length, done: n('done'), less: n('reduced'), not: n('skipped', 'missed') } : null; }
+/** What's come of what was planned. */
+export function planDone(all: Session[], today: string): PlanDone | null { const had = kept(all, today), n = (...of: Session['state'][]) => had.filter((s) => of.includes(s.state)).length; return had.length ? { of: had.length, done: n('done'), less: n('reduced'), not: n('skipped', 'missed') } : null; }
 export function planSaid({ of, done, less }: PlanDone): string {
   const did = done + less; if (of === 1) return did ? `You did the one session planned${less ? ', shorter or easier' : ''}.` : 'You didn’t do the one session planned.'; if (!did) return `You did none of the ${few(of)} sessions planned.`;
   return `You did ${did === of ? `all ${few(of)}` : `${few(did)} of the ${few(of)}`} sessions planned${less ? `, ${few(less)} of them shorter or easier` : ''}.`;

@@ -1,0 +1,43 @@
+{
+ "at": "/~over",
+ "title": "Move to a folder",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "rows",
+   "k": "list",
+   "rows": [
+    {
+     "id": "none",
+     "title": "No folder",
+     "press": "press:none",
+     "glyph": "folder",
+     "chosen": false
+    },
+    {
+     "id": "kitchen",
+     "title": "Kitchen",
+     "press": "press:kitchen",
+     "glyph": "folder",
+     "chosen": true,
+     "detail": "9 things"
+    },
+    {
+     "id": "boiler",
+     "title": "Boiler and heating, and everything that goes with it",
+     "press": "press:boiler",
+     "glyph": "folder",
+     "chosen": false
+    },
+    {
+     "id": "whitby",
+     "title": "Whitby",
+     "press": "press:whitby",
+     "glyph": "folder",
+     "chosen": false
+    }
+   ]
+  }
+ ],
+ "shape": "c"
+}

@@ -1,0 +1,301 @@
+{
+ "at": "/fitness/progress/year/2026",
+ "title": "2026",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "by",
+   "k": "choose",
+   "label": "Count",
+   "on": "distance",
+   "items": [
+    {
+     "id": "distance",
+     "label": "Distance"
+    },
+    {
+     "id": "climbing",
+     "label": "Climbing"
+    },
+    {
+     "id": "time",
+     "label": "Time"
+    }
+   ]
+  },
+  {
+   "id": "year",
+   "k": "deep",
+   "mark": "twin",
+   "name": "The year, by month",
+   "inks": [
+    1,
+    null
+   ],
+   "rest": "7",
+   "tall": 222,
+   "lead": {
+    "value": "7,230",
+    "unit": "km",
+    "text": "915 km further than last year"
+   },
+   "axis": [],
+   "figs": [
+    {
+     "id": "now",
+     "label": "2026",
+     "ink": 1,
+     "part": 0
+    },
+    {
+     "id": "was",
+     "label": "2025",
+     "part": 1
+    }
+   ],
+   "title": "July was your biggest month",
+   "text": "180 km more than last July.",
+   "scale": {
+    "low": 0,
+    "high": 840,
+    "unit": "km"
+   },
+   "stops": [
+    {
+     "id": "1",
+     "at": 0,
+     "values": [
+      0.554,
+      0.5
+     ],
+     "foot": "J",
+     "figs": [
+      "465 km",
+      "420 km"
+     ],
+     "title": "January",
+     "text": "45 km more than last January.",
+     "said": "January. 465 km, and 420 last year"
+    },
+    {
+     "id": "2",
+     "at": 0.091,
+     "values": [
+      0.589,
+      0.518
+     ],
+     "foot": "F",
+     "figs": [
+      "495 km",
+      "435 km"
+     ],
+     "title": "February",
+     "text": "60 km more than last February.",
+     "said": "February. 495 km, and 435 last year"
+    },
+    {
+     "id": "3",
+     "at": 0.182,
+     "values": [
+      0.75,
+      0.643
+     ],
+     "foot": "M",
+     "figs": [
+      "630 km",
+      "540 km"
+     ],
+     "title": "March",
+     "text": "90 km more than last March.",
+     "said": "March. 630 km, and 540 last year"
+    },
+    {
+     "id": "4",
+     "at": 0.273,
+     "values": [
+      0.768,
+      0.714
+     ],
+     "foot": "A",
+     "figs": [
+      "645 km",
+      "600 km"
+     ],
+     "title": "April",
+     "text": "45 km more than last April.",
+     "said": "April. 645 km, and 600 last year"
+    },
+    {
+     "id": "5",
+     "at": 0.364,
+     "values": [
+      0.911,
+      0.804
+     ],
+     "foot": "M",
+     "figs": [
+      "765 km",
+      "675 km"
+     ],
+     "title": "May",
+     "text": "90 km more than last May.",
+     "said": "May. 765 km, and 675 last year"
+    },
+    {
+     "id": "6",
+     "at": 0.455,
+     "values": [
+      0.929,
+      0.839
+     ],
+     "foot": "J",
+     "figs": [
+      "780 km",
+      "705 km"
+     ],
+     "title": "June",
+     "text": "75 km more than last June.",
+     "said": "June. 780 km, and 705 last year"
+    },
+    {
+     "id": "7",
+     "at": 0.545,
+     "values": [
+      1,
+      0.786
+     ],
+     "foot": "J",
+     "figs": [
+      "840 km",
+      "660 km"
+     ],
+     "title": "July",
+     "text": "180 km more than last July.",
+     "said": "July. 840 km, and 660 last year"
+    },
+    {
+     "id": "8",
+     "at": 0.636,
+     "values": [
+      0.857,
+      0.768
+     ],
+     "foot": "A",
+     "figs": [
+      "720 km",
+      "645 km"
+     ],
+     "title": "August",
+     "text": "75 km more than last August.",
+     "said": "August. 720 km, and 645 last year"
+    },
+    {
+     "id": "9",
+     "at": 0.727,
+     "values": [
+      0.768,
+      0.661
+     ],
+     "foot": "S",
+     "figs": [
+      "645 km",
+      "555 km"
+     ],
+     "title": "September",
+     "text": "90 km more than last September.",
+     "said": "September. 645 km, and 555 last year"
+    },
+    {
+     "id": "10",
+     "at": 0.818,
+     "values": [
+      0.625,
+      0.554
+     ],
+     "foot": "O",
+     "figs": [
+      "525 km",
+      "465 km"
+     ],
+     "title": "October",
+     "text": "60 km more than last October.",
+     "said": "October. 525 km, and 465 last year"
+    },
+    {
+     "id": "11",
+     "at": 0.909,
+     "values": [
+      0.464,
+      0.411
+     ],
+     "foot": "N",
+     "figs": [
+      "390 km",
+      "345 km"
+     ],
+     "title": "November",
+     "text": "45 km more than last November.",
+     "said": "November. 390 km, and 345 last year"
+    },
+    {
+     "id": "12",
+     "at": 1,
+     "values": [
+      0.393,
+      0.321
+     ],
+     "foot": "D",
+     "figs": [
+      "330 km",
+      "270 km"
+     ],
+     "title": "December",
+     "text": "60 km more than last December.",
+     "said": "December. 330 km, and 270 last year"
+    }
+   ]
+  },
+  {
+   "id": "all",
+   "k": "deepFacts",
+   "across": 3,
+   "items": [
+    {
+     "id": "climb",
+     "value": "78,600 m",
+     "label": "climbed"
+    },
+    {
+     "id": "time",
+     "value": "318 h",
+     "label": "moving"
+    },
+    {
+     "id": "count",
+     "value": "236",
+     "label": "rides and runs"
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "out",
+     "title": "What stood out",
+     "href": "/fitness/progress/year/2026?show=out"
+    },
+    {
+     "id": "share",
+     "title": "Share a picture",
+     "press": "share"
+    }
+   ]
+  }
+ ]
+}

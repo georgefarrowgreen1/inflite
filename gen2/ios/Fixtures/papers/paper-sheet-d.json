@@ -1,0 +1,21 @@
+{
+ "at": "/~over",
+ "title": "Adding your files",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "going",
+   "k": "going",
+   "label": "3 of 7",
+   "part": 0.43,
+   "said": "River loop.fit"
+  },
+  {
+   "id": "say:You can close this. It carries on.",
+   "k": "say",
+   "text": "You can close this. It carries on.",
+   "quiet": true
+  }
+ ],
+ "shape": "d"
+}

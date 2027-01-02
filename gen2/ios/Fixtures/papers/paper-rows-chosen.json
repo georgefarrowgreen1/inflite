@@ -1,0 +1,531 @@
+{
+ "at": "/bin",
+ "title": "Bin",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "things",
+   "k": "rows",
+   "groups": [
+    {
+     "id": "m0",
+     "head": "December",
+     "rows": [
+      {
+       "id": "m0:0",
+       "title": "Measurements 1",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m0:0",
+        "on": true
+       }
+      },
+      {
+       "id": "m0:1",
+       "title": "Measurements 2",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m0:1",
+        "on": true
+       }
+      },
+      {
+       "id": "m0:2",
+       "title": "Measurements 3",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m0:2",
+        "on": true
+       }
+      },
+      {
+       "id": "m0:3",
+       "title": "Measurements 4",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m0:3",
+        "on": false
+       }
+      },
+      {
+       "id": "m0:4",
+       "title": "Measurements 5",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m0:4",
+        "on": false
+       }
+      },
+      {
+       "id": "m0:5",
+       "title": "Measurements 6",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m0:5",
+        "on": false
+       }
+      },
+      {
+       "id": "m0:6",
+       "title": "Measurements 7",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m0:6",
+        "on": false
+       }
+      },
+      {
+       "id": "m0:7",
+       "title": "Measurements 8",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m0:7",
+        "on": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "m1",
+     "head": "November",
+     "rows": [
+      {
+       "id": "m1:0",
+       "title": "Measurements 9",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m1:0",
+        "on": false
+       }
+      },
+      {
+       "id": "m1:1",
+       "title": "Measurements 10",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m1:1",
+        "on": false
+       }
+      },
+      {
+       "id": "m1:2",
+       "title": "Measurements 11",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m1:2",
+        "on": false
+       }
+      },
+      {
+       "id": "m1:3",
+       "title": "Measurements 12",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m1:3",
+        "on": false
+       }
+      },
+      {
+       "id": "m1:4",
+       "title": "Measurements 13",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m1:4",
+        "on": false
+       }
+      },
+      {
+       "id": "m1:5",
+       "title": "Measurements 14",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m1:5",
+        "on": false
+       }
+      },
+      {
+       "id": "m1:6",
+       "title": "Measurements 15",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m1:6",
+        "on": false
+       }
+      },
+      {
+       "id": "m1:7",
+       "title": "Measurements 16",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m1:7",
+        "on": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "m2",
+     "head": "October",
+     "rows": [
+      {
+       "id": "m2:0",
+       "title": "Measurements 17",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m2:0",
+        "on": false
+       }
+      },
+      {
+       "id": "m2:1",
+       "title": "Measurements 18",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m2:1",
+        "on": false
+       }
+      },
+      {
+       "id": "m2:2",
+       "title": "Measurements 19",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m2:2",
+        "on": false
+       }
+      },
+      {
+       "id": "m2:3",
+       "title": "Measurements 20",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m2:3",
+        "on": false
+       }
+      },
+      {
+       "id": "m2:4",
+       "title": "Measurements 21",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m2:4",
+        "on": false
+       }
+      },
+      {
+       "id": "m2:5",
+       "title": "Measurements 22",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m2:5",
+        "on": false
+       }
+      },
+      {
+       "id": "m2:6",
+       "title": "Measurements 23",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m2:6",
+        "on": false
+       }
+      },
+      {
+       "id": "m2:7",
+       "title": "Measurements 24",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m2:7",
+        "on": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "m3",
+     "head": "September",
+     "rows": [
+      {
+       "id": "m3:0",
+       "title": "Measurements 25",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m3:0",
+        "on": false
+       }
+      },
+      {
+       "id": "m3:1",
+       "title": "Measurements 26",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m3:1",
+        "on": false
+       }
+      },
+      {
+       "id": "m3:2",
+       "title": "Measurements 27",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m3:2",
+        "on": false
+       }
+      },
+      {
+       "id": "m3:3",
+       "title": "Measurements 28",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m3:3",
+        "on": false
+       }
+      },
+      {
+       "id": "m3:4",
+       "title": "Measurements 29",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m3:4",
+        "on": false
+       }
+      },
+      {
+       "id": "m3:5",
+       "title": "Measurements 30",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m3:5",
+        "on": false
+       }
+      },
+      {
+       "id": "m3:6",
+       "title": "Measurements 31",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m3:6",
+        "on": false
+       }
+      },
+      {
+       "id": "m3:7",
+       "title": "Measurements 32",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m3:7",
+        "on": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "m4",
+     "head": "August",
+     "rows": [
+      {
+       "id": "m4:0",
+       "title": "Measurements 33",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m4:0",
+        "on": false
+       }
+      },
+      {
+       "id": "m4:1",
+       "title": "Measurements 34",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m4:1",
+        "on": false
+       }
+      },
+      {
+       "id": "m4:2",
+       "title": "Measurements 35",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m4:2",
+        "on": false
+       }
+      },
+      {
+       "id": "m4:3",
+       "title": "Measurements 36",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m4:3",
+        "on": false
+       }
+      },
+      {
+       "id": "m4:4",
+       "title": "Measurements 37",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m4:4",
+        "on": false
+       }
+      },
+      {
+       "id": "m4:5",
+       "title": "Measurements 38",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m4:5",
+        "on": false
+       }
+      },
+      {
+       "id": "m4:6",
+       "title": "Measurements 39",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m4:6",
+        "on": false
+       }
+      },
+      {
+       "id": "m4:7",
+       "title": "Measurements 40",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m4:7",
+        "on": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "m5",
+     "head": "July",
+     "rows": [
+      {
+       "id": "m5:0",
+       "title": "Measurements 41",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m5:0",
+        "on": false
+       }
+      },
+      {
+       "id": "m5:1",
+       "title": "Measurements 42",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m5:1",
+        "on": false
+       }
+      },
+      {
+       "id": "m5:2",
+       "title": "Measurements 43",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m5:2",
+        "on": false
+       }
+      },
+      {
+       "id": "m5:3",
+       "title": "Measurements 44",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m5:3",
+        "on": false
+       }
+      },
+      {
+       "id": "m5:4",
+       "title": "Measurements 45",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m5:4",
+        "on": false
+       }
+      },
+      {
+       "id": "m5:5",
+       "title": "Measurements 46",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m5:5",
+        "on": false
+       }
+      },
+      {
+       "id": "m5:6",
+       "title": "Measurements 47",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m5:6",
+        "on": false
+       }
+      },
+      {
+       "id": "m5:7",
+       "title": "Measurements 48",
+       "detail": "Note",
+       "tick": {
+        "id": "pick:m5:7",
+        "on": false
+       }
+      }
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "group": "m0",
+     "label": "Dec"
+    },
+    {
+     "group": "m1",
+     "label": "Nov"
+    },
+    {
+     "group": "m2",
+     "label": "Oct"
+    },
+    {
+     "group": "m3",
+     "label": "Sep"
+    },
+    {
+     "group": "m4",
+     "label": "Aug"
+    },
+    {
+     "group": "m5",
+     "label": "Jul"
+    }
+   ],
+   "chosen": {
+    "says": "3 chosen",
+    "acts": [
+     {
+      "id": "back",
+      "label": "Put back"
+     },
+     {
+      "id": "gone",
+      "label": "Remove",
+      "glyph": "bin",
+      "kind": "danger",
+      "sure": {
+       "title": "Remove 3 things?",
+       "detail": "They can’t be brought back.",
+       "label": "Remove them"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

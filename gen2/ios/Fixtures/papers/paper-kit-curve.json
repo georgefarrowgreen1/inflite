@@ -1,0 +1,248 @@
+{
+ "at": "/fitness/progress/power",
+ "title": "Power",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "power",
+   "k": "deep",
+   "mark": "curve",
+   "name": "Power, best at each length over three months",
+   "inks": [
+    0.33,
+    null
+   ],
+   "rest": "1200",
+   "runs": "both",
+   "tall": 312,
+   "axis": [
+    {
+     "at": 0,
+     "label": "5 s"
+    },
+    {
+     "at": 0.324,
+     "label": "1 min"
+    },
+    {
+     "at": 0.533,
+     "label": "5 min"
+    },
+    {
+     "at": 0.714,
+     "label": "20 min"
+    },
+    {
+     "at": 0.857,
+     "label": "1 h"
+    },
+    {
+     "at": 1,
+     "label": "3 h"
+    }
+   ],
+   "figs": [
+    {
+     "id": "now",
+     "label": "Now",
+     "ink": 0.33,
+     "part": 0
+    },
+    {
+     "id": "before",
+     "label": "Before",
+     "part": 1
+    }
+   ],
+   "title": "Up 9 watts at 20 minutes",
+   "text": "River loop, Sunday 20 December.",
+   "scale": {
+    "low": 185,
+    "high": 830,
+    "unit": "watts"
+   },
+   "stops": [
+    {
+     "id": "5",
+     "at": 0,
+     "values": [
+      0.985,
+      0.992
+     ],
+     "foot": "5 s",
+     "figs": [
+      "812 W",
+      "820 W"
+     ],
+     "title": "Down 8 watts at 5 s",
+     "text": "River loop, Sunday 6 December.",
+     "said": "5 s. 812 watts now, 820 before",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    },
+    {
+     "id": "15",
+     "at": 0.143,
+     "values": [
+      0.855,
+      0.859
+     ],
+     "foot": "15 s",
+     "figs": [
+      "668 W",
+      "672 W"
+     ],
+     "title": "Down 4 watts at 15 s",
+     "text": "River loop, Sunday 6 December.",
+     "said": "15 s. 668 watts now, 672 before",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    },
+    {
+     "id": "60",
+     "at": 0.324,
+     "values": [
+      0.563,
+      0.553
+     ],
+     "foot": "1 min",
+     "figs": [
+      "431 W",
+      "424 W"
+     ],
+     "title": "Up 7 watts at 1 min",
+     "text": "River loop, Tuesday 1 December.",
+     "said": "1 min. 431 watts now, 424 before",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    },
+    {
+     "id": "300",
+     "at": 0.533,
+     "values": [
+      0.313,
+      0.293
+     ],
+     "foot": "5 min",
+     "figs": [
+      "296 W",
+      "287 W"
+     ],
+     "title": "Up 9 watts at 5 min",
+     "text": "River loop, Tuesday 15 December.",
+     "said": "5 min. 296 watts now, 287 before",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    },
+    {
+     "id": "1200",
+     "at": 0.714,
+     "values": [
+      0.222,
+      0.198
+     ],
+     "foot": "20 min",
+     "figs": [
+      "258 W",
+      "249 W"
+     ],
+     "title": "Up 9 watts at 20 min",
+     "text": "River loop, Sunday 20 December.",
+     "said": "20 min. 258 watts now, 249 before",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    },
+    {
+     "id": "3600",
+     "at": 0.857,
+     "values": [
+      0.176,
+      0.157
+     ],
+     "foot": "1 h",
+     "figs": [
+      "241 W",
+      "234 W"
+     ],
+     "title": "Up 7 watts at 1 h",
+     "text": "River loop, Sunday 20 December.",
+     "said": "1 h. 241 watts now, 234 before",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    },
+    {
+     "id": "10800",
+     "at": 1,
+     "values": [
+      0.065,
+      0.038
+     ],
+     "foot": "3 h",
+     "figs": [
+      "204 W",
+      "196 W"
+     ],
+     "title": "Up 8 watts at 3 h",
+     "text": "River loop, Sunday 22 November.",
+     "said": "3 h. 204 watts now, 196 before",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    }
+   ]
+  },
+  {
+   "id": "above",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "hour",
+     "value": "245 W",
+     "label": "could hold for an hour"
+    },
+    {
+     "id": "spend",
+     "value": "15.3 kJ",
+     "label": "to spend above that"
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "best",
+     "title": "Best ever at 20 minutes",
+     "end": "271 W"
+    },
+    {
+     "id": "records",
+     "title": "Records",
+     "detail": "Your best at every length",
+     "href": "/fitness/progress/power?show=records"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "by",
+   "label": "Ride, last 3 months",
+   "acts": [
+    {
+     "id": "ride",
+     "label": "Ride",
+     "on": true
+    },
+    {
+     "id": "run",
+     "label": "Run"
+    }
+   ]
+  }
+ ]
+}

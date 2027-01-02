@@ -5,7 +5,7 @@
 /** What the sky's doing at a time. Only ever a real forecast, or a real day that's been. */
 import type { WroteLine } from './lines.ts';
 import type { StudioParts } from './parts-studio.ts'; import type { TrustParts } from './parts-trust.ts'; import type { TuneParts } from './parts-tune.ts'; import type { FrontParts } from './parts-front.ts'; import type { RoomParts } from './parts-rooms.ts'; import type { LetterParts } from './parts-letter.ts'; import type { InvestParts } from './parts-invest.ts'; import type { KeptParts } from './parts-kept.ts'; import type { LateParts } from './parts-late.ts';
-import type { MindParts } from './parts-mind.ts'; import type { FitsParts } from './parts-fits.ts'; import type { ShelfParts } from './parts-shelf.ts';
+import type { DeepParts, Shape } from './parts-deep.ts'; import type { MindParts } from './parts-mind.ts'; import type { FitsParts } from './parts-fits.ts'; import type { ShelfParts } from './parts-shelf.ts';
 import type { DoneParts } from './parts-done.ts'; import type { KitParts } from './parts-kit.ts'; import type { PlanParts } from './parts-plan.ts'; import type { PlannerParts } from './parts-planner.ts';
 type Spot = [lat: number, lon: number];
 export interface Chart {
@@ -134,6 +134,7 @@ export type Part = { id: string } & (
   // (and only where it’s 10 or more: what Library begins with. `rooms10()`)
   | RoomParts
   // (and only where it’s 11 or more: the page Ask makes to answer something. `mind11()`)
+  | DeepParts
   | MindParts
   // (and only where it’s 12 or more: Fitness as seven pages side by side, each with parts of its own inside. `fits12()`)
   | FitsParts
@@ -198,7 +199,7 @@ export interface Paper {
   parts: Part[]; /** in the corner */ acts?: Act[]; /** where back goes, if it isn't one of the three places */ up?: { href: string; label: string };
   /** nothing's known yet: the app shows it's opening */ waiting?: boolean;
   /** only the way in (way-in.ts): what's typed out over the lake, one after another */ hello?: string[];
-  /** (3) what's open over a page, at `/~over`: it's a menu, and not a sheet */ menu?: boolean; /** (3) the field that's to be typed in at once, by its `id` */ focus?: string;
+  /** (3) what's open over a page, at `/~over`: it's a menu, and not a sheet */ menu?: boolean; /** (14) and which of the eight shapes a sheet has (parts-deep.ts). Without, it's laid out as a page is */ shape?: Shape; /** (3) the field that's to be typed in at once, by its `id` */ focus?: string;
   /** (4) */ hero?: Hero;
 }
 
@@ -207,12 +208,14 @@ export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitn
   '/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
   '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
-  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock'] as const;
+  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock',
+  '/fitness/progress/training'] as const;
 /** Those that came with `can.native` 4. Before that, or where its maker has nothing to say of one as it is, what's on it is read off the web's own. */
 export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
   '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
-  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock'];
+  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock',
+  '/fitness/progress/training'];
 /** And of those, only where the app can lock things (`can.locks`), which is a word of its own and not a number. */
 export const LOCKS: readonly string[] = ['/settings/lock'];
 /** And of those, with 6. */
@@ -222,6 +225,8 @@ export const SINCE7: readonly string[] = ['/fitness/plan', '/fitness/workouts', 
 /** And with 8. */
 export const SINCE8: readonly string[] = ['/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
   '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look'];
+/** And with 14: what was read off the web's own until then, and still is for an app from before, whose maker says it has nothing. Each of these is in SINCE4 as well. */
+export const SINCE14: readonly string[] = ['/fitness/progress/training'];
 export const isNative = (path: string): boolean => { const p = path.split('/'); return NATIVE.some((n) => { const w = n.split('/'); return w.length === p.length && w.every((x, i) => x === p[i] || x === ':id' && /^[\w.:~-]+$/.test(p[i]!) && !['new', 'ask', 'mail'].includes(p[i]!)); }); };
 /** As much as one paper may be, as JSON. */
 export const MOST = 256 * 1024;

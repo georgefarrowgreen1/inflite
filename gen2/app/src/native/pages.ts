@@ -37,6 +37,7 @@ export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ defa
   '/fitness/workouts/:id': () => load.quietly(() => import('./workout.tsx')),
   '/fitness/activities': () => load.quietly(() => import('./outings.tsx')),
   '/fitness/progress': () => load.quietly(() => import('./progress.tsx')),
+  '/fitness/progress/training': () => load.quietly(() => import('./training-page.tsx')),
   '/fitness/numbers': () => load.quietly(() => import('./numbers.tsx')),
   '/fitness/races': () => load.quietly(() => import('./races.tsx')),
   '/fitness/races/:id': () => load.quietly(() => import('./race.tsx')),

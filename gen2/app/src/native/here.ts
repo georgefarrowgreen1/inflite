@@ -8,6 +8,7 @@ import { NONE, shown } from '../parts/shows.ts';
 import { addDays } from '../parts/words.ts';
 import type { Scene, View } from './paper.ts';
 import { ofDay, sceneOf } from './scene.ts';
+import { shapesIf } from './shape.ts';
 
 /** Whether the app has the glass look, and the parts of a page that came with it (paper.ts). */
 export const glassy = (): boolean => (hello.value?.can.native ?? 0) >= 2;
@@ -41,6 +42,9 @@ export const marked = (): boolean => whole() && !!hello.value?.can.marks;
 export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
 /** Whether Library is seven pages side by side, in one paper, with Search and + over the menu. Before that (10 to 12) it's ./rooms.tsx's. */
 export const shelf13 = (): boolean => (hello.value?.can.native ?? 0) >= 13;
+/** Whether it has the rebuilt pages' own parts (parts-deep.ts), and the eight shapes of a sheet. What's made only of those says it has nothing to an app from before, which reads the web's own as it did. */
+export const deep14 = (): boolean => (hello.value?.can.native ?? 0) >= 14;
+shapesIf(deep14);
 /** Whether Money, Mail and Chats can be put behind Face ID there. An app from before has no such thing, and nothing's said of it. */
 export const locksHere = (): boolean => hello.value?.can.locks === true;
 /** (the week is what Today asks for as well, so it's one question between them) */
