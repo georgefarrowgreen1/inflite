@@ -498,6 +498,30 @@ final class ValleyTests: XCTestCase {
     }
   }
 
+  /// Where the clouds begin is where they stay with Reduce Motion, and in a letter’s small lake: some of the hills are in shade there, and never most of them.
+  func testTheLakeDoesntOpenInShade() throws {
+    guard MTLCreateSystemDefaultDevice() != nil else { throw XCTSkip("no Metal here") }
+    let valley = try ValleyRenderer.make(), across = 295, down = 639
+    let rows = (down * 36 / 100 * across * 4)..<(down * 66 / 100 * across * 4)
+    var all = 0.0
+    for (month, hour) in [(9.45, 10.8), (9.45, 12), (1.6, 11.3)] {
+      var s = SceneSums.state(scene(sky(hour, cloud: 0.47), month: month))
+      s.camera = SceneSums.lifted(s.camera, ground: valley.ground.at(s.camera.at.x, s.camera.at.z), level: s.level)
+      var shot = ValleyRenderer.Shot(across: across, down: down, scale: 1.5, rays: false)
+      shot.alone = true
+      let cast = try XCTUnwrap(valley.picture(s, shot))
+      shot.casts = false
+      let plain = try XCTUnwrap(valley.picture(s, shot))
+      var sum = 0
+      for i in rows { sum += Int(plain[i]) - Int(cast[i]) }
+      let dark = Double(sum) / Double(rows.count * 3 / 4)
+      XCTAssertGreaterThan(dark, 1, "there are some, \(month) \(hour)")
+      all += dark / 3
+    }
+    // (tools/valley has it at 5.7 of 255. Where they used to begin it was 11.3)
+    XCTAssertLessThan(all, 8.5)
+  }
+
   /// That they’re where the sun and the wind put them, the right way up, in the lake as well, and that there’s nothing of them when there shouldn’t be. Each is by
   /// itself, as the live one’s traced shadows come in over many pictures, and no two of those are the same.
   func testTheCloudsThrowShadows() throws {

@@ -68,9 +68,10 @@ struct ValleyState: Equatable {
   var week: [SIMD4<Double>] = []
   var edges: [Double] = []
   var split = 0.0
-  /// What only ever goes on: the water’s clock, and how far the clouds have blown.
+  /// What only ever goes on: the water’s clock, and how far the clouds have blown. They begin where there’s blue among them and about a third of the hills are
+  /// in their shade, in every season and at every hour: with Reduce Motion, or in a letter, that’s where they stay.
   var clock = 4.0
-  var drift = 3.0
+  var drift = 992.0
   /// How far the clouds’ shadows are behind the sun, in hours: `SceneSums.late`.
   var late = 0.0
 }
