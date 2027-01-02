@@ -1,16 +1,14 @@
 import SwiftUI
 
-/// What’s shown when the page can’t be: with no connection and nothing kept, as at a first opening, or when a page didn’t come.
+/// All of the screen, for when there’s nothing of theirs to show under it: no connection at a first opening, or InFlite not answering. Over a page that’s kept it’s a word at the foot (TroubleNote).
 struct OfflineScreen: View {
-  let why: Web.Trouble
+  let why: LateWhy
   /// It’s what’s on the screen, with none of the app’s own pages over it: then the clock’s white, as the sky’s deep.
   var isSeen = false
   let again: () -> Void
 
-  private var title: String { why == .offline ? "No connection" : "InFlite didn’t open" }
-  private var more: String {
-    why == .offline ? "InFlite needs a connection to open here. It’ll open by itself when there is one." : "Something went wrong here. Wait a moment, then try again."
-  }
+  private var words: StandWords { LateSums.whole(why) ?? StandWords(title: "Opening InFlite", more: "") }
+  private var mark: String { why == .off ? "wifi.slash" : why == .late ? "hourglass" : "exclamationmark.circle" }
 
   @State private var sky = HourSky.at(Date())
 
@@ -19,16 +17,16 @@ struct OfflineScreen: View {
       SkyPicture(sky: sky).ignoresSafeArea()
       ScrollView {
         VStack(spacing: Look.space3) {
-          Image(systemName: why == .offline ? "wifi.slash" : "exclamationmark.circle")
+          Image(systemName: mark)
             .font(Look.text(6).weight(.semibold))
             .foregroundStyle(OnSky.accent)
             .padding(.bottom, Look.space1)
             .accessibilityHidden(true)
-          Text(title)
+          Text(words.title)
             .font(Look.text(5).bold())
             .foregroundStyle(OnSky.words)
             .accessibilityAddTraits(.isHeader)
-          Text(more)
+          Text(words.more)
             .font(Look.text(4))
             .foregroundStyle(OnSky.quiet)
           Button(action: again) {

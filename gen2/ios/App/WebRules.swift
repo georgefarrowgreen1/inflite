@@ -12,6 +12,8 @@ enum WebRules {
     case save
     /// In Safari, or the app it’s for.
     case outside
+    /// It’s the older InFlite’s, which has no page here and no way back from it: they’re asked, and it’s opened in Safari.
+    case older
     case refuse
   }
 
@@ -20,6 +22,7 @@ enum WebRules {
     let ours = isOurs(url, site)
     // (before the rest: a file of our own is at our own address too)
     if download, ours || scheme == "blob" || scheme == "data" { return .save }
+    if ours, frame != .inside, AppLink.isOlder(url.path(percentEncoded: true)) { return .older }
     switch frame {
     case .main:
       if ours { return isFile(url) ? .save : .load }

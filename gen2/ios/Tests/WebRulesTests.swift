@@ -13,6 +13,21 @@ final class WebRulesTests: XCTestCase {
     }
   }
 
+  func testTheOlderInFliteIsNeverOpenedHere() {
+    for path in ["/gen1/", "/gen1/day", "/hive/a", "/auth", "/auth/#invite=a", "/Account/b", "/%67en1/a", "/identity-recovery"] {
+      let url = "https://inflite.ai\(path)"
+      for frame in [WebRules.Frame.main, .newWindow] {
+        XCTAssertEqual(way(url, frame), .older, url)
+        XCTAssertEqual(way(url, frame, tapped: true), .older, url)
+      }
+      // (what a page of ours has inside it, and a file of theirs)
+      XCTAssertEqual(way(url, .inside), .load, url)
+      XCTAssertEqual(way(url, download: true), .save, url)
+    }
+    for url in ["https://inflite.ai/accounts", "https://inflite.ai/item/gen1", "https://inflite.ai/"] { XCTAssertEqual(way(url), .load, url) }
+    XCTAssertEqual(way("https://news.example/auth"), .outside)
+  }
+
   func testOurFilesOpenOverThePage() {
     // (in the page’s place they’d fill the screen, with no way back)
     for url in ["https://inflite.ai/v2/files/itm_1", "https://inflite.ai/v2/mail/files/fil_1?a=1", "https://inflite.ai/v2/openapi.json"] {

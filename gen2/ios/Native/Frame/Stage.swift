@@ -10,8 +10,16 @@ import UIKit
   var hour: Double?
   /// Which of the scene’s days is widest.
   var day: Int?
-  /// They asked for all of this page, or it was too long coming: the web page shows until they go somewhere else.
-  var whole: String?
+  /// What’s wrong with all of it, whatever page they’re at (NativeScreen says so): a page that’s kept has a word of it over the menu, and one that isn’t says it itself.
+  var trouble: LateTrouble?
+  /// The phone has no connection just now.
+  var isCut = false
+  /// Goes up each time they ask for it again, and what’s being waited for is waited for afresh.
+  private(set) var tries = 0
+  func again() {
+    tries += 1
+    if Gallery.paper == nil { Web.shared.again() }
+  }
   /// How far the page has been scrolled over the valley, 0 to 1: it’s dimmed as words come up over it.
   var veil: Double = 0
   /// The page has been scrolled so far that the clock’s over frost and not the lake.

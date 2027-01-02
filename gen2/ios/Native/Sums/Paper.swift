@@ -767,7 +767,7 @@ struct Part: Decodable, Equatable, Identifiable {
 
 // MARK: - What can’t be read
 
-/// One of a page’s parts, tried by itself: a word in it that this app hasn’t got, from a newer page, loses only that part, and the page says “See all of it”.
+/// One of a page’s parts, tried by itself: a word in it that this app hasn’t got, from a newer page, loses only that part, and the page says that InFlite’s to be updated.
 /// Nothing’s mended inside one. A row or a button that can’t be read takes all of its part with it, so what’s left never does less asking than it should.
 private struct PartRead: Decodable {
   let part: Part

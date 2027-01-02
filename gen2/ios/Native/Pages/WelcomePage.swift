@@ -35,7 +35,7 @@ private struct WelcomeWhole: View {
           PartsLaid(parts: rest)
           LateAnswers(part: first).id(first.at).transition(still ? .opacity : .opacity.combined(with: .offset(y: 14)))
           LateNext(part: first).padding(.top, 14)
-          if hasMore { SeeAll() }
+          if hasMore { NewerLine() }
         }
         .padding(.horizontal, 26)
         .padding(.top, 26)

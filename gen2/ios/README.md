@@ -1,6 +1,6 @@
 # InFlite for iPhone
 
-The app is InFlite’s own web app in a thin native shell. The shell adds only what a web page can’t do on an iPhone: Apple Health, widgets, the share sheet, storage iOS won’t clear, notifications inside the app, Apple’s own on-device model, and recording a ride, run or walk with the phone locked. Every screen stays the web’s.
+The app is InFlite’s own web app in a thin native shell. The shell adds only what a web page can’t do on an iPhone: Apple Health, widgets, the share sheet, storage iOS won’t clear, notifications inside the app, Apple’s own on-device model, and recording a ride, run or walk with the phone locked. The web app does the thinking, under pages the app draws itself: it’s never seen, but for the world in an Astra ride and, until the app has its own, the steps of signing in (`Native/NATIVE.md`).
 
 This file is the working contract between the app, the page and the services. Change it first, then the code. Nothing here is live: publishing and deploying wait for the owner.
 
@@ -68,7 +68,7 @@ ios/
     NoticeActs.swift            A  what’s pressed that waits for the page (pure, tested)
     NoticesRead.swift           B  which notices have been seen to elsewhere (pure, tested)
     Glance.swift                B  where the widgets can be told that the day has changed
-    OfflineScreen.swift         A  a first opening with no connection
+    OfflineScreen.swift         A  all of the screen: a first opening with no connection, or no answer
     RideRecorder.swift          A  recording: where it is, how high, the lock screen, the voice
     RideSensors.swift           A  heart rate, power and cadence over Bluetooth
     RideGoing.swift             A  a ride while it’s on: what to show and say (pure, tested)
@@ -122,7 +122,7 @@ ios/
     BridgeTests.swift  MindTests.swift  WebRulesTests.swift  KitTests.swift  RideTests.swift    A
     HealthTests.swift  SharingTests.swift  WidgetTests.swift  LakeTests.swift  NoticeTests.swift  NoticeKindTests.swift  B
     WidgetPictures.swift        B  every widget as a picture, which Send/look.sh collects
-  Touches/                      the app’s own pages used by hand, on made-up ones (`-IFGallery all`), and with a pretend web page (`PretendTests`). Run by the quick look, on `test/native…`; a branch with `few` in its name has only those in `Send/few.txt`
+  Touches/                      the app’s own pages used by hand, on made-up ones (`-IFGallery all`), and with a pretend web page (`PretendTests`, and `LateTouches` for when it never answers, can’t be reached or has nothing for a page). Run by the quick look, on `test/native…`; a branch with `few` in its name has only those in `Send/few.txt`
     EaseTests.swift                whether every page can be read, pressed and heard. It has a Mac to itself (`Send/look.sh ease`), or a branch with `-ease` in its name. The rest of Touches/ goes on two (`touch-1`, `touch-2`; a branch with `touch` in its name has only those)
     EaseList.swift                 what’s known to be all right, and why: `Fixtures/ease-known.txt` (pure)
 ```
@@ -192,7 +192,7 @@ While `APPLE_APP` is empty the association file answers 404, as today. While eit
 
 ## 4. Signing in
 
-People sign in on the web page inside the app, with the same passkey as anywhere else. There’s no native sign-in screen.
+People sign in with the same passkey as anywhere else. The first page of it’s the app’s own, and the web page inside the app is what asks for the passkey. The steps after it are the web page’s.
 
 **The web view.** `WKWebsiteDataStore.default()`, `limitsNavigationsToAppBoundDomains = true`, `applicationNameForUserAgent = "InFliteApp/<version>"`. App-Bound Domains is what lets a service worker run in the web view.
 
@@ -250,6 +250,7 @@ The keychain outlives a deleted app, so on the first opening after an install it
 | --- | --- |
 | The page marks it a download, or the answer can’t be shown | Saved to a temporary folder and shown with Quick Look, over the page, with Done and Share |
 | Main frame or new window, the site’s own `/v2/…`: a stored file, an attachment, the API’s description | The same. In the page’s place it would fill the screen, with no way back |
+| Main frame or new window, the older InFlite’s own addresses: `/gen1`, `/hive`, `/auth`, `/account`, `/identity-recovery` | Never here. “That’s in the older InFlite”, with Open in Safari |
 | Main frame, `https`, the site’s own host, default port, and `/v2/connections/{id}/back` | Loads |
 | A frame inside our page, `https`, `about:blank`, `about:srcdoc` or `blob:` | Loads |
 | A new window for any other page of the site’s own host | Loads in the same view |
@@ -264,9 +265,9 @@ Also: swipe back works; the page fills the screen and `contentInsetAdjustmentBeh
 
 **Storage.** iOS clears a website’s storage after seven days without a visit only in Safari and its like. In the app the page’s database, its cache and its sealed keys live in the app’s own container, and go only when the app is deleted. They’re left out of copies to iCloud or a computer (`Web.keepHere`), as the app’s own files are: a phone set up from a copy signs in again, and anything the old one hadn’t sent yet isn’t on it. The page still asks for persistent storage, and works if refused. iOS can remove caches when a phone is very full, so the server stays the true copy.
 
-**Offline.** The page’s service worker does what it does in Safari: it opens without a connection, and changes wait. The native offline screen is only for when there’s nothing kept, as at a first opening: “No connection”, “InFlite needs a connection to open here. It’ll open by itself when there is one.”, and “Try again”. It’s tried again when the phone says the connection’s back, and after 5, 10, 20 and then every 60 seconds.
+**Offline.** The page’s service worker does what it does in Safari: it opens without a connection, and changes wait. Over a page that was kept there’s one line, “No connection. This is from 8:40.” The whole screen is only for when there’s nothing kept, as at a first opening: “No connection”, “InFlite needs a connection to open here. It’ll open by itself when there is one.”, and “Try again”. It’s tried again when the phone says the connection’s back, and after 5, 10, 20 and then every 60 seconds.
 
-**Links.** A universal link, a widget’s link, or a notification gives an address. `AppLink.page(for:)` turns it into a page of the site, or nothing. When the page is up it’s sent `go`; otherwise the address is what’s loaded. Never opened this way: `/v2`, `/oauth`, `/mcp`, `/apps`, `/api`, `/gen1`, `/frame`, `/assets`, `/hive`, `/.well-known`, and anything that names a file.
+**Links.** A universal link, a widget’s link, or a notification gives an address. `AppLink.page(for:)` turns it into a page of the site, or nothing. When the page is up it’s sent `go`; otherwise the address is what’s loaded. Never opened this way: `/v2`, `/oauth`, `/mcp`, `/apps`, `/api`, `/frame`, `/assets`, `/.well-known`, and anything that names a file. The older InFlite’s are offered in Safari.
 
 **Where they were.** Put away and opened again within fifteen minutes, the app opens where they were, with the last six pages behind it (`Sums/KeptRule.swift`, `Frame/KeptPages.swift`). A link always wins. It’s taken once, so a page that stops the app isn’t opened on twice. Never a ride being recorded or not sent yet, Astra, or anything half written.
 

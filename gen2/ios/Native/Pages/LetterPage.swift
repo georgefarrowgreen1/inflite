@@ -21,7 +21,7 @@ struct LetterPage: View {
   private var letter: some View {
     PageScroll(paper) {
       ForEach(paper.parts.filter { $0.id != "answers" }) { part in LetterPart(part: part) }
-      if paper.hasMore { SeeAll() }
+      if paper.hasMore { NewerLine() }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if !answers.isEmpty { Answers(acts: answers).environment(\.paperLook, paper.look) }

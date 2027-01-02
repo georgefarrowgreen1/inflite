@@ -82,7 +82,7 @@ struct ChatPage: View {
     ScrollView {
       VStack(spacing: Room.between) {
         ForEach(rest) { part in PartView(part) }
-        if paper.hasMore { SeeAll() }
+        if paper.hasMore { NewerLine() }
         if paper.waiting == true { ProgressView().frame(maxWidth: .infinity, minHeight: 60).accessibilityLabel("Opening") }
       }
       .padding(.horizontal, Room.side)

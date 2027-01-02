@@ -3,16 +3,16 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// InFlite itself: the page, filling the screen.
+/// InFlite itself: the page, filling the screen. It’s under the app’s own pages all but always (Native/Frame/NativeScreen.swift), which say what’s wrong when it isn’t there.
 struct WebScreen: View {
   @ObservedObject var web: Web
   /// The app’s own page is over it. It stays where it is and goes on running, and isn’t touched or read out.
   var isCovered = false
   /// The lake’s behind it, and seen through it.
   var isClear = false
-  /// It’s been covered for a moment.
-  @State private var isUnder = false
-  /// Something’s locked, and this page hasn’t said that it knows, or it’s on a page that is. (What says there’s no connection is over this)
+  /// It’s been covered for a moment, or hasn’t been seen at all.
+  @State private var isUnder = true
+  /// Something’s locked, and this page hasn’t said that it knows, or it’s on a page that is.
   private var isGrounded: Bool { Locks.shared.hidesPage || Locks.shared.isShut(Native.shared.path) }
 
   var body: some View {
@@ -26,17 +26,15 @@ struct WebScreen: View {
         // where it lives and not the page itself, which may be on a TV)
         .opacity(isCovered && isUnder ? 0.01 : 1)
         .task(id: isCovered) {
-          isUnder = false
-          guard isCovered else { return }
+          guard isCovered else {
+            isUnder = false
+            return
+          }
+          guard !isUnder else { return }
           try? await Task.sleep(nanoseconds: 700_000_000)
           if !Task.isCancelled { isUnder = true }
         }
       if isGrounded { LockGround().ignoresSafeArea().transition(.identity) }
-      switch web.state {
-      case .opening: if !isCovered { ProgressView().accessibilityLabel("Opening InFlite") }
-      case .trouble(let why): OfflineScreen(why: why, isSeen: !isCovered) { web.again() }
-      case .up: EmptyView()
-      }
     }
   }
 }
@@ -140,6 +138,7 @@ private struct WebHold: UIViewRepresentable {
 
   /// A link, a widget or a notification. Anything that isn’t a page of InFlite’s is ignored.
   func open(_ url: URL) {
+    if WebRules.isOurs(url), AppLink.isOlder(url.path(percentEncoded: true)) { return Screen.older(url) }
     guard let page = AppLink.page(for: url), let parts = URLComponents(url: page, resolvingAgainstBaseURL: true) else { return }
     Native.shared.sendWritten()
     // (as the page says where it is)
@@ -272,6 +271,15 @@ private struct WebHold: UIViewRepresentable {
 
   func heard() { listening = true }
 
+  /// Whether something’s open there that the app was given no page for. (Asked in the app’s own part of it, where nothing of the page’s is changed)
+  func hasSheet() async -> Bool {
+    await withCheckedContinuation { next in
+      view.callAsyncJavaScript("return !!document.querySelector('dialog[open]');", arguments: [:], in: nil, in: .defaultClient) { answer in
+        if case .success(let its) = answer { next.resume(returning: its as? Bool == true) } else { next.resume(returning: false) }
+      }
+    }
+  }
+
   /// The page may only ask for a passkey while it’s what the phone’s attending to: one that’s been touched, or that the keys go to. The app’s own pages are over it,
   /// so nobody touches it, and it’s given the keys instead: as those pages come up, and again as anything on them is pressed. Not while something’s being typed.
   func attend() {
@@ -310,7 +318,7 @@ private struct WebHold: UIViewRepresentable {
     v.backgroundColor = ground
     v.scrollView.backgroundColor = ground
     v.underPageBackgroundColor = ground
-    // (the page’s own way of going somewhere is seen here too, for what’s locked when the app’s own pages are off)
+    // (the page’s own way of going somewhere is seen here too, for what’s locked where it’s the web page that’s seen)
     wherever = v.observe(\.url, options: [.initial, .new]) { its, _ in
       MainActor.assumeIsolated { Locks.shared.web(at: its.url.flatMap { $0.path(percentEncoded: true) } ?? "/") }
     }
@@ -355,6 +363,10 @@ extension Web: WKNavigationDelegate {
       if let url { load(url) }
     case .outside:
       if let url { Screen.openOutside(url) }
+    case .older:
+      if let url { Screen.older(url) }
+      // (it was where they were to begin)
+      if state != .up { load(Settings.site) }
     case .refuse:
       if let url, WebRules.tells(url, frame: frame, tapped: action.navigationType == .linkActivated, since: Date().timeIntervalSince(pressed)) { Screen.refused(url) }
     }
@@ -568,6 +580,14 @@ extension Web: WKUIDelegate {
     show(a)
   }
 
+  /// A link to the older InFlite, which isn’t shown here.
+  static func older(_ url: URL) {
+    let a = UIAlertController(title: "That’s in the older InFlite", message: "It opens in Safari.", preferredStyle: .alert)
+    a.addAction(UIAlertAction(title: "Open in Safari", style: .default) { _ in openOutside(url) })
+    a.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+    show(a)
+  }
+
   /// Nil if they said no. With a field, what was typed; without one, nothing much.
   static func ask(_ message: String, cancel: Bool, field: String? = nil) async -> String? {
     try? await withCheckedThrowingContinuation { (next: CheckedContinuation<String?, Error>) in
@@ -601,7 +621,7 @@ extension Look {
 #if DEBUG
   // MARK: - A page that isn’t InFlite
 
-  /// `-IFPretend 1`: Fixtures/pretend.html in the page’s place, at InFlite’s own address and with no connection used, for Touches/PretendTests.swift to see what
+  /// `-IFPretend 1`: Fixtures/pretend.html in the page’s place, at InFlite’s own address and with no connection used, for Touches/PretendTests.swift and LateTouches.swift to see what
   /// the app does when a page is slow, ends or never speaks. `-IFPretendHow late` has it speak once the test says to, `mute` never, and `after` at once the first
   /// time and late from then on. `lock`, `older` and `unsaid` are for Touches/LockTouches.swift. `-IFPretendOffline 1` begins with no connection, and `-IFPretendNew 1` with nothing kept from another time. The test says when the page has
   /// ended and the app doesn’t know it, when it does, when it speaks, when a link’s followed and when the connection’s back, as nothing on the screen could. A Debug build only.

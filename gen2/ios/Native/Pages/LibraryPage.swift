@@ -21,7 +21,7 @@ struct LibraryPage: View {
       ForEach(paper.parts) { part in
         if part.id == "search", case .acts(let p) = part.what, let act = p.acts.first { FindField(act: act) } else { PartView(part) }
       }
-      if paper.hasMore { SeeAll() }
+      if paper.hasMore { NewerLine() }
     }
   }
 }

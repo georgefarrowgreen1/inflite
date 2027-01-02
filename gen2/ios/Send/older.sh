@@ -30,7 +30,7 @@ for file in try FileManager.default.contentsOfDirectory(at: folder, includingPro
   }
 }
 print("The app that’s out reads \(read) of today’s pages, and not \(bad).")
-if !more.isEmpty { print("It says “See all of it” on: \(more.joined(separator: ", "))") }
+if !more.isEmpty { print("It hasn’t got all of: \(more.joined(separator: ", "))") }
 if !passed.isEmpty { print("It hasn’t got: \(passed.joined(separator: ", "))") }
 exit(bad == 0 && read > 0 ? 0 : 1)
 SWIFT

@@ -147,7 +147,7 @@ import UIKit
       uname(&its)
       let model = withUnsafeBytes(of: &its.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
       let told = PaceSums.report(days, on: "\(Settings.version) (\(Settings.build)), \(model), iOS \(UIDevice.current.systemVersion)")
-      var all = [told] + ValleyStage.shared.says + RideCuts.says
+      var all = [told] + ValleyStage.shared.says + RideCuts.says + FrameCounts.says
       if let more { all.append(more) }
       UIPasteboard.general.string = all.joined(separator: "\n")
     }

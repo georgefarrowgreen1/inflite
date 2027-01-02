@@ -1,21 +1,23 @@
 import Accessibility
+import class Network.NWPathMonitor
+import Observation
 import SwiftUI
 import UIKit
 
-/// The whole window. The web page is always in it and always running; the app’s own pages go over it where there are any.
+/// The whole window. The web page is always in it and always running, and it’s never seen: the app’s own pages are over it, whatever state they’re in. `FrameSums.shows` has the three
+/// things it’s still seen for.
 struct NativeScreen: View {
   @ObservedObject private var web: Web
   private let native: Native
   private let locks = Locks.shared
-  /// The page they asked to see all of, or that was too long coming.
-  private var whole: String? { Stage.shared.whole }
+  private var stage: Stage { Stage.shared }
   /// The app’s own pages have been shown since anyone signed in, so they’re kept ready.
   @State private var began = false
-  /// Somebody’s signed in on this phone, as far as it knows before the page says.
-  @State private var isKnown = KeptPages.account != nil
-  @State private var isSlow = false
-  /// The web page is there and hasn’t said a word in all this time, so what’s kept of Today can’t be used: its own can.
-  @State private var isMute = false
+  /// The web page is there and hasn’t said a word: for so long that there’s something to press, and so long that it isn’t going to.
+  @State private var silence = Silence.none
+  /// It’s the web page that’s to be seen with nobody here, and has been for a moment: the first page of the way in may only not have come yet.
+  @State private var isBare = false
+  private let line = LineWatch.shared
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -24,39 +26,43 @@ struct NativeScreen: View {
     self.native = native
   }
 
-  private var isTroubled: Bool { if case .trouble = web.state { return true } else { return false } }
-  /// The way in, over all of it.
-  private var wayIn: Paper? { native.isOn && !isTroubled ? native.wayIn : nil }
-  /// What’s open here is locked, so it’s the app’s own cover that shows, whatever the page is doing.
-  private var isShut: Bool { locks.isShut(native.path) }
-  private var covers: Bool { native.isOn && !isTroubled && (isShut && NativePaths.has(native.path) || whole != native.path && !isMute && (native.paper != nil || native.isComing)) }
+  private enum Silence: Int { case none, late, silent }
+  private var trouble: LateTrouble? {
+    if case .trouble(let why) = web.state { return why == .offline ? .off : .broken }
+    return silence == .silent ? .silent : nil
+  }
+  private var shows: FrameSums.Shows {
+    let path: String = native.path
+    let now = FrameSums.Now(
+      path: path, isKnown: native.whose != nil, hasSpoken: native.isNobody && native.hasSpoken, hasAny: !native.papers.isEmpty, hasWayIn: native.wayIn != nil, hasPaper: native.papers[path] != nil, isNone: native.isNone(path),
+      isAway: FrameSums.isAway(native.without), isTroubled: trouble != nil)
+    return FrameSums.shows(now)
+  }
+  private var covers: Bool { shows == .pages }
+  private var wayIn: Paper? { shows == .wayIn ? native.wayIn : nil }
+  /// (they’re in, and still where they signed in: most often only for the moment before Today’s there)
+  private var isStep: Bool { native.whose != nil && FrameSums.isStep(native.path) }
+  private var isWeb: Bool { shows == .web && (isBare || !isStep && (native.whose != nil || native.lakeIn != nil)) }
   private enum Cover: Equatable { case none, all, page(Set<LockArea>) }
-  /// The same cover, where the app’s own pages aren’t what shows: over all of it, if the web page can’t be trusted to know; or over one of its pages that’s locked. Never over what says there’s no connection.
+  /// What’s locked, where the app’s own pages aren’t what shows: over all of it, if the web page can’t be trusted to know; or over the web page, where that’s what’s seen. Over the way in, and where
+  /// there’s nothing of anybody’s to show, there’s nothing to cover.
   private var cover: Cover {
-    if isTroubled || wayIn != nil { return .none }
+    if shows == .trouble || wayIn != nil { return .none }
     if locks.coversAll { return .all }
-    let its = locks.shut(on: native.path).union(covers ? [] : locks.webAreas.intersection(locks.state.shut))
-    return covers || its.isEmpty ? .none : .page(its)
+    guard shows == .web else { return .none }
+    let its = locks.shut(on: native.path).union(locks.webAreas.intersection(locks.state.shut))
+    return its.isEmpty ? .none : .page(its)
   }
   /// The web page is see-through, so the lake and its frost are behind it as they are behind the app’s own.
-  private var isUnder: Bool { native.isOn && native.isClear && !isTroubled }
-  /// How long the page has to speak, in seconds.
-  private static var patience: UInt64 {
-    #if DEBUG
-      if Pretend.isAwaited { return 300 }
-    #endif
-    return 12
-  }
-  private enum Word { case said, away, awaited }
+  private var isUnder: Bool { native.isClear && shows != .trouble }
   /// Whether the page has yet to speak, with somebody here to notice.
-  private var word: Word { web.state != .up || native.hasSpoken ? .said : phase == .active ? .awaited : .away }
+  private struct Word: Equatable {
+    let isAwaited: Bool
+    let tries: Int
+  }
+  private var word: Word { Word(isAwaited: !native.hasSpoken && phase == .active && web.state != .trouble(.offline) && web.state != .trouble(.broken), tries: stage.tries) }
   /// Something’s locked, and the page is up and hasn’t said that it knows.
   private var awaits: Bool { !locks.state.trusts && web.state == .up && phase == .active }
-  /// Just opened, and the page hasn’t said who’s here.
-  private var opens: Bool {
-    // (with nobody known here, that’s until it’s said where it is: it may be the way in, or a page of its own)
-    native.isOn && !began && !isSlow && !isTroubled && native.whose == nil && (isKnown ? NativePaths.has(native.path) : !native.hasSpoken)
-  }
 
   var body: some View {
     if let paper = Gallery.paper {
@@ -67,102 +73,164 @@ struct NativeScreen: View {
   }
 
   private var window: some View {
+    shown
+      .sheet(isPresented: Binding(get: { covers && native.over != nil }, set: { if !$0, covers { native.shut() } })) {
+        if let over = native.over { OverSheet(paper: over).environment(native).environment(Stage.shared) }
+      }
+      .environment(native)
+      .environment(Stage.shared)
+      .onChange(of: isUnder, initial: true) { _, now in web.clear(now) }
+      .onChange(of: trouble, initial: true) { _, now in
+        if stage.trouble != now { stage.trouble = now }
+        if let now, covers { AccessibilityNotification.Announcement(LateSums.note(now, from: nil, now: Date()).bold).post() }
+      }
+      .onChange(of: line.isCut, initial: true) { _, now in if stage.isCut != now { stage.isCut = now } }
+      .sensoryFeedback(.impact(weight: .light), trigger: locks.opened.times)
+      .onChange(of: locks.opened) { _, now in AccessibilityNotification.Announcement(now.said).post() }
+      // (once, wherever it’s shown)
+      .onChange(of: native.said) { _, now in if let now, covers { AccessibilityNotification.Announcement(now.text).post() } }
+      .modifier(FrameMoves(shows: shows, still: still))
+      .onChange(of: covers, initial: true) { _, now in
+        if now {
+          began = true
+          Nimble.shared.opened()
+        }
+        Nimble.shared.watch(Screen.window)
+        // (a field in the one that’s going keeps the keyboard up otherwise)
+        Screen.window?.endEditing(true)
+      }
+      // (what’s pressed there first is what asks for a passkey, which it’s ready for by then)
+      .onChange(of: wayIn != nil, initial: true) { _, now in if now { web.attend() } }
+      .onChange(of: native.papers.isEmpty) { _, none in
+        if none, native.whose == nil {
+          began = false
+          Stage.shared.clear()
+        }
+      }
+      .onChange(of: isWeb) { _, now in if now { FrameCounts.web(native.whose == nil || isStep ? "signing in" : native.path == FrameSums.world ? "the world in a ride" : "put away") } }
+      .task(id: shows == .web) { await bares() }
+      // (there, and told that something’s shut, and not a word that it knows: nothing of it can be shown, and they’re told why)
+      .task(id: awaits) {
+        guard awaits else { return }
+        try? await Task.sleep(nanoseconds: Self.long(LateSums.late))
+        if !Task.isCancelled { locks.late() }
+      }
+      .task(id: word) { await listens() }
+  }
+
+  private var shown: some View {
     ZStack {
-      if isUnder { Backdrop(scene: native.papers["/"]?.scene ?? native.lakeIn, look: native.whose == nil && native.lakeIn != nil ? .full : .plain, rests: covers || wayIn != nil) }
-      WebScreen(web: web, isCovered: covers || opens || wayIn != nil, isClear: isUnder)
+      if isUnder { Backdrop(scene: native.papers["/"]?.scene ?? native.lakeIn, look: native.whose == nil && native.lakeIn != nil ? .full : .plain, rests: shows != .web) }
+      WebScreen(web: web, isCovered: !isWeb, isClear: isUnder)
       // (with all of it covered none of them’s there at all: hidden, its menu could still be found by whatever reads for somebody)
-      if (began || covers) && native.isOn && cover != .all {
-        OwnPages(native: native, shows: covers && wayIn == nil)
+      if began || covers, cover != .all {
+        OwnPages(native: native, shows: covers)
           // (somebody else: nothing the last person had opened or typed stays)
           .id(native.whose ?? "")
           .opacity(covers ? 1 : 0)
-          .allowsHitTesting(covers && wayIn == nil)
-          .accessibilityHidden(true, isEnabled: !covers || wayIn != nil)
-      } else if opens {
-        OpeningSky().transition(.opacity)
+          .allowsHitTesting(covers)
+          .accessibilityHidden(true, isEnabled: !covers)
       }
+      if shows == .opening || shows == .web && !isWeb { OpeningSky(late: opening) { stage.again() }.transition(.opacity) }
+      if shows == .trouble { OfflineScreen(why: whole, isSeen: true) { stage.again() }.transition(.opacity) }
       if let wayIn { SignInPage(paper: wayIn) { native.enter($0) }.transition(.opacity) }
       switch cover {
       case .none: EmptyView()
       case .all: LockFace(areas: locks.state.shut, isAll: true).ignoresSafeArea().transition(LockFace.goes)
       case .page(let areas): LockFace(areas: areas, back: { native.open("/") }).ignoresSafeArea().transition(LockFace.goes)
       }
-      if !covers, whole != nil, let said = native.said {
-        VStack {
-          Spacer(minLength: 0)
-          SaidView(said: said).padding(.bottom, 84)
-        }
-      }
-    }
-    .sheet(isPresented: Binding(get: { covers && native.over != nil }, set: { if !$0, covers { native.shut() } })) {
-      if let over = native.over { OverSheet(paper: over).environment(native).environment(Stage.shared) }
-    }
-    .environment(native)
-    .environment(Stage.shared)
-    .onChange(of: isUnder, initial: true) { _, now in web.clear(now) }
-    .sensoryFeedback(.impact(weight: .light), trigger: locks.opened.times)
-    .onChange(of: locks.opened) { _, now in AccessibilityNotification.Announcement(now.said).post() }
-    // (once, wherever it’s shown)
-    .onChange(of: native.said) { _, now in if let now, covers || whole != nil { AccessibilityNotification.Announcement(now.text).post() } }
-    .animation(.easeInOut(duration: still ? 0.12 : 0.25), value: covers)
-    .animation(.easeInOut(duration: 0.25), value: opens)
-    .animation(.easeInOut(duration: still ? 0.15 : 0.5), value: wayIn == nil)
-    .onChange(of: covers, initial: true) { _, now in
-      if now {
-        began = true
-        Nimble.shared.opened()
-      }
-      Nimble.shared.watch(Screen.window)
-      // (a field in the one that’s going keeps the keyboard up otherwise)
-      Screen.window?.endEditing(true)
-    }
-    // (what’s pressed there first is what asks for a passkey, which it’s ready for by then)
-    .onChange(of: wayIn != nil, initial: true) { _, now in if now { web.attend() } }
-    .onChange(of: native.path) { _, now in if Stage.shared.whole != nil, Stage.shared.whole != now { Stage.shared.whole = nil } }
-    .onChange(of: native.papers.isEmpty) { _, none in
-      if none, native.whose == nil {
-        began = false
-        isKnown = false
-        Stage.shared.clear()
-      }
-    }
-    // (from when the page has said where it is. Until then it’s the web page that’s opening, which has nothing of its own to show yet and may take longer than this: opened
-    // where they were or by a link, the page they came for was put aside before it could come, and stayed so. One that’s there and never speaks is `isMute`’s)
-    .task(id: native.isComing && native.hasSpoken ? native.path : "") {
-      guard native.isComing, native.hasSpoken else { return }
-      let path = native.path
-      try? await Task.sleep(nanoseconds: 6_000_000_000)
-      if !Task.isCancelled, native.isComing, native.path == path, !isShut { Stage.shared.whole = path }
-    }
-    // (there, and told that something’s shut, and not a word that it knows: nothing of it can be shown, and they’re told why)
-    .task(id: awaits) {
-      guard awaits else { return }
-      try? await Task.sleep(nanoseconds: Self.patience * 1_000_000_000)
-      if !Task.isCancelled { locks.late() }
-    }
-    .task(id: word) {
-      if word == .said, isMute { isMute = false }
-      guard word == .awaited, !isMute else { return }
-      try? await Task.sleep(nanoseconds: Self.patience * 1_000_000_000)
-      if !Task.isCancelled { isMute = true }
-    }
-    .task(id: web.state == .up) {
-      guard web.state == .up else { return }
-      try? await Task.sleep(nanoseconds: 6_000_000_000)
-      if !Task.isCancelled { isSlow = true }
     }
   }
+
+  /// Nobody’s known to be here, and it’s been so long that there’s something to say.
+  private var opening: LateWhy? { shows == .opening && silence == .late ? .late : nil }
+  private var whole: LateWhy {
+    switch trouble {
+    case .off: return .off
+    case .silent: return .silent
+    default: return .broken
+    }
+  }
+
+  private func bares() async {
+    guard shows == .web else {
+      isBare = false
+      return
+    }
+    try? await Task.sleep(nanoseconds: 600_000_000)
+    if !Task.isCancelled { isBare = true }
+  }
+  /// How long the page has to speak. (A test says when it does, which on a slow Mac may be long after)
+  private static func long(_ seconds: Double) -> UInt64 {
+    #if DEBUG
+      if Pretend.isAwaited { return 300_000_000_000 }
+    #endif
+    return UInt64(seconds * 1_000_000_000)
+  }
+  private func listens() async {
+    if silence != .none { silence = .none }
+    guard word.isAwaited else { return }
+    try? await Task.sleep(nanoseconds: Self.long(LateSums.late))
+    if Task.isCancelled { return }
+    silence = .late
+    try? await Task.sleep(nanoseconds: Self.long(LateSums.silent - LateSums.late))
+    if !Task.isCancelled { silence = .silent }
+  }
+}
+
+/// How one gives way to another.
+private struct FrameMoves: ViewModifier {
+  let shows: FrameSums.Shows
+  let still: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .animation(.easeInOut(duration: still ? 0.12 : 0.25), value: shows == .pages)
+      .animation(.easeInOut(duration: 0.25), value: shows == .opening)
+      .animation(.easeInOut(duration: 0.25), value: shows == .trouble)
+      .animation(.easeInOut(duration: still ? 0.15 : 0.5), value: shows == .wayIn)
+  }
+}
+
+/// Whether the phone has a connection of any kind, as it knows itself.
+@MainActor @Observable final class LineWatch {
+  static let shared = LineWatch()
+
+  private(set) var isCut = false
+  @ObservationIgnored private let its = NWPathMonitor()
+
+  private init() {
+    its.pathUpdateHandler = { [weak self] path in
+      let now: Bool = path.status == .unsatisfied
+      Task { @MainActor in if let self, self.isCut != now { self.isCut = now } }
+    }
+    its.start(queue: .main)
+  }
+}
+
+/// How often the web page has been seen, and what couldn’t be shown, since the app was opened: it goes with how fast it is here, where they’ve asked to send that. Never what was on a page, nor which of them it was.
+@MainActor enum FrameCounts {
+  private static var all: [String: Int] = [:]
+  static func web(_ why: String) { all["the web page, \(why)", default: 0] += 1 }
+  static func late(_ why: LateWhy, at path: String) { all["\(why.rawValue), \(PaceSums.shape(path))", default: 0] += 1 }
+  static var says: [String] { all.isEmpty ? [] : ["Not there: " + all.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: "; ")] }
 }
 
 /// The first thing seen: a sky, and never a white page.
 private struct OpeningSky: View {
+  /// It’s taken so long that there’s something to say, and to press.
+  let late: LateWhy?
+  let again: () -> Void
+
   var body: some View {
-    ZStack {
-      SkyPicture(sky: HourSky.at(Date())).ignoresSafeArea()
-      ProgressView().controlSize(.large).tint(Color.white).accessibilityLabel("Opening InFlite")
+    if let late { OfflineScreen(why: late, isSeen: true, again: again) } else {
+      ZStack {
+        SkyPicture(sky: HourSky.at(Date())).ignoresSafeArea()
+        ProgressView().controlSize(.large).tint(Color.white).accessibilityLabel("Opening InFlite")
+      }
+      .environment(\.colorScheme, .dark)
+      .background { StatusSky() }
     }
-    .environment(\.colorScheme, .dark)
-    .background { StatusSky() }
   }
 }
 
@@ -203,6 +271,9 @@ private struct GalleryScreen: View {
       for other in Gallery.others { native.take(other) }
       #if DEBUG
         for paper in [paper] + Gallery.others { for its in Gallery.pictures(paper) { native.take(picture: its.data, its.key) } }
+        // (`kept-off`, and so on: what’s said over a page that’s as it was kept)
+        let name: String = UserDefaults.standard.string(forKey: "IFGallery") ?? ""
+        if name.hasPrefix("kept-") { Stage.shared.trouble = LateTrouble(rawValue: String(name.dropFirst(5))) }
       #endif
       isReady = true
     }

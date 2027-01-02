@@ -13,7 +13,7 @@ struct MoneyPage: View {
       ForEach(paper.parts) { part in
         if case .track(let track) = part.what { TrackPartView(track, id: part.id, isLow: isLow) } else { PartView(part) }
       }
-      if paper.hasMore { SeeAll() }
+      if paper.hasMore { NewerLine() }
     }
     .monospacedDigit()
     .environment(\.arrows, true)
