@@ -1,0 +1,27 @@
+{
+ "at": "/settings/iphone/ask",
+ "title": "Try Ask out",
+ "look": "plain",
+ "up": {
+  "href": "/settings/iphone",
+  "label": "This iPhone"
+ },
+ "parts": [
+  {
+   "id": "about",
+   "k": "say",
+   "text": "Asks it 40 things about a made-up life, and marks each answer. Nothing of yours is read, changed or sent, and what comes of it stays on this iPhone until you copy it. Give it about ten minutes, with InFlite open."
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "go",
+     "label": "Try Ask out",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

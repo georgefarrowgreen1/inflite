@@ -1,0 +1,88 @@
+{
+ "at": "/settings/moved",
+ "title": "From the older InFlite",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "here",
+   "k": "set",
+   "rows": [
+    {
+     "id": "here",
+     "title": "On this iPhone",
+     "detail": "2 things still to send from this device",
+     "press": "here"
+    }
+   ]
+  },
+  {
+   "id": "unsent",
+   "k": "set",
+   "rows": [
+    {
+     "id": "unsent",
+     "title": "Messages that weren’t sent",
+     "detail": "They couldn’t go back to the older Chat, and are only here",
+     "press": "unsent"
+    }
+   ]
+  },
+  {
+   "id": "whole",
+   "k": "set",
+   "rows": [
+    {
+     "id": "whole",
+     "title": "Bringing your things here",
+     "detail": "You can close this.",
+     "href": "/settings/bring"
+    }
+   ],
+   "ends": [
+    {
+     "id": "bring",
+     "label": "See how it’s going",
+     "href": "/settings/bring"
+    }
+   ]
+  },
+  {
+   "id": "moves",
+   "k": "set",
+   "title": "What moves",
+   "rows": [
+    {
+     "id": "move:notes",
+     "title": "Your notes are here",
+     "detail": "They moved on 28 December",
+     "end": "Here",
+     "press": "move:notes"
+    },
+    {
+     "id": "move:chat",
+     "title": "Your chats",
+     "detail": "You can close this. It carries on by itself.",
+     "end": "On its way",
+     "press": "move:chat"
+    }
+   ]
+  },
+  {
+   "id": "morning",
+   "k": "set",
+   "title": "Moved separately",
+   "rows": [
+    {
+     "id": "morning",
+     "title": "Your morning summary",
+     "detail": "The older InFlite sends it at 7:15.",
+     "href": "/settings/notifications"
+    }
+   ]
+  }
+ ]
+}

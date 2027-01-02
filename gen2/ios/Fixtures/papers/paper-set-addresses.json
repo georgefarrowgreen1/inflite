@@ -1,0 +1,56 @@
+{
+ "at": "/settings/mail/addresses",
+ "title": "Addresses",
+ "look": "plain",
+ "up": {
+  "href": "/settings/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "all",
+   "k": "set",
+   "rows": [
+    {
+     "id": "ada@lind.example",
+     "title": "ada@lind.example",
+     "detail": "Your main address. Ada Lind",
+     "press": "address:ada@lind.example"
+    },
+    {
+     "id": "a.very.long.address.that.goes.on@a-long-domain-of-hers.example",
+     "title": "a.very.long.address.that.goes.on@a-long-domain-of-hers.example",
+     "detail": "It’s signed out",
+     "end": "Sign in",
+     "press": "address:a.very.long.address.that.goes.on@a-long-domain-of-hers.example"
+    }
+   ]
+  },
+  {
+   "id": "keep",
+   "k": "set",
+   "rows": [
+    {
+     "id": "row:keep",
+     "title": "Keep mail to other names",
+     "detail": "Any name at lind.example.",
+     "turn": {
+      "id": "keep",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "add",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "add",
+     "label": "Add an address",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,69 @@
+{
+ "at": "/settings/mail",
+ "title": "Mail",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "say",
+   "text": "Changing these needs a connection.",
+   "quiet": true
+  },
+  {
+   "id": "none",
+   "k": "none",
+   "title": "Choose your address",
+   "text": "It ends @inflite.example, and it’s yours for good.",
+   "acts": [
+    {
+     "id": "choose",
+     "label": "Choose one",
+     "off": true
+    },
+    {
+     "id": "box",
+     "label": "Use a mailbox you already have",
+     "href": "/settings/connections"
+    }
+   ]
+  },
+  {
+   "id": "set",
+   "k": "set",
+   "rows": [
+    {
+     "id": "notices",
+     "title": "Notifications",
+     "end": "Off",
+     "href": "/settings/notifications"
+    },
+    {
+     "id": "senders",
+     "title": "Senders you’ve sorted",
+     "end": "None",
+     "href": "/settings/mail/senders"
+    },
+    {
+     "id": "takes",
+     "title": "What InFlite takes from mail",
+     "href": "/settings/rules"
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "k": "set",
+   "rows": [
+    {
+     "id": "moved",
+     "title": "From the older InFlite",
+     "href": "/settings/moved"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,98 @@
+{
+ "at": "/settings/iphone",
+ "title": "This iPhone",
+ "says": "What the app adds on this iPhone. Everything else is the same wherever you sign in.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "waiting",
+   "k": "note",
+   "text": "1 thing you shared is waiting. It’s kept in Library as sealed notes, and this iPhone hasn’t opened your notes yet.",
+   "acts": [
+    {
+     "id": "unlock",
+     "label": "Open with your passkey"
+    }
+   ]
+  },
+  {
+   "id": "refused",
+   "k": "note",
+   "text": "2 things you shared weren’t added. InFlite wouldn’t take them, so they’re only on this iPhone. Close InFlite and open it again to see why, and to try once more or remove them."
+  },
+  {
+   "id": "widgets",
+   "k": "set",
+   "rows": [
+    {
+     "id": "widgets",
+     "title": "Widgets and sharing",
+     "detail": "Your day and the weather on your Home Screen, and InFlite in every app’s Share menu. It takes your passkey once.",
+     "end": "Off"
+    }
+   ],
+   "ends": [
+    {
+     "id": "pass",
+     "label": "Set them up"
+    }
+   ]
+  },
+  {
+   "id": "told",
+   "k": "set",
+   "rows": [
+    {
+     "id": "notices",
+     "title": "Notifications",
+     "detail": "On",
+     "href": "/settings/notifications"
+    }
+   ]
+  },
+  {
+   "id": "health",
+   "k": "set",
+   "title": "Health",
+   "rows": [
+    {
+     "id": "health",
+     "title": "Apple Health",
+     "detail": "Not sent from this iPhone.",
+     "href": "/settings/connections/apple-health"
+    }
+   ]
+  },
+  {
+   "id": "app",
+   "k": "set",
+   "title": "The app",
+   "rows": [
+    {
+     "id": "version",
+     "title": "Version",
+     "end": "3.80.1"
+    },
+    {
+     "id": "pace",
+     "title": "Speed",
+     "detail": "Opens in 0.4 s",
+     "act": {
+      "id": "pace",
+      "label": "Copy"
+     }
+    }
+   ],
+   "ends": [
+    {
+     "id": "phone",
+     "label": "Open iPhone Settings"
+    }
+   ]
+  }
+ ]
+}

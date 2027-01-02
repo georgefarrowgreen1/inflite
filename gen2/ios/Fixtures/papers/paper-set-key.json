@@ -1,0 +1,73 @@
+{
+ "at": "/settings/key",
+ "title": "A new account key",
+ "says": "Your account key opens your sealed notes and your messages, and only your devices have it. If someone else may have it too, put a new one in its place.",
+ "look": "plain",
+ "up": {
+  "href": "/settings/recovery",
+  "label": "Ways back in"
+ },
+ "parts": [
+  {
+   "id": "does",
+   "k": "set",
+   "title": "What it does",
+   "rows": [
+    {
+     "id": "does:1",
+     "title": "Everything sealed from now on takes the new key",
+     "detail": "The notes you have are sealed again with it. Your messages stay as they are."
+    },
+    {
+     "id": "does:2",
+     "title": "Every way back in stops, and is made new",
+     "detail": "This passkey, and a new recovery key you’ll be shown. You choose the people you trust again. Your other devices stay signed in, and ask for your passkey once."
+    }
+   ]
+  },
+  {
+   "id": "undone",
+   "k": "set",
+   "title": "What it can’t undo",
+   "rows": [
+    {
+     "id": "undone:1",
+     "title": "What’s already been copied stays open to them",
+     "detail": "That goes for old messages too: the key for those doesn’t change."
+    },
+    {
+     "id": "undone:2",
+     "title": "Someone may still be signed in as you",
+     "detail": "End that first, in What can get in, with “This wasn’t me”.",
+     "href": "/settings/access"
+    }
+   ]
+  },
+  {
+   "id": "others",
+   "k": "set",
+   "rows": [
+    {
+     "id": "row:others",
+     "title": "Someone else may have had my key",
+     "detail": "Anyone who chose you to help them back in is told, so that they can replace theirs",
+     "turn": {
+      "id": "others",
+      "on": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "make",
+     "label": "Go on",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

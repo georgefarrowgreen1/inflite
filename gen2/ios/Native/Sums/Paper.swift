@@ -936,6 +936,10 @@ enum NativePaths {
     "/mail/new", "/money/held/:id", "/money/company", "/search", "/file/:id", "/space/:id", "/bin", "/weather/map", "/people/chat/:id/about", "/people/group/:id/about", "/welcome",
     "/astra/garage", "/astra/events", "/astra/event/:id", "/astra/times", "/astra/phone", "/settings/jobs", "/settings/jobs/:id", "/settings/likes", "/ask/checked/:id", "/settings/connections", "/settings/recovery", "/settings/storage", "/settings/look", "/settings/lock",
     "/fitness/progress/training",
+    "/settings/you", "/settings/notifications", "/settings/rules", "/settings/chats", "/settings/spaces", "/settings/invitations", "/settings/moved", "/settings/bring", "/settings/key",
+    "/settings/changes", "/settings/export", "/settings/delete", "/settings/tools", "/settings/shortcuts", "/settings/access", "/settings/access/:id", "/settings/access/:id/sees", "/settings/assistants",
+    "/settings/assistants/everyone", "/settings/connections/:id", "/settings/iphone", "/settings/iphone/ask", "/settings/fitness", "/settings/mail", "/settings/mail/addresses", "/settings/mail/senders", "/settings/mail/who",
+    "/settings/running", "/settings/people", "/settings/people/first", "/settings/:id",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"

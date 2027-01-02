@@ -115,7 +115,7 @@ enum LateSums {
     let bits = path.split(separator: "/").map(String.init), first = bits.first ?? "", last = bits.last ?? ""
     if NativePaths.isChat(path) || first == "ask" && bits.count == 1 { return .talk }
     if path == "/weather/map" || path == NativePaths.record || first == "fitness" && bits.count == 3 && bits[1] == "routes" { return .map }
-    if last == "new" || first == "welcome" || path.hasPrefix("/settings/") && bits.count > 2 { return .form }
+    if last == "new" || first == "welcome" { return .form }
     if first == "note" || first == "file" || first == "item" || first == "mail" && bits.count == 2 && last != "box" || path.hasPrefix("/people/mail/") { return .letter }
     return ["fitness", "money", "weather", "astra"].contains(first) ? .chart : .rows
   }
@@ -138,6 +138,12 @@ enum LateSums {
     "/fitness/friends": "Friends", "/fitness/routes": "Routes", "/fitness/season": "Season", "/fitness/heart": "Heart",
     "/fitness/progress/training": "Training", "/fitness/progress/power": "Power", "/fitness/progress/engine": "What you can hold", "/fitness/progress/explore": "Explore", "/fitness/progress/heart": "Heart",
     "/fitness/season/what-if": "What if?", "/fitness/workouts/new": "Write a workout",
+    "/settings/you": "You", "/settings/notifications": "Notifications", "/settings/rules": "Rules", "/settings/chats": "Chats", "/settings/spaces": "Spaces", "/settings/invitations": "Invitations",
+    "/settings/moved": "From the older InFlite", "/settings/bring": "From the older InFlite", "/settings/key": "A new account key", "/settings/changes": "Changes", "/settings/export": "Take a copy", "/settings/delete": "Delete your account",
+    "/settings/tools": "Tools", "/settings/shortcuts": "Keyboard", "/settings/access": "What can get in", "/settings/assistants": "Assistants", "/settings/assistants/everyone": "Which assistants are allowed", "/settings/connections": "Connections",
+    "/settings/iphone": "This iPhone", "/settings/iphone/ask": "Try Ask out", "/settings/fitness": "Fitness", "/settings/mail": "Mail", "/settings/mail/addresses": "Addresses", "/settings/mail/senders": "Senders you’ve sorted",
+    "/settings/mail/who": "Who can use Mail", "/settings/running": "How InFlite is running", "/settings/people": "People", "/settings/people/first": "The older InFlite", "/settings/recovery": "Ways back in", "/settings/storage": "Storage",
+    "/settings/look": "Look", "/settings/lock": "Lock with Face ID", "/settings/jobs": "Jobs", "/settings/likes": "How I like things",
   ]
 }
 

@@ -1,0 +1,45 @@
+{
+ "at": "/settings/connections/strava",
+ "title": "Strava",
+ "says": "Your rides and runs",
+ "look": "plain",
+ "up": {
+  "href": "/settings/connections",
+  "label": "Connections"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "say",
+   "text": "You need to be online to connect something.",
+   "quiet": true
+  },
+  {
+   "id": "may",
+   "k": "set",
+   "title": "What it may do",
+   "rows": [
+    {
+     "id": "may:0",
+     "title": "Reads ride."
+    },
+    {
+     "id": "may:1",
+     "title": "Never changes anything there."
+    }
+   ]
+  },
+  {
+   "id": "join",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "connect",
+     "label": "Connect Strava",
+     "kind": "go",
+     "off": true
+    }
+   ]
+  }
+ ]
+}

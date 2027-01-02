@@ -1,0 +1,51 @@
+{
+ "at": "/settings/access/app_1",
+ "title": "Maximiliana Featherstonehaugh-Cholmondeley",
+ "says": "Joined on 2 November 2026.",
+ "look": "plain",
+ "up": {
+  "href": "/settings/access",
+  "label": "What can get in"
+ },
+ "parts": [
+  {
+   "id": "not",
+   "k": "note",
+   "text": "InFlite can’t check who made this. Anything you let it see goes to whoever made it."
+  },
+  {
+   "id": "gone",
+   "k": "say",
+   "text": "Its time was up on 1 January."
+  },
+  {
+   "id": "again",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "add",
+     "label": "Add it again"
+    }
+   ]
+  },
+  {
+   "id": "kept",
+   "k": "note",
+   "bad": true,
+   "text": "This couldn’t all be put back, as it’s been changed since: River loop."
+  },
+  {
+   "id": "stop",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "end",
+     "label": "End this one",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

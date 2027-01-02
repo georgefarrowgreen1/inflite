@@ -1,0 +1,44 @@
+{
+ "at": "/settings/mail",
+ "title": "Mail",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "set",
+   "k": "set",
+   "rows": [
+    {
+     "id": "notices",
+     "title": "Notifications",
+     "end": "On",
+     "href": "/settings/notifications"
+    },
+    {
+     "id": "senders",
+     "title": "Senders you’ve sorted",
+     "href": "/settings/mail/senders"
+    },
+    {
+     "id": "takes",
+     "title": "What InFlite takes from mail",
+     "href": "/settings/rules"
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "k": "set",
+   "rows": [
+    {
+     "id": "who",
+     "title": "Who can use Mail",
+     "href": "/settings/mail/who"
+    }
+   ]
+  }
+ ]
+}

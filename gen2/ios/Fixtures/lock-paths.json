@@ -5,5 +5,5 @@
   ["/mail", ["mail"]], ["/mail/new?to=jo%40example.com", ["mail"]], ["/mail/box/sent", ["mail"]], ["/mail/thr_1", ["mail"]], ["/people/mail/x", ["mail"]], ["/people//mail/x", ["mail"]], ["/settings/mail", ["mail"]], ["/settings/mail/addresses", ["mail"]],
   ["/people/chat/acc_ben", ["chats"]], ["/people/chat/acc_ben?write=1", ["chats"]], ["/people/chat/acc_ben/about", ["chats"]], ["/people/group/grp_1", ["chats"]], ["/people/group/grp_1/about", ["chats"]], ["/People/Chat/acc_ben", ["chats"]], ["/settings/chats", ["chats"]],
   ["/settings/moved", ["mail", "chats"]],
-  ["/%E0%A4%A", ["money", "mail", "chats"]], ["/%2525256doney", ["money", "mail", "chats"]], ["/week/../money", ["money", "mail", "chats"]], ["money", ["money", "mail", "chats"]], ["", ["money", "mail", "chats"]]
-]
+  ["/%E0%A4%A", ["money", "mail", "chats"]], ["/%2525256doney", ["money", "mail", "chats"]], ["/week/../money", ["money", "mail", "chats"]], ["money", ["money", "mail", "chats"]], ["", ["money", "mail", "chats"]],
+  ["/settings/access", []], ["/settings/access/app_1/sees", []], ["/settings/people", []], ["/settings/people?person=acc_1", []], ["/settings/key", []], ["/settings/bring", []], ["/settings/mail/senders", ["mail"]], ["/settings/mail/who", ["mail"]], ["/settings/mail?person=acc_1", ["mail"]]]

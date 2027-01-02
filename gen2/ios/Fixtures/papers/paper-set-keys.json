@@ -1,0 +1,44 @@
+{
+ "at": "/settings/shortcuts",
+ "title": "Keyboard",
+ "says": "With a keyboard joined to this iPhone.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "keys:0",
+   "k": "set",
+   "title": "Anywhere",
+   "rows": [
+    {
+     "id": "Search",
+     "title": "Search",
+     "end": "⌘ K"
+    },
+    {
+     "id": "Add something",
+     "title": "Add something",
+     "detail": "Except while you’re writing",
+     "end": "N"
+    }
+   ]
+  },
+  {
+   "id": "mail",
+   "k": "set",
+   "title": "In Mail",
+   "rows": [
+    {
+     "id": "mail",
+     "title": "See Mail’s own keys",
+     "detail": "Moving through your mail, and dealing with it. Press this in Mail.",
+     "end": "?",
+     "href": "/mail"
+    }
+   ]
+  }
+ ]
+}

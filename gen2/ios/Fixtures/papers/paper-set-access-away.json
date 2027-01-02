@@ -1,0 +1,64 @@
+{
+ "at": "/settings/access",
+ "title": "What can get in",
+ "says": "Everything that can reach your account. If you don’t know what something is, end it.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "say",
+   "text": "Ending something needs a connection.",
+   "quiet": true
+  },
+  {
+   "id": "wrong",
+   "k": "note",
+   "text": "InFlite couldn’t be reached. Try again in a minute.",
+   "bad": true
+  },
+  {
+   "id": "ways:0",
+   "k": "set",
+   "title": "Devices",
+   "rows": [
+    {
+     "id": "way:ses_1",
+     "title": "iPhone",
+     "detail": "InFlite for iPhone. This device",
+     "press": "end:ses_1"
+    },
+    {
+     "id": "way:ses_3",
+     "title": "Maximiliana Featherstonehaugh-Cholmondeley’s iPad",
+     "detail": "InFlite for iPad. Used at 08:30",
+     "press": "end:ses_3"
+    }
+   ],
+   "ends": [
+    {
+     "id": "others",
+     "label": "Sign out the others",
+     "off": true
+    }
+   ]
+  },
+  {
+   "id": "notme",
+   "k": "set",
+   "title": "Something you don’t recognise?",
+   "says": "End everything but this device in one go, then replace your account key.",
+   "rows": [],
+   "ends": [
+    {
+     "id": "notme",
+     "label": "This wasn’t me",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

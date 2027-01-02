@@ -1,0 +1,65 @@
+{
+ "at": "/settings/delete",
+ "title": "Delete your account",
+ "says": "This can be stopped for seven days. After that there’s no way back.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "goes",
+   "k": "set",
+   "rows": [
+    {
+     "id": "goes:0",
+     "title": "Your days and notes",
+     "detail": "And everything in your Library"
+    },
+    {
+     "id": "goes:1",
+     "title": "Your mail here",
+     "detail": "And the address with it"
+    }
+   ]
+  },
+  {
+   "id": "first",
+   "k": "set",
+   "rows": [
+    {
+     "id": "copy",
+     "title": "Take a copy first",
+     "href": "/settings/export"
+    }
+   ]
+  },
+  {
+   "id": "warn:0",
+   "k": "note",
+   "text": "You run Home. It closes for everyone in it."
+  },
+  {
+   "id": "type",
+   "k": "input",
+   "label": "Type “delete”",
+   "kind": "text",
+   "value": "",
+   "plain": true,
+   "fill": "off"
+  },
+  {
+   "id": "end",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "delete",
+     "label": "Delete my account",
+     "kind": "danger",
+     "off": true
+    }
+   ]
+  }
+ ]
+}

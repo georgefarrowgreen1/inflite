@@ -1,0 +1,42 @@
+{
+ "at": "/settings/access/app_1/sees",
+ "title": "What Claude sees",
+ "says": "Saturday 2 January, as it gets it.",
+ "look": "plain",
+ "up": {
+  "href": "/settings/access/app_1",
+  "label": "Claude"
+ },
+ "parts": [
+  {
+   "id": "shut",
+   "k": "say",
+   "text": "Claude can’t open your day. It can still see some things by themselves, and they’re below."
+  },
+  {
+   "id": "rest",
+   "k": "set",
+   "title": "Elsewhere",
+   "says": "Only you see what’s hidden. Claude can tell that something’s off, but nothing about what’s in it.",
+   "rows": [
+    {
+     "id": "else:mail",
+     "title": "Mail",
+     "detail": "None of it",
+     "end": "Hidden"
+    }
+   ]
+  },
+  {
+   "id": "turn",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "change",
+     "label": "Change what it sees",
+     "href": "/settings/access/app_1"
+    }
+   ]
+  }
+ ]
+}

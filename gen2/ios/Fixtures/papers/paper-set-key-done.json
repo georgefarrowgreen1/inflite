@@ -1,0 +1,60 @@
+{
+ "at": "/settings/key",
+ "title": "A new account key",
+ "look": "plain",
+ "up": {
+  "href": "/settings/recovery",
+  "label": "Ways back in"
+ },
+ "parts": [
+  {
+   "id": "done",
+   "k": "say",
+   "text": "Your account key is replaced."
+  },
+  {
+   "id": "sealing",
+   "k": "note",
+   "text": "12 notes still to seal again. It goes on when there’s a connection.",
+   "acts": [
+    {
+     "id": "seal",
+     "label": "Go on now"
+    }
+   ]
+  },
+  {
+   "id": "late",
+   "k": "set",
+   "title": "Changed with your old key",
+   "says": "This note was changed with the key you replaced, after the rest had been sealed again. It may have been a device of yours that was away. Look at it to be sure.",
+   "rows": [
+    {
+     "id": "late:nte_1",
+     "title": "Boiler",
+     "href": "/note/nte_1"
+    }
+   ],
+   "ends": [
+    {
+     "id": "seen",
+     "label": "I’ve looked"
+    }
+   ]
+  },
+  {
+   "id": "next",
+   "k": "set",
+   "title": "What to do next",
+   "says": "Your other devices ask for your passkey before they open anything sealed. If a passkey was made only for one of them, use your new recovery key there, once.",
+   "rows": [
+    {
+     "id": "ways",
+     "title": "Choose them again",
+     "detail": "Ben Nolan and Jo Reyes can’t help you back in with your new key.",
+     "href": "/settings/recovery"
+    }
+   ]
+  }
+ ]
+}

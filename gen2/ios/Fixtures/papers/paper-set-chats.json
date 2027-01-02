@@ -1,0 +1,165 @@
+{
+ "at": "/settings/chats",
+ "title": "Chats",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "you",
+   "k": "set",
+   "rows": [
+    {
+     "id": "name",
+     "title": "Your name in Chat",
+     "detail": "People who don’t know you here can ask to chat with it.",
+     "end": "@ada",
+     "press": "name"
+    },
+    {
+     "id": "photo",
+     "title": "Your photo",
+     "detail": "People you chat with see it. Change it in You.",
+     "href": "/settings/you"
+    }
+   ]
+  },
+  {
+   "id": "seen",
+   "k": "set",
+   "title": "What others see",
+   "rows": [
+    {
+     "id": "row:receipts",
+     "title": "Read receipts",
+     "detail": "You see theirs only if they see yours.",
+     "turn": {
+      "id": "receipts",
+      "on": true
+     }
+    },
+    {
+     "id": "row:about",
+     "title": "Show when I’m here",
+     "detail": "And when you last were. You see theirs only if they see yours.",
+     "turn": {
+      "id": "about",
+      "on": true
+     }
+    },
+    {
+     "id": "row:typing",
+     "title": "Show when I’m typing",
+     "turn": {
+      "id": "typing",
+      "on": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "notices",
+   "k": "set",
+   "title": "Notices",
+   "rows": [
+    {
+     "id": "row:marks",
+     "title": "Marks and answers",
+     "detail": "When someone puts a mark on what you said, or answers a plan.",
+     "turn": {
+      "id": "marks",
+      "on": true
+     }
+    },
+    {
+     "id": "row:asks",
+     "title": "People asking to chat",
+     "turn": {
+      "id": "asks",
+      "on": true
+     }
+    },
+    {
+     "id": "row:names",
+     "title": "Say who it’s from",
+     "detail": "Off, no notice names anyone, on any of your devices.",
+     "turn": {
+      "id": "names",
+      "on": true
+     }
+    },
+    {
+     "id": "row:show",
+     "title": "On this iPhone, show",
+     "detail": "Who it’s from, and never what they said.",
+     "pick": {
+      "id": "show",
+      "on": "names",
+      "items": [
+       {
+        "id": "names",
+        "label": "Who it’s from"
+       },
+       {
+        "id": "none",
+        "label": "Nothing"
+       }
+      ]
+     }
+    },
+    {
+     "id": "quiet",
+     "title": "Quiet hours",
+     "detail": "Quiet from 22:00 to 7:00",
+     "href": "/settings/notifications"
+    }
+   ]
+  },
+  {
+   "id": "here",
+   "k": "set",
+   "title": "This iPhone",
+   "says": "Your messages stay for their 90 days. Photos and files aren’t deleted from your chats: each comes back when you next look at it, with a connection.",
+   "rows": [
+    {
+     "id": "row:enter",
+     "title": "Enter sends",
+     "detail": "When it’s off, Enter starts a new line.",
+     "turn": {
+      "id": "enter",
+      "on": false
+     }
+    },
+    {
+     "id": "kept",
+     "title": "Kept here",
+     "detail": "412 messages, 18 MB of photos and files"
+    }
+   ],
+   "ends": [
+    {
+     "id": "clear",
+     "label": "Clear photos kept here"
+    }
+   ]
+  },
+  {
+   "id": "blocked",
+   "k": "set",
+   "title": "Blocked people",
+   "says": "They can’t message you or see when you’re here, and aren’t told.",
+   "rows": [
+    {
+     "id": "blocked:acc_x",
+     "title": "Someone",
+     "act": {
+      "id": "free:acc_x",
+      "label": "Unblock"
+     }
+    }
+   ]
+  }
+ ]
+}

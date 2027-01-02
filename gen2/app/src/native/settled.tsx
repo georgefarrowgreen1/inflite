@@ -5,6 +5,7 @@ import { load, me, online, refresh, type CallFailed, type Me } from '../data.ts'
 import { deep14 } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { hello } from '../native.ts';
+import { openOut } from './out.ts';
 import { UP, type Over } from './settled-bits.ts';
 import { Not, tried, usePaper, useShellSaid } from './wires.tsx';
 /** An older app, and "Look at it" over a change that couldn't be kept, are given what's read. `may`: whose page it is. */
@@ -13,7 +14,7 @@ export const settledAs = (Page: ComponentType<MakerProps>, may?: (who: Me) => bo
 function Gone({ say }: MakerProps) { usePaper(say, { title: 'Settings', look: 'plain', up: UP, parts: [{ id: 'stand:gone', k: 'say', text: 'That setting isn’t here. They’re all in the list.' }, { id: 'go', k: 'acts', acts: [{ id: 'see', label: 'Go to Settings', href: '/settings' }] }] }); return null; }
 export const Absent = settledAs(Gone), notGuest = (who: Me): boolean => who.role !== 'guest', runsIt = (who: Me): boolean => who.role === 'owner';
 /** Somewhere outside InFlite, as a link there would go. */
-export const away = (href: string): void => { Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noopener' }).click(); };
+export const away = (href: string): void => openOut(href);
 /** Whether this iPhone sends its Health. Undefined where it has none to send. */
 export const usePhoneHealth = (): 'on' | 'off' | undefined => !hello.value?.can.health ? undefined : hello.value.health === 'on' ? 'on' : 'off';
 /** What's over it all, and the first of `errors` there is. */

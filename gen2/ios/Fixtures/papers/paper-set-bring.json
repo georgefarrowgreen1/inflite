@@ -1,0 +1,88 @@
+{
+ "at": "/settings/bring",
+ "title": "Bring your things here",
+ "says": "It’s copied, and nothing there is deleted.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "offer",
+   "k": "set",
+   "rows": [
+    {
+     "id": "offer:notes",
+     "title": "Notes",
+     "detail": "Notes and lists. 212 of them"
+    },
+    {
+     "id": "offer:fitness",
+     "title": "Fitness"
+    }
+   ]
+  },
+  {
+   "id": "notify",
+   "k": "set",
+   "rows": [
+    {
+     "id": "notify",
+     "title": "Turn on notifications",
+     "detail": "Until then, your reminders stay in the older InFlite and ring there.",
+     "href": "/settings/notifications"
+    }
+   ]
+  },
+  {
+   "id": "rule",
+   "k": "say",
+   "text": "There’s one thing to change by hand.",
+   "quiet": true
+  },
+  {
+   "id": "put",
+   "k": "set",
+   "title": "Needs something from you first",
+   "rows": [
+    {
+     "id": "put:mail",
+     "title": "Mail",
+     "detail": "Sign in to your mailbox again first",
+     "act": {
+      "id": "put:mail:go",
+      "label": "Look",
+      "href": "/settings/moved"
+     }
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "begin",
+     "label": "Bring it all",
+     "kind": "go"
+    },
+    {
+     "id": "later",
+     "label": "Not now"
+    }
+   ]
+  },
+  {
+   "id": "behind:notes",
+   "k": "set",
+   "title": "Notes, in the older InFlite",
+   "rows": [
+    {
+     "id": "behind:notes:0",
+     "title": "Notes you’d deleted"
+    }
+   ]
+  }
+ ]
+}

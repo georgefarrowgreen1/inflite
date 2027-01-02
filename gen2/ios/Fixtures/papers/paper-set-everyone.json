@@ -1,0 +1,59 @@
+{
+ "at": "/settings/assistants/everyone",
+ "title": "Which assistants are allowed",
+ "says": "3 people have one connected",
+ "look": "plain",
+ "up": {
+  "href": "/settings/assistants",
+  "label": "Assistants"
+ },
+ "parts": [
+  {
+   "id": "who",
+   "k": "set",
+   "title": "Who may connect one",
+   "says": "This works at once. Nobody’s connection is lost, so if you change it back, theirs carries on.",
+   "rows": [
+    {
+     "id": "who:anyone",
+     "title": "Any assistant",
+     "detail": "If the person lets it in",
+     "press": "who:anyone"
+    },
+    {
+     "id": "who:checked",
+     "title": "Only checked ones",
+     "detail": "InFlite has to know who made it",
+     "press": "who:checked",
+     "on": true
+    },
+    {
+     "id": "who:off",
+     "title": "None",
+     "detail": "Nothing can be connected, or carry on",
+     "press": "who:off"
+    }
+   ]
+  },
+  {
+   "id": "always",
+   "k": "set",
+   "title": "Always, for everyone",
+   "says": "This doesn’t say who has one, and only they can see what it has done.",
+   "rows": [
+    {
+     "id": "off",
+     "title": "Mail, Money and shared things start off"
+    },
+    {
+     "id": "yes",
+     "title": "Shared things need a yes"
+    },
+    {
+     "id": "much",
+     "title": "Reading far too much is paused"
+    }
+   ]
+  }
+ ]
+}

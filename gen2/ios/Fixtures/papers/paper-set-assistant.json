@@ -1,0 +1,148 @@
+{
+ "at": "/settings/access/app_1",
+ "title": "Claude",
+ "says": "Joined on 2 November 2026.",
+ "look": "plain",
+ "up": {
+  "href": "/settings/access",
+  "label": "What can get in"
+ },
+ "parts": [
+  {
+   "id": "reach",
+   "k": "set",
+   "says": "Less is at once. More needs your passkey.",
+   "rows": [
+    {
+     "id": "see",
+     "title": "It can see",
+     "detail": "Your day, people and library",
+     "press": "see"
+    },
+    {
+     "id": "whose",
+     "title": "Whose",
+     "detail": "Only yours",
+     "press": "whose"
+    },
+    {
+     "id": "acts",
+     "title": "Changes",
+     "detail": "It puts changes forward, and you say yes",
+     "press": "acts"
+    },
+    {
+     "id": "time",
+     "title": "It lasts",
+     "detail": "Until you end it",
+     "press": "time"
+    }
+   ]
+  },
+  {
+   "id": "sees",
+   "k": "set",
+   "rows": [
+    {
+     "id": "sees",
+     "title": "See what Claude sees",
+     "detail": "Your day, as it gets it",
+     "href": "/settings/access/app_1/sees"
+    }
+   ]
+  },
+  {
+   "id": "did:0",
+   "k": "set",
+   "title": "What it’s done at 08:04",
+   "rows": [
+    {
+     "id": "did:0:0",
+     "title": "Read your day",
+     "detail": "08:10"
+    },
+    {
+     "id": "did:0:1",
+     "title": "Put forward a change",
+     "detail": "08:05. River loop",
+     "act": {
+      "id": "undo:pln_1",
+      "label": "Undo"
+     }
+    },
+    {
+     "id": "did:0:2",
+     "title": "Put forward another",
+     "detail": "08:04. Lunch with Ben Nolan",
+     "act": {
+      "id": "undo:pln_2",
+      "label": "Undo"
+     }
+    }
+   ],
+   "ends": [
+    {
+     "id": "back:0",
+     "label": "Undo all"
+    }
+   ]
+  },
+  {
+   "id": "did:1",
+   "k": "set",
+   "title": "Yesterday at 19:00",
+   "rows": [
+    {
+     "id": "did:1:0",
+     "title": "Looked at your training",
+     "detail": "19:00"
+    }
+   ]
+  },
+  {
+   "id": "did:2",
+   "k": "set",
+   "title": "On 30 December at 19:00",
+   "rows": [
+    {
+     "id": "did:2:0",
+     "title": "Read your day",
+     "detail": "19:00"
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "every",
+     "label": "Show all 4 visits"
+    }
+   ]
+  },
+  {
+   "id": "kept-for",
+   "k": "say",
+   "text": "Kept for thirty days. What it searched for, and what it read, never is.",
+   "quiet": true
+  },
+  {
+   "id": "stop",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "pause",
+     "label": "Pause it"
+    },
+    {
+     "id": "end",
+     "label": "End its access",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

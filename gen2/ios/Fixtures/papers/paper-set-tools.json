@@ -1,0 +1,67 @@
+{
+ "at": "/settings/tools",
+ "title": "Tools",
+ "says": "For scripts and tools of your own.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "tokens",
+   "k": "set",
+   "title": "Personal tokens",
+   "says": "For a script or a tool of your own. Each does only what you choose, and runs out.",
+   "rows": [
+    {
+     "id": "token:tok_1",
+     "title": "Morning script",
+     "detail": "Reads your day. Used at 08:30",
+     "press": "end:tok_1"
+    }
+   ],
+   "ends": [
+    {
+     "id": "token",
+     "label": "Make one"
+    }
+   ]
+  },
+  {
+   "id": "hooks",
+   "k": "set",
+   "title": "Webhooks",
+   "says": "InFlite tells an address of yours when something changes. It says what changed, never what’s in it.",
+   "rows": [
+    {
+     "id": "hook:hk_1",
+     "title": "hooks.example.com",
+     "detail": "When your day changes. Last told 07:00",
+     "act": {
+      "id": "unhook:hk_1",
+      "label": "Remove"
+     }
+    }
+   ],
+   "ends": [
+    {
+     "id": "hook",
+     "label": "Add one"
+    }
+   ]
+  },
+  {
+   "id": "all",
+   "k": "set",
+   "rows": [
+    {
+     "id": "api",
+     "title": "API description",
+     "detail": "Everything InFlite can do, as OpenAPI",
+     "press": "api"
+    }
+   ]
+  }
+ ]
+}

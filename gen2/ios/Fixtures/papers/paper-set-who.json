@@ -1,0 +1,32 @@
+{
+ "at": "/settings/mail/who",
+ "title": "Who can use Mail",
+ "says": "You always can. Anyone else can once you turn it on for them. You see who has it and the address they chose, never their mail.",
+ "look": "plain",
+ "up": {
+  "href": "/settings/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "all",
+   "k": "set",
+   "rows": [
+    {
+     "id": "acc_ben",
+     "title": "Ben Nolan",
+     "detail": "ben@inflite.example",
+     "end": "On",
+     "press": "who:acc_ben"
+    },
+    {
+     "id": "acc_jo",
+     "title": "Jo Reyes",
+     "detail": "No address chosen yet",
+     "end": "Off",
+     "press": "who:acc_jo"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,76 @@
+{
+ "at": "/settings/bring",
+ "title": "One thing needs you",
+ "says": "It’s copied, and nothing there is deleted.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "lines",
+   "k": "set",
+   "title": "How it’s going",
+   "rows": [
+    {
+     "id": "line:notes",
+     "title": "Notes",
+     "end": "Here"
+    },
+    {
+     "id": "line:people",
+     "title": "People",
+     "detail": "40 of 90",
+     "end": "On its way"
+    },
+    {
+     "id": "line:files",
+     "title": "Files",
+     "act": {
+      "id": "again:files",
+      "label": "Try again"
+     }
+    },
+    {
+     "id": "line:mail",
+     "title": "Mail",
+     "act": {
+      "id": "look:mail",
+      "label": "Look",
+      "href": "/settings/moved"
+     }
+    }
+   ]
+  },
+  {
+   "id": "hand",
+   "k": "set",
+   "title": "Still to do",
+   "rows": [
+    {
+     "id": "hand:h1",
+     "title": "Connect Garmin",
+     "href": "/settings/connections/garmin"
+    },
+    {
+     "id": "hand:h2",
+     "title": "Turn on notifications",
+     "end": "Done"
+    }
+   ]
+  },
+  {
+   "id": "on",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "today",
+     "label": "Go to Today",
+     "href": "/"
+    }
+   ]
+  }
+ ]
+}

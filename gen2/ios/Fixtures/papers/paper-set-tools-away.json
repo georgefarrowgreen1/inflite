@@ -1,0 +1,64 @@
+{
+ "at": "/settings/tools",
+ "title": "Tools",
+ "says": "For scripts and tools of your own.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "say",
+   "text": "Your tokens and webhooks aren’t kept on this iPhone, so seeing them needs a connection.",
+   "quiet": true
+  },
+  {
+   "id": "tokens",
+   "k": "set",
+   "title": "Personal tokens",
+   "says": "For a script or a tool of your own. Each does only what you choose, and runs out.",
+   "rows": [],
+   "ends": [
+    {
+     "id": "token",
+     "label": "Make one",
+     "off": true
+    }
+   ]
+  },
+  {
+   "id": "hooks",
+   "k": "set",
+   "title": "Webhooks",
+   "says": "InFlite tells an address of yours when something changes. It says what changed, never what’s in it.",
+   "rows": [],
+   "ends": [
+    {
+     "id": "hook",
+     "label": "Add one",
+     "off": true
+    }
+   ]
+  },
+  {
+   "id": "lost:0",
+   "k": "say",
+   "text": "Your tokens couldn’t be read.",
+   "quiet": true
+  },
+  {
+   "id": "all",
+   "k": "set",
+   "rows": [
+    {
+     "id": "api",
+     "title": "API description",
+     "detail": "Everything InFlite can do, as OpenAPI",
+     "press": "api"
+    }
+   ]
+  }
+ ]
+}

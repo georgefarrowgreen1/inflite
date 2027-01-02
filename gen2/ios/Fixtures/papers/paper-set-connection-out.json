@@ -1,0 +1,77 @@
+{
+ "at": "/settings/connections/strava",
+ "title": "Strava",
+ "says": "Ada Lind",
+ "look": "plain",
+ "up": {
+  "href": "/settings/connections",
+  "label": "Connections"
+ },
+ "parts": [
+  {
+   "id": "state",
+   "k": "note",
+   "bad": true,
+   "text": "Strava needs you to sign in again. What it brought before is still here.",
+   "acts": [
+    {
+     "id": "sign",
+     "label": "Sign in again"
+    }
+   ]
+  },
+  {
+   "id": "facts",
+   "k": "set",
+   "rows": [
+    {
+     "id": "last",
+     "title": "Last read",
+     "end": "At 09:30"
+    },
+    {
+     "id": "next",
+     "title": "Next",
+     "end": "At 10:30"
+    },
+    {
+     "id": "far",
+     "title": "So far",
+     "detail": "212 things read"
+    },
+    {
+     "id": "since",
+     "title": "Connected",
+     "end": "4 September"
+    }
+   ]
+  },
+  {
+   "id": "may",
+   "k": "set",
+   "title": "What it may do",
+   "rows": [
+    {
+     "id": "may:0",
+     "title": "Reads ride."
+    },
+    {
+     "id": "may:1",
+     "title": "Never changes anything there."
+    }
+   ]
+  },
+  {
+   "id": "does",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "end",
+     "label": "Disconnect",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}
