@@ -1,0 +1,8 @@
+--test-name-pattern=crawl-(0|8)- tests/e2e/native-letters.test.ts
+--test-name-pattern=crawl-(1|9)- tests/e2e/native-letters.test.ts
+--test-name-pattern=crawl-(2|10)- tests/e2e/native-letters.test.ts
+--test-name-pattern=crawl-(3|11)- tests/e2e/native-letters.test.ts
+--test-name-pattern=crawl-(4|12)- tests/e2e/native-letters.test.ts
+--test-name-pattern=crawl-(5|13)- tests/e2e/native-letters.test.ts
+--test-name-pattern=crawl-(6|14)- tests/e2e/native-letters.test.ts
+--test-name-pattern=crawl-(7|15)- tests/e2e/native-letters.test.ts

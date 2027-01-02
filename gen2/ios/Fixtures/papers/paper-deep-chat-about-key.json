@@ -1,0 +1,176 @@
+{
+ "at": "/people/chat/cht_1/about",
+ "title": "Ben Nolan",
+ "look": "plain",
+ "up": {
+  "href": "/people/chat/cht_1",
+  "label": "Ben"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "check",
+     "label": "Check it’s them",
+     "glyph": "key"
+    },
+    {
+     "id": "end",
+     "label": "End this chat",
+     "glyph": "close"
+    },
+    {
+     "id": "block",
+     "label": "Block",
+     "glyph": "stop",
+     "kind": "danger"
+    },
+    {
+     "id": "report",
+     "label": "Report",
+     "glyph": "flag",
+     "kind": "danger"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "wrong",
+   "k": "note",
+   "text": "Ben’s key has changed, as it does on a new device. Check it’s them before you send anything.",
+   "bad": true,
+   "acts": [
+    {
+     "id": "check:acc_ben",
+     "label": "Check it’s them"
+    }
+   ]
+  },
+  {
+   "id": "crowd",
+   "k": "crowd",
+   "faces": [
+    {
+     "id": "acc_ben",
+     "name": "Ben Nolan"
+    }
+   ]
+  },
+  {
+   "id": "quicks",
+   "k": "quicks",
+   "items": [
+    {
+     "id": "quiet",
+     "label": "Quiet",
+     "glyph": "bell",
+     "acts": [
+      {
+       "id": "quiet:hour",
+       "label": "For an hour"
+      },
+      {
+       "id": "quiet:tomorrow",
+       "label": "Until tomorrow"
+      },
+      {
+       "id": "quiet:always",
+       "label": "Always"
+      }
+     ]
+    },
+    {
+     "id": "find",
+     "label": "Find",
+     "glyph": "search",
+     "href": "/people/chat/cht_1?whole=1&find=1"
+    },
+    {
+     "id": "plan",
+     "label": "Plan",
+     "glyph": "calendar",
+     "acts": [
+      {
+       "id": "plan:event",
+       "label": "An event",
+       "glyph": "day"
+      },
+      {
+       "id": "plan:times",
+       "label": "Find a time",
+       "glyph": "clock"
+      }
+     ],
+     "off": true
+    },
+    {
+     "id": "check",
+     "label": "Check",
+     "glyph": "key"
+    }
+   ]
+  },
+  {
+   "id": "files",
+   "k": "list",
+   "rows": [
+    {
+     "id": "files",
+     "title": "Files and links",
+     "detail": "2 files, 1 link",
+     "glyph": "file",
+     "press": "all"
+    }
+   ]
+  },
+  {
+   "id": "kept",
+   "k": "list",
+   "rows": [
+    {
+     "id": "check",
+     "title": "Sealed",
+     "detail": "Only you and Ben can read it",
+     "glyph": "lock",
+     "press": "check"
+    },
+    {
+     "id": "days",
+     "title": "Messages go after 30 days",
+     "glyph": "clock"
+    }
+   ]
+  },
+  {
+   "id": "fade",
+   "k": "choose",
+   "title": "Go sooner, once they’re read",
+   "label": "Go sooner, once they’re read",
+   "on": "0",
+   "items": [
+    {
+     "id": "0",
+     "label": "No"
+    },
+    {
+     "id": "1",
+     "label": "After a day"
+    },
+    {
+     "id": "7",
+     "label": "After a week"
+    }
+   ]
+  },
+  {
+   "id": "faded",
+   "k": "say",
+   "text": "Everyone in it will see if you change this.",
+   "quiet": true
+  }
+ ]
+}

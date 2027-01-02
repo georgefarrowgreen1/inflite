@@ -112,3 +112,6 @@ deep-chat-find
 deep-chat-pick
 deep-chat-gone
 deep-chat-away
+deep-chat-about-key
+deep-chat-about-blocked
+deep-chat-about-left
