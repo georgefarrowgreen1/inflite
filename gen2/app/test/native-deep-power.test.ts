@@ -1,0 +1,58 @@
+// Power and pace, and the records (../src/native/deep-power.ts), as the app draws them from 14 on. WRITE=1 writes the made-up ones the app's own tests draw. Nobody in them is real.
+import assert from 'node:assert/strict'; import { test } from 'node:test';
+import type { FitBrief } from '@inflite/contract';
+import { answers, brief } from './fit-answers.ts'; import { fixture } from './native-fit-made.ts'; import { isPaper } from './native-good.ts'; import { isDeep } from './native-deep-good.ts';
+import { lost } from '../src/native/page-bits.ts'; import { powerPaper, recordsPaper, type Kept, type Powered } from '../src/native/deep-power.ts'; import type { Paper, Part } from '../src/native/paper.ts';
+import type { Deep, DeepBests, DeepFacts, DeepSay } from '../src/native/parts-deep.ts'; import { holdSaid, type Got, type Records } from '../src/screens/fitness/says.ts';
+
+const TODAY = '2026-12-24', AT = '/fitness/progress/power', base = answers['fitness.progress'], at = (n: number, value: number, day: string, id = 'itm_loop') => ({ at: n, value, id, day });
+const NOW = [at(5, 812, '2026-12-06'), at(15, 668, '2026-12-06'), at(60, 431, '2026-12-01', 'itm_hills'), at(300, 296, '2026-12-15'), at(1200, 258, '2026-12-20'), at(3600, 241, '2026-12-20')], WAS = [820, 672, 424, 287, 249, 234].map((v, i) => at(NOW[i]!.at, v, '2026-08-02', 'itm_old'));
+const got: Got = { ...base, curve: NOW, before: WAS, model: { critical: 247, reserve: 15_300, peak: 910, held: { watts: 247, seconds: 2940 } }, was: { critical: 241, reserve: 14_900 } }, names = new Map([['itm_loop', 'River loop'], ['itm_hills', 'Hill repeats']]);
+const records: Records = { ...answers['fitness.records'], bests: [{ kind: 'power', at: 300, name: '5 minutes', value: 302, id: 'itm_a', day: '2026-08-16', before: 296 }, { kind: 'power', at: 1200, name: '20 minutes', value: 271, id: 'itm_b', day: '2026-07-18', before: 262 }, { kind: 'power', at: 3600, name: 'An hour', value: 252, id: 'itm_loop', day: '2026-12-20' }],
+  rider: { name: 'All-rounder', says: 'You hold a steady pace better than you sprint.', scores: { sprint: .9, minute: 1, five: 1.04, ftp: 1.08 } } };
+const made = (o: Partial<Powered> = {}): Paper => ({ at: AT, ...powerPaper({ sport: 'ride', sports: ['ride', 'run'], over: '3m', got, records, names, today: TODAY, notes: [], ...o }) }), part = <T,>(p: Paper, id: string) => p.parts.find((x) => x.id === id) as unknown as T, good = (p: Paper) => { isPaper(p); isDeep(p); return p; };
+const row = (p: Paper, id: string) => p.parts.flatMap((x) => x.k === 'list' ? x.rows : []).find((r) => r.id === id);
+
+test('the best at each length over what it was, and it opens at twenty minutes', () => {
+  const p = good(made()), d = part<Deep>(p, 'power'); assert.equal(p.title, 'Power'); assert.deepEqual([d.mark, d.rest, d.inks], ['curve', '1200', [.33, null]]); assert.equal(d.title, 'Up 9 watts at 20 minutes'); assert.equal(d.text, 'River loop, 20 December.');
+  const s = d.stops.find((x) => x.id === '1200')!; assert.deepEqual([s.figs, s.foot, s.href, s.open, s.title], [['258 W', '249 W'], '20 min', '/fitness/activities/itm_loop', 'River loop', undefined]); assert.match(s.said, /^20 minutes\. 258 W, and 249 W before/);
+  assert.equal(d.stops[0]!.title, 'Down 8 watts at 5 seconds'); assert.equal(d.stops.at(-1)!.title, 'Up 7 watts at an hour'); assert.ok(d.axis.length <= 6 && d.axis.every((a, i) => !i || a.at - d.axis[i - 1]!.at >= .12), 'their names would run into each other');
+});
+test('which sport and how far back are in the corner, and a runner isn’t asked what they’ve only one of', () => {
+  const [act] = made().acts!; assert.equal(act!.label, 'Ride, last 3 months'); assert.deepEqual(act!.acts!.map((a) => [a.id, a.on]), [['sport:ride', true], ['sport:run', false], ['back:6w', false], ['back:3m', true], ['back:6m', false], ['back:12m', false]]); assert.equal(act!.glyph, undefined);
+  const [one] = made({ sports: ['ride'] }).acts!; assert.equal(one!.label, 'Last 3 months'); assert.equal(one!.acts!.length, 4);
+});
+test('what’s under it is the web’s own: an hour, what’s above it, and how they’ve changed', () => {
+  const p = made(), hour = /(\d+ W)/.exec(holdSaid({ model: got.model!, curve: got.curve }))![1], f = part<DeepFacts>(p, 'limits').items; assert.deepEqual([f[0]!.value, f[0]!.label], [hour, 'could hold for an hour']); assert.deepEqual([f[1]!.value, f[1]!.label, f[1]!.text], ['15.3 kJ', 'to spend above that', '0.4 kJ up on the 3 months before']); assert.deepEqual(f.map((x) => x.id), ['hour', 'above', 'critical', 'held']);
+  assert.match(part<DeepSay>(p, 'mean').text!, /two to twenty minutes/); assert.equal(part<DeepSay>(p, 'better').title, 'Better than before at four of six lengths'); assert.deepEqual([row(p, 'best')!.title, row(p, 'best')!.end, row(p, 'best')!.href], ['Best ever at 20 minutes', '271 W', '/fitness/activities/itm_b']); assert.equal(row(p, 'records')!.href, `${AT}?show=records&sport=ride`);
+  assert.equal(part<DeepSay>(p, 'rider').title, 'All-rounder'); assert.deepEqual(part<DeepFacts>(p, 'against').items.map((x) => [x.label, x.value]), [['5 seconds', '10% below'], ['1 minute', 'As usual'], ['5 minutes', '4% above'], ['An hour', '8% above']]);
+});
+test('with nothing from before, one length, and what hasn’t a name yet, only what’s so is said', () => {
+  const p = good(made({ got: { ...got, before: [], was: undefined } })), d = part<Deep>(p, 'power'); assert.deepEqual([d.inks, d.figs.map((f) => f.label), d.title], [[.33], ['The last 3 months'], '258 W for 20 minutes']); assert.equal(part(p, 'better'), undefined);
+  const one = part<Deep>(good(made({ got: { ...got, curve: [NOW[3]!], before: [], model: null }, names: new Map(), records: undefined })), 'power'); assert.deepEqual([one.stops.length, one.stops[0]!.at, one.rest, one.title, one.text, one.stops[0]!.open], [1, .5, '300', '296 W for 5 minutes', '15 December.', 'The ride it was']);
+  const same = part<Deep>(made({ got: { ...got, before: NOW } }), 'power'); assert.equal(same.title, 'The same at 20 minutes');
+});
+test('a run’s read as a pace, and quicker is higher', () => {
+  const runs = { ...got, curve: [at(1000, 232, '2026-12-19', 'itm_run'), at(5000, 1490, '2026-12-19', 'itm_run'), at(10000, 3120, '2026-11-02', 'itm_run')], before: [at(1000, 230, '2026-08-01'), at(5000, 1502, '2026-08-01')], model: null }, p = good(made({ sport: 'run', got: runs, records: { ...records, bests: [{ kind: 'fast', at: 5000, name: '5 km', value: 1470, id: 'itm_r', day: '2026-05-02' }], rider: null }, names: new Map([['itm_run', 'Along the river']]) })), d = part<Deep>(p, 'power');
+  assert.equal(p.title, 'Pace'); assert.deepEqual([d.title, d.rest, d.text], ['12 seconds quicker over 5 km', '5000', '4:58 a km. Along the river, 19 December.']); assert.ok(d.stops[0]!.values[0]! > d.stops[1]!.values[0]!); assert.equal(d.stops[0]!.title, '2 seconds slower over 1 km'); assert.equal(d.stops[2]!.title, '10 km in 52:00'); assert.equal(part(p, 'limits'), undefined); assert.equal(row(p, 'best')!.end, '24:30');
+});
+test('nothing yet says what would fill it, and nothing in this time says where the rest is', () => {
+  const none = good(made({ got: { ...got, curve: [], before: [], model: null }, records: { ...records, bests: [], rider: null }, sports: [] })), s = part<DeepSay>(none, 'none'); assert.equal(s.title, 'No power yet'); assert.deepEqual(s.acts!.map((a) => a.href), ['/fitness/sources']); assert.equal(part(none, 'power'), undefined); assert.equal(row(none, 'records'), undefined);
+  const back = good(made({ got: { ...got, curve: [], before: [] } })), t = part<DeepSay>(back, 'none'); assert.equal(t.title, 'Nothing in this time'); assert.deepEqual(t.acts!.map((a) => a.id), ['back:12m']); assert.ok(row(back, 'records')); assert.equal(part<DeepSay>(made({ got: { ...got, curve: [], before: [] }, over: '12m' }), 'none').acts, undefined);
+  assert.equal(part<DeepSay>(made({ sport: 'run', got: { ...got, curve: [], before: [] }, records: { ...records, bests: [] } }), 'none').title, 'No times yet');
+});
+
+const big = (title: string, o: Partial<FitBrief>): FitBrief => ({ ...brief, title, id: `itm_${title.length}`, ...o }), all: Records = { ...records, longest: big('To the sea', { distance: 142_000, day: '2026-07-18' }), highest: big('Three passes', { climb: 2410, day: '2026-06-02' }), hardest: big('Fell Hundred', { load: 312, day: '2026-04-19' }) }, kept = (o: Partial<Kept> = {}): Paper => ({ at: AT, ...recordsPaper({ sport: 'ride', sports: ['ride', 'run'], since: 'all', records: all, today: TODAY, notes: [], ...o }) });
+test('the records: each length, what stood before it, and the biggest of them', () => {
+  const p = good(kept()), b = part<DeepBests>(p, 'bests'); assert.equal(p.title, 'Records'); assert.deepEqual(b.rows.map((r) => [r.label, r.value, r.day, !!r.fresh]), [['5 minutes', '302 W', '16 August', false], ['20 minutes', '271 W', '18 July', false], ['An hour', '252 W', '20 December', true]]);
+  assert.deepEqual(b.rows[0]!.was.map((w) => [w.value, w.text]), [['296 W', 'before that']]); assert.ok(b.rows[0]!.line![0]! < b.rows[0]!.line![1]!); assert.deepEqual([b.rows[2]!.was, b.rows[2]!.line], [[], undefined]);
+  assert.deepEqual(['longest', 'highest', 'hardest'].map((id) => row(p, id)!.end), ['142 km', '2,410 m', 'Load 312']); assert.equal(row(p, 'power')!.href, `${AT}?sport=ride`); assert.deepEqual(part<Extract<Part, { k: 'choose' }>>(p, 'since').items.map((i) => i.label), ['All time', 'This year', '90 days']); assert.deepEqual(p.acts!.map((a) => a.label), ['Ride']);
+  const run = good(kept({ sport: 'run', records: { ...all, bests: [{ kind: 'fast', at: 5000, name: '5 km', value: 1470, id: 'itm_r', day: '2026-05-02', before: 1502 }] } })), r = part<DeepBests>(run, 'bests').rows[0]!; assert.deepEqual([r.value, r.day, r.was[0]!.value], ['24:30', '4:54 a km, 2 May', '25:02']); assert.ok(r.line![0]! < r.line![1]!, 'quicker is higher');
+  const none = good(kept({ since: '90', sports: ['ride'], records: { ...all, bests: [], longest: null, highest: null, hardest: null } })); assert.match(part<DeepSay>(none, 'none').text!, /All time has the rest/); assert.equal(none.acts, undefined);
+});
+test('what the app’s own tests draw', () => {
+  fixture('deep-power', good(made())); fixture('deep-power-first', good(made({ got: { ...got, curve: [NOW[3]!], before: [], model: null }, names: new Map(), records: { ...records, bests: [], rider: null }, sports: ['ride'] }))); fixture('deep-power-none', good(made({ got: { ...got, curve: [], before: [], model: null }, records: { ...records, bests: [], rider: null }, sports: [] })));
+  fixture('deep-power-late', good({ at: AT, ...lost('Your power', { code: 'broken', message: 'Something went wrong at our end.' }, true, { up: { href: '/fitness/progress', label: 'Progress' } }) })); fixture('deep-power-long', good(made({ names: new Map([['itm_loop', 'The long way round by Keswick, over Honister and back along the water before breakfast']]), over: '12m' })));
+  fixture('deep-pace', good(made({ sport: 'run', got: { ...got, curve: [at(400, 78, '2026-12-19', 'itm_run'), at(1000, 232, '2026-12-19', 'itm_run'), at(1609, 395, '2026-12-19', 'itm_run'), at(5000, 1490, '2026-12-19', 'itm_run'), at(10000, 3120, '2026-11-02', 'itm_run')], before: [at(1000, 230, '2026-08-01'), at(5000, 1502, '2026-08-01')], model: null }, records: { ...records, rider: null, bests: [{ kind: 'fast', at: 5000, name: '5 km', value: 1470, id: 'itm_r', day: '2026-05-02' }] }, names: new Map([['itm_run', 'Along the river']]) })));
+  fixture('deep-records', good(kept())); fixture('deep-records-none', good(kept({ records: { ...all, bests: [], longest: null, highest: null, hardest: null } })));
+});

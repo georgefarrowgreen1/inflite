@@ -1,0 +1,67 @@
+{
+ "at": "/fitness/progress/power",
+ "title": "Records",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "by",
+   "label": "Ride",
+   "acts": [
+    {
+     "id": "sport:ride",
+     "label": "Ride",
+     "on": true
+    },
+    {
+     "id": "sport:run",
+     "label": "Run",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "since",
+   "k": "choose",
+   "label": "Since when",
+   "on": "all",
+   "items": [
+    {
+     "id": "all",
+     "label": "All time"
+    },
+    {
+     "id": "year",
+     "label": "This year"
+    },
+    {
+     "id": "90",
+     "label": "90 days"
+    }
+   ]
+  },
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "No records yet",
+   "text": "They’re kept from your first ride that’s recorded."
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "power",
+     "title": "Power",
+     "detail": "What you can hold now, and for how long",
+     "href": "/fitness/progress/power?sport=ride"
+    }
+   ]
+  }
+ ]
+}

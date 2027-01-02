@@ -1,0 +1,220 @@
+{
+ "at": "/fitness/progress/power",
+ "title": "Pace",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "by",
+   "label": "Run, last 3 months",
+   "acts": [
+    {
+     "id": "sport:ride",
+     "label": "Ride",
+     "on": false
+    },
+    {
+     "id": "sport:run",
+     "label": "Run",
+     "on": true
+    },
+    {
+     "id": "back:6w",
+     "label": "Last 6 weeks",
+     "on": false
+    },
+    {
+     "id": "back:3m",
+     "label": "Last 3 months",
+     "on": true
+    },
+    {
+     "id": "back:6m",
+     "label": "Last 6 months",
+     "on": false
+    },
+    {
+     "id": "back:12m",
+     "label": "Last 12 months",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "power",
+   "k": "deep",
+   "mark": "curve",
+   "name": "The fastest you’ve been, by how far, last 3 months",
+   "inks": [
+    0.33,
+    null
+   ],
+   "stops": [
+    {
+     "id": "400",
+     "at": 0,
+     "values": [
+      0.947,
+      null
+     ],
+     "foot": "400 m",
+     "figs": [
+      "1:18",
+      ""
+     ],
+     "title": "400 m in 1:18",
+     "text": "3:15 a km. Along the river, 19 December.",
+     "said": "400 m. 1:18, 3:15 a km. 19 December",
+     "href": "/fitness/activities/itm_run",
+     "open": "Along the river"
+    },
+    {
+     "id": "1000",
+     "at": 0.285,
+     "values": [
+      0.638,
+      0.653
+     ],
+     "foot": "1 km",
+     "figs": [
+      "3:52",
+      "3:50"
+     ],
+     "title": "2 seconds slower over 1 km",
+     "text": "3:52 a km. Along the river, 19 December.",
+     "said": "1 km. 3:52, 3:52 a km, and 3:50 before. 19 December",
+     "href": "/fitness/activities/itm_run",
+     "open": "Along the river"
+    },
+    {
+     "id": "1609",
+     "at": 0.432,
+     "values": [
+      0.537,
+      null
+     ],
+     "foot": "Mile",
+     "figs": [
+      "6:35",
+      ""
+     ],
+     "title": "A mile in 6:35",
+     "text": "4:05 a km. Along the river, 19 December.",
+     "said": "A mile. 6:35, 4:05 a km. 19 December",
+     "href": "/fitness/activities/itm_run",
+     "open": "Along the river"
+    },
+    {
+     "id": "5000",
+     "at": 0.785,
+     "values": [
+      0.192,
+      0.178
+     ],
+     "foot": "5 km",
+     "figs": [
+      "24:50",
+      "25:02"
+     ],
+     "said": "5 km. 24:50, 4:58 a km, and 25:02 before. 19 December",
+     "href": "/fitness/activities/itm_run",
+     "open": "Along the river"
+    },
+    {
+     "id": "10000",
+     "at": 1,
+     "values": [
+      0.11,
+      null
+     ],
+     "foot": "10 km",
+     "figs": [
+      "52:00",
+      ""
+     ],
+     "title": "10 km in 52:00",
+     "text": "5:12 a km. Along the river, 2 November.",
+     "said": "10 km. 52:00, 5:12 a km. 2 November",
+     "href": "/fitness/activities/itm_run",
+     "open": "Along the river"
+    }
+   ],
+   "rest": "5000",
+   "runs": "both",
+   "tall": 312,
+   "axis": [
+    {
+     "at": 0,
+     "label": "400 m"
+    },
+    {
+     "at": 0.285,
+     "label": "1 km"
+    },
+    {
+     "at": 0.432,
+     "label": "Mile"
+    },
+    {
+     "at": 0.785,
+     "label": "5 km"
+    },
+    {
+     "at": 1,
+     "label": "10 km"
+    }
+   ],
+   "figs": [
+    {
+     "id": "now",
+     "label": "Now",
+     "ink": 0.33,
+     "part": 0
+    },
+    {
+     "id": "before",
+     "label": "Before",
+     "part": 1
+    }
+   ],
+   "title": "12 seconds quicker over 5 km",
+   "text": "4:58 a km. Along the river, 19 December.",
+   "scale": {
+    "low": 10.8,
+    "high": 19,
+    "unit": "km/h"
+   }
+  },
+  {
+   "id": "better",
+   "k": "deepSay",
+   "title": "Better than before at one of two lengths",
+   "small": true,
+   "text": "Set against the 3 months before."
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "best",
+     "title": "Best ever over 5 km",
+     "detail": "2 May",
+     "end": "24:30",
+     "href": "/fitness/activities/itm_r"
+    },
+    {
+     "id": "records",
+     "title": "Records",
+     "detail": "Your best at every length",
+     "href": "/fitness/progress/power?show=records&sport=run"
+    }
+   ]
+  }
+ ]
+}
