@@ -5,7 +5,7 @@ export type Cash = Extract<Item, { type: 'money' }>;
 export interface PurseIn {
   today: string; zone: string; me: string; items: Cash[]; tasks: { id: string; links: string[]; title: string; due?: string; done: boolean }[];
   /** costs they're to be reminded of, on this device */ thought?: { cost: number; task: string }[]; /** offers put away, on this device: key, and until when */ away?: Record<string, string>;
-  /** they can't read a statement in now: a guest, or with no connection */ cantRead?: boolean;
+  /** they can't read a statement in now: a guest, or with no connection */ cantRead?: boolean; /** they're only a guest, who's asked for nothing. What they've already said they'd do is still there */ guest?: boolean;
 }
 /** How it's known what sort a payment is: they said so, it's for a bill of theirs, the bank's own word, or whose name it is. */
 export type By = 'you' | 'bill' | 'bank' | 'name';

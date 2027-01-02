@@ -70,8 +70,8 @@ had.subscribe(() => judge()); changes.subscribe(() => judge());
 /** `undefined`: not known yet. Null: not sure. Made once for the same things, however many show it. Followed by whoever reads it while drawing. */
 export function purseNow(today: string, zone: string): Purse | null | undefined {
   const h = had.value, is = sure.value, t = told.value; if (isShut('money')) return undefined; if (!h) return is === false ? null : undefined; if (is !== true) return is === false || t === 'none' || (t && !canJudge()) ? null : undefined;
-  const cantRead = !online.value || me.value?.role === 'guest', of = [h, today, zone, thought.value, away.value, cantRead]; if (last && last.of.every((x, i) => x === of[i])) return last.purse;
-  last = { of, purse: purseOf({ today, zone, me: h.who, items: h.items, tasks: h.tasks, thought: thought.value, away: away.value, ...(cantRead ? { cantRead } : {}) }) }; return last.purse;
+  const guest = me.value?.role === 'guest', cantRead = !online.value || guest, of = [h, today, zone, thought.value, away.value, cantRead, guest]; if (last && last.of.every((x, i) => x === of[i])) return last.purse;
+  last = { of, purse: purseOf({ today, zone, me: h.who, items: h.items, tasks: h.tasks, thought: thought.value, away: away.value, ...(cantRead ? { cantRead } : {}), ...(guest ? { guest } : {}) }) }; return last.purse;
 }
 /** What Money comes to, from what's on this device. `on`: it may be shown (it isn't hidden). `undefined`: not known yet, or not asked for; null: not sure, so show what there was before. */
 export function usePurse2(on: boolean): { purse: Purse | null | undefined } {
