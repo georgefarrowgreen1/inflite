@@ -1,0 +1,95 @@
+{
+ "at": "/fitness/sources",
+ "title": "Where it comes from",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "on",
+   "k": "set",
+   "title": "Connected",
+   "rows": [
+    {
+     "id": "garmin",
+     "title": "Garmin",
+     "detail": "Read 40 min ago. 1,204 activities, the last one today. Rides, runs, swims and nights from your Garmin.",
+     "href": "/settings/connections/garmin"
+    }
+   ]
+  },
+  {
+   "id": "off",
+   "k": "set",
+   "title": "You could add",
+   "rows": [
+    {
+     "id": "strava",
+     "title": "Strava",
+     "detail": "Rides and runs from your Strava",
+     "href": "/settings/connections/strava"
+    }
+   ]
+  },
+  {
+   "id": "soon",
+   "k": "set",
+   "title": "Waiting on someone else",
+   "rows": [
+    {
+     "id": "wahoo",
+     "title": "Wahoo",
+     "detail": "Wahoo hasn’t let InFlite in yet"
+    }
+   ]
+  },
+  {
+   "id": "files",
+   "k": "set",
+   "title": "Files",
+   "rows": [
+    {
+     "id": "files",
+     "title": "Add files",
+     "detail": "FIT, GPX or TCX, from a watch, a bike computer or another app",
+     "press": "files"
+    }
+   ]
+  },
+  {
+   "id": "sleep",
+   "k": "set",
+   "title": "Sleep",
+   "rows": [
+    {
+     "id": "row:nights",
+     "title": "Sleep comes from",
+     "pick": {
+      "id": "nights",
+      "on": "auto",
+      "items": [
+       {
+        "id": "auto",
+        "label": "Whichever has most"
+       },
+       {
+        "id": "garmin",
+        "label": "Garmin"
+       },
+       {
+        "id": "apple-health",
+        "label": "Apple Health"
+       },
+       {
+        "id": "you",
+        "label": "What I type"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

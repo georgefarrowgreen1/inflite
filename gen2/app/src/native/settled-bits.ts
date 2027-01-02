@@ -9,9 +9,9 @@ import { UP, set } from './tune-bits.ts';
 /** What went wrong with what was pressed, over everything else. With nothing to confirm it with (`first`), a passkey can be added there and then: what was asked for is pressed again after. */
 export interface Wrong { message: string; field?: string | undefined }
 export const wrong = (e: Wrong | null | undefined): Part[] => e ? [{ id: 'wrong', k: 'note', text: e.message, bad: true, ...(e.field === 'first' ? { acts: [{ id: 'first:add', label: 'Add a passkey' }] } : {}) }] : [];
-/** `of`: what it has on it. `needs`: what's said with no connection, where changing anything there needs one. */
-export interface Over { notes: Part[]; off: boolean; wrong?: Wrong | null | undefined }
-export const settled = (title: string, o: Over, needs: string, of: Part[], more: { says?: string | undefined; up?: { href: string; label: string } } = {}): Page => ({ title, ...(more.says ? { says: more.says } : {}), look: 'plain', up: more.up ?? UP, parts: [...o.notes, ...quietly('needs', o.off && needs), ...wrong(o.wrong), ...of] });
+/** `of`: what it has on it. `needs`: what's said with no connection, where changing anything there needs one. `waits`: more of it is on its way, which is never said as if there were none. */
+export interface Over { notes: Part[]; off: boolean; wrong?: Wrong | null | undefined; waits?: boolean | undefined }
+export const settled = (title: string, o: Over, needs: string, of: Part[], more: { says?: string | undefined; up?: { href: string; label: string } } = {}): Page => ({ title, ...(more.says ? { says: more.says } : {}), look: 'plain', up: more.up ?? UP, ...(o.waits ? { waiting: true } : {}), parts: [...o.notes, ...quietly('needs', o.off && needs), ...wrong(o.wrong), ...of] });
 /** `off`, where there's no connection to change it by. */
 export const stop = (off: boolean | undefined): { off?: true } => off ? { off: true } : {};
 /** A row with a switch: `{id, value: 'on' | 'off'}`. */

@@ -126,7 +126,8 @@ private struct TuneTurn<Words: View>: View {
       .padding(.trailing, Room.card)
       .disabled(turn.off == true)
       .opacity(turn.off == true ? 0.6 : 1)
-      .onChange(of: turn) { _, _ in mine = nil }
+      // (turned twice quickly, the page’s answer to the first isn’t what they want now)
+      .onChange(of: turn) { _, now in if now.on == mine { mine = nil } }
       .task(id: mine) {
         guard mine != nil else { return }
         try? await Task.sleep(for: .seconds(4))
@@ -209,7 +210,7 @@ private struct TunePick: View {
     }
     .disabled(pick.off == true)
     .opacity(pick.off == true ? 0.45 : 1)
-    .onChange(of: pick.on) { _, _ in mine = nil }
+    .onChange(of: pick.on) { _, now in if now == mine { mine = nil } }
     .task(id: mine) {
       guard mine != nil else { return }
       try? await Task.sleep(for: .seconds(4))

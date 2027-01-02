@@ -104,7 +104,7 @@ final class KeptRuleTests: XCTestCase {
     XCTAssertNil(place([]))
     XCTAssertNil(place(["/people", "/"]), "that’s how it opens anyway")
     for path in [
-      "/astra", "/astra/ride", "/astra/garage", "/astra/event/evt_1", "/fitness/record", "/fitness/routes/new", "/welcome", "/mail/new", "/new", "/settings/recovery", "/money/company", "/people/ask", "/allow",
+      "/astra", "/astra/ride", "/astra/garage", "/astra/event/evt_1", "/fitness/record", "/fitness/routes/new", "/welcome", "/mail/new", "/new", "/settings/recovery", "/settings/key", "/settings/delete", "/money/company", "/people/ask", "/allow",
       "/ask/job", "/ask/job/job_1", "/ask/left", "/ask/like", "/signin", "/~over", "/status", "//news.example/", "/week?write=1", "/people#abc",
     ] { XCTAssertNil(place(["/", path]), path) }
     for path in ["/week", "/people/p_sam", "/people/chat/cht_1", "/item/itm_1", "/fitness/routes/rt_1", "/mail/ml_1", "/settings", "/library", "/ask"] { XCTAssertNotNil(place(["/", path]), path) }

@@ -101,6 +101,7 @@ enum LateSums {
     switch path.split(separator: "/").first.map(String.init) ?? "" {
     case "people": return path == "/people" ? ("Today", "/") : ("People", "/people")
     case "fitness": return path == "/fitness" ? ("Today", "/") : ("Fitness", "/fitness")
+    case "settings": return path == "/settings" ? ("Today", "/") : ("Settings", "/settings")
     case "library", "mail", "money", "note", "list", "file", "trip", "space", "item", "bin": return path == "/library" ? ("Today", "/") : ("Library", "/library")
     default: return ("Today", "/")
     }
@@ -117,7 +118,7 @@ enum LateSums {
     if path == "/weather/map" || path == NativePaths.record || first == "fitness" && bits.count == 3 && bits[1] == "routes" { return .map }
     if last == "new" || first == "welcome" { return .form }
     if first == "note" || first == "file" || first == "item" || first == "mail" && bits.count == 2 && last != "box" || path.hasPrefix("/people/mail/") { return .letter }
-    return ["fitness", "money", "weather", "astra"].contains(first) ? .chart : .rows
+    return ["fitness", "money", "weather", "astra"].contains(first) && path != "/fitness/sources" ? .chart : .rows
   }
 
   /// What a page is called, where its address is enough to know: never anybody’s name, nor a letter’s.
@@ -143,7 +144,7 @@ enum LateSums {
     "/settings/tools": "Tools", "/settings/shortcuts": "Keyboard", "/settings/access": "What can get in", "/settings/assistants": "Assistants", "/settings/assistants/everyone": "Which assistants are allowed", "/settings/connections": "Connections",
     "/settings/iphone": "This iPhone", "/settings/iphone/ask": "Try Ask out", "/settings/fitness": "Fitness", "/settings/mail": "Mail", "/settings/mail/addresses": "Addresses", "/settings/mail/senders": "Senders you’ve sorted",
     "/settings/mail/who": "Who can use Mail", "/settings/running": "How InFlite is running", "/settings/people": "People", "/settings/people/first": "The older InFlite", "/settings/recovery": "Ways back in", "/settings/storage": "Storage",
-    "/settings/look": "Look", "/settings/lock": "Lock with Face ID", "/settings/jobs": "Jobs", "/settings/likes": "How I like things",
+    "/settings/look": "Look", "/settings/lock": "Lock with Face ID", "/settings/jobs": "Jobs", "/settings/likes": "How I like things", "/fitness/sources": "Where it comes from",
   ]
 }
 

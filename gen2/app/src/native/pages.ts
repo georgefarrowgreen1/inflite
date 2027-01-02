@@ -74,7 +74,7 @@ export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ defa
   '/settings/notifications': () => load.quietly(() => import('./notices-page.tsx')),
   '/settings/rules': () => load.quietly(() => import('./rules-page.tsx')),
   '/settings/chats': () => load.quietly(() => import('./chats-page.tsx')),
-  '/settings/spaces': () => load.quietly(() => import('./spaces-page.tsx')),
+  '/settings/spaces': () => load.quietly(() => import('./spaces-page.tsx').then((m) => ({ default: m.Spaces }))),
   '/settings/invitations': () => load.quietly(() => import('./invitations-page.tsx')),
   '/settings/moved': () => load.quietly(() => import('./moved-page.tsx')),
   '/settings/bring': () => load.quietly(() => import('./bring-page.tsx')),
@@ -101,4 +101,7 @@ export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ defa
   '/settings/people': () => load.quietly(() => import('./owner-page.tsx').then((m) => ({ default: m.People }))),
   '/settings/people/first': () => load.quietly(() => import('./owner-page.tsx').then((m) => ({ default: m.Older }))),
   '/settings/:id': () => load.quietly(() => import('./settled.tsx').then((m) => ({ default: m.Absent }))),
+  '/settings/spaces/:id': () => load.quietly(() => import('./spaces-page.tsx').then((m) => ({ default: m.Space }))),
+  '/settings/people/:id': () => load.quietly(() => import('./owner-page.tsx').then((m) => ({ default: m.Person }))),
+  '/fitness/sources': () => load.quietly(() => import('./sources-page.tsx')),
 };

@@ -21,7 +21,7 @@ final class SettledTests: XCTestCase {
     }
   }
   func testEachIsCalledSomethingBeforeItsThere() {
-    for (path, name) in [("/settings/access", "What can get in"), ("/settings/mail/senders", "Senders you’ve sorted"), ("/settings/people/first", "The older InFlite"), ("/settings/key", "A new account key")] { XCTAssertEqual(LateSums.name(path), name) }
+    for (path, name) in [("/settings/access", "What can get in"), ("/settings/mail/senders", "Senders you’ve sorted"), ("/settings/people/first", "The older InFlite"), ("/settings/key", "A new account key"), ("/fitness/sources", "Where it comes from")] { XCTAssertEqual(LateSums.name(path), name) }
     // (never what somebody’s own thing is called)
     for path in ["/settings/access/app_1", "/settings/connections/strava"] { XCTAssertNil(LateSums.name(path), path) }
   }

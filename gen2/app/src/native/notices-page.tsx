@@ -15,7 +15,7 @@ import { Morning, changeYou, notifyingSaid, useNotifying } from '../parts/you.ts
 import { whereOn } from '../screens/weather/telling.ts';
 import { noticesPaper } from './notices-paper.ts';
 import type { MakerProps } from './made.ts';
-import { FIRST, settledAs, useOver } from './settled.tsx';
+import { FIRST, settledAs, useOver, coming } from './settled.tsx';
 import { sheet, tried, usePaper } from './wires.tsx';
 
 type Ride = 'all' | 'apps' | 'none'; const again = () => refresh((n) => n === 'push.list');
@@ -28,7 +28,7 @@ function Page({ at, say }: MakerProps) {
   const older = useRoute('notices.older', who.has.gen1 && !guest && who.has.older !== 'gone' ? {} : null, { fresh: 60e3 }).data?.morning, gone = it.state === 'on' && !!list.data && !list.stale && !list.data.devices.some((d) => d.here);
   useEffect(() => { if (gone) void load.quietly(() => import('../notices.ts')).then((n) => n.stayOn()).catch(() => {}); }, [gone]);
   const over = useOver(at, turning.error, doing.error, test.error, kinds.error, ride.error, amounts.error), missed = list.data?.missed ?? [], does = (name: string, f: () => Promise<unknown>, after = '') => doing.run(async () => { await f(); await again(); }, name).then((r) => { if (r.ok && after) pass(after); });
-  usePaper(say, noticesPaper({ ...over, state: it.state, why: it.state ? notifyingSaid(it.state) : '', turning: turning.busy as '' | 'on' | 'off', canSettings: true, quiet: who.quiet, morning: who.morning ?? null, older: !!older && !older.brought, ride: ride.shown ?? who.ride ?? 'all', off_: off, mails: !!mails, guest, chats: home.value === 'here', where: where ? whereOn(where) : 'Where you’re told of them',
+  usePaper(say, noticesPaper({ ...over, waits: coming(list), state: it.state, why: it.state ? notifyingSaid(it.state) : '', turning: turning.busy as '' | 'on' | 'off', canSettings: true, quiet: who.quiet, morning: who.morning ?? null, older: !!older && !older.brought, ride: ride.shown ?? who.ride ?? 'all', off_: off, mails: !!mails, guest, chats: home.value === 'here', where: where ? whereOn(where) : 'Where you’re told of them',
     amounts: guest || shut ? null : { on: sum, ready: !!plan, says: plan ? amountsSaid(sum, plan.evening, money.data?.older) : money.error && !money.waiting ? money.error.code === 'offline' ? 'What you’ve chosen comes when you’re online.' : money.error.message : 'One moment' },
     devices: list.data?.devices ?? null, lost: !list.data && list.error && !list.waiting ? list.error.code === 'offline' ? 'Your devices show here once there’s a connection.' : `Your devices couldn’t be read. ${list.error.message}` : undefined, missed, whole, went, came: came && !!went?.some((x) => list.data?.devices.some((d) => d.here && d.id === x.id)), busy: test.busy ? 'test' : doing.busy, now, zone, today }),
     { ...FIRST, here: (to) => { const on = to ? to === 'on' : it.state !== 'on'; return turning.run(() => it.turn(on), on ? 'on' : 'off'); }, phone: () => tried(() => plainly(ask('settings', {}))), quiet: () => sheet((done) => <Hours shut={done} />), morning: () => sheet((done) => <Mornings shut={done} />), ride: (to) => { if (to === 'all' || to === 'apps' || to === 'none') ride.put(to); }, test: send, amounts: (to) => { if (online.value) amounts.put(to ? to === 'on' : !sum); },

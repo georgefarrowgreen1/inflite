@@ -63,7 +63,10 @@ const SECTIONS: Record<string, { title: string; of: Section | null; lead?: strin
   iphone: { title: 'This iPhone', of: Iphone, only: () => inApp(), lead: 'What the app adds on this iPhone. Everything else is the same wherever you sign in.' }, 'iphone/ask': { title: 'Try Ask out', of: TryAsk, only: () => inApp() },
 };
 export default function Settings({ params, query, pane }: ScreenProps) { return pane ? <Part name={params.section ?? ''} query={query} /> : <List />; }
-function Part({ name, query }: { name: string; query: Record<string, string> }) {
+/** (the iPhone app has a space and a person at paths of their own) */
+const ofOne = (name: string) => { const [, list, id] = /^(spaces|people)\/(?!first$)([^/]+)$/.exec(name) ?? []; return list && id ? { name: list, query: { [list === 'spaces' ? 'space' : 'person']: id } } : undefined; };
+function Part(of: { name: string; query: Record<string, string> }) {
+  const { name, query } = ofOne(of.name) ?? of;
   const who = me.value, found = Object.hasOwn(SECTIONS, name) ? SECTIONS[name] : undefined, s = found && (!found.only || who && found.only(who)) ? found : undefined; useTitle(s?.own ? null : s?.of ? s.title : 'Settings'); if (!s?.of) return <Gone what="That setting" href="/settings" back="Go to Settings" why="They’re all in the list." />;
   if (name === 'spaces' && query.space) return <OneSpace key={query.space} id={query.space} />; const Of = s.of; return s.own ? <Of key={name} query={query} /> : <Detail title={s.title} lead={s.lead}><Of key={name} query={query} /></Detail>;
 }

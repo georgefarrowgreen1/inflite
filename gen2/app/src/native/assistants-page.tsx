@@ -12,7 +12,7 @@ import { appRows } from './access-page.tsx';
 import { ALLOWS, assistantsPaper, everyonePaper } from './connection-paper.ts';
 import type { MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
-import { FIRST, away, runsIt, settledAs, useOver } from './settled.tsx';
+import { FIRST, away, runsIt, settledAs, useOver, coming } from './settled.tsx';
 import { sheet, usePaper } from './wires.tsx';
 
 const UP = { href: '/settings/assistants', label: 'Assistants' };
@@ -22,7 +22,7 @@ function Page({ at, say }: MakerProps) {
   // (it's added in the assistant itself, so whether it was is asked when they're back)
   useEffect(() => { if (on && !looked.current) void refresh((n) => n === 'access.list'); looked.current = on; }, [on]);
   const fresh = newest(apps.filter((w) => !w.paused && !w.barred), had.current ?? []), not = fresh && unchecked(fresh), address = (name: string) => () => sheet((shut) => <AddressFor name={name} onClose={shut} />);
-  usePaper(say, assistantsPaper({ ...useOver(at), rows: appRows(apps, spaces, now, zone), ...(fresh ? { fresh: { id: fresh.id, name: fresh.name, says: `${not ? `${not} ` : ''}${cameSaid(fresh, spaces.spaces)}` } } : {}), adds: !fresh || more, tries: TRY, owner: me.value?.role === 'owner', ...(!all.data && all.error && !all.waiting ? { lost: all.error.code === 'offline' ? 'The ones you’ve let in show here once there’s a connection.' : `The ones you’ve let in couldn’t be read. ${all.error.message}` } : {}) }),
+  usePaper(say, coming(all) ? undefined : assistantsPaper({ ...useOver(at), rows: appRows(apps, spaces, now, zone), ...(fresh ? { fresh: { id: fresh.id, name: fresh.name, says: `${not ? `${not} ` : ''}${cameSaid(fresh, spaces.spaces)}` } } : {}), adds: !fresh || more, tries: TRY, owner: me.value?.role === 'owner', ...(!all.data && all.error && !all.waiting ? { lost: all.error.code === 'offline' ? 'The ones you’ve let in show here once there’s a connection.' : `The ones you’ve let in couldn’t be read. ${all.error.message}` } : {}) }),
     { ...FIRST, claude: () => away(toClaude(location.origin)), 'add:ChatGPT': address('ChatGPT'), 'add:Gemini': address('Gemini'), 'add:Another assistant': address('Another assistant'), another: () => another(true) });
   return null;
 }

@@ -86,7 +86,7 @@ final class LateTests: XCTestCase {
   }
 
   func testTheWayBackToWhereItWas() {
-    let all: [String: String] = ["/note/nte_1": "/library", "/money": "/library", "/people/per_1": "/people", "/fitness/heart": "/fitness", "/nowhere": "/", "/library": "/", "/people": "/", "/day/2026-07-01": "/"]
+    let all: [String: String] = ["/note/nte_1": "/library", "/money": "/library", "/people/per_1": "/people", "/fitness/heart": "/fitness", "/settings/access/app_1": "/settings", "/settings": "/", "/nowhere": "/", "/library": "/", "/people": "/", "/day/2026-07-01": "/"]
     for (path, to) in all { XCTAssertEqual(LateSums.place(path).href, to, path) }
   }
 

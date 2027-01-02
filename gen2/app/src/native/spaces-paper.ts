@@ -12,7 +12,7 @@ export const STATES = { open: 'Waiting', used: 'Joined', expired: 'Ran out' } as
 const NEEDS = 'Changing a space needs a connection.', off = (is: boolean): { off?: true } => is ? { off: true } : {};
 export function spacesPaper(o: Over & { spaces: Space[]; me: string; guest: boolean }): Page {
   const shared = o.spaces.filter((s) => s.kind !== 'private'), make: Act = { id: 'make', label: 'Make a space', ...off(o.off) };
-  return settled('Spaces', o, NEEDS, shared.length ? set('spaces', shared.map((s) => goes(s.id, s.name, { detail: whoIsIn(s, o.me), href: `/settings/spaces?space=${s.id}`, end: s.role === 'owner' ? 'You run it' : ROLES[s.role] })), o.guest ? {} : { ends: [make] })
+  return settled('Spaces', o, NEEDS, shared.length ? set('spaces', shared.map((s) => goes(s.id, s.name, { detail: whoIsIn(s, o.me), href: `/settings/spaces/${s.id}`, end: s.role === 'owner' ? 'You run it' : ROLES[s.role] })), o.guest ? {} : { ends: [make] })
     : nothing('none', 'You don’t share anything yet', o.guest ? 'When someone adds you to a space, it shows here.' : 'Make a space for your household, or for a group like a club or a trip.', o.guest ? [] : [make]), { says: 'Anything you put in a space is shared with everyone in it. Everything else is only yours.' });
 }
 /** One of them: who's in it, and what each may do. `who`: each as they're called, with the app's name for their photo, and their page where there is one. */

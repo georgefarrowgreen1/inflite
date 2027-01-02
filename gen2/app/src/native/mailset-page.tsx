@@ -17,7 +17,7 @@ import { older } from './bits.ts';
 import { addressesPaper, mailSetPaper, noMailPaper, sendersPaper, whoPaper } from './mailset-paper.ts';
 import type { MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
-import { FIRST, notGuest, runsIt, settledAs, useOver } from './settled.tsx';
+import { FIRST, notGuest, runsIt, settledAs, useOver, coming } from './settled.tsx';
 import { sheet, usePaper } from './wires.tsx';
 
 const UP = { href: '/settings/mail', label: 'Mail' }, every5 = { fresh: 5000 };
@@ -32,7 +32,7 @@ function MailPage({ at, say, query }: MakerProps) {
   // (a notice, and somebody's own page, lead to this one with who it's about)
   useEffect(() => { if (!person || !there || asked.current === person) return; asked.current = person; sheet((shut) => <Person account={person} shut={() => { shut(); go('/settings/mail', { replace: true }); }} />); }, [person, there]);
   const choose = all?.choose ? () => sheet((shut) => <Sheet of="mail" title="Choose your address" onClose={shut}><Choose domain={all.domain} onDone={shut} /></Sheet>) : undefined, detail = first && ([plain(first.name), rest.length ? 'your main address' : '', stateSaid(first, all!)].filter(Boolean).join(', ').replace(/^[a-z]/, (x) => x.toUpperCase()));
-  usePaper(say, may === false ? noMailPaper('Mail') : !may ? of.error && !of.waiting ? lost('Mail', of.error, online.value, { up: { href: '/settings', label: 'Settings' } }) : undefined : mailSetPaper({ ...over, notes: [...over.notes, ...(all ? older(route, online.value, { now, zone }) : []), ...(there === false ? [{ id: 'nobody', k: 'note' as const, text: 'They aren’t in this InFlite any more.' }] : [])],
+  usePaper(say, may === false ? noMailPaper('Mail') : !may ? of.error && !of.waiting ? lost('Mail', of.error, online.value, { up: { href: '/settings', label: 'Settings' } }) : undefined : coming(route) ? undefined : mailSetPaper({ ...over, notes: [...over.notes, ...(all ? older(route, online.value, { now, zone }) : []), ...(there === false ? [{ id: 'nobody', k: 'note' as const, text: 'They aren’t in this InFlite any more.' }] : [])],
     has: all ? { ...(first ? { main: { address: plain(first.address), detail: detail ?? '' } } : {}), others: rest.length, out: rest.filter((x) => x.state === 'signed-out').length, home: !!all.home, ...(all.choose ? { choose: all.domain } : {}), wait: all.wait, signature: firstLine(all.signature) } : null, ...(!all && route.error && !route.waiting ? { lost: route.error.code === 'offline' ? 'Your addresses show here once there’s a connection.' : `Your addresses couldn’t be read. ${route.error.message}` } : {}),
     notices: !who.off.includes('mail'), ...(known ? { sorted: decidedOf(known).length } : {}), ...(move ? { move: crossing ? { says: crossingShort(crossing, move, zone, now) } : {} } : {}), ...(owner ? { who: people.data ? people.data.people.filter((p) => p.role !== 'owner' && p.mail).length : null } : {}) }),
     { ...FIRST, [AGAIN]: () => { void of.refresh(); void route.refresh(); }, main: () => first && openAddress(first.address)(), signature: () => all && sheet((shut) => <Signature all={all} onClose={shut} />), ...(choose ? { choose } : {}) });
