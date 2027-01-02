@@ -79,6 +79,16 @@ test('the places stay where they are however far a page scrolls, and nothing sho
   }
   await p.setViewportSize(SIZES.phone); await open('/people'); await p.mouse.wheel(0, 700); await p.waitForTimeout(400); const words = await p.locator('.i-slim > div').first().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().top; }); assert.ok(words >= 4, `its words begin at ${words}`); await p.setViewportSize(SIZES.wide);
 });
+test('scrolled away and back in a moment, a page has its title and not the slim bar over it', { timeout: 60_000 }, async () => {
+  // (from one frame to the next, as a flick and a bounce are, or a page that's only now too short to scroll: the browser may say of both at once that the title had gone and that it's here again)
+  for (const size of [SIZES.phone, SIZES.wide]) {
+    await p.setViewportSize(size); await open('/people'); const over: number[] = []; for (let i = 0; i < 12; i++) {
+      await p.evaluate((ms) => new Promise<void>((ok) => { const to = (y: number) => { scrollTo(0, y); document.querySelector('.i-list')!.scrollTo(0, y); /* (with something else to do as well) */ for (const end = performance.now() + ms; performance.now() < end;); }; requestAnimationFrame(() => { to(400); requestAnimationFrame(() => { to(0); setTimeout(ok, 120); }); }); }), i % 4 * 10);
+      if (!await p.waitForFunction(() => !document.querySelector('.i-slim')!.hasAttribute('data-on'), undefined, { timeout: 3000 }).then(() => true, () => false)) over.push(i);
+    } assert.deepEqual(over, [], `${size.width} wide`);
+  }
+  await p.setViewportSize(SIZES.wide);
+});
 test('an app with something open beside it has none of itself underneath', { timeout: 30_000 }, async () => {
   await p.setViewportSize(SIZES.wide); for (const to of [`/weather/day/${c.today}`, '/fitness']) { await open(to); if (to === '/fitness') await p.evaluate((id) => hands.router.go(`/item/${id}`), c.ids.ride); await p.locator('#pane h2').first().waitFor(); await still(p); assert.equal(await p.locator('#pane').evaluate((e) => getComputedStyle(e).boxShadow), 'none', 'it’s beside it, not over it'); const pane = await box('#pane'), over = await p.evaluate((x) => [...document.querySelectorAll('#main *')].filter((e) => !e.closest('.i-sr, svg, .i-wx, .i-slim') && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right > x + 1).length, pane.x); assert.equal(over, 0, to); }
 });

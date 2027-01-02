@@ -41,8 +41,11 @@ test('a to-do that repeats stays ticked until its next day is known, and one mor
   await until(due, (x) => x === addDays(c.today, 1)); await main().getByRole('checkbox', { name: 'Feed the cat' }).waitFor({ state: 'detached' });
 });
 test('only what’s next has buttons, whichever day it’s on', { timeout: 60_000 }, async () => {
-  await open('/'); await list().waitFor(); const acts = await main().locator('.i-today-row:has(.i-acts button)').evaluateAll((x) => x.map((e) => ({ title: e.querySelector('.i-open')?.textContent, buttons: [...e.querySelectorAll('.i-acts button')].map((y) => y.textContent) })));
-  assert.ok(acts.filter((x) => x.buttons.some((y) => !/^(I can|Not now|Add)/.test(y!))).length <= 1, JSON.stringify(acts)); await fine('day');
+  await open('/'); await list().waitFor(); const rows = await main().locator('.i-today-row').evaluateAll((x) => x.map((e) => ({ title: e.querySelector('.i-open')?.textContent ?? '', past: e.hasAttribute('data-past'), seen: e.checkVisibility(), in: e.parentElement!.getAttribute('aria-labelledby') ?? '', buttons: [...e.querySelectorAll('.i-acts button')].map((y) => y.textContent ?? '') })));
+  // (what's over is folded away, and has only its way back there; by which hour it is, there's more or less of it. What waits for an answer has buttons of its own. Of the rest only the one that's next does: the first in its list)
+  const asks = (x: typeof rows[number]) => x.buttons.some((y) => /^(I can|Not now|Add)/.test(y)), asked = new Set(rows.filter(asks).map((x) => x.title)), been = rows.filter((x) => x.past), acts = rows.filter((x) => !x.past && x.buttons.length && !asks(x)); assert.ok(acts.length <= 1, JSON.stringify(acts));
+  for (const x of acts) assert.equal(rows.find((y) => y.in === x.in && !y.past && !asked.has(y.title)), x, `“${x.title}” isn’t the next thing`);
+  assert.deepEqual(been.find((x) => x.title === 'Ring the engineer')?.buttons, ['Not done']); assert.deepEqual(been.filter((x) => x.seen || x.buttons.some((y) => !/^(Undo|Not done)$/.test(y))), []); await fine('day');
   await open(`/space/${c.ids.home}`); assert.ok(await main().locator('.i-moment:has(.i-acts button)').count() <= 1); await fine('space');
   // (a time to vote on has buttons of its own, so these can't pass with none at all)
   const vote = main().locator('.i-moment', { hasText: 'Sunday ride' }), can = (e: typeof vote) => e.getByRole('button', { name: /^I can: / }).count(); for (const to of [`/day/${addDays(c.today, (7 - weekday(c.today)) || 7)}`, `/space/${c.ids.club}`]) { await open(to); await vote.nth(1).waitFor(); assert.deepEqual([await can(vote.first()), await can(vote.nth(1))], [1, 0], to); }
