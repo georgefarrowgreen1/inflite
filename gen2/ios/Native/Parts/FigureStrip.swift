@@ -23,9 +23,8 @@ private struct StripFigure: View {
 
   var body: some View {
     VStack(spacing: 2) {
-      Text(item.value)
+      Text.close(item.value, by: -0.4)
         .font(.title2.weight(.bold))
-        .tracking(-0.4)
         .monospacedDigit()
         .lineLimit(1)
         .minimumScaleFactor(0.6)

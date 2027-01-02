@@ -112,9 +112,8 @@ private struct StudioChaseFigures: View {
 
   private func figure(_ it: ChaseBit.Figure, isMine: Bool) -> some View {
     VStack(alignment: .leading, spacing: 1) {
-      Text(it.value)
+      Text.close(it.value, by: -0.6)
         .font(.system(.title, weight: .bold))
-        .tracking(-0.6)
         .monospacedDigit()
         .lineLimit(1)
         .minimumScaleFactor(0.6)

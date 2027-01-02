@@ -45,9 +45,8 @@ private struct TileView: View {
       top
       Spacer(minLength: 8)
       if let value = tile.value {
-        Text(value)
+        Text.close(value, by: -0.4)
           .font(.title.weight(.semibold))
-          .tracking(-0.4)
           .monospacedDigit()
           .foregroundStyle(main)
           .lineLimit(1)

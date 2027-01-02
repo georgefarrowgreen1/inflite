@@ -31,9 +31,8 @@ private struct InvestFigureView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
-      Text(item.value)
+      Text.close(item.value, by: -0.7)
         .font(.title2.weight(.bold))
-        .tracking(-0.7)
         .monospacedDigit()
         .foregroundStyle(Ink.main)
         .lineLimit(1)

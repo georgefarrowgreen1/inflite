@@ -162,9 +162,8 @@ private struct FitsShapeFigure: View {
         Circle().fill(ink).frame(width: 9, height: 9)
         Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.soft)
       }
-      Text(value.isEmpty ? "–" : value)
+      Text.close(value.isEmpty ? "–" : value, by: -0.7)
         .font(.system(size: size, weight: .bold))
-        .tracking(-0.7)
         .monospacedDigit()
         .foregroundStyle(Ink.main)
         .contentTransition(still ? .identity : .numericText())

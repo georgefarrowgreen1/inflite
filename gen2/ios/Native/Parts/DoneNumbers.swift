@@ -123,7 +123,7 @@ struct DoneSmalls: View {
   private func card(_ one: SmallsBit.One) -> some View {
     VStack(alignment: .leading, spacing: 1) {
       HStack(alignment: .top, spacing: 4) {
-        Text(one.value).font(.system(size: large, weight: .bold)).tracking(-0.8).monospacedDigit().foregroundStyle(Ink.main).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
+        Text.close(one.value, by: -0.8).font(.system(size: large, weight: .bold)).monospacedDigit().foregroundStyle(Ink.main).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
         Spacer(minLength: 0)
         if one.waits == true { Image(systemName: "arrow.triangle.2.circlepath").font(.caption.weight(.semibold)).foregroundStyle(Glow.words) }
       }

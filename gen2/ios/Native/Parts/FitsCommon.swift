@@ -49,9 +49,8 @@ struct FitsFigs: View {
 
   private func one(_ item: FitsFig) -> some View {
     VStack(alignment: .leading, spacing: 1) {
-      Text(item.value)
+      Text.close(item.value, by: -0.7)
         .font(.system(size: size, weight: .bold))
-        .tracking(-0.7)
         .monospacedDigit()
         .foregroundStyle(Ink.main)
         .contentTransition(still ? .identity : .numericText())
