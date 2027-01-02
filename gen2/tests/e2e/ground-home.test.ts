@@ -10,8 +10,6 @@ declare global { var home: Home }
 const root = resolve(import.meta.dirname, '../..'), src = join(root, 'app/src'), HOME = 'https://in.example', EARLY = 'https://2.in.example', LIST = '/library?kind=note';
 /** What each file to come gives, once `made` names it. */
 const PRETEND: Record<string, string> = {
-  // (the iPhone app's own Library asks its screen for more than is pretended here)
-  'native/library.tsx': `export default () => null;`,
   'screens/contact.tsx': `export default made('contact') && (() => <Title title="Write to us" />);`, 'screens/stayed.tsx': `export default made('stayed') && (({ params }) => <Title title={'Left: ' + params.what} />);`,
   'screens/welcome.tsx': `export default ({ params }) => <Title title={'The way in: ' + params.step} />;`, 'screens/leaving.tsx': `export default made('leaving') && (() => <Title title="Your account goes on 5 January" />);`,
   'screens/library.tsx': `export default () => <Title title="Library" />;`, 'screens/note.tsx': `export default ({ params }) => <Title title={'Note ' + params.id} />;`, 'screens/item.tsx': `export const RemoveSheet = () => null; export default ({ params }) => <Title title={'Item ' + params.id} />;`,
@@ -23,6 +21,8 @@ const TABLE = `export const oldPlace = (app, path, hash) => ({ '': path === '/ro
 const pretend: Plugin = { name: 'pretend', setup(b) {
   b.onResolve({ filter: /contract\/old\.ts$/ }, () => ({ path: 'table', namespace: 'pretend' })); b.onLoad({ filter: /.*/, namespace: 'pretend' }, () => ({ contents: TABLE, loader: 'js' }));
   b.onLoad({ filter: /app[\\/]src[\\/]left[\\/]find\.ts$/ }, ({ path }) => ({ contents: `export const begin = async () => { globalThis.home.looked++; }; export { early, found } from './names.ts';`, resolveDir: join(path, '..'), loader: 'js' }));
+  // (the iPhone app's own pages ask the screens for more than is pretended here, and a browser never fetches them)
+  b.onLoad({ filter: /app[\\/]src[\\/]native[\\/]pages\.ts$/ }, () => ({ contents: `export const PAGES = {};`, loader: 'js' }));
   b.onLoad({ filter: /app[\\/]src[\\/].*\.tsx$/ }, ({ path }) => { const p = PRETEND[path.slice(src.length + 1).replaceAll('\\', '/')]; return p ? { loader: 'tsx', resolveDir: join(path, '..'), contents: `import { useEffect, useState } from 'preact/hooks'; import { Banner, Sheet, Text, Title } from '@inflite/ui'; const made = (n) => globalThis.made?.includes(n) ? true : null;\n${p}` } : null; });
 } };
 /** `seen` is every title there's been: what was drawn before the right one. (A screen that's on its way has a name of its own.) */
