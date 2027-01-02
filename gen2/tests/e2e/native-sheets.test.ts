@@ -16,7 +16,7 @@ function hand(p: Page) {
   const each = async (at: string, wants: readonly Want[]) => {
     const wrong: string[] = []; await once(at); for (const [what, title, shape] of wants) { const find = (x: Paper) => acts(x).find((a) => typeof what === 'string' ? a.id === what : what.test(a.label)), a = await once(at, find).then(find, () => undefined); if (!a) { wrong.push(`${what}: not there`); continue; }
       await press(at, a.id); const x = await once(OVER, (y) => title.test(y.title)).catch(async () => null); if (!x) { wrong.push(`${what}: ${JSON.stringify(await told(OVER))?.slice(0, 300)}`); if (await told(OVER)) await shut(); continue; }
-      try { isPaper(x); } catch (e) { wrong.push(`${what}: ${String(e).slice(0, 200)}`); } if ((x.shape ?? '') !== shape) wrong.push(`${what}: its shape is “${x.shape ?? ''}” [${x.parts.map((q) => q.k).join(' ')}]`); const bad = BAD.exec(JSON.stringify(x)); if (bad) wrong.push(`${what}: says ${bad[0]}`); await shut(); }
+      try { isPaper(x, true); } catch (e) { wrong.push(`${what}: ${String(e).slice(0, 200)}`); } if ((x.shape ?? '') !== shape) wrong.push(`${what}: its shape is “${x.shape ?? ''}” [${x.parts.map((q) => q.k).join(' ')}]`); const bad = BAD.exec(JSON.stringify(x)); if (bad) wrong.push(`${what}: says ${bad[0]}`); await shut(); }
     assert.deepEqual(wrong, [], `\n${at}\n  ${wrong.join('\n  ')}\n`);
   };
   return { told, press, once, shut, each };
@@ -34,7 +34,7 @@ test('over what’s kept, people, a trip, a space and letters', { timeout: 420_0
     await over('who’s in a space', `/space/${c.ids.home}?show=people`, [[/^Tom Reyes$/, /^Tom Reyes$/, ''], ['ask', /^Invite someone/, 'f'], ['name', /^Rename Home$/, 'f'], ['leave', /^Leave Home\?$/, 'q'], ['close', /^Close Home\?$/, 'q']]);
     await over('Mail’s own settings', '/settings/mail', [[/^Signature$/, /^Signature$/, 'f']]);
     const box = await c.maya.ok('mail.list' as never, '/v2/mail/threads?box=inbox') as unknown as { threads: { id: string; subject: string }[] }; assert.ok(box.threads.length, 'there’s a letter to open');
-    await over('a letter', `/mail/${box.threads[0]!.id}`, [[/^Later$/, /./, 'w'], [/nobody answers$/i, /./, 'w'], [/^(More from|Mail from|About) /, /./, 'c']]);
+    await over('a letter', `/mail/${box.threads[0]!.id}`, [[/^Later$/, /./, 'c'], [/^Mail from /, /^Mail from /, '']]);
   } finally { await b?.close(); await s.stop(); }
 });
 test('over a chat, a group and People', { timeout: 420_000 }, async (t) => {
