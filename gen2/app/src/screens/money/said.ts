@@ -1,7 +1,7 @@
 // What's said of Money's sums (packages/purse), in every state there is: the figure and its words, a sort's, a cost that's being tried, the year's, what's ahead, and
 // the one thing there is to offer or to ask. Pure, and the one place these are written, so that two pages can't say one thing two ways.
 import type { Ahead, Due, Income, Offer, Purse, Sort, Tried } from '@inflite/purse';
-import { addDays, cap, dateName, dayShort, daysFrom, listOf, money, monthName, unitsOf } from '../../parts/words.ts';
+import { addDays, cap, dateName, dayShort, daysFrom, listOf, money, monthName, unitsOf, weekdayName } from '../../parts/words.ts';
 
 /** "the 31st", for a day that's near enough for its month to go without saying. */
 export const nth = (day: string) => { const n = Number(day.slice(8)); return `the ${n}${n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`; };
@@ -23,17 +23,18 @@ export interface Said { value: string; says: string }
 export const nextOf = (p: Purse): string => p.payday?.next ?? addDays(p.span.to, 1);
 /** Payments stop short of today, or payday's come and the pay isn't here: it's all as it was at the end of this day. */
 export const asAt = (p: Purse): string | undefined => p.behind > 3 || p.span.waits ? [p.seen, p.span.to].sort()[0]! : undefined;
-const byBalance = (p: Purse) => !!p.have && !p.have.under && p.have.amount < p.left;
+/** What's left, and what was put by before for a bill that's in it. */
+const had = (p: Purse) => p.left - Math.min(0, p.aside), byBalance = (p: Purse) => !!p.have && !p.have.under && p.have.amount < had(p);
 /** What's left once all that's known to be still to leave has: the least that either the payments or the accounts say. */
-export const endOf = (p: Purse): number => (byBalance(p) ? p.have!.amount : p.left) - sumOf(p.due) - p.aside;
+export const endOf = (p: Purse): number => (byBalance(p) ? p.have!.amount : had(p)) - sumOf(p.due) - Math.max(0, p.aside);
 /** What's left, and what it means: "£412", "about £40 a day after bills". `also`: what else is said in the same breath, where there's one line for all of it. */
 export function headSaid(p: Purse, today: string, also = ''): Said {
   const of = (n: number) => money(n, p.currency), value = of(p.left), at = asAt(p), until = dayNear(nextOf(p), today), pays = p.span.is === 'pay', says = (s: string): Said => ({ value, says: s }), and = also ? `, and ${also}` : '', by = byBalance(p);
   if (p.left < 0) return says(at ? `more out than in by ${dateName(at, today)}` : pays ? `more out than in since ${theDay(p.span.from, today)}` : 'more out than in this month'); if (at) return says(`left on ${dateName(at, today)}`); if (!pays) return says('left this month');
   if (p.have?.under) return says(`left, but ${brief(p.have.under.account) || 'an account'} is ${of(p.have.under.amount)} overdrawn`);
-  if (!p.rate) return says(endOf(p) < 0 ? `left, with ${listOf([...(p.due.length ? [`${of(sumOf(p.due))} of bills`] : []), ...(p.aside ? [`${of(p.aside)} to put by`] : [])])} before ${until}${by ? `, and ${of(p.have!.amount)} in your accounts` : ''}` : `left until ${until}${and}`);
+  if (!p.rate) return says(endOf(p) < 0 ? `left, with ${listOf([...(p.due.length ? [`${of(sumOf(p.due))} of bills`] : []), ...(p.aside > 0 ? [`${of(p.aside)} to put by`] : [])])} before ${until}${by ? `, and ${of(p.have!.amount)} in your accounts` : ''}` : `left until ${until}${and}`);
   // (everything that's been taken off it, or it would be read as all there is to spend)
-  const round = p.due.filter((d) => d.is === 'regular'), less = listOf([...(p.bills || p.due.length > round.length ? ['bills'] : []), ...(p.aside ? [`${of(p.aside)} put by`] : [])]), one = round.length === 1 && round[0]!.on, usually = round.length ? `${of(sumOf(round))} that usually goes${one ? one < today ? ` on ${nth(one)}` : ` ${onDay(one, today)}` : ''}` : '', after = [less, usually].filter(Boolean).join(', and '), off = after ? ` after ${after}` : '', going = by ? ', going by your balance' : '';
+  const round = p.due.filter((d) => d.is === 'regular'), less = listOf([...(p.bills || p.due.length > round.length ? ['bills'] : []), ...(p.aside > 0 ? [`${of(p.aside)} put by`] : [])]), one = round.length === 1 && round[0]!.on, usually = round.length ? `${of(sumOf(round))} that usually goes${one ? one < today ? ` on ${nth(one)}` : ` ${onDay(one, today)}` : ''}` : '', after = [less, usually].filter(Boolean).join(', and '), off = after ? ` after ${after}` : '', going = by ? ', going by your balance' : p.aside < 0 ? `, with ${of(p.aside)} already put by` : '';
   if (p.rate.days <= 3) return says(`${after || by ? `${of(p.rate.free)}${off}, until ${until}` : `left until ${until}`}${going}${and}`);
   return says(`about ${aDay(p.rate.day, p.currency)} a day${off}${going}${and}`);
 }
@@ -65,7 +66,7 @@ export function triedSaid(p: Purse, t: Tried, today: string): TriedSaid {
   const value = over > 0 ? of(0) : near ? of(r.free - t.cost) : aDay(t.day, p.currency);
   return {
     value, says: near ? `left, if you spend ${of(t.cost)}` : `a day, if you spend ${of(t.cost)}`, remind: t.is !== 'easy', note: p.have ? undefined : `This goes by what’s come in and gone out since ${theDay(p.span.from, today)}. There’s no balance to check it with.`,
-    title: over > 0 ? `That’s ${of(over)} more than there is after bills.` : t.is === 'easy' ? `Comfortable.${usual}` : t.is === 'just' ? `Just about.${usual}` : t.is === 'tight' ? `That’s tight.${usual}` : near ? `That leaves ${value} until payday ${onDay(next, today)}.` : `That leaves ${value} a day until ${dayNear(next, today)}.`,
+    title: over > 0 ? `That’s ${of(over)} more than there is${p.bills || p.due.length ? ' after bills' : ''}.` : t.is === 'easy' ? `Comfortable.${usual}` : t.is === 'just' ? `Just about.${usual}` : t.is === 'tight' ? `That’s tight.${usual}` : near ? `That leaves ${value} until payday ${onDay(next, today)}.` : `That leaves ${value} a day until ${dayNear(next, today)}.`,
     then: [also, t.is === 'easy' || t.is === 'plain' ? '' : t.wait ? waitSaid(next, today) : orSaid(next, today)].filter(Boolean).join(' ') || undefined,
   };
 }
@@ -74,8 +75,8 @@ export function triedSaid(p: Purse, t: Tried, today: string): TriedSaid {
 type Year = NonNullable<Purse['year']>; type Month = Year['months'][number];
 /** "£1,750", "kept this year so far". "Kept" is only said where nothing in it may have been moved and not spent. */
 export function yearSaid(p: Purse, y: Year): Said {
-  const first = y.months.find((m) => m.id === y.from)?.name ?? monthName(`${y.from.slice(0, 7)}-01`), since = y.from.slice(0, 7) === `${y.months.at(-1)!.id.slice(0, 4)}-01` ? 'this year so far' : `since ${first}`;
-  return { value: money(y.kept, p.currency), says: `${y.kept < 0 ? 'more out than in' : y.sure ? 'kept' : 'more in than out'} ${since}` };
+  const first = y.months.find((m) => m.id === y.from)?.name ?? monthName(`${y.from.slice(0, 7)}-01`), since = y.from.slice(0, 7) === `${y.months.at(-1)!.id.slice(0, 4)}-01` ? 'this year so far' : `since ${first}`, /* (what isn't here, or isn't all here, isn't in it) */ gone = y.months.filter((m) => m.id > y.from && !m.going && (m.kept === null || m.partly)), but = !gone.length ? '' : `, but for ${gone.length === 1 ? gone[0]!.name : `${low(manyOf(gone.length))} months`}`;
+  return { value: money(y.kept, p.currency), says: `${y.kept < 0 ? 'more out than in' : y.sure ? 'kept' : 'more in than out'} ${since}${but}` };
 }
 /** One bar of it. */
 export function monthKept(p: Purse, y: Year, m: Month): string {
@@ -95,21 +96,23 @@ export function bySaid(b: Putting, currency: string): string {
   return `${each} from ${n === 1 ? 'the next payday' : 'each payday'} for ${b.title}.${n === 1 ? '' : ` ${!left ? `All ${low(manyOf(n))} done.` : `${manyOf(b.done) === 'No' ? 'None' : manyOf(b.done)} done, ${low(manyOf(left))} to go.`}`}`;
 }
 /** How often it comes: "the last working day", "the 25th", "every four weeks". */
-export const ruleSaid = (i: Pick<Income, 'rule'>) => i.rule === 'last' ? 'the last working day' : i.rule === 'four' ? 'every four weeks' : nth(`2026-01-${String(i.rule).padStart(2, '0')}`);
+export const ruleSaid = (i: Pick<Income, 'rule'>) => { const [k, day] = String(i.rule).split(' '); return day ? `the ${{ last: 'last', 1: 'first', 2: 'second', 3: 'third', 4: 'fourth' }[k!]} ${weekdayName(`2026-06-0${day}`)}` : i.rule === 'last' ? 'the last working day' : i.rule === 'four' ? 'every four weeks' : nth(`2026-01-${String(i.rule).padStart(2, '0')}`); };
 export const paydaySaid = (i: Income, today: string) => `${cap(dayShort(i.next, today))}, from ${i.title}`;
 
 /* ---- the one thing to offer, or to ask ---- */
+/** How often something goes. */
+const everySaid = ({ every, interval: n = 1 }: { every: string; interval?: number }) => n === 1 ? `each ${every}` : `every ${low(manyOf(n))} ${every}s`;
 export interface OfferSaid { text: string; then?: string; /** what the gold button says, and the other */ yes: string; no?: string }
 /** `amount`: what the payment it's about came to, where the offer doesn't say. */
 export function offerSaid(p: Purse, o: Offer, today: string, amount?: number): OfferSaid | null {
   const of = (n: number) => money(n, p.currency);
   switch (o.is) {
-    case 'today': { const { day = 0 } = o, cost = o.cost !== undefined ? `You thought about ${of(o.cost)}.${day > 0 ? ` It would leave about ${aDay(day, p.currency)} a day.` : ''}` : '', by = o.by ? `Put ${of(o.by.each)} by today for ${o.by.title}.` : ''; return by || cost ? { text: by || cost, then: by && cost || undefined, yes: 'Done' } : null; }
+    case 'today': { const { day = 0 } = o, cost = o.cost !== undefined ? `You thought about ${of(o.cost)}.${day > 0 ? ` It would leave about ${aDay(day, p.currency)} a day.` : ''}` : '', all = o.by ? [o.by, ...(o.more ?? [])] : [], by = all.length ? `Put ${of(all.reduce((n, x) => n + x.each, 0))} by today for ${listOf(all.map((x) => x.title))}.` : ''; return by || cost ? { text: by || cost, then: by && cost || undefined, yes: 'Done' } : null; }
     case 'statement': return { text: `Your ${o.account} statement goes up to ${dateName(o.to, today)}. A newer one would bring this up to date.`, yes: 'Read a statement', no: 'Not now' };
     case 'came': return { text: `Has your pay come from ${o.income.title}?`, yes: 'It came', no: 'Not now' };
     case 'payday': return { text: o.found.length > 1 ? 'Which of these is your pay?' : 'When are you paid?', then: o.found.length > 1 ? `${listOf(o.found.slice(0, 4).map((x) => x.title), 'and')} each come round.` : 'It’s how InFlite knows what’s left a day.', yes: 'Tell InFlite', no: 'Not now' };
     case 'by': return p.by && !putting(p.by) ? { text: bySaid(p.by, p.currency), yes: 'Do that', no: 'Not now' } : null;
-    case 'moved': return { text: `${of(Math.abs(o.amount))} goes to ${o.payee} each month. Is that moved to your own savings, or spent?`, yes: 'Moved', no: 'Spent' };
+    case 'moved': return { text: `${of(Math.abs(o.amount))} goes to ${o.payee} ${everySaid(o)}. Is that moved to your own savings, or spent?`, yes: 'Moved', no: 'Spent' };
     case 'yearly': return { text: `${o.title} was ${amount === undefined ? 'paid' : of(Math.abs(amount))} on ${dateName(o.on, today)}. Is that once a year?`, yes: 'Yes', no: 'No' };
   }
 }

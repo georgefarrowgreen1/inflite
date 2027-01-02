@@ -15,16 +15,16 @@ export interface Sort {
   /** what had gone out by the end of each day, as far as `seen` */ days: number[]; /** the span before, all of it */ was?: { name: string; days: number[] };
   /** this less what's usual by the same day; below nothing is less */ beside?: { by: number; than: 'usual' | 'last' }; /** newest first, all of them */ pays: Pay[];
 }
-export interface Income { key: string; title: string; /** the least of the last three */ amount: number; last: string; next: string; then: string; rule: 'last' | number | 'four'; by: 'found' | 'told'; item: string }
+export interface Income { key: string; title: string; /** the least of the last three */ amount: number; last: string; next: string; then: string; /** the last working day, a day of the month, its last Friday (`last 5`, Monday being 1) or its second (`2 5`), or every four weeks */ rule: 'last' | number | `last ${number}` | `${number} ${number}` | 'four'; by: 'found' | 'told'; item: string }
 export interface Due { id: string; title: string; on: string; amount: number; is: 'due' | 'late' | /** marked paid, and not on a statement yet */ 'ticked' | /** should have gone, and not seen */ 'taken' | /** comes round and isn't written down */ 'regular' }
 export interface Ahead { id: string; title: string; amount: number; on: string; is: 'yearly' | 'seldom' | 'once'; /** what it would take from each payday before it, where there are one to twelve: its own sheet offers it */ by?: { each: number; on: string[] } }
 export type Offer = { key: string } & (
-  | { is: 'today'; by?: { title: string; each: number }; cost?: number; /** pence a day after that cost, where it can be said */ day?: number; tasks: string[] }
+  | { is: 'today'; by?: { title: string; each: number }; /** the others the same day is for */ more?: { title: string; each: number }[]; cost?: number; /** pence a day after that cost, where it can be said */ day?: number; tasks: string[] }
   | { is: 'statement'; account: string; to: string }
   | { is: 'came'; income: Income }
   | { is: 'payday'; found: Income[] }
   | { is: 'by' }
-  | { is: 'moved'; payee: string; amount: number; payment: string }
+  | { is: 'moved'; payee: string; amount: number; payment: string; /** how often it goes */ every: 'day' | 'week' | 'month' | 'year'; interval?: number }
   | { is: 'yearly'; payment: string; title: string; on: string }
 );
 export interface Purse {

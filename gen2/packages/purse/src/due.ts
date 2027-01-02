@@ -29,10 +29,12 @@ export function billsOf(f: Facts, items: Cash[]): Bill[] {
   });
 }
 interface Once { b: Bill; on: string; day: number; /** the day it was due, where it was marked paid long before */ of?: string }
-/** The days of a bill from one day to another, before the one it waits for as well as after: but not to before it was written down, less a week, unless it's the very one that's just been ticked. */
-function daysIn({ x, waits, paidOn }: Bill, from: string, to: string, zone: string, touched: boolean): string[] {
-  const d = x.data, first = d.due ?? paidOn!; if (!d.repeat) return first >= from && first <= to ? [first] : []; const out: string[] = [], made = str(num(dayAt(zone, Date.parse(x.created))) - 7), low = made > from ? made : from, how = shortOf(x);
-  for (const on of repeatDays(d.repeat, first, from > first ? from : first, how)) { if (on > to) break; if (on >= from && (on >= (waits ?? '9999') || on >= low)) out.push(on); } let one = touched; for (const on of daysBefore(d.repeat, first, how)) { if (on < low && !one) break; one = false; if (on >= from && on <= to) out.push(on); } return out.sort();
+/** Whether it may have been marked paid at all. Core puts down which day of the month a monthly or a yearly one is for as it moves it on, and touches any other: one that was only written down for a day that's a good way off has never been paid. */
+const wasTicked = ({ x, paidOn }: Bill) => !!paidOn || (x.updated > x.created && (!/^(?:month|year)$/.test(x.data.repeat?.every ?? '') || x.data.repeat!.day !== undefined));
+/** The days of a bill from one day to another, before the one it waits for as well as after, if it's been marked paid: but not to before it was written down, less a week, unless it's the very one that's just been ticked. */
+function daysIn(b: Bill, from: string, to: string, zone: string, touched: boolean): string[] {
+  const { x, waits, paidOn } = b, past = wasTicked(b), d = x.data, first = d.due ?? paidOn!; if (!d.repeat) return first >= from && first <= to ? [first] : []; const out: string[] = [], made = str(num(dayAt(zone, Date.parse(x.created))) - 7), low = made > from ? made : from, how = shortOf(x);
+  for (const on of repeatDays(d.repeat, first, from > first ? from : first, how)) { if (on > to) break; if (on >= from && (on >= (waits ?? '9999') || (past && on >= low))) out.push(on); } if (!past) return out; let one = touched; for (const on of daysBefore(d.repeat, first, how)) { if (on < low && !one) break; one = false; if (on >= from && on <= to) out.push(on); } return out.sort();
 }
 /** One from before the span is only asked after until its next is nearly here. It goes by the day alone: whether the next has been ticked or not would change what's left. */
 const stale = (b: Bill, on: string, today: number) => { const r = b.x.data.repeat, next = r && nextDay(r, on, on, shortOf(b.x)); return !!next && today >= num(next) - 3; };

@@ -7,6 +7,8 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 export const nameOf = (month: number) => MONTHS[month % 12]!;
 const idOf = (month: number) => `${Math.floor(month / 12)}-${String(month % 12 + 1).padStart(2, '0')}`, dayOf = (n: number) => { const s = str(n); return `${Number(s.slice(8))} ${MONTHS[Number(s.slice(5, 7)) - 1]!}`; };
 export interface Span { from: number; /** its last day */ to: number; id: string; name: string; /** the pay it began with, and which of its days that was for */ slot?: number }
+/** A stretch longer than this can't be drawn: they've said the next is a good way off, and it's the month's until it's nearer. */
+const LONG = 50;
 export interface Spans { is: 'pay' | 'month'; now: Span; /** up to which day of it is counted */ last: number; /** payday's come, and the pay isn't here */ waits: boolean; /** the ones before, the latest first: a year of them */ before: Span[]; /** the next payday, in days: with `is: 'pay'` alone */ next?: number; /** whether the year goes by these */ months: boolean }
 const month = (m: number): Span => ({ from: firstOf(m), to: lastOf(m), id: idOf(m), name: nameOf(m) });
 /** The days one income starts a span on, the latest first: the pay's own where it's here, and where it isn't the day it would have come. */
@@ -14,7 +16,7 @@ function* starts(p: Pays): Generator<{ on: number; slot: number }> { const came 
 
 export function spansOf(f: Facts, pay: Payday): Spans {
   const m = monthAt(f.end), plain: Spans = { is: 'month', now: month(m), last: f.end, waits: false, before: Array.from({ length: 12 }, (_, i) => month(m - 1 - i)), months: true }, last = Math.max(...pay.pays.map((p) => p.came.at(-1)!.p.day)); if (!pay.pays.length || f.end - last > FORGET) return plain;
-  const next = Math.min(...pay.pays.map((p) => nextOf(p, last).on)), waits = f.today >= next, on = waits && f.seen >= next + 5, to = on ? f.end : next - 1, one = pay.pays.length === 1 ? pay.pays[0]! : null, months = !!one && one.days.rule !== 'four';
+  const next = Math.min(...pay.pays.map((p) => nextOf(p, last).on)); if (next - last > LONG) return plain; const waits = f.today >= next, on = waits && f.seen >= next + 5, to = on ? f.end : next - 1, one = pay.pays.length === 1 ? pay.pays[0]! : null, months = !!one && one.days.rule !== 'four';
   // (paid up to the 15th, it's that month's; later, or on its last working day, it's for the month after. So no two have the same name)
   const named = (from: number, end: number, slot?: number): Span => { if (!months || slot === undefined) return { from, to: end, id: str(from), name: `${dayOf(from)} to ${dayOf(end)}` }; const of = typeof one!.days.rule === 'number' && one!.days.rule <= 15 ? slot : slot + 1; return { from, to: end, id: idOf(of), name: nameOf(of), slot }; };
   const first: { on: number; slot?: number }[] = []; for (const p of pay.pays) for (const s of starts(p)) { if (s.on < last - 420) break; first.push(one ? s : { on: s.on }); } first.sort((a, b) => b.on - a.on); const its = first.filter((s, i) => !i || s.on < first[i - 1]!.on);

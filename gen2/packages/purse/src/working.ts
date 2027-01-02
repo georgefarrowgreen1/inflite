@@ -8,7 +8,7 @@ export const monthAt = (n: number) => { const s = str(n); return Number(s.slice(
 /** That month's first day, and its last. */
 export const firstOf = (month: number) => Math.round(Date.UTC(Math.floor(month / 12), month % 12, 1) / 864e5), lastOf = (month: number) => firstOf(month + 1) - 1;
 /** Monday is 1 and Sunday 7. (The first day of 1970 was a Thursday.) */
-const weekdayOf = (n: number) => ((n + 3) % 7 + 7) % 7 + 1;
+export const weekdayOf = (n: number) => ((n + 3) % 7 + 7) % 7 + 1;
 
 /** Easter Sunday, as it's reckoned in the west. */
 function easter(y: number): number {
@@ -25,5 +25,7 @@ function holidays(y: number): Set<number> {
 export const works = (n: number, zone: string) => weekdayOf(n) < 6 && !(zone === 'Europe/London' && holidays(Number(str(n).slice(0, 4))).has(n));
 /** This day, or the last working one before it. */
 export const workingBy = (n: number, zone: string) => { while (!works(n, zone)) n--; return n; };
+/** This day, or the first working one after it. */
+export const workingFrom = (n: number, zone: string) => { while (!works(n, zone)) n++; return n; };
 /** The last working day of a month. */
 export const lastWorking = (month: number, zone: string) => workingBy(lastOf(month), zone);

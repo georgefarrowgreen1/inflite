@@ -82,7 +82,7 @@ export const ALSO = made({}, { rate: rate(36200, 9, false), also: [{ title: 'Gî
 /** January: the year goes from the first whole month shown. August is a gap, only part of March was seen, and something may have been moved and not spent. */
 export const JANUARY = made({ from: '2026-12-31', to: '2027-01-28', name: 'January', today: '2027-01-12', seen: '2027-01-12', paid: PAID.map((p): Paid => [day(p[0], 31), ...p.slice(1)] as unknown as Paid) },
   { due: [], payday: { ...PAYDAY, last: '2026-12-31', next: '2027-01-29', then: '2027-02-26', item: 'itm_pay12' }, year: { months: [...KEPT.slice(1), 36200, 0].map((kept, i) => ({ id: i === 11 ? '2027-01' : `2026-${String(i + 2).padStart(2, '0')}`, name: NAMES[(i + 1) % 12]!, kept: i === 6 ? null : kept, ...(i === 1 ? { partly: true as const } : {}), ...(i === 11 ? { going: true as const } : {}) })), kept: 181200, from: '2026-02', sure: false },
-    offer: { key: 'moved:ada lind', is: 'moved', payee: 'Ada Lind', amount: 30000, payment: 'itm_lind1' } });
+    offer: { key: 'moved:ada lind', is: 'moved', payee: 'Ada Lind', amount: 30000, payment: 'itm_lind1', every: 'month' } });
 /** Nothing in Money yet. */
 export const NOTHING = made({ from: '2026-12-01', to: '2026-12-31', is: 'month', seen: '2026-12-22', came: 0, paid: [], sorted: false }, { have: null, due: [], up: {}, payday: null, usual: null, year: null, ahead: [], by: null });
 

@@ -32,5 +32,5 @@ test('a cost: £120 is just about, and easy once they’re paid', () => {
 });
 test('what’s gone up, what’s ahead, and £115 from each of the next three paydays', () => {
   const p = sum(TODAY, example()); assert.deepEqual(Object.values(p.up), [{ by: 300, since: '2026-10-28', now: 3200 }]); assert.deepEqual(p.ahead.map((a) => [a.title, a.on, a.amount, a.is]), [['Bike insurance', '2027-03-14', 34000, 'yearly']]); assert.deepEqual([p.by!.each, p.by!.on, p.by!.tasks], [11500, ['2026-12-31', '2027-01-29', '2027-02-26'], []]);
-  assert.deepEqual(p.year!.months.map((m) => [m.id, m.name, m.kept]), [['2026-09', 'September', -10500], ['2026-10', 'October', 7800], ['2026-11', 'November', 11200], ['2026-12', 'December', 41200]]); assert.deepEqual([p.year!.kept, p.year!.from, p.year!.sure], [8500, '2026-01', true]); assert.equal(p.offer, null);
+  assert.deepEqual(p.year!.months.map((m) => [m.id, m.name, m.kept]), [['2026-09', 'September', -10500], ['2026-10', 'October', 7800], ['2026-11', 'November', 11200], ['2026-12', 'December', 41200]]); assert.deepEqual([p.year!.kept, p.year!.from, p.year!.sure], [8500, '2026-09', true]); assert.equal(p.offer, null);
 });

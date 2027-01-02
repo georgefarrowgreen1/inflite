@@ -32,7 +32,9 @@ export function factsOf(o: PurseIn, rules: Rules): Facts {
   // ---- the accounts, by what their statements call them
   const by = new Map<string, Account>(); for (const p of read) if (p.account !== null) { let a = by.get(p.account); if (!a) by.set(p.account, a = { key: p.account, name: p.x.data.account ?? '', first: p.day, to: p.day, days: [], live: false, newest: p.day, pays: [] }); a.pays.push(p); a.newest = a.to = p.day; if (a.days.at(-1) !== p.day) a.days.push(p.day); }
   for (const x of balances) { const a = by.get(accountKey(x.title)) ?? by.get(accountKey(x.data.account ?? '')); if (!a || !x.allDay || !(x.space === 'me' || x.owner === o.me)) continue; const on = Math.min(today, num(x.allDay)); if (!a.has || on > a.has.on) a.has = { amount: x.data.amount, on, currency: x.data.currency }; a.to = Math.max(a.to, on); }
-  const accounts = [...by.values()]; for (const a of accounts) a.live = a.pays.length > 4 && a.pays[a.pays.length - 5]!.day > today - 62; const live = accounts.filter((a) => a.live);
+  const accounts = [...by.values()]; for (const a of accounts) a.live = a.pays.length > 4 && a.pays[a.pays.length - 5]!.day > today - 62;
+  // (nothing's been read for two months, and nothing written down since: it's as it was then, and not a month with nothing in it)
+  const last = Math.max(...accounts.map((a) => a.newest)); if (accounts.length && !accounts.some((a) => a.live) && !hand.some((p) => p.day > last)) for (const a of accounts) a.live = a.newest > last - 62; const live = accounts.filter((a) => a.live);
   const seen = live.reduce((n, a) => Math.min(n, a.to), today), behind = today - seen, end = behind > FRESH ? seen : today;
   // ---- written down, and then read as well: the statement's is the one that's counted, with what was said of the other
   const left = new Set(hand); if (hand.length && read.length) {
