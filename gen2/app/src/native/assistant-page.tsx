@@ -22,7 +22,7 @@ import { assistantPaper, seesPaper } from './access-paper.ts';
 import { missing } from './bits.ts';
 import type { MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
-import type { Page as Paper } from './settled-bits.ts';
+import { MORE, type Page as Paper } from './settled-bits.ts';
 import { FIRST, away, settledAs, useOver, coming } from './settled.tsx';
 import { sheet, tried, usePaper } from './wires.tsx';
 
@@ -35,13 +35,13 @@ function One({ of: w, had, which, shut }: { of: Way; had: Reach; which: Which; s
 function Page({ at, say, id }: MakerProps) { const { all, w } = useWay(id!); return w ? <Its key={w.id} at={at} say={say} w={w} /> : <Without say={say} none={!!all.data} error={all.waiting ? null : all.error} again={() => all.refresh()} what="This assistant" />; }
 function Without({ say, none, error, again, what }: { say: MakerProps['say']; none: boolean; error: CallFailed | null; again: () => void; what: string }) { usePaper(say, none ? GONE : error ? lost(what, error, online.value, { up: UP }) : undefined, { [AGAIN]: again }); return null; }
 function Its({ at, say, w }: { at: string; say: MakerProps['say']; w: Way }) {
-  const { now, zone } = useNow(), reach = byNow(w.reach!, now), spaces = useShared(), moved = movedSaid(w, location.host), gone = !!moved || runOut(reach, now), held = !gone && !!(w.paused || w.barred), { doing, put } = useHold(w), r = useRoute('access.did', { params: { id: w.id } }), [every, all] = useState(false), [busy, set] = useState(false), at1 = useRef(false), [not2, left] = useState<string[]>([]), did = r.data ? visits(r.data.did, zone) : null;
+  const { now, zone } = useNow(), reach = byNow(w.reach!, now), spaces = useShared(), moved = movedSaid(w, location.host), gone = !!moved || runOut(reach, now), held = !gone && !!(w.paused || w.barred), { doing, put } = useHold(w), r = useRoute('access.did', { params: { id: w.id } }), [most, all] = useState(3), [busy, set] = useState(false), at1 = useRef(false), [not2, left] = useState<string[]>([]), did = r.data ? visits(r.data.did, zone) : null;
   const s = said(reach, spaces.spaces, { now, zone }), p = w.paused, why = p && whyPaused(p.why), no = w.barred && barredSaid(w.barred, w.known), over = useOver(at, doing.error), put2 = (f: () => Promise<unknown>) => { if (at1.current) return; at1.current = true; set(true); left([]); tried(async () => { try { await f(); await r.refresh(); } finally { at1.current = false; set(false); } }); };
   const not = unchecked(w), open = (which: Which) => () => sheet((shut) => <Changing id={w.id} which={which} shut={shut} />);
   usePaper(say, assistantPaper({ ...over, waits: coming(r), now, zone, id: w.id, name: w.name, lead: held && p ? pausedAt(p, now, zone) : w.used ? usedSaid({ ...w, here: false }, now, zone) : 'Not used yet', ...(not ? { not } : {}),
     ...(gone ? { gone: { says: moved ? 'This was connected at an address InFlite no longer has, so it can’t reach you. Add it again, then end this one.' : 'Its time is up, so it can’t see or change anything. If you still want it, add it again, then end this one.', out: !!w.known && w.name === 'Claude' } } : held ? { held: [...(no ? [{ title: no.title, says: [no.says], ...(no.again ? { again: true } : {}) }] : []), ...(p && why ? [{ title: why.title, says: [why.says, ...(why.maybe ? [why.maybe] : [])], goOn: true, ...(p.why !== 'you' ? { when: betweenSaid(p, zone) ?? undefined, changed: !!p.changed } : {}) }] : [])] } : { reach: { ...s, whose: spaces.of.data || reach.spaces !== 'all' && !reach.spaces.length ? s.whose : 'Yours, and some that’s shared', wide: reach.spaces === 'all' } }),
-    did, ...(!r.data && r.error && !r.waiting ? { lost: `What ${w.name} has done couldn’t be read. ${r.error.message}` } : {}), every, not2, busy: busy || !!doing.busy, named }), {
-    ...FIRST, see: open('see'), whose: open('whose'), acts: open('acts'), time: open('time'), pause: () => put(true), 'go-on': () => put(false), again: () => go('/settings/assistants'), add: () => away(toClaude(location.origin)), every: () => all(true),
+    did, ...(!r.data && r.error && !r.waiting ? { lost: `What ${w.name} has done couldn’t be read. ${r.error.message}` } : {}), most, not2, busy: busy || !!doing.busy, named }), {
+    ...FIRST, see: open('see'), whose: open('whose'), acts: open('acts'), time: open('time'), pause: () => put(true), 'go-on': () => put(false), again: () => go('/settings/assistants'), add: () => away(toClaude(location.origin)), every: () => all((n) => n + MORE),
     end: () => sheet((shut) => <Ender of={w} onClose={shut} onEnded={() => { shut(); go('/settings/access', { replace: true }); }} />),
     ...Object.fromEntries((did ?? []).flatMap((v, i) => [...v.flatMap((d) => d.undo ? [[`undo:${d.undo}`, () => put2(() => undoPlan(d.undo!))] as const] : []), [`back:${i}`, () => put2(async () => { const x = await undoVisit(v, undoing); left(x.not); if (x.done) pass(x.not.length ? 'The rest was put back' : 'Put back'); })] as const])) });
   return null;

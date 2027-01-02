@@ -3,7 +3,7 @@ import type { AnswerOf } from '@inflite/contract';
 import { groupsOf, usedSaid, waysOf, type Way } from '../parts/getting-in.ts';
 import { whenSaid } from '../parts/said.ts';
 import { cap, listOf, timeAt } from '../parts/words.ts';
-import { fact, goes, list, nothing, quietly, says, set, settled, stop, type Act, type Over, type Page, type Part, type TuneRow } from './settled-bits.ts';
+import { fact, goes, list, moreSaid, nothing, quietly, says, set, settled, stop, type Act, type Over, type Page, type Part, type TuneRow } from './settled-bits.ts';
 
 type Clock = { now: number; zone: string };
 const at = (id: string, more = '') => `/settings/access/${encodeURIComponent(id)}${more}`, UP = { href: '/settings/access', label: 'What can get in' };
@@ -20,9 +20,9 @@ export function accessPaper(o: AccessIn): Page {
 /* ---- one assistant ---- */
 type Did = AnswerOf<'access.did'>['did'][number];
 export interface AssistantIn extends Over, Clock { id: string; name: string; lead: string; /** InFlite can't check whose it is */ not?: string | undefined; /** its time's up, or its address has gone: why, and the way to have it again */ gone?: { says: string; out: boolean } | undefined
-  /** it's stopped: why, and whether letting it go on is theirs to say */ held?: { title: string; says: string[]; when?: string | undefined; again?: boolean; goOn?: boolean; changed?: boolean | undefined }[] | undefined; reach?: { see: string; whose: string; acts: string; time: string; wide: boolean } | undefined; /** what it's done, a visit at a time. null: on its way */ did: Did[][] | null; lost?: string | undefined; every: boolean; not2: string[]; busy: boolean; named: (d: Did) => string }
+  /** it's stopped: why, and whether letting it go on is theirs to say */ held?: { title: string; says: string[]; when?: string | undefined; again?: boolean; goOn?: boolean; changed?: boolean | undefined }[] | undefined; reach?: { see: string; whose: string; acts: string; time: string; wide: boolean } | undefined; /** what it's done, a visit at a time. null: on its way */ did: Did[][] | null; lost?: string | undefined; /** how many visits are shown */ most: number; not2: string[]; busy: boolean; named: (d: Did) => string }
 export function assistantPaper(o: AssistantIn): Page {
-  const off = stop(o.off || o.busy), seen = o.every ? o.did ?? [] : (o.did ?? []).slice(0, 3), end: Act = { id: 'end', label: o.gone ? 'End this one' : 'End its access', kind: 'danger' };
+  const off = stop(o.off || o.busy), seen = (o.did ?? []).slice(0, o.most), end: Act = { id: 'end', label: o.gone ? 'End this one' : 'End its access', kind: 'danger' };
   const line = (id: string, title: string, value: string): TuneRow => goes(id, title, { detail: value, press: id });
   return settled(o.name, o, 'Changing this needs a connection.', [...(o.not ? [{ id: 'not', k: 'note', text: `${o.not} Anything you let it see goes to whoever made it.` } satisfies Part] : []),
     ...(o.gone ? [...says('gone', o.gone.says), ...set('again', [], { ends: [{ id: o.gone.out ? 'add' : 'again', label: 'Add it again' }] })] : []),
@@ -30,7 +30,7 @@ export function assistantPaper(o: AssistantIn): Page {
     ...(o.reach ? [...(o.reach.wide ? [{ id: 'wide', k: 'note', text: 'It can see every space you’re in, as it could before. Choose which.' } satisfies Part] : []), ...set('reach', [line('see', 'It can see', o.reach.see), line('whose', 'Whose', o.reach.whose), line('acts', 'Changes', o.reach.acts), line('time', 'It lasts', o.reach.time)], { says: 'Less is at once. More needs your passkey.' }), ...set('sees', [goes('sees', `See what ${o.name} sees`, { detail: 'Your day, as it gets it', href: at(o.id, '/sees') })])] : []),
     ...(o.not2.length ? [{ id: 'kept', k: 'note', bad: true, text: `This couldn’t all be put back, as it’s been changed since: ${listOf(o.not2)}.` } satisfies Part] : []),
     ...(o.lost ? quietly('did', o.lost) : !o.did ? [] : !o.did.length ? quietly('did', 'It hasn’t done anything in the last thirty days.') : seen.flatMap((v, i) => { const from = v.at(-1)!; return set(`did:${i}`, v.map((d, j) => ({ ...fact(`did:${i}:${j}`, d.say, [timeAt(o.zone, d.at), o.named(d)].filter(Boolean).join('. ')), ...(d.undo ? { act: { id: `undo:${d.undo}`, label: 'Undo', ...off } } : {}) })), { title: `${i ? '' : 'What it’s done '}${i ? cap(whenSaid(from.at, o.zone, o.now)) : whenSaid(from.at, o.zone, o.now)}`, ...(v.filter((d) => d.undo).length > 1 ? { ends: [{ id: `back:${i}`, label: 'Undo all', ...off }] } : {}) }); })),
-    ...(o.did && o.did.length > seen.length ? set('more', [], { ends: [{ id: 'every', label: `Show all ${o.did.length} visits` }] }) : []), ...quietly('kept-for', !!o.did && 'Kept for thirty days. What it searched for, and what it read, never is.'),
+    ...(o.did && o.did.length > seen.length ? set('more', [], { ends: [{ id: 'every', label: moreSaid(o.did.length, seen.length, `${o.did.length} visits`) }] }) : []), ...quietly('kept-for', !!o.did && 'Kept for thirty days. What it searched for, and what it read, never is.'),
     ...set('stop', [], { ends: [...(!o.gone && !o.held ? [{ id: 'pause', label: 'Pause it', ...off }] : []), end] })], { says: o.lead, up: UP });
 }
 

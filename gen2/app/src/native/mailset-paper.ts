@@ -1,6 +1,6 @@
 // Mail's settings, for the app to draw: what's set, every address, who's been sorted, and who can use it. Their words are the web's own (../screens/settings/mail.tsx, mail-addresses.tsx). Pure.
 import { count } from '../parts/words.ts';
-import { goes, nothing, quietly, set, settled, stop, turn, type Over, type Page, type Part, type TuneRow } from './settled-bits.ts';
+import { goes, moreSaid, nothing, quietly, set, settled, stop, turn, type Over, type Page, type Part, type TuneRow } from './settled-bits.ts';
 
 const UP = { href: '/settings/mail', label: 'Mail' }, OFF = 'Changing these needs a connection.', off = (o: Over) => stop(o.off);
 export const noMailPaper = (title: string): Page => ({ title, look: 'plain', up: { href: '/settings', label: 'Settings' }, parts: [{ id: 'none', k: 'none', title: 'You don’t have Mail here', text: 'The owner of this InFlite can turn it on for you. If you’ve had Mail here before, everything in it is kept.' }] });
@@ -23,10 +23,10 @@ export function addressesPaper(o: AddressesIn): Page {
 }
 
 /* ---- who's been sorted ---- */
-export interface SendersIn extends Over { all: { address: string; name: string; says: string; spam: boolean }[]; most: number; every: boolean }
+export interface SendersIn extends Over { all: { address: string; name: string; says: string; spam: boolean }[]; /** how many are shown */ most: number }
 export function sendersPaper(o: SendersIn): Page {
-  const seen = o.every ? o.all : o.all.slice(0, o.most);
-  return settled('Senders you’ve sorted', o, OFF, o.all.length ? set('all', seen.map((p): TuneRow => ({ ...goes(p.address, p.name, { detail: p.name === p.address ? p.says : `${p.says}. ${p.address}`, press: `sender:${p.address}` }), ...(p.spam ? { act: { id: `in:${p.address}`, label: 'Let their mail in', ...off(o) } } : {}) })), { ...(seen.length < o.all.length ? { ends: [{ id: 'every', label: `Show all ${o.all.length}` }] } : {}) }) : nothing('none', 'Nobody yet', 'Press a sender’s name on any message.'), { up: UP });
+  const seen = o.all.slice(0, o.most);
+  return settled('Senders you’ve sorted', o, OFF, o.all.length ? set('all', seen.map((p): TuneRow => ({ ...goes(p.address, p.name, { detail: p.name === p.address ? p.says : `${p.says}. ${p.address}`, press: `sender:${p.address}` }), ...(p.spam ? { act: { id: `in:${p.address}`, label: 'Let their mail in', ...off(o) } } : {}) })), { ...(seen.length < o.all.length ? { ends: [{ id: 'every', label: moreSaid(o.all.length, seen.length, `${o.all.length}`) }] } : {}) }) : nothing('none', 'Nobody yet', 'Press a sender’s name on any message.'), { up: UP });
 }
 
 /* ---- who can use it ---- */
