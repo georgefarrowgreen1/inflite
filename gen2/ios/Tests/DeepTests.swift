@@ -17,18 +17,29 @@ final class DeepTests: XCTestCase {
   private let kit = ["kit-curve", "kit-twin", "kit-ribbon", "kit-usual", "kit-steps", "kit-blocks", "kit-dots", "kit-hills", "kit-bests", "kit-session", "kit-month", "kit-write", "kit-write-none"]
   private let asks = ["one-days", "one-wheel", "one-choice", "one-date", "one-find", "one-hills", "one-words", "one-making"]
   private let trainings = ["deep-training", "deep-training-none", "deep-training-first", "deep-training-late", "deep-training-long"]
+  /// What the numbers mean: Power, the year, what they can hold, Explore, Heart, each effort, and a race against its plan.
+  private let looks = [
+    "deep-against", "deep-against-late", "deep-against-none", "deep-beats", "deep-efforts", "deep-efforts-first", "deep-efforts-late", "deep-efforts-long", "deep-efforts-none",
+    "deep-engine", "deep-engine-first", "deep-engine-late", "deep-engine-long", "deep-engine-none", "deep-explore", "deep-explore-dots", "deep-explore-first", "deep-explore-late",
+    "deep-explore-long", "deep-explore-none", "deep-heart", "deep-heart-first", "deep-heart-late", "deep-heart-long", "deep-heart-none", "deep-heart-nothing", "deep-pace",
+    "deep-power", "deep-power-first", "deep-power-late", "deep-power-long", "deep-power-none", "deep-records", "deep-records-none", "deep-year", "deep-year-first",
+    "deep-year-late", "deep-year-long", "deep-year-none", "deep-year-now",
+  ]
 
   func testTheyAreAllDrawn() throws {
-    for name in kit + trainings {
+    for name in kit + trainings + looks {
       let one = try paper(name)
       XCTAssertFalse(one.hasMore, name)
       // (one that couldn’t be had is only words and a way to try again)
-      XCTAssertEqual(one.isDeep, name != "deep-training-late", name)
+      XCTAssertEqual(one.isDeep, !name.hasSuffix("-late") || name == "deep-against-late", name)
       XCTAssertEqual(Set(one.parts.map(\.id)).count, one.parts.count, name)
     }
     for name in asks { XCTAssertNotNil(try paper(name).ask, name) }
     for name in ["rows-folder", "rows-none", "rows-chosen"] { XCTAssertNotNil(try paper(name).long, name) }
     XCTAssertTrue(NativePaths.isMade("/fitness/progress/training"))
+    for path in ["/fitness/progress/power", "/fitness/progress/engine", "/fitness/progress/explore", "/fitness/progress/heart", "/fitness/progress/year/2026", "/fitness/activities/itm_1/review", "/fitness/you", "/fitness/ride"] {
+      XCTAssertTrue(NativePaths.isMade(path), path)
+    }
     XCTAssertEqual(NativePaths.says, 14)
   }
 
@@ -236,7 +247,7 @@ final class DeepTests: XCTestCase {
   }
 
   func testNothingIsDrawnOffItsPicture() throws {
-    for name in kit + trainings {
+    for name in kit + trainings + looks {
       for part in charts(try paper(name)) {
         let room = LensRoom(part, wide: 390, tall: part.tall ?? 300)
         for stop in part.stops {
