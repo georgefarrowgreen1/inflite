@@ -1,0 +1,29 @@
+{
+ "at": "/ask/plan/pln_a",
+ "title": "Ask",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "parts": [
+  {
+   "id": "stand:gone",
+   "k": "deepSay",
+   "title": "That plan isn’t here any more",
+   "text": "If it was made for somebody else, only they can open it."
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "go",
+     "label": "Go to Ask",
+     "kind": "go",
+     "href": "/ask"
+    }
+   ]
+  }
+ ]
+}

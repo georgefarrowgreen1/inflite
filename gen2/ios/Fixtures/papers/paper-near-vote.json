@@ -1,0 +1,77 @@
+{
+ "at": "/ask/plan/pln_a",
+ "title": "A vote",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "A walk and lunch by the river",
+   "text": "Which of these suit you? Claude wrote this for you, today at 08:10."
+  },
+  {
+   "id": "times",
+   "k": "list",
+   "rows": [
+    {
+     "id": "time:0",
+     "title": "Saturday 2 January, 12:30",
+     "glyph": "calendar"
+    },
+    {
+     "id": "time:1",
+     "title": "Sunday 3 January, 12:30 to 14:00",
+     "glyph": "calendar"
+    }
+   ]
+  },
+  {
+   "id": "who",
+   "k": "list",
+   "title": "Who to ask",
+   "rows": [
+    {
+     "id": "spc_home",
+     "title": "Home",
+     "detail": "Ada and Ben",
+     "glyph": "people",
+     "press": "to:spc_home",
+     "chosen": true
+    },
+    {
+     "id": "spc_club",
+     "title": "Sunday club",
+     "detail": "11 people",
+     "glyph": "people",
+     "press": "to:spc_club",
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "id": "hears",
+   "k": "say",
+   "text": "Claude is told only how many can come to each time, and never who.",
+   "quiet": true
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "no",
+     "label": "Don’t ask"
+    },
+    {
+     "id": "yes:go",
+     "label": "Ask Ada and Ben",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

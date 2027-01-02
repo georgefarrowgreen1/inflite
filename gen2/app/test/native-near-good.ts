@@ -10,6 +10,8 @@ export function goodNear(p: Paper): Paper {
       assert.ok(x.stops.length ? x.stops[x.rest] : x.wait || x.none, 'no hours, and nothing says why'); for (const f of x.facts) { said(f.label, f.id); said(f.value, f.id); } if (x.sun) assert.ok(x.sun.up < x.sun.down && x.sun.up >= 0 && x.sun.down <= 24); break;
     case 'nearWarn': said(x.tag, x.id); said(x.day, x.id); said(x.when, x.id); one(x.bar.from, 'from'); one(x.bar.to, 'to'); assert.ok(x.bar.from < x.bar.to, `${x.bar.from} to ${x.bar.to}`); for (const t of x.bar.ticks) { one(t.at, t.label); said(t.label, 'tick'); } for (const s of x.bar.stops) { one(s.at, s.says); said(s.says, 'stop'); } assert.ok(!x.bar.stops.length || x.bar.stops[x.bar.rest]);
       assert.ok(x.title || x.text.length || x.by, 'it says nothing'); for (const a of x.map?.areas ?? []) assert.ok(a.ring.length >= 8 && a.ring.length % 2 === 0); break;
+    case 'nearYes': { assert.ok(x.items.length, x.id); assert.equal(new Set(x.items.map((i) => i.id)).size, x.items.length); const span = (t: [number, number] | undefined, what: string) => { if (t) { one(t[0], what); one(t[1], what); assert.ok(t[0] < t[1], `${what}: ${t}`); } };
+      for (const i of x.items) { said(i.title, i.id); assert.ok(i.lines.length, `nothing’s said of ${i.id}`); for (const l of i.lines) said(l, i.id); span(i.was, i.id); span(i.will, i.id); } if (x.day) { said(x.day.title, x.id); said(x.day.says, x.id); for (const t of x.day.ticks) { one(t.at, t.label); said(t.label, 'tick'); } for (const b of x.day.blocks) { said(b.title, b.id); said(b.time, b.id); span([b.from, b.to], b.id); } assert.equal(new Set(x.day.blocks.map((b) => b.id)).size, x.day.blocks.length); } break; }
   }
   return p;
 }

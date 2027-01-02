@@ -6,6 +6,9 @@ import { HOUR, MIN, addDays, dayAt, daysFrom, instantOn, isDay, timeAt, unitsOf,
 
 export const addKinds = ['event', 'todo', 'note', 'list', 'place', 'person', 'bill', 'trip'] as const;
 export type AddKind = (typeof addKinds)[number];
+/** What an address calls each of them (`/new/reminder`). */
+const ALSO: Record<string, AddKind> = { task: 'todo', reminder: 'todo', 'to-do': 'todo', money: 'bill', birthday: 'person', document: 'note' };
+export const kindOf = (t: string | undefined): AddKind | undefined => (addKinds as readonly string[]).includes(t ?? '') ? t as AddKind : ALSO[t ?? ''];
 export type Repeat = NonNullable<ItemData['event']['repeat']>;
 export interface Draft {
   kind: AddKind; title: string; space: string;

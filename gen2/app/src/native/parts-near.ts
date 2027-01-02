@@ -22,5 +22,12 @@ export interface NearWarn {
   /** the day or days it's in, and how much of them is in force. Each stop is an hour of the forecast's, in the forecast's own figures */ bar: { from: number; to: number; ticks: { at: number; label: string }[]; stops: { at: number; says: string }[]; rest: number };
   title: string; by?: string; text: string[];
 }
-export type NearParts = Of<'nearDay', NearDay> | Of<'nearWarn', NearWarn>;
-export const NEAR_KINDS: readonly NearParts['k'][] = ['nearDay', 'nearWarn'];
+/** What's waiting for a yes: each thing with a switch, as it is and as it would be. What's pressed is told by the thing's own id, with `on` or `off`. */
+export interface NearYes {
+  items: { id: string; on: boolean; /** it can't be switched now */ off?: true; title: string; lines: string[]; /** quieter, under those */ under?: string; /** why it can't be said yes to as it is, or what it runs into */ bad?: string;
+    /** where it is in its day now, and where it would be, each from 0 to 1 */ was?: [number, number]; will?: [number, number]; glyph?: string }[];
+  /** the day it's all in, as it would be: every one of them switched on, and what's there already. What's `was` is only where something's been moved from */
+  day?: { title: string; says: string; ticks: { at: number; label: string }[]; blocks: { id: string; from: number; to: number; title: string; time: string; as: 'was' | 'will' | 'there' }[] };
+}
+export type NearParts = Of<'nearDay', NearDay> | Of<'nearWarn', NearWarn> | Of<'nearYes', NearYes>;
+export const NEAR_KINDS: readonly NearParts['k'][] = ['nearDay', 'nearWarn', 'nearYes'];

@@ -1,0 +1,39 @@
+{
+ "at": "/ask/device",
+ "title": "On this phone",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "On its way",
+   "text": "You can go on using InFlite. If it stops, it picks up from where it was."
+  },
+  {
+   "id": "part",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "done",
+     "value": "42%",
+     "label": "is here",
+     "part": 0.42
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "stop",
+     "label": "Stop"
+    }
+   ]
+  }
+ ]
+}

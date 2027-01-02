@@ -2,7 +2,8 @@
 // `...addDoes({ … })` in what its presses do.
 import { load } from '../data.ts';
 import { AddSheet } from '../parts/add.tsx';
-import type { Draft } from '../parts/draft.ts';
+import { kindOf, type Draft } from '../parts/draft.ts';
+import { nowHere } from '../parts/now.ts';
 import { whole } from './here.ts';
 import type { Does } from './made.ts';
 import { SayIt } from './say-it.tsx';
@@ -17,3 +18,5 @@ export const addDoes = (o: { over?: Partial<Draft>; space?: string } = {}): Does
   const says = () => sheet((shut) => <SayIt over={over} also={[{ label: 'File or scan', glyph: 'file', does: kept('files') }, { label: 'Route', glyph: 'route', does: kept('route') }]} onClose={shut} />);
   return { add: () => whole() ? says() : add()(), 'add:event': add('event'), 'add:todo': add('todo'), 'add:note': add('note'), 'add:list': add('list'), 'add:trip': add('trip'), 'add:files': kept('files'), 'add:route': kept('route') };
 };
+/** What `/new` and `/new/bill` open: the same sheets, with a name for it where the address had one. */
+export const addOne = (kind: string, title: string | null): void => { const over = { day: nowHere().today, ...(title ? { title } : {}) }; if (kind || title) sheet((shut) => <AddSheet kind={kindOf(kind || undefined)} over={over} onClose={shut} />); else void addDoes({ over }).add!(); };

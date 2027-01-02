@@ -12,6 +12,16 @@ import XCTest
   func testTheHoursOfADayAreRead() { slides("near-day", "Saturday, hour by hour", from: 0.2, to: 0.6) }
   func testAWarningIsReadAlongItsBar() { slides("near-warn", "In force", from: 0.15, to: 0.7) }
 
+  func testASwitchIsTurnedAndAYesIsPressed() {
+    opens("near-yes")
+    let ride = app.switches["near-yes-s1"].firstMatch
+    XCTAssertTrue(ride.waitForExistence(timeout: 8))
+    ride.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    XCTAssertTrue(waits(4) { told.contains("press s1 off") }, told)
+    app.buttons["Do all 3"].firstMatch.tap()
+    XCTAssertTrue(waits(4) { told.contains("press yes:go") }, told)
+  }
+
   /// Along it a little at a time: what’s said is another hour’s, and it goes back to where it opened.
   private func slides(_ name: String, _ start: String, from: Double, to: Double, line: UInt = #line) {
     opens(name, line: line)

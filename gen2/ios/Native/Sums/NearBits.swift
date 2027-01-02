@@ -2,12 +2,13 @@ import Foundation
 
 /// The parts of a day’s weather, a warning, what’s waiting for a yes and the like, from `can.native` 14, the same as app/src/native/parts-near.ts. Every place a finger can land on is here already, with its words.
 enum NearMore: Equatable {
-  case day(NearDayPart), warn(NearWarnPart)
+  case day(NearDayPart), warn(NearWarnPart), yes(NearYesPart)
 
   static func read(_ kind: String, from decoder: Decoder) throws -> NearMore? {
     switch kind {
     case "nearDay": return .day(try NearDayPart(from: decoder))
     case "nearWarn": return .warn(try NearWarnPart(from: decoder))
+    case "nearYes": return .yes(try NearYesPart(from: decoder))
     default: return nil
     }
   }
@@ -116,6 +117,45 @@ struct NearWarnPart: Decodable, Equatable {
   var text: [String]
 }
 
+// MARK: - What’s waiting for a yes
+
+struct NearYesPart: Decodable, Equatable {
+  struct Item: Decodable, Equatable, Identifiable {
+    var id: String
+    var on: Bool
+    var off: Bool?
+    var title: String
+    var lines: [String]
+    var under: String?
+    var bad: String?
+    /// Where it is in its day and where it’d be, from 0 to 1.
+    var was: [Double]?
+    var will: [Double]?
+    var glyph: String?
+  }
+  struct Block: Decodable, Equatable, Identifiable {
+    enum As: String, Decodable { case was, will, there }
+    var id: String
+    var from: Double
+    var to: Double
+    var title: String
+    var time: String
+    var `as`: As
+  }
+  struct Day: Decodable, Equatable {
+    var title: String
+    var says: String
+    var ticks: [Tick]
+    var blocks: [Block]
+  }
+  struct Tick: Decodable, Equatable {
+    var at: Double
+    var label: String
+  }
+  var items: [Item]
+  var day: Day?
+}
+
 // MARK: - Sums
 
 /// Where things are on these pages’ own pictures, worked out by itself so that it can be tested.
@@ -154,5 +194,20 @@ enum NearSums {
   static func done(up: Double, down: Double, now: Double?) -> Double? {
     guard let now, down > up else { return nil }
     return min(1, max(0, (now - up) / (down - up)))
+  }
+  /// How many things are on at once at most, and which line each is on: two that are on together are one over the other.
+  static func lanes(_ all: [(from: Double, to: Double)]) -> (of: [Int], count: Int) {
+    var ends: [Double] = [], out = Array(repeating: 0, count: all.count)
+    for n in all.indices.sorted(by: { all[$0].from < all[$1].from }) {
+      let lane = ends.firstIndex { $0 <= all[n].from + 0.0005 } ?? ends.count
+      if lane == ends.count { ends.append(all[n].to) } else { ends[lane] = all[n].to }
+      out[n] = lane
+    }
+    return (out, max(1, ends.count))
+  }
+  /// What’s on at a place along a day, or what’s nearest to it.
+  static func at(_ part: Double, _ all: [(from: Double, to: Double)]) -> Int? {
+    func far(_ n: Int) -> Double { max(0, all[n].from - part, part - all[n].to) }
+    return all.indices.min { far($0) < far($1) }
   }
 }

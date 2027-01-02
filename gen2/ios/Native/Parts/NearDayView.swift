@@ -10,6 +10,7 @@ struct NearMoreView: View {
     switch part {
     case .day(let its): NearDayView(part: its)
     case .warn(let its): NearWarnView(part: its)
+    case .yes(let its): NearYesView(part: its)
     }
   }
 }

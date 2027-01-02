@@ -1,0 +1,29 @@
+{
+ "at": "/ask/earlier",
+ "title": "Earlier",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "Nothing’s been asked yet",
+   "text": "What you ask is kept on this phone, sealed, so you can come back to it. A plan is kept by InFlite as well. What you asked for goes from it once it’s done."
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "ask",
+     "label": "Ask something",
+     "kind": "go",
+     "href": "/ask"
+    }
+   ]
+  }
+ ]
+}

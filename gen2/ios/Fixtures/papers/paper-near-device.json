@@ -1,0 +1,51 @@
+{
+ "at": "/ask/device",
+ "title": "On this phone",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "Apple’s model is thinking for Ask",
+   "text": "Nothing you say, and nothing it reads, leaves this phone to be answered."
+  },
+  {
+   "id": "use",
+   "k": "list",
+   "rows": [
+    {
+     "id": "apple",
+     "title": "Use Apple’s model",
+     "turn": {
+      "id": "apple",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "about",
+   "k": "say",
+   "text": "Dates, names and amounts are checked against your records before you see them. It can still get things wrong.",
+   "quiet": true
+  },
+  {
+   "id": "old",
+   "k": "deepSay",
+   "title": "The one you downloaded",
+   "small": true,
+   "text": "Ask doesn’t need it here now. Removing it frees 1.1 GB.",
+   "acts": [
+    {
+     "id": "remove",
+     "label": "Remove it",
+     "glyph": "bin"
+    }
+   ]
+  }
+ ]
+}

@@ -79,7 +79,9 @@ function Reading({ id, start, to }: { id: string; start?: string; to?: string })
   if (all.data) return <Page title="This job isn’t here" lead="You may have answered it, its seven days may be up, or it was for somebody else." actions={<Button kind="go" wide href={LIST}>See your jobs</Button>} />;
   return <Page title="A job"><LiveOnly of={all} what="This job" lines={3}>{() => null}</LiveOnly></Page>;
 }
-function Asked({ job: j, from, to, title }: { job?: Job; from: Words; to?: string; title: string }) {
+/** What's on the page where every word of one is read, and what yes and no to it do. */
+export interface AskedJob { job?: Job; from: Words; to?: string; title: string }
+export function useAskedJob({ job: j, from, to }: AskedJob) {
   const { now, zone } = useNow(), those = useThose(), spaces = useShared(), waiting = j?.state === 'waiting', { doing, off, run } = useDo(), [w, set] = useState<Words>({ name: from.name, say: from.say, days: from.days, at: from.at }), [when, open] = useState(false), [picked, pick] = useState(to ?? '');
   // (the one that suggested it is the one it's for, until they give it to another)
   const wants = waiting ? j.app?.id ?? '' : picked, able = those.able, it = waiting ? those.all.find((x) => x.id === wants) : able.find((x) => x.id === wants) ?? able[0], on = it && mayHave(it, now), name = it ? calledSaid({ name: it.name, known: !!it.known }) : j?.app && waiting ? calledSaid(j.app) : null, by = j?.by, called = name ?? 'An assistant';
@@ -90,6 +92,10 @@ function Asked({ job: j, from, to, title }: { job?: Job; from: Words; to?: strin
     if (w.days.join() !== from.days.join() || w.at !== from.at) await call('jobs.set', { params: { id: mine }, body }); await call('jobs.answer', { params: { id: mine }, body: { yes: true, say: body.say } });
   }, () => { go(at(mine), { replace: true }); }, 'yes');
   const no = () => { if (!waiting) { go(j ? at(j.id) : LIST, { replace: true }); return; } run(() => call('jobs.answer', { params: { id: mine }, body: { yes: false } }), () => { go(LIST, { replace: true }); say('It won’t be done'); }, 'no'); };
+  return { those, doing, off, w, set, when, open, pick, waiting, able, it, on, name, by, called, written, r, clock, whole, yes, no };
+}
+function Asked(its: AskedJob) {
+  const { job: j, from, title } = its, { those, doing, off, w, set, when, open, pick, waiting, able, it, on, name, by, called, written, r, clock, whole, yes, no } = useAskedJob(its);
   return <Page title={title} hello={name && it ? <Asker name={it.name} known={!!it.known} title={title} /> : undefined} lead={name ? `A job for ${name}` : 'A job for an assistant'}><Stack>
     {by?.mailed && <Heed>{`${by.known ? by.name : 'What wrote this'} has been able to read Mail, so this could have come from an email.`}</Heed>}
     {it && !it.known && <Heed>{`InFlite can’t check who made this assistant. ${name} is only what it calls itself.`}</Heed>}
@@ -105,7 +111,7 @@ function Asked({ job: j, from, to, title }: { job?: Job; from: Words; to?: strin
     {when && <When of={w} clock={clock} onClose={() => open(false)} onDone={(x) => { set({ ...w, ...x }); open(false); }} />}</Page>;
 }
 /** One of the three has its name already. */
-const named = (w: Words) => STARTS.some((s) => s.name === w.name);
+export const named = (w: Words) => STARTS.some((s) => s.name === w.name);
 
 /* ---- one of theirs ---- */
 function One({ id }: { id: string }) {
@@ -137,7 +143,8 @@ export function Say({ of, onClose, onDone, doing, off }: { of: Job; onClose: () 
 }
 
 /* ---- what one left ---- */
-function Left({ run: id }: { run: string }) {
+/** What one left, which of it is ticked, and what keeping it does. `came`: what's been kept on this page. */
+export function useLeft(id: string) {
   const jobs = useJobs(), plans = useRoute('plans.list', {}, { hold: true }), clock = useNow(), j = jobs.data?.jobs.find((x) => x.runs.some((r) => r.id === id)), r = j?.runs.find((x) => x.id === id), its = plans.data?.plans.filter((p) => p.run === id), left = its?.filter((p) => p.state === 'proposed') ?? [], /** who one of these is put to is chosen on its own page */ votes = left.filter(isVote), open = left.filter((p) => !isVote(p)), hidden = useClashes(open.filter((p) => p.from)), [unticked, leave] = useState<string[]>([]), shown = useRef<string[] | null>(null), [came, had] = useState<Came[] | null>(null), { doing, off: cut, run } = useDo();
   const app = j?.app && r ? calledSaid(j.app) : its?.find((p) => p.from)?.from?.name, whose = app ?? 'The assistant', title = 'Left for you', lines = linesOf(open, clock), off = leftOff(lines, shown.current, unticked), on = lines.filter((l) => !l.over && !off.includes(l.id)), lead = byLine({ name: j?.name, app }, r ?? (its?.[0] && { started: its[0].created }), clock), last = { href: j ? at(j.id) : LIST, said: j ? 'See this job' : 'See your jobs' };
   if (!shown.current && jobs.data && plans.data && (lines.length || !plans.stale)) shown.current = lines.map((l) => l.id);
@@ -147,9 +154,15 @@ function Left({ run: id }: { run: string }) {
   const none = () => run(async () => { for (const p of open) await call('plans.dismiss', { params: { id: p.id } }); had([]); await renew(); }, undefined, 'none');
   // (one that couldn't be put back has said why, and is still there to be)
   const back = () => { const not: Came[] = []; run(async () => { for (const c of came ?? []) if (c.plan && !await undoPlan(c.id, { quiet: true })) not.push(c); had(not); await renew(); }, () => { if (!not.length) say('Put back'); }, 'back'); };
-  const asks = votes.length > 0 && <div><Label>{votes.length === 1 ? 'A vote to look at' : 'Votes to look at'}</Label><Rows>{votes.map((p) => <Thing key={p.id} wrap glyph="people" title={`“${p.steps[0]!.item?.title ?? p.title}”`} detail={p.steps[0]!.say} end={<Next />} href={`/ask/plan/${p.id}`} />)}</Rows></div>;
   // (what one of these runs into that the assistant can't see, said while it's ticked)
-  const into = open.flatMap((p) => (hidden.of[p.id] ?? []).flatMap((x) => on.some((l) => l.id === `${p.id}/${x.step}`) ? [<Heed key={`${p.id}/${x.step}/${x.start}`}>{clashSaid(x, p.steps, p.from!.name, clock)}</Heed>] : []));
+  const heeds = open.flatMap((p) => (hidden.of[p.id] ?? []).flatMap((x) => on.some((l) => l.id === `${p.id}/${x.step}`) ? [{ id: `${p.id}/${x.step}/${x.start}`, text: clashSaid(x, p.steps, p.from!.name, clock) }] : []));
+  const tick = (l: string, x: boolean) => { shown.current = lines.map((o) => o.id); leave(kept(lines.filter((o) => !o.over), off, l, x)); };
+  return { jobs, plans, r, its, votes, open, hidden, came, doing, cut, whose, title, lines, on, lead, last, keep, none, back, heeds, tick };
+}
+function Left({ run: id }: { run: string }) {
+  const { jobs, plans, r, its, votes, open, hidden, came, doing, cut, whose, title, lines, on, lead, last, keep, none, back, heeds, tick } = useLeft(id);
+  const asks = votes.length > 0 && <div><Label>{votes.length === 1 ? 'A vote to look at' : 'Votes to look at'}</Label><Rows>{votes.map((p) => <Thing key={p.id} wrap glyph="people" title={`“${p.steps[0]!.item?.title ?? p.title}”`} detail={p.steps[0]!.say} end={<Next />} href={`/ask/plan/${p.id}`} />)}</Rows></div>;
+  const into = heeds.map((x) => <Heed key={x.id}>{x.text}</Heed>);
   const note = r?.note && <Card title={`${whose}’s note`}>{`“${r.note}”`}</Card>;
   if (came) { const did = came.reduce((n, c) => n + (c.plan?.results.filter((x) => x.ok).length ?? 0), 0), not = came.flatMap((c) => c.wrong); return <Page title={did ? `Kept ${did}` : 'Nothing was kept'} lead={did ? 'They’re done, and in InFlite now.' : 'Nothing has changed.'} actions={<><Button kind="go" wide href="/">Open Today</Button>{did > 0 && <Button wide disabled={cut} onClick={back}>{doing.busy === 'back' ? 'Putting it back' : 'Undo'}</Button>}<Button wide href={last.href}>{last.said}</Button></>}><Stack>{not.length > 0 && <Banner tone="bad">{not.map((x) => <span key={x}>{x}<br /></span>)}</Banner>}{asks}<Foot of={doing} /></Stack></Page>; }
   if (!jobs.data || !plans.data) return <Page title={title}>{jobs.data ? <LiveOnly of={plans} what="What was left" lines={3}>{() => null}</LiveOnly> : <LiveOnly of={jobs} what="What was left" lines={3}>{() => null}</LiveOnly>}</Page>;
@@ -157,7 +170,7 @@ function Left({ run: id }: { run: string }) {
   if (!open.length && asks) return <Page title={title} lead={lead}><Stack>{asks}{note}</Stack></Page>;
   if (!open.length) return <Page title={title} lead={lead} actions={<Button kind="go" wide href={last.href}>{last.said}</Button>}><Stack><Text>{!r?.put ? 'It left nothing for you to answer.' : `You’ve answered ${r.put === 1 ? 'this' : 'these'}. You kept ${r.kept || 'none'}${r.kept ? ` of ${r.put}` : ''}.`}</Text>{note}</Stack></Page>;
   return <Page title={title} lead={lead}><Stack>{into}{hidden.unsure && <Heed>{UNSURE}</Heed>}
-    <Rows>{lines.map((l) => { const { title: label, detail } = halves(l.step.say); return <ReachTick key={l.id} tile glyph={glyphFor(l.step)} label={label} detail={l.over ? `${detail ? `${detail}. ` : ''}The time for this has gone` : detail} on={on.includes(l)} disabled={l.over || !!doing.busy} onChange={(x) => { shown.current = lines.map((o) => o.id); leave(kept(lines.filter((o) => !o.over), off, l.id, x)); }} />; })}</Rows>{asks}{note}
+    <Rows>{lines.map((l) => { const { title: label, detail } = halves(l.step.say); return <ReachTick key={l.id} tile glyph={glyphFor(l.step)} label={label} detail={l.over ? `${detail ? `${detail}. ` : ''}The time for this has gone` : detail} on={on.includes(l)} disabled={l.over || !!doing.busy} onChange={(x) => tick(l.id, x)} />; })}</Rows>{asks}{note}
     <Stack gap={2}><Button kind="go" wide disabled={cut || !on.length} onClick={keep}>{doing.busy === 'keep' ? 'Keeping them' : `Keep ${on.length}`}</Button><Button wide disabled={cut} onClick={none}>Keep none</Button></Stack><Foot of={doing} />
     <Text size={2} tone="mut">{`InFlite wrote these lines itself, from what each would do. ${r?.note ? `The note is ${whose}’s own words.` : ''}`}</Text></Stack></Page>;
 }

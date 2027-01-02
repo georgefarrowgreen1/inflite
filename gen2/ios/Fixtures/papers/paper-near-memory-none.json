@@ -1,0 +1,43 @@
+{
+ "at": "/ask/memory",
+ "title": "What Ask remembers",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "Nothing yet",
+   "text": "Tell it something, such as “my sister is Ada” or “I ride on Sundays”. It uses that when you ask for something."
+  },
+  {
+   "id": "text",
+   "k": "input",
+   "kind": "text",
+   "label": "Something to remember",
+   "value": "",
+   "most": 200
+  },
+  {
+   "id": "about",
+   "k": "say",
+   "text": "Only this phone has these, locked with your account key.",
+   "quiet": true
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "add",
+     "label": "Remember it",
+     "kind": "go",
+     "off": true
+    }
+   ]
+  }
+ ]
+}

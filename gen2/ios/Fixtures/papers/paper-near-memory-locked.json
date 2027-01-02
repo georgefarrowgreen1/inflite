@@ -1,0 +1,28 @@
+{
+ "at": "/ask/memory",
+ "title": "What Ask remembers",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "Locked on this phone",
+   "text": "What you’ve told Ask is locked with your account key, and this phone hasn’t opened it."
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "unlock",
+     "label": "Open with your passkey",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

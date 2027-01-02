@@ -1,0 +1,97 @@
+{
+ "at": "/ask/left/a",
+ "title": "From a job",
+ "look": "plain",
+ "up": {
+  "href": "/settings/jobs",
+  "label": "Jobs"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "Left for you",
+   "text": "Plan my week, by Claude, this morning at 07:02"
+  },
+  {
+   "id": "lines",
+   "k": "list",
+   "rows": [
+    {
+     "id": "p/1",
+     "title": "River loop",
+     "detail": "Saturday 26 December at 09:00, 2 hours",
+     "glyph": "fitness",
+     "tick": {
+      "id": "tick:p/1",
+      "on": true
+     }
+    },
+    {
+     "id": "p/2",
+     "title": "Ring Hollin Plumbing",
+     "detail": "Monday 28 December",
+     "glyph": "check",
+     "tick": {
+      "id": "tick:p/2",
+      "on": false
+     }
+    },
+    {
+     "id": "p/3",
+     "title": "Swim",
+     "detail": "Thursday 24 December. The time for this has gone",
+     "glyph": "fitness",
+     "tone": "late",
+     "tick": {
+      "id": "tick:p/3",
+      "on": false,
+      "off": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "votes",
+   "k": "list",
+   "title": "A vote to look at",
+   "rows": [
+    {
+     "id": "pln_v",
+     "title": "“A walk by the river”",
+     "detail": "Ask people which of two times suits them.",
+     "glyph": "people",
+     "href": "/ask/plan/pln_v"
+    }
+   ]
+  },
+  {
+   "id": "note",
+   "k": "deepSay",
+   "title": "Claude’s note",
+   "small": true,
+   "text": "“Saturday is dry until six, so the long one’s then.”"
+  },
+  {
+   "id": "about",
+   "k": "say",
+   "text": "InFlite wrote these lines itself, from what each would do. The note is Claude’s own words.",
+   "quiet": true
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "none",
+     "label": "Keep none"
+    },
+    {
+     "id": "yes:go",
+     "label": "Keep 1",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

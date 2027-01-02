@@ -287,4 +287,9 @@ export function receiptOf(done: Step[], c: Clock, plan: string, on?: string): { 
   return { title: `Done. ${n === 1 ? 'One thing' : `${NUMBERS[n] ?? n} things`} changed.`, text: texts.join(' '), ...(go ? { go } : {}) };
 }
 /** Who put a plan forward, for one that's opened from somewhere else. */
+/** What's said under that: what it did, that it's been put back, and what of it wasn't done. `left`: how many parts. */
+export function doneSaid(o: { state: string; steps: { do: string }[]; here: boolean }, text: string, left: number, online: boolean): string {
+  if (o.state === 'undone') return !o.steps.some((s) => s.do === 'restore') ? 'Everything it did has been put back.' : o.steps.every((s) => s.do === 'restore') ? 'What it put back is in the Bin again.' : 'Everything it did has been undone.';
+  return `${o.here && !online && o.steps.some((s) => s.do !== 'restore') ? 'It’s kept on this device until you’re online. ' : ''}${text}${left > 0 ? ` ${left === 1 ? 'One part wasn’t' : `${left} parts weren’t`} done.` : ''}`;
+}
 export function proposedBy(p: { by: string; from?: { name: string }; asked?: string }): string { return p.by === 'rule' ? 'Suggested by one of your rules.' : p.by === 'app' ? `Asked for by ${p.from?.name ?? 'an app you’ve let in'}${p.asked ? `: “${p.asked}”` : ''}.` : p.asked ? `You asked: “${p.asked}”` : 'You asked for this.'; }

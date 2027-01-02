@@ -6,7 +6,7 @@ import { failed, load } from '../data.ts';
 import LeftNeedsYou from '../left/needs.tsx';
 import { Me } from '../parts/me.tsx';
 import { AddButton, AddSheet } from '../parts/add.tsx';
-import { addKinds, type AddKind } from '../parts/draft.ts';
+import { kindOf } from '../parts/draft.ts';
 import { Timeline, useDays, useShown } from '../parts/days.tsx';
 import { ahead, nextOf } from '../parts/days.ts';
 import { TodayPage } from '../parts/today-page.tsx';
@@ -19,9 +19,6 @@ import { useLastWay, viewsOf } from '../parts/views.ts';
 import { dateName, dayName, isDay, weekdayName } from '../parts/words.ts';
 import { again, at, go, opensBeside, useBeside, useTitle, type ScreenProps } from '../router.ts';
 
-/** What /new/… may say, besides the sheet's own names. */
-const ALSO: Record<string, AddKind> = { task: 'todo', reminder: 'todo', 'to-do': 'todo', money: 'bill', birthday: 'person', document: 'note' };
-const kindOf = (t: string | undefined): AddKind | undefined => (addKinds as readonly string[]).includes(t ?? '') ? t as AddKind : ALSO[t ?? ''];
 const hrefOf = (day: string) => `/day/${day}`;
 
 /** What's asked for is Day, and what's shown may be Week or Month, if that's how they look at it. */

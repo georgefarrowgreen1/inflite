@@ -9,15 +9,17 @@ final class NearTests: XCTestCase {
   private func paper(_ name: String) throws -> Paper { try Paper.read(try file(name)) }
   private let days = ["near-day", "near-day-none", "near-day-late", "near-day-long"]
   private let warnings = ["near-warn", "near-warn-flood"]
+  private let yeses = ["near-yes", "near-yes-long"]
+  private let asked = ["near-done", "near-yes-gone", "near-vote", "near-earlier", "near-earlier-none", "near-memory", "near-memory-none", "near-memory-locked", "near-device", "near-device-getting", "near-like", "near-job", "near-left", "near-more", "near-more-gone"]
 
   func testTheyAreAllDrawn() throws {
-    for name in days + warnings + ["near-warn-over"] {
+    for name in days + warnings + ["near-warn-over"] + yeses + asked {
       let one = try paper(name)
       XCTAssertFalse(one.hasMore, name)
       XCTAssertTrue(one.isDeep, name)
       XCTAssertEqual(Set(one.parts.map(\.id)).count, one.parts.count, name)
     }
-    for path in ["/weather/day/2026-12-26"] { XCTAssertTrue(NativePaths.isMade(path), path) }
+    for path in ["/weather/day/2026-12-26", "/ask/plan/pln_a", "/ask/earlier", "/ask/memory", "/ask/device", "/ask/job/new", "/ask/job/job_a", "/ask/left/run_a", "/ask/like/a", "/ask/more/app_a", "/ask/0193-ab"] { XCTAssertTrue(NativePaths.isMade(path), path) }
   }
 
   func testADayHasItsHoursOverTheLake() throws {
@@ -87,5 +89,33 @@ final class NearTests: XCTestCase {
     XCTAssertEqual(NearSums.done(up: 8, down: 16, now: 12), 0.5)
     XCTAssertEqual(NearSums.done(up: 8, down: 16, now: 20), 1)
     XCTAssertEqual(NearSums.done(up: 8, down: 16, now: 2), 0)
+  }
+
+  func testWhatWaitsForAYesIsAllThere() throws {
+    for name in yeses {
+      for part in try paper(name).parts {
+        guard case .near(.yes(let its)) = part.what else { continue }
+        for item in its.items {
+          XCTAssertFalse(item.lines.isEmpty, item.id)
+          for span in [item.was, item.will].compactMap({ $0 }) { XCTAssertEqual(span.count, 2, item.id) }
+        }
+        for block in its.day?.blocks ?? [] { XCTAssertLessThan(block.from, block.to, block.id) }
+      }
+      // (and the yes itself is at the foot)
+      var goes = 0
+      for part in try paper(name).parts { if case .acts(let all) = part.what { goes += all.filter { $0.kind == .go }.count } }
+      XCTAssertEqual(goes, 1, name)
+    }
+  }
+  func testThingsOnTogetherAreOneOverTheOther() {
+    let one = NearSums.lanes([(0, 0.2), (0.2, 0.4), (0.5, 0.6)])
+    XCTAssertEqual(one.count, 1)
+    let two = NearSums.lanes([(0.1, 0.4), (0.3, 0.5), (0.4, 0.6)])
+    XCTAssertEqual(two.count, 2)
+    XCTAssertEqual(two.of, [0, 1, 0])
+    XCTAssertEqual(NearSums.lanes([]).count, 1)
+    XCTAssertEqual(NearSums.at(0.45, [(0, 0.2), (0.5, 0.6)]), 1)
+    XCTAssertEqual(NearSums.at(0.1, [(0, 0.2), (0.5, 0.6)]), 0)
+    XCTAssertNil(NearSums.at(0.1, []))
   }
 }

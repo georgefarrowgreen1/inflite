@@ -1,0 +1,46 @@
+{
+ "at": "/ask/like/a",
+ "title": "A suggestion",
+ "look": "plain",
+ "up": {
+  "href": "/settings/likes",
+  "label": "How I like things"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "Remember this?",
+   "text": "Claude suggested it today"
+  },
+  {
+   "id": "text",
+   "k": "input",
+   "kind": "long",
+   "label": "You can change the words",
+   "value": "No rides before 09:00 on a Sunday",
+   "most": 200
+  },
+  {
+   "id": "about",
+   "k": "say",
+   "text": "Every assistant you let in will be told this, now and later. You can change it or take it away in How I like things.",
+   "quiet": true
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "no",
+     "label": "Don’t"
+    },
+    {
+     "id": "yes:go",
+     "label": "Remember it",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,96 @@
+{
+ "at": "/ask/earlier",
+ "title": "Earlier",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "clear",
+     "label": "Remove them all",
+     "glyph": "bin",
+     "kind": "danger",
+     "sure": {
+      "title": "Remove every conversation?",
+      "detail": "What you’ve asked goes from this phone. What Ask did for you stays. This can’t be undone.",
+      "label": "Remove them all"
+     }
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "all",
+   "k": "list",
+   "rows": [
+    {
+     "id": "a",
+     "title": "What’s on this weekend?",
+     "detail": "10 min ago, 3 things asked",
+     "glyph": "chat",
+     "href": "/ask",
+     "left": {
+      "id": "drop:a",
+      "label": "Remove",
+      "glyph": "bin",
+      "kind": "danger"
+     }
+    },
+    {
+     "id": "b",
+     "title": "Move the long ride before lunch with Ben",
+     "detail": "Yesterday, 1 thing asked",
+     "glyph": "chat",
+     "href": "/ask/b",
+     "left": {
+      "id": "drop:b",
+      "label": "Remove",
+      "glyph": "bin",
+      "kind": "danger"
+     }
+    },
+    {
+     "id": "c",
+     "title": "How far is it to Whitby?",
+     "detail": "16 December, 2 things asked",
+     "glyph": "chat",
+     "href": "/ask/c",
+     "left": {
+      "id": "drop:c",
+      "label": "Remove",
+      "glyph": "bin",
+      "kind": "danger"
+     }
+    }
+   ]
+  },
+  {
+   "id": "plans",
+   "k": "list",
+   "title": "Plans that were done",
+   "rows": [
+    {
+     "id": "pln_a",
+     "title": "Ride before lunch",
+     "detail": "3 steps",
+     "glyph": "check",
+     "href": "/ask/plan/pln_a"
+    }
+   ]
+  },
+  {
+   "id": "about",
+   "k": "say",
+   "quiet": true,
+   "text": "These are on this phone only, and sealed here. A plan is kept by InFlite as well. What you asked for goes from it once it’s done. Answers that came from your records aren’t kept, so ask again to see them as they are now."
+  }
+ ]
+}
