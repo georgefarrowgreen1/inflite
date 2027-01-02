@@ -18,3 +18,8 @@ test('nearly full says so, full has none left, and an empty one says what’s co
   const full = made({ r: { ...r, used: 1.02e9 }, near: 'There’s no room left for files.' }); isPaper({ at: '/settings/storage', ...full }, true); assert.ok(full.parts[0]!.k === 'room' && full.parts[0]!.value === '0' && full.parts[0]!.unit === 'of 1 GB'); assert.ok(full.parts.some((x) => x.k === 'note' && x.bad));
   const none = made({ r: { ...r, used: 0, bin: 0, versions: 0, count: 0, largest: [] }, here: { files: 0, size: 0, says: 'Nothing’s kept on this device yet.', rows: [] } }); isPaper({ at: '/settings/storage', ...none }); assert.ok(none.parts.some((x) => x.id === 'empty')); assert.ok(!none.parts.some((x) => x.id === 'takes' || x.id === 'clear')); assert.ok(!set(none, 'here').ends);
 });
+test('with 14, what’s out of the usual with their Drive is on the app’s own page, and what to do about it', () => {
+  const at = (is: Parameters<typeof made>[0] extends infer O ? NonNullable<O extends { is?: infer I } ? I : never> : never, d: object = {}) => { const p = made({ is, r: { ...r, drive: { ...drive, ...d } } }); isPaper({ at: '/settings/storage', ...p }); return JSON.stringify(p); };
+  assert.match(at('out'), /Your 38 files there don’t open.*drive:again/); assert.match(at('down'), /isn’t answering/); assert.match(at('paused'), /drive:on/); assert.match(at('on', { full: true }), /Drive is full/); const going = at('on', { moving: { of: 3, done: 1 }, here: { count: 3, size: 4e6 } }); assert.match(going, /Moving to your Drive.*1 of 3.*drive:stop/); assert.doesNotMatch(going, /drive:move/);
+  const back = at('back', { state: 'back', moving: { of: 3, done: 1 } }); assert.match(back, /Coming back.*Keep it connected/); assert.doesNotMatch(back, /drive:end/);
+});

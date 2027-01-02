@@ -12,17 +12,17 @@
    "k": "set",
    "rows": [
     {
-     "id": "ada@lind.example",
-     "title": "ada@lind.example",
+     "id": "ada@example.com",
+     "title": "ada@example.com",
      "detail": "Your main address. Ada Lind",
-     "press": "address:ada@lind.example"
+     "press": "address:ada@example.com"
     },
     {
-     "id": "a.very.long.address.that.goes.on@a-long-domain-of-hers.example",
-     "title": "a.very.long.address.that.goes.on@a-long-domain-of-hers.example",
+     "id": "ada-and-everything-else-she-answers@example.com",
+     "title": "ada-and-everything-else-she-answers@example.com",
      "detail": "It’s signed out",
      "end": "Sign in",
-     "press": "address:a.very.long.address.that.goes.on@a-long-domain-of-hers.example"
+     "press": "address:ada-and-everything-else-she-answers@example.com"
     }
    ]
   },
@@ -33,7 +33,7 @@
     {
      "id": "row:keep",
      "title": "Keep mail to other names",
-     "detail": "Any name at lind.example.",
+     "detail": "Any name at example.com.",
      "turn": {
       "id": "keep",
       "on": true

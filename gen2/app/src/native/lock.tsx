@@ -3,13 +3,14 @@ import { useState } from 'preact/hooks';
 import { me } from '../data.ts';
 import { setAgain, setLock } from '../native.ts';
 import { useMailAccess } from '../parts/mail-access.ts';
-import { locksHere } from './here.ts';
+import { astray, deep14, locksHere } from './here.ts';
 import { AREAS, locks } from './locks.ts';
 import { againOf, lockPaper } from './lock-paper.ts';
 import type { Maker, MakerProps } from './made.ts';
+import { Absent } from './settled.tsx';
 import { Not, tried, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => !me.value || !locksHere() || !locks.value || Object.keys(p.query).length ? <Not say={p.say} wait={false} /> : <All {...p} />;
+const Page: Maker = (p) => me.value && deep14() && !locksHere() ? <Absent {...p} /> : !me.value || !locksHere() || !locks.value || astray(p.query) ? <Not say={p.say} wait={false} /> : <All {...p} />;
 export default Page;
 function All({ at, say }: MakerProps) {
   // (whether Mail's theirs, and not whether it's open: locked, it still has its switch)

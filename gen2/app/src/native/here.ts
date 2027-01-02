@@ -44,6 +44,8 @@ export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
 /** Whether Library is seven pages side by side, in one paper, with Search and + over the menu. Before that (10 to 12) it's ./rooms.tsx's. */
 export const shelf13 = (): boolean => (hello.value?.can.native ?? 0) >= 13;
 /** Whether it has the rebuilt pages' own parts (parts-deep.ts), and the eight shapes of a sheet. What's made only of those says it has nothing to an app from before, which reads the web's own as it did. */
+/** Whether something after the ? in an address makes it another page than the app has: with 14 only “Look at it” does (`whole`), and an app from before is given the web's own for any. */
+export const astray = (query: Record<string, string>): boolean => deep14() ? 'whole' in query : Object.keys(query).length > 0;
 export const deep14 = (): boolean => (hello.value?.can.native ?? 0) >= 14;
 shapesIf(deep14); onceIf(deep14);
 /** Whether Money, Mail and Chats can be put behind Face ID there. An app from before has no such thing, and nothing's said of it. */

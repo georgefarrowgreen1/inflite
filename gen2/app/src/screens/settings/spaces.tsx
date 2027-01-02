@@ -30,7 +30,7 @@ export function OneSpace({ id }: { id: string }) {
 export function Make({ onClose }: { onClose: () => void }) {
   const [name, set] = useState(''), [kind, choose] = useState<'household' | 'group'>('household'), doing = useDoing();
   const make = async () => { if (!name.trim()) return; const r = await doing.run(() => call('spaces.make', { body: { name: name.trim(), kind } })); if (!r.ok) return; void again(); onClose(); say(`${name.trim()} is made. Now ask someone in.`); go(`/settings/spaces?space=${r.got.space.id}`); };
-  return <Sheet title="Make a space" onClose={onClose} footer={<Button kind="go" disabled={!name.trim() || !!doing.busy} onClick={() => { void make(); }}>Make it</Button>}><Field label="What’s it called?" value={name} onInput={set} maxLength={80} autoFocus placeholder={kind === 'household' ? 'Home' : 'Ride club'} onEnter={() => { void make(); }} />
+  return <Sheet of="" title="Make a space" onClose={onClose} footer={<Button kind="go" disabled={!name.trim() || !!doing.busy} onClick={() => { void make(); }}>Make it</Button>}><Field label="What’s it called?" value={name} onInput={set} maxLength={80} autoFocus placeholder={kind === 'household' ? 'Home' : 'Ride club'} onEnter={() => { void make(); }} />
     <Choice label="What kind of space it is" value={kind} onChange={choose} options={[{ value: 'household', label: 'Household' }, { value: 'group', label: 'Group' }]} /><Text size={2} tone="mut">{kind === 'household' ? 'For the people you live with: meals, bins, bills and trips.' : 'For a club, a team, a class or a trip.'}</Text><Trouble of={doing.error} /></Sheet>;
 }
 /* ---- invitations ---- */

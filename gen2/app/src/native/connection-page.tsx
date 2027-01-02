@@ -16,7 +16,7 @@ import { DID, Disconnect, HERE, useKeeping } from '../screens/connections.tsx';
 import { choose, useTold } from '../screens/fitness/source-reads.ts';
 import { missedSaid, stillOf, stillSaid } from '../screens/fitness/sources-said.ts';
 import { older } from './bits.ts';
-import { connectionPaper, elsewherePaper } from './connection-paper.ts';
+import { GUEST, connectionPaper, elsewherePaper } from './connection-paper.ts';
 import type { MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import type { Page as Paper } from './settled-bits.ts';
@@ -33,7 +33,7 @@ function Page(p: MakerProps) {
 const useNowOnce = () => { const { now, zone } = useNow(); return { now, zone }; };
 function Without({ say, id, guest, none, error, again }: MakerProps & { id: string; guest: boolean; none: boolean; error: Parameters<typeof lost>[1] | null; again: () => void }) {
   const { data, waiting } = useRoute('moves.list', none && id.startsWith('gen1-') ? {} : null), part = data?.moves.flatMap((m) => m.parts).find((p) => p.id === id), name = HERE[id];
-  usePaper(say, guest ? elsewherePaper({ title: 'Connections', text: 'Guests can’t connect anything. You see what’s shared with you. To connect your own calendars, ask whoever invited you to make you a member.', go: { label: 'See Settings', href: '/settings' } }) : !none ? error ? lost('That connection', error, online.value, { up: UP }) : undefined : waiting ? undefined
+  usePaper(say, guest ? elsewherePaper(GUEST) : !none ? error ? lost('That connection', error, online.value, { up: UP }) : undefined : waiting ? undefined
     : data && !data.moves.length && !data.unsaid && me.value?.has.gen1 && !me.value.has.older && name ? elsewherePaper({ title: name, text: 'It’s kept here now. There’s nothing to connect for it.', go: { label: 'See them all', href: '/settings/connections' } })
     : part?.state === 'moved' ? elsewherePaper({ title: part.name, text: 'It’s kept here now. This came from the older InFlite, and has moved here. There’s nothing to connect any more.', go: { label: 'See how it moved', href: '/settings/moved' } }) : GONE, { [AGAIN]: again });
   return null;
