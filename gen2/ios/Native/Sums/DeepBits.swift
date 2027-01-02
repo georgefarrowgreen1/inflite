@@ -35,7 +35,7 @@ extension Paper {
   var isDeep: Bool { parts.contains { part in
     switch part.what {
     case .deep(let its): return its.isOfDeep
-    case .near: return true
+    case .near, .purse: return true
     default: return false
     }
   } }

@@ -24,7 +24,7 @@ struct SheetKit: View {
     let split = split
     VStack(spacing: 0) {
       VStack(spacing: 0) {
-        SheetHead(title: paper.title, hasClose: hasClose(split.acts))
+        SheetHead(title: paper.title, hasClose: hasClose(split.acts), bill: paper.purseBill)
         if let look = search(split.rest) { PartView(look).padding(.horizontal, Room.side).padding(.bottom, 10) }
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
@@ -68,20 +68,27 @@ struct SheetKit: View {
 private struct SheetHead: View {
   let title: String
   let hasClose: Bool
+  /// One bill, or what’s like one: a face beside its name, and its day under it.
+  var bill: PurseBillPart?
   @Environment(Native.self) private var native
+  @Environment(\.dynamicTypeSize) private var type
   @ScaledMetric(relativeTo: .title) private var size: CGFloat = 26
 
   var body: some View {
     HStack(alignment: .top, spacing: 12) {
-      Text(title)
-        .font(.system(size: size, weight: .bold))
-        .tracking(-0.6)
-        .multilineTextAlignment(.leading)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-        .accessibilityAddTraits(.isHeader)
-        // (read before anything else on it)
-        .accessibilitySortPriority(2)
+      if let bill, !type.isAccessibilitySize { FaceView(bill.face, size: 54).accessibilityHidden(true) }
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title)
+          .font(.system(size: bill == nil ? size : size * 0.9, weight: .bold))
+          .tracking(-0.6)
+          .multilineTextAlignment(.leading)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityAddTraits(.isHeader)
+        if let bill { Text(bill.text).font(.subheadline.weight(bill.late == true ? .semibold : .regular)).foregroundStyle(bill.late == true ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.soft)).fixedSize(horizontal: false, vertical: true) }
+      }
+      .frame(maxWidth: .infinity, minHeight: bill == nil ? 46 : 54, alignment: .leading)
+      // (read before anything else on it)
+      .accessibilitySortPriority(2)
       if hasClose {
         Button { native.shut() } label: { CornerLabel(glyph: "close") }
           .dynamicTypeSize(...DynamicTypeSize.xxLarge)

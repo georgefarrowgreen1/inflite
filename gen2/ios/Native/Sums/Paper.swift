@@ -678,7 +678,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case ride(OutPart)
     case plan(PlanMore), done(DoneMore), kit(KitMore), planner(PlannerMore)
     case letter(LetterMore), invest(InvestMore), kept(KeptMore), late(LateMore)
-    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore), shelf(ShelfMore), deep(DeepMore), whole(WholeMore), near(NearMore)
+    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore), shelf(ShelfMore), deep(DeepMore), whole(WholeMore), near(NearMore), purse(PurseMore)
     case mind(MindPart)
     // (14: signing in, and what’s open to anybody. Sums/WayBits.swift)
     case way(WayMore)
@@ -787,6 +787,7 @@ struct Part: Decodable, Equatable, Identifiable {
       if let p = try WholeMore.read(kind, from: decoder) { return .whole(p) }
       if let p = try WayMore.read(kind, from: decoder) { return .way(p) }
       if let p = try NearMore.read(kind, from: decoder) { return .near(p) }
+      if let p = try PurseMore.read(kind, from: decoder) { return .purse(p) }
       return .other
     }
   }
@@ -973,6 +974,7 @@ enum NativePaths {
     "/settings/assistants/everyone", "/settings/connections/:id", "/settings/iphone", "/settings/iphone/ask", "/settings/fitness", "/settings/mail", "/settings/mail/addresses", "/settings/mail/senders", "/settings/mail/who",
     "/settings/running", "/settings/people", "/settings/people/first", "/settings/:id", "/settings/spaces/:id", "/settings/people/:id", "/fitness/sources",
     "/astra/mac",
+    "/money/bills", "/money/subscriptions", "/money/payments", "/money/accounts", "/money/spent", "/money/spent/:id",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"

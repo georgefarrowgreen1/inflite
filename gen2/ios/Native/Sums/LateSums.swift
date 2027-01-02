@@ -132,7 +132,7 @@ enum LateSums {
   }
   /// A rebuilt page’s name is beside Back, and so it is before the page is there (Frame/PageMenu.swift, `DeepTitle`).
   static func isBeside(_ path: String) -> Bool {
-    path.hasPrefix("/fitness/progress/") || path == "/fitness/heart" || path == "/fitness/season/what-if" || path.hasPrefix("/fitness/session/") || path.hasPrefix("/fitness/activities/") && path.hasSuffix("/review")
+    path.hasPrefix("/fitness/progress/") || path.hasPrefix("/money/") && !path.hasPrefix("/money/held") || path == "/fitness/heart" || path == "/fitness/season/what-if" || path.hasPrefix("/fitness/session/") || path.hasPrefix("/fitness/activities/") && path.hasSuffix("/review")
   }
   private static let names = [
     "/": "Today", "/people": "People", "/fitness": "Fitness", "/library": "Library", "/ask": "Ask", "/week": "Your week", "/month": "Month", "/weather": "Weather", "/weather/map": "Rain",
@@ -150,6 +150,7 @@ enum LateSums {
     "/settings/mail/who": "Who can use Mail", "/settings/running": "How InFlite is running", "/settings/people": "People", "/settings/people/first": "The older InFlite", "/settings/recovery": "Ways back in", "/settings/storage": "Storage",
     "/settings/look": "Look", "/settings/lock": "Lock with Face ID", "/settings/jobs": "Jobs", "/settings/likes": "How I like things", "/fitness/sources": "Where it comes from",
     "/astra/mac": "Astra for Mac",
+    "/money/bills": "Bills", "/money/subscriptions": "Subscriptions", "/money/payments": "In and out", "/money/accounts": "Accounts", "/money/spent": "Where it goes",
   ]
 }
 

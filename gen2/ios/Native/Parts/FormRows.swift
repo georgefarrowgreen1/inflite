@@ -233,16 +233,37 @@ struct FootBar: View {
 private struct RoundAct: View {
   let act: Act
   @State private var asks = false
+  /// The one of its menu that’s asked about first.
+  @State private var asked: Act?
   @Environment(Native.self) private var native
 
   var body: some View {
-    Button { if act.sure != nil { asks = true } else { native.press(act) } } label: {
-      Glyph(act.glyph ?? "more", size: 21).dynamicTypeSize(...DynamicTypeSize.xxLarge).foregroundStyle(act.kind == .danger ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main)).frame(width: 54, height: 54).background(Room.paper, in: Circle()).contentShape(Circle())
+    Group {
+      if let acts = act.acts, !acts.isEmpty { menu(acts) } else {
+        Button { if act.sure != nil { asks = true } else { native.press(act) } } label: { face }.buttonStyle(Pressing())
+      }
     }
-    .buttonStyle(Pressing())
     .disabled(act.off == true)
     .opacity(act.off == true ? 0.5 : 1)
     .accessibilityLabel(act.label)
-    .modifier(Asking(act: act, asks: $asks))
+    .modifier(Asking(act: asked ?? act, asks: $asks))
+  }
+  private var face: some View {
+    Glyph(act.glyph ?? "more", size: 21).dynamicTypeSize(...DynamicTypeSize.xxLarge).foregroundStyle(act.kind == .danger ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main)).frame(width: 54, height: 54).background(Room.paper, in: Circle()).contentShape(Circle())
+  }
+  /// What else can be done with it, in Apple’s own menu.
+  private func menu(_ acts: [Act]) -> some View {
+    Menu {
+      ForEach(acts) { one in
+        Button(role: one.kind == .danger ? ButtonRole.destructive : nil) {
+          if one.sure == nil { native.press(one) } else {
+            asked = one
+            asks = true
+          }
+        } label: { MenuWords(act: one) }
+          .disabled(one.off == true)
+      }
+    } label: { face }
+      .menuOrder(.fixed)
   }
 }
