@@ -26,6 +26,14 @@ import XCTest
     XCTAssertTrue(waits(3) { (blocks.value as? String ?? "").hasPrefix("Third") }, String(describing: blocks.value))
   }
 
+  func testWhatIsCountedIsPickedUnderThePicture() {
+    opens("deep-year")
+    let climbing = app.buttons["Climbing"].firstMatch
+    XCTAssertTrue(climbing.waitForExistence(timeout: 8))
+    climbing.tap()
+    XCTAssertTrue(waits(4) { told.hasPrefix("press by climb") }, told)
+  }
+
   func testADayIsPulledUp() {
     opens("one-days")
     let monday = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Monday'")).firstMatch
