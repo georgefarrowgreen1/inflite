@@ -63,10 +63,10 @@ const close = (a: number, b: number) => Math.abs(Math.abs(a) - Math.abs(b)) * 4 
 const isPaid = (x: Cash) => x.data.kind === 'payment' || x.data.kind === 'income';
 /** What they've said of each payee, and what their bills are. The newest they said counts, by when they said it: an item is touched for other reasons. */
 export function rulesOf(all: Cash[], me: string): Rules {
-  const said = new Map<string, { as: string; at: string }>(), bills = new Map<string, number[]>();
+  const said = new Map<string, { as: string; at: number; id: string }>(), bills = new Map<string, number[]>();
   for (const x of all) {
     if (x.deleted) continue; const d = x.data;
-    if (isPaid(x)) { const s = d.sort; if (!s?.all || !(x.space === 'me' || x.owner === me)) continue; const k = keyOf(payeeIn(x)), had = said.get(k); if (!had || Date.parse(s.at) > Date.parse(had.at)) said.set(k, { as: s.as, at: s.at }); continue; }
+    if (isPaid(x)) { const s = d.sort; if (!s?.all || !(x.space === 'me' || x.owner === me)) continue; const k = keyOf(payeeIn(x)), had = said.get(k), at = Date.parse(s.at); if (!had || at > had.at || (at === had.at && x.id > had.id)) said.set(k, { as: s.as, at, id: x.id }); continue; }
     if ((d.kind === 'bill' || d.kind === 'subscription') && d.amount < 0) for (const k of new Set([keyOf(x.title), ...(d.payee ? [keyOf(d.payee)] : [])])) { const had = bills.get(k); if (had) had.push(d.amount); else bills.set(k, [d.amount]); }
   }
   return { said: new Map([...said].map(([k, v]) => [k, v.as])), bills };

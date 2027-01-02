@@ -16,7 +16,7 @@ export function aheadOf(f: Facts, bills: Bill[], currency: string): Ahead[] {
   const today = str(f.today); return bills.flatMap((b): Ahead[] => {
     const d = b.x.data, r = d.repeat, n = r?.interval ?? 1, on = waitsOn(b, today); if (!on || !b.next || d.amount > 0 || d.currency !== currency) return []; const away = num(on) - f.today, is = !r ? 'once' : r.every === 'year' || (r.every === 'month' && n >= 12) ? 'yearly' : (r.every === 'month' && n >= 3) || (r.every === 'week' && n >= 13) ? 'seldom' : null;
     return is && away > 30 && away <= 180 ? [{ id: b.x.id, title: b.x.title, amount: b.next, on, is }] : [];
-  }).sort((a, b) => a.on < b.on ? -1 : a.on > b.on ? 1 : a.title < b.title ? -1 : 1);
+  }).sort((a, b) => a.on < b.on ? -1 : a.on > b.on ? 1 : a.title !== b.title ? a.title < b.title ? -1 : 1 : a.id < b.id ? -1 : 1);
 }
 /** Those that came to more the last time, after twice running at the same. One that's different every time says nothing. */
 export function upOf(f: Facts, bills: Bill[]): Purse['up'] {
@@ -29,16 +29,16 @@ export interface Putting { b: Bill; /** the day of it they're for */ on: string;
 /** Every bill there are reminders of ours for. All of them count, ticked or not, so that what's put by each time never changes. */
 export function puttingBy(bills: Bill[], tasks: PurseIn['tasks']): Putting[] {
   const ours = tasks.filter((t) => t.title === LOOK && t.due); return ours.length ? bills.flatMap((b): Putting[] => {
-    const all = ours.filter((t) => t.links.includes(b.x.id)).sort((x, y) => x.due! < y.due! ? -1 : x.due! > y.due! ? 1 : x.id < y.id ? -1 : 1), last = all.at(-1)?.due?.slice(0, 10), d = b.x.data; if (!last || !(b.waits || b.paidOn)) return []; let on = b.waits ?? d.due ?? b.paidOn!;
+    const all = ours.filter((t) => t.links.includes(b.x.id)).sort((x, y) => x.due! < y.due! ? -1 : x.due! > y.due! ? 1 : x.id < y.id ? -1 : 1), last = all.at(-1)?.due?.slice(0, 10), d = b.x.data; if (!last || !b.next || d.amount > 0 || !(b.waits || b.paidOn)) return []; let on = b.waits ?? d.due ?? b.paidOn!;
     // (once it's paid it has moved on, and they were for the day before)
     if (b.waits && d.repeat) for (const x of daysBefore(d.repeat, b.waits, shortOf(b.x))) { if (x < last) break; on = x; } const since = str(num(on) - 400), its = all.filter((t) => t.due!.slice(0, 10) > since && t.due!.slice(0, 10) <= on); return its.length ? [{ b, on, each: upTo(b.next, its.length), tasks: its, paid: !b.waits || on < b.waits }] : [];
-  }).sort((x, y) => x.on < y.on ? -1 : 1) : [];
+  }).sort((x, y) => x.on < y.on || (x.on === y.on && x.b.x.id < y.b.x.id) ? -1 : 1) : [];
 }
 /** What to take off what's free for it: this payday's part; or, in the span the bill itself is in, less than nothing by what's been put by already, as the bill is in the sums whole. Neither, where it's been seen to go to another account, or to come back from one. */
 export function asideOf(f: Facts, { now, last }: Spans, all: Putting[], savings: (p: P) => boolean): number {
   const from = str(now.from), to = str(now.to), moved = all.length ? slice(f.all, now.from, last).filter((p) => f.isMoved(p)) : []; return all.reduce((n, { b, on, each, tasks, paid }) => {
     const gone = b.its.some((p) => p.day >= now.from && p.day <= last && (p.pays?.on === on || Math.abs(p.day - num(on)) <= 21)); if ((on >= from && on <= to) || (paid && gone)) { const had = Math.min(b.next, each * tasks.filter((t) => t.done && t.due!.slice(0, 10) < from).length); return !had || moved.some((p) => p.amount >= Math.min(each, had) && !savings(p)) ? n : n - had; }
-    return paid || !tasks.some((t) => t.due!.slice(0, 10) >= from && t.due!.slice(0, 10) <= to) || moved.some((p) => -p.amount >= each) ? n : n + each;
+    return paid || !tasks.some((t) => t.due!.slice(0, 10) >= from && t.due!.slice(0, 10) <= to) || moved.some((p) => -p.amount >= each) ? n : n + Math.min(b.next, each);
   }, 0);
 }
 /** What it would take, from each payday before it: an offer, where nothing's being put by for it yet. */

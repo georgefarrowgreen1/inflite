@@ -28,7 +28,7 @@ export function billsOf(f: Facts, items: Cash[]): Bill[] {
     const last = its[0] ? Math.abs(its[0].amount) : 0, all = mine !== whole && its.length > 1 && its.slice(0, 2).every((p) => p.own && close(Math.abs(p.amount), whole)), part = all ? whole : mine; return [{ x, waits, ...(paidOn ? { paidOn } : {}), part, its, next: !mine ? 0 : mine !== whole && !all ? part : Math.max(part, last) }];
   });
 }
-interface Once { b: Bill; on: string; day: number }
+interface Once { b: Bill; on: string; day: number; /** the day it was due, where it was marked paid long before */ of?: string }
 /** The days of a bill from one day to another, before the one it waits for as well as after: but not to before it was written down, less a week. */
 function daysIn({ x, waits, paidOn }: Bill, from: string, to: string, zone: string): string[] {
   const d = x.data, first = d.due ?? paidOn!; if (!d.repeat) return first >= from && first <= to ? [first] : []; const out: string[] = [], made = str(num(dayAt(zone, Date.parse(x.created))) - 7), low = made > from ? made : from, how = shortOf(x);
@@ -36,10 +36,15 @@ function daysIn({ x, waits, paidOn }: Bill, from: string, to: string, zone: stri
 }
 /** One from before the span is only asked after until its next is nearly here. It goes by the day alone: whether the next has been ticked or not would change what's left. */
 const stale = (b: Bill, on: string, today: number) => { const r = b.x.data.repeat, next = r && nextDay(r, on, on, shortOf(b.x)); return !!next && today >= num(next) - 3; };
+/** One that isn't due till after the span, and was marked paid in it: it left on the day they said so. (Changing a bill touches it too: of one by the month, core puts its day down as it's ticked.) */
+function early({ x, waits, paidOn }: Bill, to: string, f: Facts): { on: string; of: string } | null {
+  const { repeat: r, due } = x.data; if (!r) return paidOn && due && due > to ? { on: paidOn, of: due } : null; if (!waits || waits <= to || ((r.every === 'month' || r.every === 'year') && r.day === undefined)) return null;
+  for (const of of daysBefore(r, waits, shortOf(x))) return of > to ? { on: str(Math.min(f.today, num(dayAt(f.zone, Date.parse(x.updated))))), of } : null; return null;
+}
 /** Takes out the days that have their payment: one that's down for that very day, or else the nearest that's near enough, each of them once. */
 function unpaid(all: Once[]): Once[] {
   const paid = new Set<Once>(), used = new Set<P>(), pairs: { o: Once; p: P; away: number }[] = [];
-  for (const o of all) for (const p of o.b.its) if (p.pays?.on === o.on) { paid.add(o); used.add(p); }
+  for (const o of all) for (const p of o.b.its) if (p.pays && p.pays.on === (o.of ?? o.on)) { paid.add(o); used.add(p); }
   for (const o of all) for (const p of o.b.its) { if (p.pays) continue; const r = o.b.x.data.repeat, { early, late } = reach(o.on, r ? nextDay(r, o.on, o.on, shortOf(o.b.x)) : null), n = p.day - o.day; if (n < -early) break; if (n <= late) pairs.push({ o, p, away: Math.abs(n) }); }
   for (const { o, p } of pairs.sort((a, b) => a.away - b.away || a.o.day - b.o.day)) if (!paid.has(o) && !used.has(p)) { paid.add(o); used.add(p); } return all.filter((o) => !paid.has(o));
 }
@@ -61,6 +66,7 @@ export function dueOf(f: Facts, { from, to }: Pick<Span, 'from' | 'to'>, currenc
     if (!b.next) continue; for (const on of daysIn(b, a, z, f.zone)) all.push({ b, on, day: num(on) });
     // (one from just before the span that's still to be paid, or was only marked so since, has still to leave as well)
     const was = str(from - LATE), touched = (b.x.data.repeat ? b.x.updated > b.x.created ? dayAt(f.zone, Date.parse(b.x.updated)) : '' : b.paidOn ?? '') >= a; if (b.x.data.kind === 'bill' && !coming) for (const on of daysIn(b, was, str(from - 1), f.zone)) if (((b.waits && on >= b.waits) || touched) && !stale(b, on, f.today)) all.push({ b, on, day: num(on) });
+    if (touched && !coming) { const soon = early(b, z, f); if (soon && soon.on >= a && soon.on <= z) all.push({ b, ...soon, day: num(soon.on) }); }
   }
   for (const { b, on, day } of unpaid(all)) {
     const d = b.x.data, sub = d.kind === 'subscription', marked = !sub && !(b.waits && on >= b.waits); if (d.amount > 0) { if (!marked && day >= f.today) also.push({ title: b.x.title, on, amount: b.next, currency: d.currency, is: d.currency === currency ? 'income' : 'currency' }); continue; }
@@ -69,7 +75,7 @@ export function dueOf(f: Facts, { from, to }: Pick<Span, 'from' | 'to'>, currenc
     due.push({ id: b.x.id, title: b.x.title, on, amount: b.next, is: marked ? 'ticked' : on >= today ? 'due' : sub ? 'taken' : 'late' });
   }
   for (const r of round) { const last = f.one(r.payments[0]!)!; for (const on of comesOn(r, last.day, f.seen, to)) if (num(on) >= from) due.push({ id: last.id, title: last.title, on, amount: -r.amount, is: 'regular' }); }
-  const order = (x: { on: string; title: string }, y: { on: string; title: string }) => x.on < y.on ? -1 : x.on > y.on ? 1 : x.title < y.title ? -1 : 1; return { due: due.sort(order), also: also.sort(order) };
+  type Row = { on: string; title: string; amount: number; id?: string }; const told = (x: Row) => `${x.on} ${x.title} ${x.id ?? x.amount}`, order = (x: Row, y: Row) => told(x) < told(y) ? -1 : 1; return { due: due.sort(order), also: also.sort(order) };
 }
 /** Money that usually comes in, besides their pay and what's written down. */
 export function comesIn(f: Facts, currency: string, bills: Bill[], pay: ReadonlySet<string>, to: number): Purse['also'] {
