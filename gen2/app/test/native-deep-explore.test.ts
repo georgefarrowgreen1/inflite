@@ -1,0 +1,30 @@
+// Explore (../src/native/deep-explore.ts), as the app draws it from 14 on. WRITE=1 writes the made-up ones the app's own tests draw. Nobody in them is real.
+import assert from 'node:assert/strict'; import { test } from 'node:test';
+import { fixture } from './native-fit-made.ts'; import { isPaper } from './native-good.ts'; import { isDeep } from './native-deep-good.ts';
+import { lost } from '../src/native/page-bits.ts'; import { explorePaper, type Explored } from '../src/native/deep-explore.ts'; import type { Paper, Part, Row } from '../src/native/paper.ts'; import type { Deep, DeepSay } from '../src/native/parts-deep.ts';
+import { figureOf, overTime, together, type Line } from '../src/screens/fitness/explore-said.ts';
+
+const TODAY = '2026-12-24', AT = '/fitness/progress/explore', day = (n: number) => new Date(Date.parse(TODAY) + n * 864e5).toISOString().slice(0, 10);
+const all: Line[] = Array.from({ length: 60 }, (_, i) => { const far = i % 4 === 3, minutes = (far ? 150 : 55) + i * 7 % 31, power = 168 + i * 13 % 47; return { id: `itm_${i}`, day: day((i - 60) * 4 + 3), title: far ? 'River loop' : 'Hill repeats', minutes, load: Math.round(minutes * (.62 + i * 5 % 9 / 60)), distance: Math.round(minutes * 440), climb: far ? 1100 + i * 9 : 300 + i * 17 % 160, work: Math.round(minutes * power * .06), ...(i % 5 ? { power, share: power / 245, heart: 132 + i * 7 % 19 } : {}) }; });
+const made = (o: Partial<Explored> = {}): Paper => ({ at: AT, ...explorePaper({ all, sport: 'ride', sports: ['ride', 'run'], query: {}, today: TODAY, known: TODAY, notes: [], ...o }).paper }), part = <T,>(p: Paper, id: string) => p.parts.find((x) => x.id === id) as unknown as T, good = (p: Paper) => { isPaper(p); isDeep(p); return p; }, row = (p: Paper, id: string): Row | undefined => p.parts.flatMap((x) => x.k === 'list' ? x.rows : []).find((r) => r.id === id);
+const f = (k: string) => figureOf(k, 'ride')!;
+
+test('a figure a week at a time, in the web’s own words', () => {
+  const p = good(made()), d = part<Deep>(p, 'explore'), o = overTime(all, f('load'), 'week', TODAY); assert.equal(d.mark, 'bars'); assert.equal(d.stops.length, 26); assert.equal(`${d.title}, and ${d.text!.replace('It’s ', '')}`, o.said); assert.ok(d.stops.at(-1)!.text!.length > 0 || d.rest === d.stops.at(-1)!.id); assert.equal(row(p, 'show')!.end, 'Load'); assert.equal(row(p, 'with')!.end, 'Nothing yet');
+  const m = part<Deep>(good(made({ query: { by: 'month', show: 'power' } })), 'explore'); assert.deepEqual([m.mark, m.stops.length], ['curve', 12]); assert.ok(m.stops.some((s) => s.values[0] === null), 'a month from before there was anything is a gap'); assert.match(m.stops.find((s) => s.values[0] !== null)!.figs[0]!, /^\d+ W$/);
+  assert.equal(part<Extract<Part, { k: 'choose' }>>(p, 'by').on, 'week'); assert.equal(p.acts![0]!.label, 'Rides'); assert.equal(made({ sports: ['ride'] }).acts, undefined);
+});
+test('a second one, and each ride’s a dot with a soft band where they go together', () => {
+  const p = good(made({ query: { across: 'time', up: 'load' } })), d = part<Deep>(p, 'explore'), t = together(all, f('time'), f('load'), TODAY); assert.match(t.said, /go closely together/); assert.deepEqual([d.mark, d.stops.length, d.title, d.text], ['dots', 60, 'They go closely together', 'As one goes up, so does the other. That doesn’t say one is why.']);
+  assert.ok(d.usual!.middle[2]! > d.usual!.middle[0]!); assert.equal(d.rest, 'itm_59'); const s = d.stops.find((x) => x.id === 'itm_58')!; assert.deepEqual([s.title, s.open, s.href], ['Hill repeats', 'Hill repeats', '/fitness/activities/itm_58']); assert.equal(s.figs.length, 2); assert.equal(part(p, 'by'), undefined); assert.equal(row(p, 'with')!.end, 'Load'); assert.equal(row(p, 'show')!.end, 'Time');
+  const few = part<Deep>(good(made({ all: all.slice(0, 4), query: { across: 'time', up: 'load' } })), 'explore'); assert.deepEqual([few.title, few.usual], ['Too few to say', undefined]); const none = part<DeepSay>(good(made({ all: all.filter((a) => !a.power), query: { across: 'time', up: 'power' } })), 'explore') as unknown as Deep; assert.equal(none.mark, 'bars', 'what this sport hasn’t got isn’t set against anything');
+  const many = part<Deep>(good(made({ all: Array.from({ length: 500 }, (_, i) => ({ ...all[i % 60]!, id: `m${i}`, day: day(-(499 - i) / 2 | 0) })), query: { across: 'time', up: 'load' } })), 'explore'); assert.equal(many.stops.length, 399); assert.match(many.text!, /The newest 399 are drawn\.$/);
+});
+test('what there is to choose from is what there’s any of, and nothing of it says what would fill it', () => {
+  const { choices } = explorePaper({ all, sport: 'ride', sports: ['ride'], query: { across: 'time', up: 'load' }, today: TODAY, known: TODAY, notes: [] }); assert.ok(choices.show.some((c) => c.id === 'heart') && !choices.show.some((c) => c.id === 'cadence')); assert.ok(!choices.with.some((c) => c.id === 'time')); assert.deepEqual([choices.show.find((c) => c.on)!.id, choices.with.find((c) => c.on)!.id], ['time', 'load']);
+  const none = good(made({ all: [], sports: [] })); assert.equal(part<DeepSay>(none, 'none').title, 'Nothing to look at yet'); assert.equal(row(none, 'show'), undefined); const old = good(made({ all: all.slice(0, 1).map((a) => ({ ...a, day: '2026-03-02' })) })); assert.equal(part<DeepSay>(old, 'none').text, 'By month goes back further.'); assert.ok(part(old, 'by'));
+});
+test('what the app’s own tests draw', () => {
+  fixture('deep-explore', good(made())); fixture('deep-explore-dots', good(made({ query: { across: 'time', up: 'load' } }))); fixture('deep-explore-first', good(made({ all: all.slice(-1), sports: ['ride'] }))); fixture('deep-explore-none', good(made({ all: [], sports: [] })));
+  fixture('deep-explore-late', good({ at: AT, ...lost('What you’ve done', { code: 'broken', message: 'Something went wrong at our end.' }, true, { up: { href: '/fitness/progress', label: 'Progress' } }) })); fixture('deep-explore-long', good(made({ all: all.map((a) => ({ ...a, title: 'The long way round by Keswick, over Honister and back along the water before breakfast' })), query: { across: 'beat', up: 'climb' } })));
+});

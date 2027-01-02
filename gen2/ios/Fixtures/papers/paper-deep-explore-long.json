@@ -1,0 +1,906 @@
+{
+ "at": "/fitness/progress/explore",
+ "title": "Explore",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "sport",
+   "label": "Rides",
+   "acts": [
+    {
+     "id": "sport:ride",
+     "label": "Rides",
+     "on": true
+    },
+    {
+     "id": "sport:run",
+     "label": "Runs",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "explore",
+   "k": "deep",
+   "mark": "dots",
+   "name": "Climbing against power for each heartbeat, 48 of them",
+   "inks": [
+    0.33
+   ],
+   "stops": [
+    {
+     "id": "itm_29",
+     "at": 0.097,
+     "values": [
+      0.101
+     ],
+     "top": "25 Aug",
+     "figs": [
+      "1.17 W",
+      "313 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "25 August.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 25 August. 1.17 W for each beat, 313 m of climbing",
+     "href": "/fitness/activities/itm_29",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_51",
+     "at": 0.12,
+     "values": [
+      0.859
+     ],
+     "top": "21 Nov",
+     "figs": [
+      "1.18 W",
+      "1,559 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "21 November.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 21 November. 1.18 W for each beat, 1,559 m of climbing",
+     "href": "/fitness/activities/itm_51",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_8",
+     "at": 0.141,
+     "values": [
+      0.176
+     ],
+     "top": "2 Jun",
+     "figs": [
+      "1.19 W",
+      "436 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "2 June.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 2 June. 1.19 W for each beat, 436 m of climbing",
+     "href": "/fitness/activities/itm_8",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_47",
+     "at": 0.204,
+     "values": [
+      0.837
+     ],
+     "top": "5 Nov",
+     "figs": [
+      "1.22 W",
+      "1,523 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "5 November.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 5 November. 1.22 W for each beat, 1,523 m of climbing",
+     "href": "/fitness/activities/itm_47",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_58",
+     "at": 0.216,
+     "values": [
+      0.109
+     ],
+     "top": "19 Dec",
+     "figs": [
+      "1.22 W",
+      "326 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "19 December.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 19 December. 1.22 W for each beat, 326 m of climbing",
+     "href": "/fitness/activities/itm_58",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_4",
+     "at": 0.224,
+     "values": [
+      0.135
+     ],
+     "top": "17 May",
+     "figs": [
+      "1.23 W",
+      "368 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "17 May.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 17 May. 1.23 W for each beat, 368 m of climbing",
+     "href": "/fitness/activities/itm_4",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_26",
+     "at": 0.246,
+     "values": [
+      0.167
+     ],
+     "top": "13 Aug",
+     "figs": [
+      "1.24 W",
+      "422 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "13 August.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 13 August. 1.24 W for each beat, 422 m of climbing",
+     "href": "/fitness/activities/itm_26",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_37",
+     "at": 0.257,
+     "values": [
+      0.184
+     ],
+     "top": "26 Sep",
+     "figs": [
+      "1.24 W",
+      "449 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "26 September.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 26 September. 1.24 W for each beat, 449 m of climbing",
+     "href": "/fitness/activities/itm_37",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_48",
+     "at": 0.268,
+     "values": [
+      0.103
+     ],
+     "top": "9 Nov",
+     "figs": [
+      "1.25 W",
+      "316 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "9 November.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 9 November. 1.25 W for each beat, 316 m of climbing",
+     "href": "/fitness/activities/itm_48",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_59",
+     "at": 0.279,
+     "values": [
+      0.903
+     ],
+     "top": "23 Dec",
+     "figs": [
+      "1.25 W",
+      "1,631 m"
+     ],
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 23 December. 1.25 W for each beat, 1,631 m of climbing",
+     "href": "/fitness/activities/itm_59",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_16",
+     "at": 0.296,
+     "values": [
+      0.161
+     ],
+     "top": "4 Jul",
+     "figs": [
+      "1.26 W",
+      "412 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "4 July.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 4 July. 1.26 W for each beat, 412 m of climbing",
+     "href": "/fitness/activities/itm_16",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_27",
+     "at": 0.306,
+     "values": [
+      0.728
+     ],
+     "top": "17 Aug",
+     "figs": [
+      "1.27 W",
+      "1,343 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "17 August.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 17 August. 1.27 W for each beat, 1,343 m of climbing",
+     "href": "/fitness/activities/itm_27",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_11",
+     "at": 0.33,
+     "values": [
+      0.64
+     ],
+     "top": "14 Jun",
+     "figs": [
+      "1.28 W",
+      "1,199 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "14 June.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 14 June. 1.28 W for each beat, 1,199 m of climbing",
+     "href": "/fitness/activities/itm_11",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_22",
+     "at": 0.341,
+     "values": [
+      0.126
+     ],
+     "top": "28 Jul",
+     "figs": [
+      "1.28 W",
+      "354 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "28 July.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 28 July. 1.28 W for each beat, 354 m of climbing",
+     "href": "/fitness/activities/itm_22",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_33",
+     "at": 0.352,
+     "values": [
+      0.142
+     ],
+     "top": "10 Sep",
+     "figs": [
+      "1.29 W",
+      "381 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "10 September.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 10 September. 1.29 W for each beat, 381 m of climbing",
+     "href": "/fitness/activities/itm_33",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_44",
+     "at": 0.363,
+     "values": [
+      0.159
+     ],
+     "top": "24 Oct",
+     "figs": [
+      "1.29 W",
+      "408 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "24 October.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 24 October. 1.29 W for each beat, 408 m of climbing",
+     "href": "/fitness/activities/itm_44",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_1",
+     "at": 0.38,
+     "values": [
+      0.103
+     ],
+     "top": "5 May",
+     "figs": [
+      "1.30 W",
+      "317 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "5 May.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 5 May. 1.30 W for each beat, 317 m of climbing",
+     "href": "/fitness/activities/itm_1",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_12",
+     "at": 0.39,
+     "values": [
+      0.12
+     ],
+     "top": "18 Jun",
+     "figs": [
+      "1.31 W",
+      "344 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "18 June.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 18 June. 1.31 W for each beat, 344 m of climbing",
+     "href": "/fitness/activities/itm_12",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_23",
+     "at": 0.4,
+     "values": [
+      0.706
+     ],
+     "top": "1 Aug",
+     "figs": [
+      "1.31 W",
+      "1,307 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "1 August.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 1 August. 1.31 W for each beat, 1,307 m of climbing",
+     "href": "/fitness/activities/itm_23",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_34",
+     "at": 0.41,
+     "values": [
+      0.153
+     ],
+     "top": "14 Sep",
+     "figs": [
+      "1.32 W",
+      "398 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "14 September.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 14 September. 1.32 W for each beat, 398 m of climbing",
+     "href": "/fitness/activities/itm_34",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_56",
+     "at": 0.43,
+     "values": [
+      0.186
+     ],
+     "top": "11 Dec",
+     "figs": [
+      "1.33 W",
+      "452 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "11 December.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 11 December. 1.33 W for each beat, 452 m of climbing",
+     "href": "/fitness/activities/itm_56",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_2",
+     "at": 0.435,
+     "values": [
+      0.114
+     ],
+     "top": "9 May",
+     "figs": [
+      "1.33 W",
+      "334 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "9 May.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 9 May. 1.33 W for each beat, 334 m of climbing",
+     "href": "/fitness/activities/itm_2",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_13",
+     "at": 0.444,
+     "values": [
+      0.13
+     ],
+     "top": "22 Jun",
+     "figs": [
+      "1.33 W",
+      "361 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "22 June.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 22 June. 1.33 W for each beat, 361 m of climbing",
+     "href": "/fitness/activities/itm_13",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_24",
+     "at": 0.454,
+     "values": [
+      0.147
+     ],
+     "top": "5 Aug",
+     "figs": [
+      "1.34 W",
+      "388 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "5 August.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 5 August. 1.34 W for each beat, 388 m of climbing",
+     "href": "/fitness/activities/itm_24",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_46",
+     "at": 0.472,
+     "values": [
+      0.18
+     ],
+     "top": "1 Nov",
+     "figs": [
+      "1.35 W",
+      "442 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "1 November.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 1 November. 1.35 W for each beat, 442 m of climbing",
+     "href": "/fitness/activities/itm_46",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_19",
+     "at": 0.507,
+     "values": [
+      0.684
+     ],
+     "top": "16 Jul",
+     "figs": [
+      "1.36 W",
+      "1,271 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "16 July.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 16 July. 1.36 W for each beat, 1,271 m of climbing",
+     "href": "/fitness/activities/itm_19",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_41",
+     "at": 0.527,
+     "values": [
+      0.128
+     ],
+     "top": "12 Oct",
+     "figs": [
+      "1.37 W",
+      "357 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "12 October.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 12 October. 1.37 W for each beat, 357 m of climbing",
+     "href": "/fitness/activities/itm_41",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_52",
+     "at": 0.537,
+     "values": [
+      0.144
+     ],
+     "top": "25 Nov",
+     "figs": [
+      "1.38 W",
+      "384 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "25 November.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 25 November. 1.38 W for each beat, 384 m of climbing",
+     "href": "/fitness/activities/itm_52",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_9",
+     "at": 0.55,
+     "values": [
+      0.186
+     ],
+     "top": "6 Jun",
+     "figs": [
+      "1.38 W",
+      "453 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "6 June.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 6 June. 1.38 W for each beat, 453 m of climbing",
+     "href": "/fitness/activities/itm_9",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_31",
+     "at": 0.568,
+     "values": [
+      0.75
+     ],
+     "top": "2 Sep",
+     "figs": [
+      "1.39 W",
+      "1,379 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "2 September.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 2 September. 1.39 W for each beat, 1,379 m of climbing",
+     "href": "/fitness/activities/itm_31",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_42",
+     "at": 0.577,
+     "values": [
+      0.138
+     ],
+     "top": "16 Oct",
+     "figs": [
+      "1.40 W",
+      "374 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "16 October.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 16 October. 1.40 W for each beat, 374 m of climbing",
+     "href": "/fitness/activities/itm_42",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_53",
+     "at": 0.586,
+     "values": [
+      0.155
+     ],
+     "top": "29 Nov",
+     "figs": [
+      "1.40 W",
+      "401 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "29 November.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 29 November. 1.40 W for each beat, 401 m of climbing",
+     "href": "/fitness/activities/itm_53",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_21",
+     "at": 0.605,
+     "values": [
+      0.116
+     ],
+     "top": "24 Jul",
+     "figs": [
+      "1.41 W",
+      "337 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "24 July.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 24 July. 1.41 W for each beat, 337 m of climbing",
+     "href": "/fitness/activities/itm_21",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_32",
+     "at": 0.614,
+     "values": [
+      0.132
+     ],
+     "top": "6 Sep",
+     "figs": [
+      "1.41 W",
+      "364 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "6 September.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 6 September. 1.41 W for each beat, 364 m of climbing",
+     "href": "/fitness/activities/itm_32",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_43",
+     "at": 0.622,
+     "values": [
+      0.816
+     ],
+     "top": "20 Oct",
+     "figs": [
+      "1.42 W",
+      "1,487 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "20 October.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 20 October. 1.42 W for each beat, 1,487 m of climbing",
+     "href": "/fitness/activities/itm_43",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_54",
+     "at": 0.63,
+     "values": [
+      0.165
+     ],
+     "top": "3 Dec",
+     "figs": [
+      "1.42 W",
+      "418 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "3 December.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 3 December. 1.42 W for each beat, 418 m of climbing",
+     "href": "/fitness/activities/itm_54",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_38",
+     "at": 0.696,
+     "values": [
+      0.097
+     ],
+     "top": "30 Sep",
+     "figs": [
+      "1.45 W",
+      "306 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "30 September.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 30 September. 1.45 W for each beat, 306 m of climbing",
+     "href": "/fitness/activities/itm_38",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_49",
+     "at": 0.704,
+     "values": [
+      0.113
+     ],
+     "top": "13 Nov",
+     "figs": [
+      "1.46 W",
+      "333 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "13 November.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 13 November. 1.46 W for each beat, 333 m of climbing",
+     "href": "/fitness/activities/itm_49",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_6",
+     "at": 0.714,
+     "values": [
+      0.155
+     ],
+     "top": "25 May",
+     "figs": [
+      "1.46 W",
+      "402 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "25 May.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 25 May. 1.46 W for each beat, 402 m of climbing",
+     "href": "/fitness/activities/itm_6",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_17",
+     "at": 0.722,
+     "values": [
+      0.172
+     ],
+     "top": "8 Jul",
+     "figs": [
+      "1.47 W",
+      "429 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "8 July.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 8 July. 1.47 W for each beat, 429 m of climbing",
+     "href": "/fitness/activities/itm_17",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_28",
+     "at": 0.73,
+     "values": [
+      0.188
+     ],
+     "top": "21 Aug",
+     "figs": [
+      "1.47 W",
+      "456 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "21 August.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 21 August. 1.47 W for each beat, 456 m of climbing",
+     "href": "/fitness/activities/itm_28",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_39",
+     "at": 0.738,
+     "values": [
+      0.794
+     ],
+     "top": "4 Oct",
+     "figs": [
+      "1.47 W",
+      "1,451 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "4 October.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 4 October. 1.47 W for each beat, 1,451 m of climbing",
+     "href": "/fitness/activities/itm_39",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_7",
+     "at": 0.754,
+     "values": [
+      0.618
+     ],
+     "top": "29 May",
+     "figs": [
+      "1.48 W",
+      "1,163 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "29 May.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 29 May. 1.48 W for each beat, 1,163 m of climbing",
+     "href": "/fitness/activities/itm_7",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_18",
+     "at": 0.761,
+     "values": [
+      0.182
+     ],
+     "top": "12 Jul",
+     "figs": [
+      "1.49 W",
+      "446 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "12 July.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 12 July. 1.49 W for each beat, 446 m of climbing",
+     "href": "/fitness/activities/itm_18",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_3",
+     "at": 0.883,
+     "values": [
+      0.596
+     ],
+     "top": "13 May",
+     "figs": [
+      "1.54 W",
+      "1,127 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "13 May.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 13 May. 1.54 W for each beat, 1,127 m of climbing",
+     "href": "/fitness/activities/itm_3",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_57",
+     "at": 0.884,
+     "values": [
+      0.099
+     ],
+     "top": "15 Dec",
+     "figs": [
+      "1.55 W",
+      "309 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "15 December.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 15 December. 1.55 W for each beat, 309 m of climbing",
+     "href": "/fitness/activities/itm_57",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_14",
+     "at": 0.89,
+     "values": [
+      0.141
+     ],
+     "top": "26 Jun",
+     "figs": [
+      "1.55 W",
+      "378 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "26 June.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 26 June. 1.55 W for each beat, 378 m of climbing",
+     "href": "/fitness/activities/itm_14",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "id": "itm_36",
+     "at": 0.903,
+     "values": [
+      0.173
+     ],
+     "top": "22 Sep",
+     "figs": [
+      "1.55 W",
+      "432 m"
+     ],
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "text": "22 September.",
+     "said": "The long way round by Keswick, over Honister and back along the water before breakfast, 22 September. 1.55 W for each beat, 432 m of climbing",
+     "href": "/fitness/activities/itm_36",
+     "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    }
+   ],
+   "rest": "itm_59",
+   "axis": [
+    {
+     "at": 0.097,
+     "label": "1.17 W"
+    },
+    {
+     "at": 0.5,
+     "label": "1.36 W"
+    },
+    {
+     "at": 0.903,
+     "label": "1.55 W"
+    }
+   ],
+   "figs": [
+    {
+     "id": "x",
+     "label": "Power for each heartbeat",
+     "bare": true
+    },
+    {
+     "id": "y",
+     "label": "Climbing",
+     "ink": 0.33
+    }
+   ],
+   "title": "They hardly go together",
+   "text": "What one does says little of the other.",
+   "scale": {
+    "low": 306,
+    "high": 1631.01,
+    "unit": "climbing"
+   }
+  },
+  {
+   "id": "which",
+   "k": "list",
+   "rows": [
+    {
+     "id": "show",
+     "title": "Along the bottom",
+     "end": "Power for each heartbeat",
+     "press": "pick:show"
+    },
+    {
+     "id": "with",
+     "title": "Up the side",
+     "end": "Climbing",
+     "press": "pick:with"
+    }
+   ]
+  }
+ ]
+}

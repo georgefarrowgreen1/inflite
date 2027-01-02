@@ -1,0 +1,196 @@
+{
+ "at": "/fitness/progress/engine",
+ "title": "What you can hold",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "parts": [
+  {
+   "id": "hold",
+   "k": "deep",
+   "mark": "steps",
+   "name": "What you can hold for an hour, since 8 January",
+   "inks": [
+    1
+   ],
+   "stops": [
+    {
+     "id": "2026-01-08",
+     "at": 0,
+     "values": [
+      0.121
+     ],
+     "top": "Since 8 January",
+     "figs": [],
+     "title": "228 W",
+     "text": "Since 8 January.",
+     "said": "228 watts, since 8 January"
+    },
+    {
+     "id": "2026-03-08",
+     "at": 0.127,
+     "values": [
+      0.263
+     ],
+     "top": "Since 8 March",
+     "figs": [],
+     "title": "234 W",
+     "text": "Since 8 March.",
+     "said": "234 watts, since 8 March"
+    },
+    {
+     "id": "2026-07-08",
+     "at": 0.389,
+     "values": [
+      0.382
+     ],
+     "top": "Since 8 July",
+     "figs": [],
+     "title": "239 W",
+     "text": "Since 8 July.",
+     "said": "239 watts, since 8 July"
+    },
+    {
+     "id": "2026-10-12",
+     "at": 0.596,
+     "values": [
+      0.524
+     ],
+     "top": "Since 12 October",
+     "figs": [],
+     "title": "245 W",
+     "text": "Since 12 October.",
+     "said": "245 watts, since 12 October"
+    },
+    {
+     "id": "now",
+     "at": 0.753,
+     "values": [
+      0.524
+     ],
+     "top": "Now",
+     "figs": [],
+     "said": "245 watts now, since 12 October"
+    }
+   ],
+   "rest": "now",
+   "tall": 308,
+   "runs": "before",
+   "lead": {
+    "value": "245 W",
+    "unit": "for an hour",
+    "text": "3.31 W a kilo, at 74 kg"
+   },
+   "axis": [
+    {
+     "at": 0.03,
+     "label": "January"
+    },
+    {
+     "at": 0.377,
+     "label": "July"
+    },
+    {
+     "at": 0.753,
+     "label": "December"
+    },
+    {
+     "at": 0.95,
+     "label": "April"
+    }
+   ],
+   "figs": [],
+   "title": "15 watts to go",
+   "text": "Up 17 W since 8 January.",
+   "ahead": {
+    "at": 0.97,
+    "value": 0.879,
+    "label": "260"
+   },
+   "scale": {
+    "low": 222.88,
+    "high": 265.12,
+    "unit": "watts"
+   }
+  },
+  {
+   "id": "seen",
+   "k": "deepSay",
+   "title": "Your last hard rides suggest 249 watts.",
+   "small": true,
+   "acts": [
+    {
+     "id": "use",
+     "label": "Use 249 W"
+    }
+   ]
+  },
+  {
+   "id": "way",
+   "k": "deepSplit",
+   "items": [
+    {
+     "id": "been",
+     "part": 0.53,
+     "ink": 1,
+     "value": "53%",
+     "label": "of the way to 260 W"
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "same",
+     "value": "8 W more",
+     "label": "at 140 beats a minute",
+     "text": "Now 212 W",
+     "href": "/fitness/progress/engine?show=beats"
+    },
+    {
+     "id": "two",
+     "value": "95%",
+     "label": "kept after two hours",
+     "text": "River loop",
+     "href": "/fitness/activities/itm_loop"
+    }
+   ]
+  },
+  {
+   "id": "goals",
+   "k": "list",
+   "rows": [
+    {
+     "id": "gol_ftp",
+     "title": "Your goal",
+     "detail": "At this rate, mid-March: in good time.",
+     "end": "260 W by 4 April",
+     "press": "goal:gol_ftp"
+    },
+    {
+     "id": "new",
+     "title": "Add another goal",
+     "press": "goal:new"
+    }
+   ]
+  },
+  {
+   "id": "two",
+   "k": "deepSay",
+   "title": "After two hours",
+   "small": true,
+   "text": "245 W for 20 minutes after two hours of riding, 95% of your best when fresh. Your heart rate held steady against your power all the way through. You’re well trained for long days."
+  },
+  {
+   "id": "ftp",
+   "k": "deepSay",
+   "title": "What this is",
+   "small": true,
+   "text": "It’s your FTP: about what you could hold for an hour, on a day when you’re fresh."
+  }
+ ]
+}
