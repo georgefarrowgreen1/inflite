@@ -4,7 +4,7 @@
 import type { ItemData } from '@inflite/contract';
 import { costsFor, tried as triedOf, type Due as Owed, type Offer, type Pay, type Purse, type Sort, type Tried } from '../parts/purse.ts';
 import { addDays, cap, dateName, dayShort, daysFrom, listOf, money, weekdayName, within } from '../parts/words.ts';
-import { aDay, aheadSaid, bySaid, monthKept, nth, offerSaid as asked, putting, sortSaid, upSaid, yearSaid } from '../screens/money/said.ts';
+import { aDay, aheadSaid, bySaid, monthKept, nth, paydaySaid, offerSaid as asked, putting, sortSaid, upSaid, yearSaid } from '../screens/money/said.ts';
 import type { Act } from './paper.ts';
 import type { Due } from './parts-rooms.ts';
 import type { ShelfMoney, ShelfPurse, ShelfSort, ShelfTry, ShelfYear } from './parts-shelf.ts';
@@ -17,9 +17,7 @@ export interface PurseOf {
   purse: Purse; today: string; /** every bill and subscription there is, whenever it's due */ bills: Bill[]; guest: boolean; online: boolean; /** some of what went out this time was written down by hand, and isn't a bank's word for it */ byHand?: boolean;
   /** the sums a cost is tried with: the package's own, but where a test has some made up */ cost?: { costsFor(p: Purse): number[]; tried(p: Purse, cost: number): Tried | null };
 }
-/** The fixed name of every reminder Money makes: it's seen on a locked phone, and by whoever can see their to-dos, so it says nothing of what it's for. */
-export const LOOK = 'Have a look in Money';
-const TITLE = 120, SAID = 140, SAYS = 200, BILLS = 6, TOP = 3, ROWS = 6, LATE = 4, FEW = 3, AHEAD = 5, UPS = 2, SPENT = '/money/spent';
+const TITLE = 120, LINE = 36, SAID = 140, SAYS = 200, BILLS = 6, TOP = 3, ROWS = 6, LATE = 4, FEW = 3, AHEAD = 5, UPS = 2, NEAR = 60, SPENT = '/money/spent';
 const sum = (l: number[]) => l.reduce((n, x) => n + x, 0), three = (n: number) => Math.round(n * 1000) / 1000;
 const SUMS: NonNullable<PurseOf['cost']> = { costsFor, tried: triedOf };
 const itemHref = (id: string) => `/item/${encodeURIComponent(id)}`, go = (id: string, label: string): Act => ({ id, label, kind: 'go' }), act = (id: string, label: string): Act => ({ id, label });
@@ -55,14 +53,19 @@ function saysOf(p: Purse, today: string, bills: boolean): string {
 /** The line: what was left at the end of each day, and where what's still to leave leaves it. Between the least and the most of all of those, and nothing. */
 function lineOf(p: Purse) { const last = endOf(p), all = [...p.days.map((d) => d.left), last, 0], low = Math.min(...all), tall = Math.max(...all) - low || 1, of = (n: number) => three((n - low) / tall); return { of, last: of(last), ...(low < 0 ? { zero: of(0) } : {}), /* how far down a cost takes the end of it: under nothing where it's more than there is */ to: (n: number) => Math.max(-1, of(n)) }; }
 
+/** What Money's own page in the app says of the same time (./money-paper.ts): its name, what the large figure is, what's come in and gone out, and each day of it. Null where it's had nothing in it yet. */
+export function spanSaid(p: Purse, today: string): { name: string; label: string; left: number; in: number; out: number; days: { on: string; left: number }[]; currency: string; says: string; payday?: string } | null {
+  if (!p.days.length || !p.in && !p.out) return null; const at = asAt(p), { payday: pay } = p; return { name: p.span.name, label: p.left < 0 ? 'More out than in' : at ? `Left on ${dateName(at, today)}` : p.span.is === 'pay' ? 'Left until payday' : 'Left this month', left: p.left, in: p.in, out: p.out, days: p.days, currency: p.currency, says: saysOf(p, today, p.due.length > 0), ...(pay ? { payday: p.span.waits ? `Not seen yet, from ${clip(pay.title, 60)}` : paydaySaid(pay, today) } : {}) };
+}
+
 /* ---- bills ---- */
 /** Everything still to leave before the next pay, what's late first and then what's due by tomorrow. Those in another currency, and those with no day, are as they were. */
 function billsOf(o: PurseOf): { bills: Due[]; soon?: MoneyIn['soon'] } {
   const { purse: p, today } = o, by = new Map(o.bills.map((b) => [b.id, b])), soon = addDays(today, 1), { from, to, long } = p.span, cash = (n: number) => money(n, p.currency), had = new Set(p.due.map((d) => d.id));
   const when = (d: Owed) => { const up = p.up[d.id], its = by.get(d.id), whole = its && Math.abs(its.data.amount); return [d.is === 'late' ? 'Late' : d.is === 'ticked' ? 'Marked paid' : d.is === 'taken' || d.is === 'regular' && d.on < today ? 'Not seen yet' : d.is === 'regular' ? `Usually ${dayNear(d.on, today)}` : cap(dayShort(d.on, today)), (its?.data.split?.length ?? 0) > 1 && whole && d.amount < whole ? 'your share' : '', up ? upSaid(up, p.currency).replace('Up', 'up') : ''].filter(Boolean).join(', '); };
-  const own = p.due.map((d) => ({ d, rank: d.is === 'late' ? 0 : d.is === 'due' && d.on <= soon ? 1 : 2, on: d.on, row: { id: `bill:${d.id}`, title: clip(d.title, TITLE) || 'Something to pay', when: when(d), amount: cash(d.amount), href: d.is === 'regular' ? SPENT : itemHref(d.id), ...(d.on >= today && d.on >= from && d.on <= to && long > 1 ? { at: three(daysFrom(from, d.on) / (long - 1)) } : {}), ...(d.is === 'late' ? { late: true as const } : {}) } satisfies Due }));
+  const own = p.due.map((d) => ({ d, rank: d.is === 'late' ? 0 : d.is === 'due' && d.on <= soon ? 1 : 2, on: d.on, row: { id: `bill:${d.id}`, title: clip(d.title, 60) || 'Something to pay', when: when(d), amount: cash(d.amount), href: d.is === 'regular' ? SPENT : itemHref(d.id), ...(d.on >= today && d.on >= from && d.on <= to && long > 1 ? { at: three(daysFrom(from, d.on) / (long - 1)) } : {}), ...(d.is === 'late' ? { late: true as const } : {}) } satisfies Due }));
   const rest = o.bills.filter((b) => { const { due, currency, amount } = b.data, end = addDays(today, 30); return amount < 0 && !had.has(b.id) && (!due || (currency !== p.currency ? due <= end : due > to && due >= today && due <= (p.span.is === 'month' ? end : soon))); })
-    .map((b) => { const { due, amount, currency } = b.data, late = !!due && due < today; return { d: { is: late ? 'late' as const : 'due' as const, title: b.title }, rank: late ? 0 : due && due <= soon ? 1 : 2, on: due ?? '9', row: { id: `bill:${b.id}`, title: clip(b.title, TITLE) || 'Something to pay', when: !due ? 'No day on it' : late ? 'Late' : cap(dayShort(due, today)), amount: money(-amount, currency), href: itemHref(b.id), ...(late ? { late: true as const } : {}) } satisfies Due }; });
+    .map((b) => { const { due, amount, currency } = b.data, late = !!due && due < today; return { d: { is: late ? 'late' as const : 'due' as const, title: b.title }, rank: late ? 0 : due && due <= soon ? 1 : 2, on: due ?? '9', row: { id: `bill:${b.id}`, title: clip(b.title, 60) || 'Something to pay', when: !due ? 'No day on it' : late ? 'Late' : cap(dayShort(due, today)), amount: money(-amount, currency), href: itemHref(b.id), ...(late ? { late: true as const } : {}) } satisfies Due }; });
   const all = [...own, ...rest].sort((a, b) => a.rank - b.rank || a.on.localeCompare(b.on)), first = all[0]; return { bills: all.slice(0, BILLS).map((x) => x.row), ...(first && first.rank < 2 ? { soon: { title: first.row.title, when: first.rank === 0 ? 'late' as const : first.on === today ? 'today' as const : 'tomorrow' as const } } : {}) };
 }
 
@@ -80,7 +83,7 @@ function sortOne(s: Sort & { many?: true }, o: PurseOf): ShelfSort {
   const note = s.id === 'cash' && o.byHand ? 'What you’ve written down as spent counts too.' : s.id === 'other' ? s.many ? undefined : 'Nobody’s sorted these. Tap one to say what it was for.' : pays.some((x) => x.by === 'name') ? 'Some are sorted from their names. Tap one to change it.' : undefined;
   return {
     id: s.id, ...(s.ink === null ? {} : { ink: s.ink }), value, says: clip(says, SAID), about: clip(`${value} ${says}`, SAID), days: high(s.days), at: s.days.map((n, i) => `${cash(n)} by ${dateName(addDays(p.span.from, i), today)}`), ...(s.was ? { was: high(s.was.days), wasName: clip(s.was.name, 40) } : {}),
-    rows: pays.map((x) => x.amount > 0 ? { id: x.id, title: 'Money back', when: `${clip(x.title, 60)}, ${within(when(x))}`, amount: cash(x.amount) } : { id: x.id, title: clip(x.title, TITLE) || 'A payment', when: when(x), amount: cash(x.amount) }),
+    rows: pays.map((x) => x.amount > 0 ? { id: x.id, title: 'Money back', when: `${clip(x.title, 60)}, ${within(when(x))}`, amount: cash(x.amount) } : { id: x.id, title: clip(x.title, LINE) || 'A payment', when: when(x), amount: cash(x.amount) }),
     ...(s.many ? { more: { title: 'All of where it went', href: SPENT } } : s.pays.length > ROWS ? { more: { title: `All ${s.pays.length.toLocaleString('en-GB')}`, href: s.id === 'other' ? SPENT : `${SPENT}/${encodeURIComponent(s.id)}` } } : {}), ...(note ? { note } : {}),
   };
 }
@@ -90,13 +93,14 @@ function sortOne(s: Sort & { many?: true }, o: PurseOf): ShelfSort {
 const dayFor = (day: string, today: string) => daysFrom(today, day) < 2 ? cap(dayShort(day, today)) : `${weekdayName(day)} ${nth(day).slice(4)}`;
 function tryOf(o: PurseOf, to: (n: number) => number): ShelfTry | undefined {
   const { purse: p, today } = o, { rate } = p; if (!rate || p.span.is !== 'pay' || !p.payday) return; const cash = (n: number) => money(n, p.currency), sums = o.cost ?? SUMS, steps = sums.costsFor(p).slice(0, 30).flatMap((n) => { const t = sums.tried(p, n); return t ? [t] : []; }); if (!steps.length) return;
-  const { next } = p.payday, few = rate.days <= FEW, pay = `payday ${onDay(next, today)}`, usual = p.usual === null ? '' : ` ${aDay(Math.round(p.usual / 100) * 100, p.currency)} a day is usual.`, also = p.also.map((x) => x.is === 'currency' ? ` ${money(Math.abs(x.amount), x.currency)} is due ${onDay(x.on, today)} as well.` : ` ${money(Math.abs(x.amount), x.currency)} usually comes ${onDay(x.on, today)}.`).slice(0, 2).join('');
-  const said = (t: (typeof steps)[number]) => { const free = rate.free - t.cost; if (free < 0) return `That’s ${cash(-free)} more than there is after bills.${t.is === 'plain' ? also : ''}`; return t.is === 'easy' ? `Comfortable.${usual}` : t.is === 'just' ? `Just about.${usual}` : t.is === 'tight' ? `That’s tight.${usual}` : few ? `That leaves ${cash(free)} until ${pay}.${also}` : `That leaves ${aDay(t.day, p.currency)} a day until ${dayNear(next, today)}.${also}`; };
-  const third = steps.findLastIndex((t) => t.cost <= rate.free / 3);
+  const { next } = p.payday, few = rate.days <= FEW, pay = `payday ${onDay(next, today)}`, usual = p.usual === null ? '' : ` ${aDay(Math.round(p.usual / 100) * 100, p.currency)} a day is usual.`, also = p.also.map((x) => x.is === 'currency' ? `${money(Math.abs(x.amount), x.currency)} is due ${onDay(x.on, today)} as well.` : `${money(Math.abs(x.amount), x.currency)} usually comes ${onDay(x.on, today)}.`).slice(0, 2);
+  const said = (t: (typeof steps)[number]) => { const free = rate.free - t.cost; if (free < 0) return `That’s ${cash(-free)} more than there is after bills.`; return t.is === 'easy' ? `Comfortable.${usual}` : t.is === 'just' ? `Just about.${usual}` : t.is === 'tight' ? `That’s tight.${usual}` : few ? `That leaves ${cash(free)} until ${pay}.` : `That leaves ${aDay(t.day, p.currency)} a day until ${dayNear(next, today)}.`; };
+  // (said once, under them all: what else there is before then, which isn't in any of it, and what it goes by where there's no balance to check it with)
+  const note = [...also, p.have ? '' : `This goes by what’s come in and gone out since ${theDay(p.span.from, today)}. There’s no balance to check it with.`].filter(Boolean).join(' '), third = steps.findLastIndex((t) => t.cost <= rate.free / 3);
   return {
     act: 'Try a cost', days: Array.from({ length: Math.min(50, rate.days) }, (_, i) => dayFor(addDays(today, i), today)), from: Math.max(0, third),
     costs: steps.map((t) => ({ cost: cash(t.cost), day: few ? cash(Math.max(0, rate.free - t.cost)) : aDay(Math.max(0, t.day), p.currency), says: `${few ? 'left' : 'a day'}, if you spend ${cash(t.cost)}`, is: t.is, end: to(rate.free - t.cost), title: said(t), ...(t.wait ? { wait: true as const } : {}) })),
-    wait: `Wait until ${pay} and it’s easy.`, or: `Payday’s ${dayNear(next, today)}.`, ...(p.have ? {} : { note: `This goes by what’s come in and gone out since ${theDay(p.span.from, today)}. There’s no balance to check it with.` }), acts: [go('try:remind', 'Remind me then'), act('try:no', 'Never mind')],
+    wait: `Wait until ${pay} and it’s easy.`, or: `Payday’s ${dayNear(next, today)}.`, ...(note ? { note } : {}), acts: [go('try:remind', 'Remind me then'), act('try:no', 'Never mind')],
   };
 }
 
@@ -105,8 +109,8 @@ function tryOf(o: PurseOf, to: (n: number) => number): ShelfTry | undefined {
 const byOf = ({ purse: p, guest }: PurseOf): ShelfYear['by'] => !p.by ? undefined : putting(p.by) ? { text: bySaid(p.by, p.currency), acts: [act('by:stop', 'Stop')] } : guest ? undefined : { text: bySaid(p.by, p.currency), acts: [go('by:do', 'Do that'), act('by:no', 'Not now')] };
 function aheadOf(o: PurseOf): NonNullable<ShelfYear['ahead']> {
   const { purse: p, today } = o, up = (id: string) => p.up[id] && upSaid(p.up[id]!, p.currency), title = (id: string) => o.bills.find((b) => b.id === id)?.title || p.due.find((d) => d.id === id)?.title, soon = new Set(p.ahead.map((a) => a.id));
-  const ups = Object.entries(p.up).flatMap(([id, u]) => { const name = title(id); return soon.has(id) || !name ? [] : [{ id: `up:${id}`, title: clip(name, TITLE), says: up(id)!, amount: money(u.now, p.currency), href: itemHref(id) }]; }).slice(0, UPS);
-  return [...p.ahead.slice(0, AHEAD - ups.length).map((a) => ({ id: `ahead:${a.id}`, title: clip(a.title, TITLE), says: [aheadSaid(a, today), up(a.id)?.replace('Up', 'up')].filter(Boolean).join(', '), amount: money(a.amount, p.currency), href: itemHref(a.id) })), ...ups];
+  const ups = Object.entries(p.up).flatMap(([id, u]) => { const name = title(id); return soon.has(id) || !name ? [] : [{ id: `up:${id}`, title: clip(name, 60), says: up(id)!, amount: money(u.now, p.currency), href: itemHref(id) }]; }).slice(0, UPS);
+  return [...p.ahead.slice(0, AHEAD - ups.length).map((a) => ({ id: `ahead:${a.id}`, title: clip(a.title, 60), says: [aheadSaid(a, today), up(a.id)?.replace('Up', 'up')].filter(Boolean).join(', '), amount: money(a.amount, p.currency), href: itemHref(a.id) })), ...ups];
 }
 function yearOf(o: PurseOf): ShelfYear | undefined {
   const { purse: p, today } = o, y = p.year; if (!y) return; const cash = (n: number) => money(Math.abs(n), p.currency), months = y.months.slice(-12), now = Math.max(0, months.findIndex((m) => m.going)), whole = months.flatMap((m) => m.kept === null || m.partly || m.going ? [] : [m.kept]), high = Math.max(0, ...whole), low = Math.min(0, ...whole), tall = Math.max(high, -low) || 1, at = asAt(p);
@@ -134,7 +138,7 @@ function rowsOf(o: PurseOf, strip: boolean, offer: Offer['is'] | undefined): Non
     ...(p.behind >= LATE && offer !== 'statement' ? [{ id: 'seen', title: `Up to date to ${dateName(p.seen, today)}`, text: pay ? 'A newer statement shows what’s left a day' : 'A newer statement has the rest', ...(o.guest || !o.online ? {} : { act: act('statement', 'Read a statement') }) }] : []),
     ...(!strip && p.loose.length ? [{ id: 'where', title: 'Where it goes', text: 'Sort a few payments to see it in colours', href: SPENT }] : []),
     ...(next ? [{ id: 'ahead', title: 'Coming up', text: `${clip(next.title, 60)}, ${dateName(next.on, today)}`, amount: money(next.amount, p.currency), href: itemHref(next.id) }] : []),
-    ...(pay ? [{ id: 'payday', title: 'Payday', text: p.span.waits ? `Not seen yet, from ${clip(pay.title, 60)}` : `${dateName(pay.next, today)}, from ${clip(pay.title, 60)}`, act: act('payday', 'Change it') }] : []),
+    ...(pay ? [{ id: 'payday', title: 'Payday', text: p.span.waits ? `Not seen yet, from ${clip(pay.title, 60)}` : paydaySaid(pay, today), act: act('payday', 'Change it') }] : []),
   ];
 }
 
@@ -148,7 +152,18 @@ export function withPurse(was: MoneyIn | null, o: PurseOf): MoneyIn | null {
   const spent: ShelfMoney['spent'] = strip ? strip.map((s, i) => ({ id: s.id, label: clip(s.label, 40), value: cash(s.out), part: parts![i]!, ...(s.ink === null ? {} : { ink: s.ink }) })) : undefined;
   return {
     value, over: p.left < 0, says, unit: p.left < 0 ? 'over' : 'left', about: p.left < 0 || /^left\b/.test(says) ? `${value} ${says}` : `${value} left, ${says}`, long: p.span.long, ...due, month: null,
-    days: !drawn ? [] : p.days.map((d, i) => { const left = `${d.left < 0 ? '−' : ''}${cash(d.left)} left`, { most } = d; return { label: most ? `${dates[i]}, ${left}` : dates[i]!, value: most ? `${clip(most.title, 60)} ${cash(most.amount)}` : left, part: line.of(d.left) }; }), ...(drawn ? { last: line.last, ...(line.zero === undefined ? {} : { zero: line.zero }) } : {}),
+    days: !drawn ? [] : p.days.map((d, i) => { const left = `${d.left < 0 ? '−' : ''}${cash(d.left)} left`, { most } = d; return { label: most ? `${dates[i]}, ${left}` : dates[i]!, value: most ? `${clip(most.title, LINE)} ${cash(most.amount)}` : left, part: line.of(d.left) }; }), ...(drawn ? { last: line.last, ...(line.zero === undefined ? {} : { zero: line.zero }) } : {}),
     ...(spent ? { spent } : {}), more: more(!!strip, { dates: drawn ? dates : [], ...(strip ? { sorts: strip.map((s) => sortOne(s, o)) } : {}), ...(cost ? { try: cost } : {}) }),
   };
+}
+
+/** What gets better of it for an app that can't go into any of this: what a bill has gone up by, the next that comes once a year as it gets near, and what would bring it up to date. Every figure and its words stay the calendar month's. */
+export function withSome(was: MoneyIn, o: PurseOf): MoneyIn {
+  const { purse: p, today } = o, soon = p.ahead.find((a) => a.is === 'yearly' && a.on <= addDays(today, NEAR)), offer = p.offer?.is === 'statement' ? offerSaid(o) : undefined, bills = was.bills.map((b) => { const up = p.up[b.id.slice(5)]; return up ? { ...b, when: `${b.when}, ${upSaid(up, p.currency).replace('Up', 'up')}` } : b; });
+  return { ...was, bills: soon && bills.length < BILLS && !bills.some((b) => b.id === `bill:${soon.id}`) ? [...bills, { id: `bill:${soon.id}`, title: clip(soon.title, TITLE) || 'Something to pay', when: dateName(soon.on, today), amount: money(soon.amount, p.currency), href: itemHref(soon.id) }] : bills,
+    ...(offer ? { nudge: { id: 'nudge', k: 'list', rows: [{ id: 'nudge', title: offer.text, glyph: 'file', acts: offer.acts.map(({ kind: _, ...a }) => a) }] } } : {}) };
+}
+/** What each sort came to this calendar month, for that app's strip: InFlite's own sorts, and what they've said of each, in place of the bank's words. Undefined where the sums don't reach back to the 1st, as after a payday later in the month, or there aren't any. */
+export function monthSorts(p: Purse, today: string): { name: string; out: number }[] | undefined {
+  const first = `${today.slice(0, 7)}-01`; return !p.sorts || p.span.from > first ? undefined : p.sorts.filter((s) => s.id !== 'other').map((s) => ({ name: s.label, out: -sum(s.pays.filter((x) => x.on >= first).map((x) => x.amount)) })).filter((s) => s.out > 0);
 }

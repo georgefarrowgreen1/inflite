@@ -36,7 +36,7 @@ import { areaOf, isShut } from './locks.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { hoursOf } from './page-bits.ts';
 import type { Act, Face } from './paper.ts';
-import { actId, menuId, planPaper, type MenuOne, type Plan } from './plan-paper.ts';
+import { actId, menuId, planPaper, reminds, type MenuOne, type Plan } from './plan-paper.ts';
 import { openOut } from './out.ts';
 import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
@@ -57,7 +57,7 @@ function One({ at, say, item, on, linked, weather, history, notes, again }: Make
   const session = useSessionOf(plan && !fixed && plan.data.sport !== 'strength' ? plan.id : null, day), looked = useLooked(!!session, 36e5), way = useRouteLine(plan?.data.route), steps = useMemo(() => session ? drawnOf(session.workout, usedOf(looked.data?.numbers)) : [], [session, looked.data]);
   const told = plan && line?.detail && /^(Dry|Rain|Wet|Wind|Snow)/.test(line.detail) ? line.detail : undefined, facts = factsOf(item, a, { on, linked, drawn: true }), who = facts.flatMap((f) => f.people ?? []), people = useRoute('people.list', who.length ? {} : null, { fresh: 60e3 }).data?.people ?? [];
   const faces = who.flatMap((id): { id: string; face: Face }[] => { const p = people.find((x) => x.id === id), pic = p && picOf(faceOf(p.account)); return p ? [{ id, face: { id, name: p.name, ...(pic ? { pic } : {}) } }] : []; });
-  const all = fixed ? [] : actionsFor(item, line, now), said = new Set(facts.flatMap((f) => [...f.people ?? [], ...(f.ways ?? []).map((w) => w.href)])), others = linked.filter((x) => !said.has(x.id) && !said.has(hrefOf(x))), poll = event?.data.poll, open = !!poll && !poll.settled, there = plan ? webOf(plan.data.outside) : undefined, first = all.slice(0, there ? 1 : 2);
+  const all = fixed ? [] : actionsFor(item, line, now), said = new Set(facts.flatMap((f) => [...f.people ?? [], ...(f.ways ?? []).map((w) => w.href)])), others = linked.filter((x) => !said.has(x.id) && !said.has(hrefOf(x))), poll = event?.data.poll, open = !!poll && !poll.settled, there = plan ? webOf(plan.data.outside) : undefined, first = all.slice(0, there || reminds(item) ? 1 : 2);
   const moves = writable(spaces).length > 0, again_ = !!event?.data.repeat, remove = () => { did(removedSaid(`“${item.title}”`), items.remove(item.id)); closePane(); }, change = () => sheet((shut) => changesHere(item) ? <ChangeSheet item={item} onClose={shut} /> : <AddSheet item={item} on={on} onClose={shut} onDone={shut} />);
   const its4 = [...(out.menu.map((m) => ({ ...m }))), ...chat.entry], menu: (MenuOne & { does?: () => unknown })[] = [...(there ? [{ label: 'Open it where it was recorded', glyph: 'link', does: () => { openOut(there); } }] : []), ...all.slice(first.length).map((x) => ({ label: x.label, ...(x.href && !x.route && x.href.startsWith('/') ? { href: x.href } : { does: () => x.href && !x.route ? openOut(x.href) : act(x, item.title) }) })),
     ...(!fixed && moves ? [{ label: 'Who can see it', glyph: 'people', does: () => sheet((shut) => <MoveSheet item={item} onClose={shut} />) }] : []), ...(!fixed ? [{ label: 'Link something', glyph: 'link', does: () => sheet((shut) => <LinkSheet item={item} onClose={shut} />) }] : []), ...its4.map((m) => ({ label: m.label, ...(m.glyph ? { glyph: m.glyph } : {}), ...(m.href ? { href: m.href } : {}), does: m.onPick })),

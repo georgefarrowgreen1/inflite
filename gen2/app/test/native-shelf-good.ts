@@ -1,7 +1,7 @@
 // What has to be so of the app's Library, whoever makes it (../src/native/parts-shelf.ts): its pages always there and always in one order, each with something to draw, or nothing and why, or not known yet;
 // and no two of them saying two things of one. Its made-up papers are in ios/Fixtures/papers.
 import assert from 'node:assert/strict';
-import { isPaper } from './native-good.ts'; import type { Act, Paper } from '../src/native/paper.ts';
+import { isPaper, madeUp } from './native-good.ts'; import type { Act, Paper } from '../src/native/paper.ts';
 import { SHELF_IDS, SHELF_KINDS, type ShelfParts } from '../src/native/parts-shelf.ts';
 
 /** All that the app's own tests draw: the twelve, and seven for an app that can go into Money's sums. */
@@ -68,3 +68,12 @@ export function isPurse(cash: NonNullable<Extract<ShelfParts, { k: 'shelfMoney' 
 }
 /** And what files take up. */
 export function isSpace(x: NonNullable<NonNullable<Extract<ShelfParts, { k: 'shelfFiles' }>['got']>['space']>): void { assert.ok(x.value && x.says); if (!x.sorts) return; few(x.sorts, 2, 4, 'sorts of file'); only(x.sorts.map((s) => s.id), 'sorts of file'); assert.equal(Math.round(x.sorts.reduce((n, s) => n + s.part * 1000, 0)), 1000); assert.ok(x.sorts.every((s) => s.id === 'other' ? s.ink === undefined : s.ink !== undefined)); }
+
+/** As much as there can ever be on every one of them, in words as long as they can be. */
+export function fullest(): Paper {
+  const p = madeUp('shelf'), long = (n: number) => 'Ünfold ‘every’ word '.repeat(60).slice(0, n), times = <T extends { id: string }>(x: T, n: number, more: (i: number) => Partial<T> = () => ({})) => Array.from({ length: n }, (_, i) => ({ ...x, id: `${x.id}-${i}`, ...more(i) })), post = shelfPage(p, 'shelfMail').got!, cash = shelfPage(p, 'shelfMoney').got!, files = shelfPage(p, 'shelfFiles').got!, jots = shelfPage(p, 'shelfNotes').got!, lists = shelfPage(p, 'shelfLists').got!, trip = shelfPage(p, 'shelfTrips').got!, all = shelfPage(p, 'shelfAll').got!;
+  post.unread = 4000; post.faces = [post.faces[0]!, ...times(post.faces[1]!, 4, (i) => ({ href: `/mail/f${i}`, title: long(60), says: long(240), acts: [{ id: `open:f${i}`, label: 'Open it', href: `/mail/f${i}` }] }))]; post.faces[0]!.says = long(240); post.rows = times(post.rows[0]!, 12, (i) => ({ href: `/mail/r${i}`, name: long(60), says: long(140) })); cash.bills = times(cash.bills[0]!, 6, () => ({ title: long(80) })); cash.days = Array.from({ length: 31 }, (_, i) => ({ label: `${i + 1} December, £12,345.67 left`, value: long(80), part: .123 }));
+  files.items = times(files.items[0]!, 10, () => ({ title: long(80) })); files.ends = times(files.ends[0]!, 6, () => ({ title: long(80), says: long(80) })); files.folders = times(files.folders[0]!, 3, () => ({ title: long(80), two: [{ pic: long(40) }, { pic: long(40) }] })); all.files = { end: `${files.items[0]!.title}, yesterday` }; jots.items = times(jots.items[0]!, 6, (i) => ({ title: long(80), words: long(i ? 140 : 700) })); lists.lists = times(lists.lists[0]!, 5, (l) => ({ title: long(80), done: 0, of: 12, left: '12 left', items: Array.from({ length: 12 }, (_, i) => ({ id: `tick:item_0123456789abcdef${l}:check_0123456789abcdef${i}`, text: long(120), on: false })) }));
+  trip.stops = times(trip.stops[0]!, 7, () => ({ title: long(80), text: long(80) })); trip.rows = times(trip.rows[0]!, 5, () => ({ title: long(80), text: long(80) })); trip.name = long(80); all.top = times(all.top[0]!, 6, () => ({ title: long(80) })); all.lines = [{ to: 'notes', title: jots.items[0]!.title, text: long(40) }, { to: 'lists', title: lists.lists[0]!.title, text: 'Lists', value: '12', unit: 'left' }, { to: 'trips', title: trip.name, text: 'Trips', value: '17', unit: 'days' }];
+  return p;
+}
