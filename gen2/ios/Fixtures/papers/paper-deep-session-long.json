@@ -1,0 +1,1261 @@
+{
+ "at": "/fitness/session/ses_today",
+ "title": "Five by four minutes as hard as can be held, round the head of the lake",
+ "says": "Today, 12:30, 2 h 35",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/plan",
+  "label": "Your plan"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "more:0",
+     "label": "Move"
+    },
+    {
+     "id": "more:1",
+     "label": "Shorter"
+    },
+    {
+     "id": "more:2",
+     "label": "Easier"
+    },
+    {
+     "id": "more:3",
+     "label": "Another workout"
+    },
+    {
+     "id": "more:4",
+     "label": "Rest today"
+    },
+    {
+     "id": "more:5",
+     "label": "I did this without recording it"
+    },
+    {
+     "id": "more:6",
+     "label": "Ask someone along"
+    },
+    {
+     "id": "more:7",
+     "label": "Change your numbers",
+     "href": "/fitness/numbers"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "shape",
+   "k": "deep",
+   "mark": "blocks",
+   "name": "Five by four minutes as hard as can be held, round the head of the lake, in 41 parts",
+   "inks": [],
+   "stops": [
+    {
+     "id": "0",
+     "at": 0,
+     "wide": 0.09527,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.519
+     ],
+     "figs": [
+      "125 to 188 W"
+     ],
+     "beside": "15 min",
+     "left": [
+      "15 min left",
+      "14 min left",
+      "13 min left",
+      "12 min left",
+      "11 min left",
+      "10 min left",
+      "9 min left",
+      "8 min left",
+      "7 min left",
+      "6 min left",
+      "5 min left",
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Warm up",
+     "title": "Warm up",
+     "text": "Endurance",
+     "said": "Warm up, 15 minutes at 125 to 188 W"
+    },
+    {
+     "id": "1",
+     "at": 0.09677,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "First of 20",
+     "said": "First of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "2",
+     "at": 0.12258,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "3",
+     "at": 0.14193,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Second of 20",
+     "title": "Second of 20",
+     "text": "Anaerobic",
+     "said": "Second of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "4",
+     "at": 0.16774,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "5",
+     "at": 0.18709,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Third of 20",
+     "title": "Third of 20",
+     "text": "Anaerobic",
+     "said": "Third of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "6",
+     "at": 0.2129,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "7",
+     "at": 0.23225,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Fourth of 20",
+     "title": "Fourth of 20",
+     "text": "Anaerobic",
+     "said": "Fourth of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "8",
+     "at": 0.25806,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "9",
+     "at": 0.27741,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Fifth of 20",
+     "title": "Fifth of 20",
+     "text": "Anaerobic",
+     "said": "Fifth of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "10",
+     "at": 0.30322,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "11",
+     "at": 0.32258,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Sixth of 20",
+     "title": "Sixth of 20",
+     "text": "Anaerobic",
+     "said": "Sixth of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "12",
+     "at": 0.34838,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "13",
+     "at": 0.36774,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Seventh of 20",
+     "title": "Seventh of 20",
+     "text": "Anaerobic",
+     "said": "Seventh of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "14",
+     "at": 0.39354,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "15",
+     "at": 0.4129,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Eighth of 20",
+     "title": "Eighth of 20",
+     "text": "Anaerobic",
+     "said": "Eighth of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "16",
+     "at": 0.4387,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "17",
+     "at": 0.45806,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Ninth of 20",
+     "title": "Ninth of 20",
+     "text": "Anaerobic",
+     "said": "Ninth of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "18",
+     "at": 0.48387,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "19",
+     "at": 0.50322,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Tenth of 20",
+     "title": "Tenth of 20",
+     "text": "Anaerobic",
+     "said": "Tenth of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "20",
+     "at": 0.52903,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "21",
+     "at": 0.54838,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "11 of 20",
+     "title": "11 of 20",
+     "text": "Anaerobic",
+     "said": "11 of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "22",
+     "at": 0.57419,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "23",
+     "at": 0.59354,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "12 of 20",
+     "title": "12 of 20",
+     "text": "Anaerobic",
+     "said": "12 of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "24",
+     "at": 0.61935,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "25",
+     "at": 0.6387,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "13 of 20",
+     "title": "13 of 20",
+     "text": "Anaerobic",
+     "said": "13 of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "26",
+     "at": 0.66451,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "27",
+     "at": 0.68387,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "14 of 20",
+     "title": "14 of 20",
+     "text": "Anaerobic",
+     "said": "14 of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "28",
+     "at": 0.70967,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "29",
+     "at": 0.72903,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "15 of 20",
+     "title": "15 of 20",
+     "text": "Anaerobic",
+     "said": "15 of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "30",
+     "at": 0.75483,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "31",
+     "at": 0.77419,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "16 of 20",
+     "title": "16 of 20",
+     "text": "Anaerobic",
+     "said": "16 of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "32",
+     "at": 0.8,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "33",
+     "at": 0.81935,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "17 of 20",
+     "title": "17 of 20",
+     "text": "Anaerobic",
+     "said": "17 of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "34",
+     "at": 0.84516,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "35",
+     "at": 0.86451,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "18 of 20",
+     "title": "18 of 20",
+     "text": "Anaerobic",
+     "said": "18 of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "36",
+     "at": 0.89032,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "37",
+     "at": 0.90967,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "19 of 20",
+     "title": "19 of 20",
+     "text": "Anaerobic",
+     "said": "19 of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "38",
+     "at": 0.93548,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "39",
+     "at": 0.95483,
+     "wide": 0.0243,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "325 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "20 of 20",
+     "title": "20 of 20",
+     "text": "Anaerobic",
+     "said": "20 of 20, 4 minutes at 325 W"
+    },
+    {
+     "id": "40",
+     "at": 0.98064,
+     "wide": 0.01785,
+     "ink": 0.03,
+     "values": [
+      0.346,
+      0.346
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    }
+   ],
+   "rest": "1",
+   "tall": 290,
+   "axis": [],
+   "big": true,
+   "figs": [
+    {
+     "id": "asks",
+     "label": "Each effort",
+     "ink": 0.84
+    }
+   ],
+   "facts": [
+    {
+     "id": "hard",
+     "value": "1 h 20",
+     "label": "Hard",
+     "ink": 0.84,
+     "said": "1 hour 20 minutes of it hard"
+    },
+    {
+     "id": "easy",
+     "value": "1 h 15",
+     "label": "Easy",
+     "ink": 0.03,
+     "said": "1 hour 15 minutes easy"
+    },
+    {
+     "id": "load",
+     "value": "244",
+     "label": "Load"
+    },
+    {
+     "id": "intensity",
+     "value": "0.97",
+     "label": "Intensity"
+    },
+    {
+     "id": "work",
+     "value": "2,151 kJ",
+     "label": "Work"
+    }
+   ],
+   "title": "Why",
+   "text": "Your hard days are Tuesday and Saturday, and you’ve had an easy one since. Your hard days are Tuesday and Saturday, and you’ve had an easy one since. Your hard days are Tuesday and Saturday, and you’ve had an easy one since. Your hard days are Tuesday and Saturday, and you’ve had an easy one since.",
+   "scale": {
+    "low": 0,
+    "high": 361,
+    "unit": "watts"
+   }
+  },
+  {
+   "id": "about",
+   "k": "deepSay",
+   "title": "What it is",
+   "text": "Short and very hard, with as long to get over each.",
+   "small": true
+  },
+  {
+   "id": "best",
+   "k": "list",
+   "rows": [
+    {
+     "id": "best:is",
+     "title": "Best at 17:30",
+     "detail": "Dry, 9°, and light until 19:10.",
+     "acts": [
+      {
+       "id": "put",
+       "label": "Put it at 17:30"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "older",
+   "k": "list",
+   "rows": [
+    {
+     "id": "older:is",
+     "title": "Astra still uses your older plan. Choose “Five by four minutes as hard as can be held, round the head of the lake” there.",
+     "glyph": "bike",
+     "acts": [
+      {
+       "id": "astra",
+       "label": "Open Astra",
+       "href": "/astra"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "steps",
+   "k": "steps",
+   "groups": [
+    {
+     "rows": [
+      {
+       "name": "Warm up",
+       "long": "15 min",
+       "end": "125 to 188 W",
+       "detail": "Recovery to Tempo, 50 to 75% of FTP. Spin up gradually. Nothing hard yet.",
+       "zone": 2
+      }
+     ]
+    },
+    {
+     "times": "20 times, 2 h 20 min in all",
+     "rows": [
+      {
+       "name": "Hard",
+       "long": "4 min",
+       "end": "325 W",
+       "detail": "Anaerobic, 130% of FTP. Very hard and short: everything but a sprint.",
+       "zone": 6
+      },
+      {
+       "name": "Easy",
+       "long": "3 min",
+       "end": "125 W",
+       "detail": "Recovery, 50% of FTP. Spin easy and let your breathing settle.",
+       "zone": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zones",
+   "k": "deepSplit",
+   "title": "Time in each zone",
+   "items": [
+    {
+     "id": "z1",
+     "part": 0.406,
+     "ink": 0.03,
+     "value": "1 h 3",
+     "label": "Recovery"
+    },
+    {
+     "id": "z2",
+     "part": 0.077,
+     "ink": 0.03,
+     "value": "12 min",
+     "label": "Endurance"
+    },
+    {
+     "id": "z6",
+     "part": 0.516,
+     "ink": 0.84,
+     "value": "1 h 20",
+     "label": "Anaerobic"
+    }
+   ]
+  },
+  {
+   "id": "food",
+   "k": "deepSay",
+   "title": "Eating and drinking",
+   "text": "About 90 g of carbohydrate an hour, so 30 g every 20 minutes: a gel is about 25 g, a bar 40 g. Drink a bottle an hour, and more if it’s warm. At 0:20, 0:40, 1:00, 1:20, 1:40, 2:00, 2:20.",
+   "small": true
+  },
+  {
+   "id": "after",
+   "k": "list",
+   "rows": [
+    {
+     "id": "after:is",
+     "title": "Heavy strength, 20 minutes",
+     "detail": "Squats, Romanian deadlifts and step-ups: heavy, few, and never to failure. On a hard day, so that your easy days stay easy.",
+     "glyph": "fitness",
+     "href": "/fitness/workouts/strength-heavy"
+    }
+   ],
+   "title": "Afterwards"
+  },
+  {
+   "id": "route:map",
+   "k": "map",
+   "line": "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
+   "says": "Round the head of the lake and home by the old railway, 142 km, 2,310 m climbing"
+  },
+  {
+   "id": "route",
+   "k": "list",
+   "rows": [
+    {
+     "id": "route:is",
+     "title": "Round the head of the lake and home by the old railway",
+     "detail": "142 km, 2,310 m climbing",
+     "glyph": "route",
+     "href": "/fitness/routes/itm_river",
+     "acts": [
+      {
+       "id": "route:plan",
+       "label": "Plan another",
+       "glyph": "route",
+       "href": "/fitness/routes/new?for=ses_today"
+      },
+      {
+       "id": "route:pick",
+       "label": "Use a different one"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "send",
+     "label": "Send to your Garmin",
+     "glyph": "send"
+    },
+    {
+     "id": "start",
+     "label": "Start",
+     "glyph": "play",
+     "kind": "go",
+     "href": "/fitness/record?session=ses_today"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,86 @@
+{
+ "at": "/fitness/plan/new",
+ "title": "Change your plan",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/plan",
+  "label": "Plan"
+ },
+ "parts": [
+  {
+   "id": "clash",
+   "k": "deepSay",
+   "title": "Your plan was changed on another device",
+   "text": "This is how it is now, and what you were changing it to."
+  },
+  {
+   "id": "now",
+   "k": "list",
+   "rows": [
+    {
+     "id": "now:for",
+     "title": "Get fitter",
+     "detail": "A little more each week"
+    },
+    {
+     "id": "now:when",
+     "title": "7 hours a week",
+     "detail": "Tuesday, Wednesday, Thursday, Saturday and Sunday"
+    },
+    {
+     "id": "now:lean",
+     "title": "All-round",
+     "detail": "And a run"
+    }
+   ],
+   "title": "Your plan now"
+  },
+  {
+   "id": "mine:list",
+   "k": "list",
+   "rows": [
+    {
+     "id": "mine:for",
+     "title": "Get fitter",
+     "detail": "A little more each week"
+    },
+    {
+     "id": "mine:when",
+     "title": "7 hours a week",
+     "detail": "Tuesday, Wednesday, Thursday, Saturday and Sunday"
+    },
+    {
+     "id": "mine:now",
+     "title": "Most weeks",
+     "detail": "How much you train now"
+    },
+    {
+     "id": "mine:numbers",
+     "title": "No numbers yet",
+     "detail": "InFlite works them out as you go"
+    },
+    {
+     "id": "mine:lean",
+     "title": "All-round",
+     "detail": "And a run"
+    }
+   ],
+   "title": "What you were changing it to"
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "mine",
+     "label": "Use my answers"
+    },
+    {
+     "id": "keep",
+     "label": "Keep it like this",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

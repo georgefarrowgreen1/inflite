@@ -63,13 +63,13 @@
    "id": "heart",
    "k": "deep",
    "mark": "ribbon",
-   "name": "Heart through Today",
+   "name": "Heart through today",
    "inks": [
     0.6
    ],
    "stops": [],
    "rest": "",
-   "tall": 244,
+   "tall": 240,
    "axis": [
     {
      "at": 0.25,
@@ -178,6 +178,16 @@
    }
   },
   {
+   "id": "see",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "go:2026-12-23",
+     "label": "See yesterday"
+    }
+   ]
+  },
+  {
    "id": "now",
    "k": "list",
    "rows": [
@@ -216,16 +226,6 @@
      "id": "forget",
      "title": "Take these readings away",
      "press": "forget"
-    }
-   ]
-  },
-  {
-   "id": "see",
-   "k": "acts",
-   "acts": [
-    {
-     "id": "go:2026-12-23",
-     "label": "See yesterday"
     }
    ]
   }

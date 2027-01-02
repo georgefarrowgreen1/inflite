@@ -1,0 +1,307 @@
+{
+ "at": "/fitness/season/what-if",
+ "title": "What if?",
+ "says": "Your fitness in three months",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/season",
+  "label": "Season"
+ },
+ "parts": [
+  {
+   "id": "what",
+   "k": "choose",
+   "label": "What if",
+   "on": "lose",
+   "items": [
+    {
+     "id": "lose",
+     "label": "Lose a week"
+    },
+    {
+     "id": "away",
+     "label": "Away"
+    },
+    {
+     "id": "more",
+     "label": "More time"
+    },
+    {
+     "id": "ill",
+     "label": "I’m ill"
+    },
+    {
+     "id": "race",
+     "label": "A race"
+    }
+   ]
+  },
+  {
+   "id": "hills",
+   "k": "deep",
+   "mark": "hills",
+   "name": "Your fitness to three months from now",
+   "inks": [
+    0.33,
+    1
+   ],
+   "stops": [
+    {
+     "id": "0",
+     "at": 0,
+     "values": [
+      0.263,
+      0.263
+     ],
+     "figs": [
+      "41"
+     ],
+     "title": "Now",
+     "text": "Fitness 41 this morning.",
+     "said": "Now. 41 with your plan"
+    },
+    {
+     "id": "1",
+     "at": 0.0549,
+     "values": [
+      0.316,
+      0.316
+     ],
+     "figs": [
+      "42"
+     ],
+     "title": "Week of 21 December",
+     "text": "Building, about 7 h 50. Fitness 40 to 45.",
+     "said": "Week of 21 December. 42 with your plan"
+    },
+    {
+     "id": "2",
+     "at": 0.1319,
+     "values": [
+      0.368,
+      0.368
+     ],
+     "figs": [
+      "43"
+     ],
+     "title": "Week of 28 December",
+     "text": "An easier week, about 5 h. Fitness 41 to 46.",
+     "said": "Week of 28 December. 43 with your plan"
+    },
+    {
+     "id": "3",
+     "at": 0.2088,
+     "values": [
+      0.421,
+      0.421
+     ],
+     "figs": [
+      "44"
+     ],
+     "title": "Week of 4 January",
+     "text": "Away, about 7 h 30. Fitness 42 to 47.",
+     "said": "Week of 4 January. 44 with your plan"
+    },
+    {
+     "id": "4",
+     "at": 0.2857,
+     "values": [
+      0.474,
+      0.474
+     ],
+     "figs": [
+      "45"
+     ],
+     "title": "Week of 11 January",
+     "text": "Away, about 8 h 15. Fitness 43 to 48.",
+     "said": "Week of 11 January. 45 with your plan"
+    },
+    {
+     "id": "5",
+     "at": 0.3626,
+     "values": [
+      0.526,
+      0.526
+     ],
+     "figs": [
+      "46"
+     ],
+     "title": "Week of 18 January",
+     "text": "Building, about 9 h. Fitness 44 to 49.",
+     "said": "Week of 18 January. 46 with your plan"
+    },
+    {
+     "id": "6",
+     "at": 0.4396,
+     "values": [
+      0.579,
+      0.579
+     ],
+     "figs": [
+      "47"
+     ],
+     "title": "Week of 25 January",
+     "text": "An easier week, about 5 h 35. Fitness 45 to 50.",
+     "said": "Week of 25 January. 47 with your plan"
+    },
+    {
+     "id": "7",
+     "at": 0.5165,
+     "values": [
+      0.632,
+      0.632
+     ],
+     "figs": [
+      "48"
+     ],
+     "title": "Week of 1 February",
+     "text": "Building, about 8 h 25. Fitness 46 to 51.",
+     "said": "Week of 1 February. 48 with your plan"
+    },
+    {
+     "id": "8",
+     "at": 0.5934,
+     "values": [
+      0.684,
+      0.684
+     ],
+     "figs": [
+      "49"
+     ],
+     "title": "Week of 8 February",
+     "text": "Building, about 9 h 25. Fitness 47 to 52.",
+     "said": "Week of 8 February. 49 with your plan"
+    },
+    {
+     "id": "9",
+     "at": 0.6703,
+     "values": [
+      0.737,
+      0.737
+     ],
+     "figs": [
+      "50"
+     ],
+     "title": "Week of 15 February",
+     "text": "Building, about 10 h 10. Fitness 48 to 53.",
+     "said": "Week of 15 February. 50 with your plan"
+    },
+    {
+     "id": "10",
+     "at": 0.7473,
+     "values": [
+      0.789,
+      0.789
+     ],
+     "figs": [
+      "51"
+     ],
+     "title": "Week of 22 February",
+     "text": "Building, about 6 h 30. Fitness 49 to 54.",
+     "said": "Week of 22 February. 51 with your plan"
+    },
+    {
+     "id": "11",
+     "at": 0.8242,
+     "values": [
+      0.842,
+      0.842
+     ],
+     "figs": [
+      "52"
+     ],
+     "title": "Week of 1 March",
+     "text": "Easing off, about 5 h 45. Fitness 50 to 55.",
+     "said": "Week of 1 March. 52 with your plan"
+    },
+    {
+     "id": "12",
+     "at": 0.9011,
+     "values": [
+      0.895,
+      0.895
+     ],
+     "figs": [
+      "53"
+     ],
+     "title": "Week of 8 March",
+     "text": "Race week, about 5 h. Fitness 51 to 56.",
+     "said": "Week of 8 March. 53 with your plan"
+    },
+    {
+     "id": "13",
+     "at": 1,
+     "values": [
+      0.895,
+      0.895
+     ],
+     "figs": [
+      "53"
+     ],
+     "said": "Week of 15 March. 53 with your plan"
+    }
+   ],
+   "rest": "13",
+   "axis": [
+    {
+     "at": 0,
+     "label": "Now"
+    },
+    {
+     "at": 1,
+     "label": "March"
+    }
+   ],
+   "figs": [
+    {
+     "id": "plan",
+     "label": "With your plan",
+     "ink": 0.33,
+     "part": 0
+    }
+   ],
+   "title": "Your season starts here",
+   "text": "It’s from the level you gave.",
+   "spans": [
+    {
+     "from": 0.1429,
+     "to": 0.2198,
+     "label": "Week of 4 January"
+    }
+   ],
+   "scale": {
+    "low": 36,
+    "high": 55,
+    "unit": "fitness"
+   },
+   "turn": {
+    "label": "Week of 4 January",
+    "before": {
+     "id": "turn:-1",
+     "label": "The week before"
+    },
+    "after": {
+     "id": "turn:1",
+     "label": "The week after"
+    }
+   }
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "keep",
+     "label": "Keep my plan",
+     "href": "/fitness/season"
+    },
+    {
+     "id": "real",
+     "label": "Say I’m away that week",
+     "kind": "go",
+     "off": true
+    }
+   ]
+  }
+ ]
+}

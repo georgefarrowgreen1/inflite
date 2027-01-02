@@ -1,0 +1,330 @@
+{
+ "at": "/fitness/season/what-if",
+ "title": "What if?",
+ "says": "Your fitness on race day",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/season",
+  "label": "Season"
+ },
+ "parts": [
+  {
+   "id": "what",
+   "k": "choose",
+   "label": "What if",
+   "on": "lose",
+   "items": [
+    {
+     "id": "lose",
+     "label": "Lose a week"
+    },
+    {
+     "id": "away",
+     "label": "Away"
+    },
+    {
+     "id": "more",
+     "label": "More time"
+    },
+    {
+     "id": "ill",
+     "label": "I’m ill"
+    },
+    {
+     "id": "race",
+     "label": "A race"
+    }
+   ]
+  },
+  {
+   "id": "hills",
+   "k": "deep",
+   "mark": "hills",
+   "name": "Your fitness to Fells Century and the long way home over every pass there is",
+   "inks": [
+    0.33,
+    1
+   ],
+   "stops": [
+    {
+     "id": "0",
+     "at": 0,
+     "values": [
+      0.261,
+      0.261
+     ],
+     "figs": [
+      "41",
+      "41"
+     ],
+     "title": "Now",
+     "text": "Fitness 41 this morning.",
+     "said": "Now. 41 with your plan, 41 if you lose it"
+    },
+    {
+     "id": "1",
+     "at": 0.0625,
+     "values": [
+      0.304,
+      0.304
+     ],
+     "figs": [
+      "42",
+      "42"
+     ],
+     "title": "Week of 21 December",
+     "text": "Building, about 7 h 50. Fitness 40 to 45.",
+     "said": "Week of 21 December. 42 with your plan, 42 if you lose it"
+    },
+    {
+     "id": "2",
+     "at": 0.15,
+     "values": [
+      0.348,
+      0.348
+     ],
+     "figs": [
+      "43",
+      "43"
+     ],
+     "title": "Week of 28 December",
+     "text": "An easier week, about 5 h. Fitness 41 to 46.",
+     "said": "Week of 28 December. 43 with your plan, 43 if you lose it"
+    },
+    {
+     "id": "3",
+     "at": 0.2375,
+     "values": [
+      0.391,
+      0.261
+     ],
+     "figs": [
+      "44",
+      "41"
+     ],
+     "title": "Week of 4 January",
+     "text": "Away, about 7 h 30. Fitness 39 to 44.",
+     "said": "Week of 4 January. 44 with your plan, 41 if you lose it"
+    },
+    {
+     "id": "4",
+     "at": 0.325,
+     "values": [
+      0.435,
+      0.304
+     ],
+     "figs": [
+      "45",
+      "42"
+     ],
+     "title": "Week of 11 January",
+     "text": "Away, about 8 h 15. Fitness 40 to 45.",
+     "said": "Week of 11 January. 45 with your plan, 42 if you lose it"
+    },
+    {
+     "id": "5",
+     "at": 0.4125,
+     "values": [
+      0.913,
+      0.783
+     ],
+     "figs": [
+      "56",
+      "53"
+     ],
+     "title": "Spring ten",
+     "text": "24 January. Fitness about 53.",
+     "said": "Spring ten. 56 with your plan, 53 if you lose it"
+    },
+    {
+     "id": "6",
+     "at": 0.5,
+     "values": [
+      0.522,
+      0.391
+     ],
+     "figs": [
+      "47",
+      "44"
+     ],
+     "title": "Week of 25 January",
+     "text": "An easier week, about 5 h 35. Fitness 42 to 47.",
+     "said": "Week of 25 January. 47 with your plan, 44 if you lose it"
+    },
+    {
+     "id": "7",
+     "at": 0.5875,
+     "values": [
+      0.565,
+      0.435
+     ],
+     "figs": [
+      "48",
+      "45"
+     ],
+     "title": "Week of 1 February",
+     "text": "Building, about 8 h 25. Fitness 43 to 48.",
+     "said": "Week of 1 February. 48 with your plan, 45 if you lose it"
+    },
+    {
+     "id": "8",
+     "at": 0.675,
+     "values": [
+      0.609,
+      0.478
+     ],
+     "figs": [
+      "49",
+      "46"
+     ],
+     "title": "Week of 8 February",
+     "text": "Building, about 9 h 25. Fitness 44 to 49.",
+     "said": "Week of 8 February. 49 with your plan, 46 if you lose it"
+    },
+    {
+     "id": "9",
+     "at": 0.7625,
+     "values": [
+      0.652,
+      0.522
+     ],
+     "figs": [
+      "50",
+      "47"
+     ],
+     "title": "Week of 15 February",
+     "text": "Building, about 10 h 10. Fitness 45 to 50.",
+     "said": "Week of 15 February. 50 with your plan, 47 if you lose it"
+    },
+    {
+     "id": "10",
+     "at": 0.85,
+     "values": [
+      0.696,
+      0.565
+     ],
+     "figs": [
+      "51",
+      "48"
+     ],
+     "title": "Week of 22 February",
+     "text": "Building, about 6 h 30. Fitness 46 to 51.",
+     "said": "Week of 22 February. 51 with your plan, 48 if you lose it"
+    },
+    {
+     "id": "11",
+     "at": 0.9375,
+     "values": [
+      0.739,
+      0.609
+     ],
+     "figs": [
+      "52",
+      "49"
+     ],
+     "title": "Week of 1 March",
+     "text": "Easing off, about 5 h 45. Fitness 47 to 52.",
+     "said": "Week of 1 March. 52 with your plan, 49 if you lose it"
+    },
+    {
+     "id": "12",
+     "at": 1,
+     "values": [
+      0.783,
+      0.652
+     ],
+     "figs": [
+      "53",
+      "50"
+     ],
+     "said": "Fells Century and the long way home over every pass there is. 53 with your plan, 50 if you lose it"
+    }
+   ],
+   "rest": "12",
+   "axis": [
+    {
+     "at": 0,
+     "label": "Now"
+    },
+    {
+     "at": 1,
+     "label": "Race day"
+    }
+   ],
+   "figs": [
+    {
+     "id": "plan",
+     "label": "With your plan",
+     "ink": 0.33,
+     "part": 0
+    },
+    {
+     "id": "then",
+     "label": "If you lose it",
+     "ink": 1,
+     "part": 1
+    }
+   ],
+   "title": "3 less on the day",
+   "text": "Fells Century and the long way home over every pass there is is Friday 12 March. You’d still make it.",
+   "spans": [
+    {
+     "from": 0.1625,
+     "to": 0.25,
+     "label": "Week of 4 January"
+    }
+   ],
+   "scale": {
+    "low": 35,
+    "high": 58,
+    "unit": "fitness"
+   },
+   "turn": {
+    "label": "Week of 4 January",
+    "before": {
+     "id": "turn:-1",
+     "label": "The week before"
+    },
+    "after": {
+     "id": "turn:1",
+     "label": "The week after"
+    }
+   }
+  },
+  {
+   "id": "then",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "0",
+     "value": "6 h",
+     "label": "a week, about",
+     "text": "6 h 20 with your plan"
+    }
+   ]
+  },
+  {
+   "id": "moves",
+   "k": "deepSay",
+   "title": "What else it moves",
+   "text": "Then four easy days, and back into it from there. Your long ride goes from Saturday to Sunday for two weeks. The spring ten is ridden tired.",
+   "small": true
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "keep",
+     "label": "Keep my plan",
+     "href": "/fitness/season"
+    },
+    {
+     "id": "real",
+     "label": "Say I’m away that week",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

@@ -13,7 +13,7 @@ import type { Page } from './page-bits.ts';
 import { adopt, does as its, goBack, inner, isOurs, joining, lobby, openInner, readStudio, stageOf, studio, taken, type Studio } from './ride-studio.ts';
 import { base64 } from './small.ts';
 import { looking, overIt } from './ride-glass.tsx';
-import { useShellSaid, sheet } from './wires.tsx';
+import { lookable, useShellSaid, sheet } from './wires.tsx';
 import { useWorld } from './world-pic.ts';
 
 const SAID = 'That can’t be done just now.', MB = (n: number) => (n / 1e6).toFixed(1);
@@ -52,7 +52,7 @@ export function RidePage({ say, query, at }: MakerProps) {
   useEffect(() => { void ask('tv', { on: tv.peek().on }).then((x) => { /* (an app with no screens to say of has nothing to say) */ if (x) tv.value = x; }, () => {}); }, []);
   const ftp = useRef<number | undefined>(undefined); ftp.current = fit.data?.numbers.ftp?.value; useEffect(() => up ? overIt(() => ftp.current) : undefined, [up]);
   const s = was.current, does: Does = { leave, 'open:garage': () => did(openInner('garage')) }; for (const k of ['route', 'with', 'tours', 'own', 'devices', 'display']) does[`open:${k}`] = () => did(openInner(k));
-  const paper = made(); useEffect(() => { /* (one of its other sides is read, and says itself) */ if (paper !== 'theirs') say(paper, does); }); return null;
+  const paper = made(); useEffect(() => { /* (one of its other sides is read, and says itself) */ if (paper !== 'theirs') say(paper, lookable(does)); }); return null;
 
   function made(): Page | null | 'theirs' {
     if (!up) {

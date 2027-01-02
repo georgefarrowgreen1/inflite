@@ -1,0 +1,527 @@
+{
+ "at": "/fitness/session/ses_today",
+ "title": "Five by four",
+ "says": "Today, 12:30, 1 h",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/plan",
+  "label": "Your plan"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "more:0",
+     "label": "Move"
+    },
+    {
+     "id": "more:1",
+     "label": "Shorter"
+    },
+    {
+     "id": "more:2",
+     "label": "Easier"
+    },
+    {
+     "id": "more:3",
+     "label": "Another workout"
+    },
+    {
+     "id": "more:4",
+     "label": "Rest today"
+    },
+    {
+     "id": "more:5",
+     "label": "I did this without recording it"
+    },
+    {
+     "id": "more:6",
+     "label": "Ask someone along"
+    },
+    {
+     "id": "more:7",
+     "label": "Change your numbers",
+     "href": "/fitness/numbers"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "shape",
+   "k": "deep",
+   "mark": "blocks",
+   "name": "Five by four, in 12 parts",
+   "inks": [],
+   "stops": [
+    {
+     "id": "0",
+     "at": 0,
+     "wide": 0.2485,
+     "ink": 0.03,
+     "values": [
+      0.409,
+      0.614
+     ],
+     "figs": [
+      "125 to 188 W"
+     ],
+     "beside": "15 min",
+     "left": [
+      "15 min left",
+      "14 min left",
+      "13 min left",
+      "12 min left",
+      "11 min left",
+      "10 min left",
+      "9 min left",
+      "8 min left",
+      "7 min left",
+      "6 min left",
+      "5 min left",
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Warm up",
+     "title": "Warm up",
+     "text": "Endurance",
+     "said": "Warm up, 15 minutes at 125 to 188 W"
+    },
+    {
+     "id": "1",
+     "at": 0.25,
+     "wide": 0.06516,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "275 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "First of five",
+     "said": "First of five, 4 minutes at 275 W"
+    },
+    {
+     "id": "2",
+     "at": 0.31666,
+     "wide": 0.0485,
+     "ink": 0.03,
+     "values": [
+      0.409,
+      0.409
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "3",
+     "at": 0.36666,
+     "wide": 0.06516,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "275 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Second of five",
+     "title": "Second of five",
+     "text": "VO₂ max",
+     "said": "Second of five, 4 minutes at 275 W"
+    },
+    {
+     "id": "4",
+     "at": 0.43333,
+     "wide": 0.0485,
+     "ink": 0.03,
+     "values": [
+      0.409,
+      0.409
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "5",
+     "at": 0.48333,
+     "wide": 0.06516,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "275 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Third of five",
+     "title": "Third of five",
+     "text": "VO₂ max",
+     "said": "Third of five, 4 minutes at 275 W"
+    },
+    {
+     "id": "6",
+     "at": 0.55,
+     "wide": 0.0485,
+     "ink": 0.03,
+     "values": [
+      0.409,
+      0.409
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "7",
+     "at": 0.6,
+     "wide": 0.06516,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "275 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Fourth of five",
+     "title": "Fourth of five",
+     "text": "VO₂ max",
+     "said": "Fourth of five, 4 minutes at 275 W"
+    },
+    {
+     "id": "8",
+     "at": 0.66666,
+     "wide": 0.0485,
+     "ink": 0.03,
+     "values": [
+      0.409,
+      0.409
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "9",
+     "at": 0.71666,
+     "wide": 0.06516,
+     "ink": 0.84,
+     "values": [
+      0.9,
+      0.9
+     ],
+     "figs": [
+      "275 W"
+     ],
+     "beside": "4 min",
+     "left": [
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Fifth of five",
+     "title": "Fifth of five",
+     "text": "VO₂ max",
+     "said": "Fifth of five, 4 minutes at 275 W"
+    },
+    {
+     "id": "10",
+     "at": 0.78333,
+     "wide": 0.0485,
+     "ink": 0.03,
+     "values": [
+      0.409,
+      0.409
+     ],
+     "figs": [
+      "125 W"
+     ],
+     "beside": "3 min",
+     "left": [
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Easy",
+     "title": "Easy",
+     "text": "Recovery",
+     "said": "Easy, 3 minutes at 125 W"
+    },
+    {
+     "id": "11",
+     "at": 0.83333,
+     "wide": 0.16516,
+     "ink": 0.03,
+     "values": [
+      0.491,
+      0.327
+     ],
+     "figs": [
+      "150 to 100 W"
+     ],
+     "beside": "10 min",
+     "left": [
+      "10 min left",
+      "9 min left",
+      "8 min left",
+      "7 min left",
+      "6 min left",
+      "5 min left",
+      "4 min left",
+      "3 min left",
+      "2 min left",
+      "1 min left"
+     ],
+     "top": "Cool down",
+     "title": "Cool down",
+     "text": "Recovery",
+     "said": "Cool down, 10 minutes at 150 to 100 W"
+    }
+   ],
+   "rest": "1",
+   "tall": 290,
+   "axis": [],
+   "big": true,
+   "figs": [
+    {
+     "id": "asks",
+     "label": "Each effort",
+     "ink": 0.84
+    }
+   ],
+   "facts": [
+    {
+     "id": "hard",
+     "value": "20 min",
+     "label": "Hard",
+     "ink": 0.84,
+     "said": "20 minutes of it hard"
+    },
+    {
+     "id": "easy",
+     "value": "40 min",
+     "label": "Easy",
+     "ink": 0.03,
+     "said": "40 minutes easy"
+    },
+    {
+     "id": "load",
+     "value": "76",
+     "label": "Load"
+    },
+    {
+     "id": "intensity",
+     "value": "0.87",
+     "label": "Intensity"
+    },
+    {
+     "id": "work",
+     "value": "658 kJ",
+     "label": "Work"
+    }
+   ],
+   "title": "Why",
+   "text": "Your hard days are Tuesday and Saturday, and you’ve had an easy one since.",
+   "scale": {
+    "low": 0,
+    "high": 306,
+    "unit": "watts"
+   }
+  },
+  {
+   "id": "about",
+   "k": "deepSay",
+   "title": "What it is",
+   "text": "Short and very hard, with as long to get over each.",
+   "small": true
+  },
+  {
+   "id": "best",
+   "k": "list",
+   "rows": [
+    {
+     "id": "best:is",
+     "title": "Best at 17:30",
+     "detail": "Dry, 9°, and light until 19:10.",
+     "acts": [
+      {
+       "id": "put",
+       "label": "Put it at 17:30"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "steps",
+   "k": "steps",
+   "groups": [
+    {
+     "rows": [
+      {
+       "name": "Warm up",
+       "long": "15 min",
+       "end": "125 to 188 W",
+       "detail": "Recovery to Tempo, 50 to 75% of FTP. Spin up gradually. Nothing hard yet.",
+       "zone": 2
+      }
+     ]
+    },
+    {
+     "times": "5 times, 35 min in all",
+     "rows": [
+      {
+       "name": "Hard",
+       "long": "4 min",
+       "end": "275 W",
+       "detail": "VO₂ max, 110% of FTP. As hard as you can hold for the whole effort.",
+       "zone": 5
+      },
+      {
+       "name": "Easy",
+       "long": "3 min",
+       "end": "125 W",
+       "detail": "Recovery, 50% of FTP. Spin easy and let your breathing settle.",
+       "zone": 1
+      }
+     ]
+    },
+    {
+     "rows": [
+      {
+       "name": "Cool down",
+       "long": "10 min",
+       "end": "150 to 100 W",
+       "detail": "Endurance to Recovery, 60 to 40% of FTP. Ease right off and spin the legs out.",
+       "zone": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zones",
+   "k": "deepSplit",
+   "title": "Time in each zone",
+   "items": [
+    {
+     "id": "z1",
+     "part": 0.425,
+     "ink": 0.03,
+     "value": "26 min",
+     "label": "Recovery"
+    },
+    {
+     "id": "z2",
+     "part": 0.242,
+     "ink": 0.03,
+     "value": "15 min",
+     "label": "Endurance"
+    },
+    {
+     "id": "z5",
+     "part": 0.333,
+     "ink": 0.84,
+     "value": "20 min",
+     "label": "VO₂ max"
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "send",
+     "label": "Send to your Garmin",
+     "glyph": "send"
+    },
+    {
+     "id": "start",
+     "label": "Start",
+     "glyph": "play",
+     "kind": "go",
+     "href": "/fitness/record?session=ses_today"
+    }
+   ]
+  }
+ ]
+}

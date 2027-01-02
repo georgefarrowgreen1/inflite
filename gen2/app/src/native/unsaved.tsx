@@ -30,7 +30,7 @@ export function Line({ of: b, read, ...p }: MakerProps & { of: FitBrief; read: R
 }
 export function Made({ of, ...p }: MakerProps & { of: FitActivity }) { return <Drawn {...p} of={of} is="made" why={null} retry={() => {}} />; }
 function Drawn({ at, say, of: given, is, why, here, numbers: n, retry }: MakerProps & { of: FitActivity; is: Given['is']; why: string | null; here?: string; numbers?: NonNullable<ReturnType<typeof useSettings>['data']>['numbers'] | undefined; retry: () => unknown }) {
-  const { zone, today } = useNow(), t = useThrough(given), shell = useShellSaid(at), [lane, look] = useState(''), [zones, by] = useState<'power' | 'heart'>('power');
+  const { zone, today } = useNow(), t = useThrough(given, 'app'), shell = useShellSaid(at), [lane, look] = useState(''), [zones, by] = useState<'power' | 'heart'>('power');
   // (InFlite hasn't worked anything out for one that's only here, so it's done here, by the same sums)
   const sums = useMemo(() => is === 'here' && t.got ? summarise({ sport: given.sport, indoor: given.indoor, s: t.got.s as never }, { ftp: n?.ftp?.value, lthr: n?.heart?.value, maxHr: n?.max?.value }) : null, [is, t.got, n]), a = sums ? fromHere({ ...given, starts: Date.parse(given.starts) }, zone, sums as never) : given;
   const { paper, does } = unsavedPaper({ a, is, say: why, lanes: t.lanes, way: t.way, lane, zones, online: online.value, today, zone, notes: shell, at }), change = async (x: { title?: string; sport?: string; indoor?: boolean; notes?: string }, said: string) => { const { title, ...data } = x, c = items.change(a.id, { ...(title === undefined ? {} : { title }), ...(Object.keys(data).length ? { data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v === '' ? null : v])) } : {}) } as never); await c.kept; did(said, c); void c.saved.then(again, () => {}); };
@@ -39,7 +39,7 @@ function Drawn({ at, say, of: given, is, why, here, numbers: n, retry }: MakerPr
   usePaper(say, paper, { [AGAIN]: retry, ...Object.fromEntries(Object.entries(does).map(([id, p]) => [id, press(p)])) }); return null;
 }
 function remove(id: string, title: string): void { try { const c = items.remove(id); did(removedSaid(`“${title}”`), c); void c.saved.then(again, () => {}); closePane(); } catch (e) { pass(failed(e).message); } }
-function Notes({ was, onSave, onClose }: { was: string; onSave: (notes: string) => Promise<unknown>; onClose: () => void }) {
+export function Notes({ was, onSave, onClose }: { was: string; onSave: (notes: string) => Promise<unknown>; onClose: () => void }) {
   const [words, type] = useState(was), [busy, set] = useState(false), keep = async () => { set(true); const r = await tried(() => onSave(words.trim())); set(false); if (r.ok) onClose(); };
   return <Sheet title="Your notes" onClose={onClose} footer={<Button kind="go" disabled={busy || words.trim() === was.trim()} onClick={() => { void keep(); }}>Keep the notes</Button>}><div data-shape="f"><Field label="Notes" rows={5} value={words} maxLength={5000} placeholder="What you’d like to remember" onInput={type} /></div></Sheet>;
 }

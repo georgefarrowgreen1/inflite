@@ -68,8 +68,8 @@
       "820 W"
      ],
      "title": "Down 8 watts at 5 seconds",
-     "text": "The long way round by Keswick, over Honister and back along the water before breakfast, 6 December.",
-     "said": "5 seconds. 812 W, and 820 W before. 6 December",
+     "text": "The long way round by Keswick, over Honister and back along the water before breakfast, Sunday 6 December.",
+     "said": "5 seconds. 812 W, and 820 W before. Sunday 6 December",
      "href": "/fitness/activities/itm_loop",
      "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
     },
@@ -86,8 +86,8 @@
       "672 W"
      ],
      "title": "Down 4 watts at 15 seconds",
-     "text": "The long way round by Keswick, over Honister and back along the water before breakfast, 6 December.",
-     "said": "15 seconds. 668 W, and 672 W before. 6 December",
+     "text": "The long way round by Keswick, over Honister and back along the water before breakfast, Sunday 6 December.",
+     "said": "15 seconds. 668 W, and 672 W before. Sunday 6 December",
      "href": "/fitness/activities/itm_loop",
      "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
     },
@@ -104,8 +104,8 @@
       "424 W"
      ],
      "title": "Up 7 watts at 1 minute",
-     "text": "1 December.",
-     "said": "1 minute. 431 W, and 424 W before. 1 December",
+     "text": "Tuesday 1 December.",
+     "said": "1 minute. 431 W, and 424 W before. Tuesday 1 December",
      "href": "/fitness/activities/itm_hills",
      "open": "The ride it was"
     },
@@ -122,8 +122,8 @@
       "287 W"
      ],
      "title": "Up 9 watts at 5 minutes",
-     "text": "The long way round by Keswick, over Honister and back along the water before breakfast, 15 December.",
-     "said": "5 minutes. 296 W, and 287 W before. 15 December",
+     "text": "The long way round by Keswick, over Honister and back along the water before breakfast, Tuesday 15 December.",
+     "said": "5 minutes. 296 W, and 287 W before. Tuesday 15 December",
      "href": "/fitness/activities/itm_loop",
      "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
     },
@@ -139,7 +139,7 @@
       "258 W",
       "249 W"
      ],
-     "said": "20 minutes. 258 W, and 249 W before. 20 December",
+     "said": "20 minutes. 258 W, and 249 W before. Sunday 20 December",
      "href": "/fitness/activities/itm_loop",
      "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
     },
@@ -156,8 +156,8 @@
       "234 W"
      ],
      "title": "Up 7 watts at an hour",
-     "text": "The long way round by Keswick, over Honister and back along the water before breakfast, 20 December.",
-     "said": "An hour. 241 W, and 234 W before. 20 December",
+     "text": "The long way round by Keswick, over Honister and back along the water before breakfast, Sunday 20 December.",
+     "said": "An hour. 241 W, and 234 W before. Sunday 20 December",
      "href": "/fitness/activities/itm_loop",
      "open": "The long way round by Keswick, over Honister and back along the water before breakfast"
     }
@@ -205,7 +205,7 @@
     }
    ],
    "title": "Up 9 watts at 20 minutes",
-   "text": "The long way round by Keswick, over Honister and back along the water before breakfast, 20 December.",
+   "text": "The long way round by Keswick, over Honister and back along the water before breakfast, Sunday 20 December.",
    "scale": {
     "low": 220,
     "high": 844.6,

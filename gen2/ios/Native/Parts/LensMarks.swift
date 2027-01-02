@@ -7,10 +7,11 @@ import SwiftUI
   private static func plain(_ dark: Bool) -> FitsScale.Ink { dark ? FitsScale.Ink(0x6f7280) : FitsScale.Ink(0xb4b6c4) }
 
   /// `lit` 1: as it is. 0: paled. (Solid, so that the lens behind it doesn’t show through)
-  static func of(_ hard: Double?, _ scheme: ColorScheme, lit: Double = 1) -> Color {
+  /// `low`: how much of it’s left at 0, where that isn’t what it usually is.
+  static func of(_ hard: Double?, _ scheme: ColorScheme, lit: Double = 1, low: Double? = nil) -> Color {
     let dark = scheme == .dark, full = hard.map { FitsScale.ink($0, dark: dark) } ?? plain(dark)
     guard lit < 1 else { return colour(full) }
-    let low: Double = dark ? 0.46 : 0.42
+    let low: Double = low ?? (dark ? 0.46 : 0.42)
     return colour(FitsScale.mix(ground(dark), full, low + (1 - low) * max(0, lit)))
   }
   /// A line that changes colour as it goes: every stop has one of its own, as how steep a road is there. Nil: it’s one colour all along.
@@ -42,6 +43,17 @@ struct LensDrawing: Equatable {
     case .steps: lines = [[room.treads(part.stops.map { $0.values.first ?? nil })]]
     default: lines = []
     }
+  }
+  /// `hills`: there’s one in front of the other, and not only the one.
+  var isTwo: Bool { part.mark != .hills || part.figs.count != 1 }
+  /// How high one of its lines is there. Nil where it isn’t known.
+  func height(_ n: Int, at x: Double) -> Double? {
+    guard lines.indices.contains(n) else { return nil }
+    for piece in lines[n] {
+      guard let first = piece.first, let last = piece.last, first.x - 6 <= x, last.x + 6 >= x else { continue }
+      return FitsLines.height(piece, at: min(last.x, max(first.x, x)), bend: part.mark == .ribbon ? 0.15 : 0.18) ?? first.y
+    }
+    return nil
   }
   static func == (a: LensDrawing, b: LensDrawing) -> Bool { a.room == b.room && a.part == b.part }
 }
@@ -119,6 +131,8 @@ struct LensBars: View, Animatable {
   let only: Int?
   /// The stop that’s picked, for blocks.
   let near: Int
+  /// How far through that one a finger is, 0 to 1, where there’s something to say of it.
+  var through: Double?
   var place: Double
   var grown: Double
   var animatableData: AnimatablePair<Double, Double> {
@@ -171,7 +185,7 @@ struct LensBars: View, Animatable {
       guard only != 1 else { continue }
       if let now = stop.values[0], now > 0 {
         let its = up(room.y(now), room.foot - room.y(now))
-        fill(context, x, its.y, room.bar * 0.52, its.tall, 6, LensInk.of(part.inks.first ?? nil, scheme, lit: lit))
+        fill(context, x, its.y, room.bar * 0.52, its.tall, 6, LensInk.of(part.inks.first ?? nil, scheme, lit: lit, low: scheme == .dark ? 0.5 : 0.55))
       } else if (stop.values[1] ?? 0) <= 0 {
         fill(context, x, room.foot - 4, room.bar * 0.52, 4, 2, FitsInk.ghost)
       }
@@ -182,7 +196,7 @@ struct LensBars: View, Animatable {
     for (i, stop) in part.stops.enumerated() {
       let from = room.x(at: room.ats[i]), to = room.x(at: min(1, room.ats[i] + (room.wides.indices.contains(i) ? room.wides[i] : 0)))
       let wide = max(2, to - from - 4), a = up(room.y(stop.values[0] ?? 0), 0).y, b = up(room.y(stop.values[1] ?? stop.values[0] ?? 0), 0).y
-      let r = min(12, wide / 2, max(1, (room.foot - max(a, b)) / 2))
+      let r = min(15, max(4, wide * 0.27), wide / 2, max(1, (room.foot - max(a, b)) / 2))
       var its = Path()
       its.move(to: CGPoint(x: from + 2 + r, y: room.foot - r))
       its.addLine(to: CGPoint(x: from + 2 + r, y: a + r))
@@ -193,6 +207,11 @@ struct LensBars: View, Animatable {
       context.fill(its, with: .color(ink))
       // (its corners are the line round it)
       context.stroke(its, with: .color(ink), style: StrokeStyle(lineWidth: CGFloat(r * 2), lineCap: .round, lineJoin: .round))
+      if i == near, let through {
+        // (where they are in it, as what’s said is what’s left from there)
+        let x = from + 5 + (wide - 6) * RoomsSums.within(through), high = a + (b - a) * through + 9
+        if room.foot - 9 > high { context.stroke(Path { $0.move(to: CGPoint(x: x, y: high)); $0.addLine(to: CGPoint(x: x, y: room.foot - 9)) }, with: .color(.white), style: StrokeStyle(lineWidth: 3, lineCap: .round)) }
+      }
       guard i == near, let line = stop.line, line.count > 1, grown >= 1 else { continue }
       let all: [LensRoom.Spot] = line.enumerated().map { n, v in LensRoom.Spot(from + 8 + Double(n) / Double(line.count - 1) * (wide - 16), room.y(v)) }
       let pink = LensInk.of(FitsScale.tired, scheme)
@@ -225,14 +244,17 @@ struct LensGround: View, Equatable {
   private func band(_ context: GraphicsContext) {
     guard let band = drawing.part.band else { return }
     let room = drawing.room, y = room.y(band.high), tall = max(3, room.y(band.low) - y)
-    context.fill(Path(CGRect(x: 0, y: y, width: room.wide, height: tall)), with: .color(FitsInk.ghost))
+    // (what an effort was to be is the colour of a hard one)
+    let ink: Color = room.mark == .blocks ? LensInk.of(0.84, scheme).opacity(0.2) : FitsInk.ghost
+    context.fill(Path(CGRect(x: 0, y: y, width: room.wide, height: tall)), with: .color(ink))
   }
   private func spans(_ context: GraphicsContext) {
     let room = drawing.room, ink: Color = dark ? .white : .black
+    guard room.mark != .hills else { return }
     for span in drawing.part.spans ?? [] {
-      let from = room.x(at: span.from), to = max(from + 3, room.x(at: span.to)), top = room.lensTop
+      let from = room.x(at: span.from), to = max(from + 3, room.x(at: span.to)), top = room.mark == .ribbon ? 28.0 : room.lensTop
       let shade = Gradient(colors: [ink.opacity(dark ? 0.2 : 0.12), ink.opacity(dark ? 0.07 : 0.04)])
-      context.fill(Path(roundedRect: CGRect(x: from, y: top, width: to - from, height: room.foot - top), cornerRadius: CGFloat(min(9, (to - from) / 2)), style: .continuous), with: .linearGradient(shade, startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: room.foot)))
+      context.fill(Path(roundedRect: CGRect(x: from, y: top, width: to - from, height: room.ground - top), cornerRadius: CGFloat(min(9, (to - from) / 2)), style: .continuous), with: .linearGradient(shade, startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: room.ground)))
     }
   }
   private func usual(_ context: GraphicsContext) {
@@ -248,7 +270,8 @@ struct LensGround: View, Equatable {
   /// Under the first line, paler further down.
   private func washes(_ context: GraphicsContext) {
     let room = drawing.room, mark = drawing.part.mark
-    guard mark == .curve || mark == .steps || mark == .hills, only == nil || only == 0, let pieces = drawing.lines.first else { return }
+    if mark == .hills { return hills(context) }
+    guard mark == .curve || mark == .steps, only == nil || only == 0, let pieces = drawing.lines.first else { return }
     let ink = LensInk.of(drawing.part.inks.first ?? nil, scheme), most: Double = mark == .steps ? 0.42 : dark ? 0.46 : 0.34
     for piece in pieces where piece.count > 1 {
       guard let first = piece.first, let last = piece.last else { continue }
@@ -262,7 +285,31 @@ struct LensGround: View, Equatable {
         }
         continue
       }
-      context.fill(line.down(to: room.foot, from: first, last: last), with: .linearGradient(Gradient(colors: [ink.opacity(most), ink.opacity(0)]), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: room.foot)))
+      context.fill(line.down(to: room.ground, from: first, last: last), with: .linearGradient(Gradient(colors: [ink.opacity(most), ink.opacity(0)]), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: room.ground)))
+    }
+  }
+  /// The further range, violet, and over it the nearer, gold, each thinning out to the page at its foot; and the days it’s about, as light falling on them.
+  private func hills(_ context: GraphicsContext) {
+    let room = drawing.room, inks = drawing.part.inks, page = LensInk.page(scheme)
+    for (n, pieces) in drawing.lines.enumerated() where n == 0 || drawing.isTwo {
+      let hard: Double? = inks.indices.contains(n) ? inks[n] : nil, ink = LensInk.of(hard, scheme), isOut = only != nil && only != n
+      let high: Double = n == 0 ? (dark ? 0.5 : 0.42) : dark ? 0.68 : 0.8, middle = high * (n == 0 ? 0.57 : dark ? 0.62 : 0.7)
+      for piece in pieces where piece.count > 1 {
+        guard let first = piece.first, let last = piece.last else { continue }
+        let line = Path(bent: piece), area = line.down(to: room.foot, from: first, last: last)
+        let from = CGPoint(x: 0, y: room.top), to = CGPoint(x: 0, y: room.foot)
+        // (the nearer one hides the further)
+        if n > 0 { context.fill(area, with: .linearGradient(Gradient(stops: [.init(color: page, location: 0), .init(color: page, location: 0.45), .init(color: page.opacity(0), location: 1)]), startPoint: from, endPoint: to)) }
+        let most = isOut ? 0.2 : 1
+        context.fill(area, with: .linearGradient(Gradient(stops: [.init(color: ink.opacity(high * most), location: 0), .init(color: ink.opacity(middle * most), location: 0.45), .init(color: ink.opacity(0), location: 1)]), startPoint: from, endPoint: to))
+        if n == 0, drawing.isTwo { context.stroke(line, with: .color(isOut ? FitsInk.ghost : ink.opacity(dark ? 0.85 : 0.7)), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)) }
+      }
+    }
+    for span in drawing.part.spans ?? [] {
+      let from = room.x(at: span.from), to = max(from + 12, room.x(at: span.to)), wide = to - from
+      let top = max(2, (drawing.height(0, at: from) ?? room.top) - 14), light = Color.white
+      let shade = Gradient(stops: [.init(color: light.opacity(0), location: 0), .init(color: light.opacity(dark ? 0.17 : 0.44), location: 0.28), .init(color: light.opacity(dark ? 0.02 : 0.1), location: 1)])
+      context.fill(Path(roundedRect: CGRect(x: from, y: top, width: wide, height: room.foot - top), cornerRadius: CGFloat(wide / 2), style: .continuous), with: .linearGradient(shade, startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: room.foot)))
     }
   }
 }
@@ -294,6 +341,12 @@ struct LensLines: View, Equatable {
   }
   private func curves(_ context: GraphicsContext) {
     let inks = drawing.part.inks
+    if drawing.part.mark == .hills {
+      // (the further one’s already under it)
+      let n = drawing.isTwo ? 1 : 0, hard: Double? = inks.indices.contains(n) ? inks[n] : nil
+      for piece in drawing.lines.indices.contains(n) ? drawing.lines[n] : [] { stroke(context, Path(bent: piece), only != nil && only != n ? FitsInk.ghost : LensInk.of(hard, scheme), 4.5) }
+      return
+    }
     // (the first is on top)
     for n in drawing.lines.indices.reversed() {
       let hard: Double? = inks.indices.contains(n) ? inks[n] : nil
@@ -322,8 +375,9 @@ struct LensLines: View, Equatable {
       }
       let shade = Gradient(colors: [ink.opacity(dark ? 0.7 : 0.5), ink.opacity(dark ? 0.5 : 0.38)])
       context.fill(Path(between: high, and: low), with: .linearGradient(shade, startPoint: CGPoint(x: 0, y: room.top), endPoint: CGPoint(x: 0, y: room.foot)))
-      stroke(context, Path(bent: high, bend: 0.15), ink.opacity(0.9), 1.6)
     }
+    // (and the middle of it, as one line)
+    for piece in drawing.lines[2] where piece.count > 1 { stroke(context, Path(bent: piece, bend: 0.15), ink, 2.4) }
   }
   private func dots(_ context: GraphicsContext) {
     let ink = LensInk.of(drawing.part.inks.first ?? nil, scheme, lit: 0.2), room = drawing.room
@@ -399,15 +453,15 @@ struct LensDots: View, Animatable {
     switch part.mark {
     case .curve, .hills:
       return drawing.lines.indices.compactMap { n in
-        guard only == nil || only == n, let y = height(n) else { return nil }
+        guard only == nil || only == n, n == 0 || drawing.isTwo, let y = height(n) else { return nil }
         let hard: Double? = part.inks.indices.contains(n) ? part.inks[n] : nil
         // (where the line changes colour, what’s on it is the colour it is there)
         let its: Double? = part.mark == .curve && n == 0 ? stop.ink ?? hard : hard
-        return One(id: n, x: place, y: y, ink: LensInk.of(its, scheme), size: n == 0 ? 15 : 12)
+        return One(id: n, x: place, y: y, ink: LensInk.of(its, scheme), size: part.mark == .hills ? 16 : n == 0 ? 15 : 12)
       }
     case .ribbon:
       guard let y = height(2) else { return [] }
-      return [One(id: 0, x: place, y: y, ink: LensInk.of(part.inks.first ?? nil, scheme), size: 15)]
+      return [One(id: 0, x: place, y: y, ink: LensInk.of(part.inks.first ?? nil, scheme), size: 14)]
     case .steps:
       guard let value = stop.values.first ?? nil else { return [] }
       return [One(id: 0, x: place, y: room.y(value), ink: LensInk.of(part.inks.first ?? nil, scheme), size: 16)]
@@ -417,14 +471,7 @@ struct LensDots: View, Animatable {
     default: return []
     }
   }
-  private func height(_ n: Int) -> Double? {
-    guard drawing.lines.indices.contains(n) else { return nil }
-    for piece in drawing.lines[n] {
-      guard let first = piece.first, let last = piece.last, first.x - 6 <= place, last.x + 6 >= place else { continue }
-      return FitsLines.height(piece, at: min(last.x, max(first.x, place)), bend: drawing.part.mark == .ribbon ? 0.15 : 0.18) ?? first.y
-    }
-    return nil
-  }
+  private func height(_ n: Int) -> Double? { drawing.height(n, at: place) }
 
   var body: some View {
     ZStack(alignment: .topLeading) {

@@ -9,13 +9,13 @@ import { changes } from '../../data.ts'; import { at as where, go, type ScreenPr
 import { sizeOf, usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, More, Older } from '../../parts/state.tsx'; import { Turning, useStay } from '../../parts/weeks.tsx';
 import { addDays, cap, count, dateName, dayAt, dayName, daysFrom, dayShort, monthName, timeAt, weekdayName } from '../../parts/words.ts';
 import { DoneRow, Small, Start } from './bits.tsx'; import { ofLine } from './starts.ts'; import { Asked, carry, menuOf, useSpots, type Ask } from './change.tsx'; import { bothOf, useDone, useFitness, useForm, usePlan, useTraining, waits } from './reads.ts'; import { Top } from './top.tsx';
-import { askedDay, fitsSaid, headSaid, lightSaid, linesOf, loadOf, matchSaid, minutesOf, mondayOf, monthLoad, planWeeks, spotsOf, weekDetail, weekName, weeksChart, type FullDay, type Line as Entry, type Spot, type Week } from './week.ts';
+import { askedDay, fitsSaid, headSaid, lightSaid, linesOf, loadOf, matchSaid, minutesOf, mondayOf, monthAfter, monthLoad, planWeeks, spotsOf, weekDetail, weekName, weeksChart, type FullDay, type Line as Entry, type Spot, type Week } from './week.ts';
 
 const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], VIEWS = [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }] as const;
 const link = (o: { from?: string; day?: string; month?: boolean }) => { const q = new URLSearchParams({ ...(o.month ? { as: 'month' } : {}), ...(o.from ? { from: o.from } : {}), ...(o.day ? { day: o.day } : {}) }).toString(); return `/fitness/plan${q ? `?${q}` : ''}`; };
 const Plan: ComponentType<ScreenProps> = ({ query, pane }) => {
   const { today, zone } = useNow(), month = query.as === 'month', day = askedDay(query.day), at = askedDay(query.from) ?? day ?? today, from = mondayOf(at), f = useFitness(), w = useTraining(month ? mondayOf(today) : from), [ask, open] = useState<Ask | null>(null), stay = useStay();
-  const first = month ? `${at.slice(0, 7)}-01` : from, turn = (n: number) => month ? link({ month, from: addMonths(first, n) }) : link({ from: addDays(from, n * 7) === mondayOf(today) ? undefined : addDays(from, n * 7) }), here = month ? first.slice(0, 7) === today.slice(0, 7) : from === mondayOf(today);
+  const first = month ? `${at.slice(0, 7)}-01` : from, turn = (n: number) => month ? link({ month, from: monthAfter(first, n) }) : link({ from: addDays(from, n * 7) === mondayOf(today) ? undefined : addDays(from, n * 7) }), here = month ? first.slice(0, 7) === today.slice(0, 7) : from === mondayOf(today);
   const plan = w.data?.plan ?? null, now = usePlan(mondayOf(today), addDays(mondayOf(today), 7)), phase = now.data?.weeks[0]?.phase ?? null, detail = plan && [plan.name, headSaid(plan, from === mondayOf(today) || month ? phase : null)].filter(Boolean).join('. ');
   const of = bothOf(f, w), head = <Line spread><Turning what={month ? 'month' : 'week'} title={month ? `${monthName(first)}${first.slice(0, 4) === today.slice(0, 4) ? '' : ` ${first.slice(0, 4)}`}` : weekName(from, today)} before={turn(-1)} after={turn(1)} today={here ? undefined : link({ month })} /><Choice label="Show" value={month ? 'month' : 'week'} onChange={(v) => go(link({ month: v === 'month', from: here ? undefined : v === 'month' ? `${from.slice(0, 7)}-01` : mondayOf(first) }), { replace: true })} options={[...VIEWS]} /></Line>;
   if (!of.data) return <Stack gap={4}>{!pane && <Top on="season" />}{of.error && !of.waiting ? <Failed error={of.error} what="Your plan" onRetry={() => { void of.refresh(); }} /> : <Beside side={<Waiting lines={5} label="Loading the plan itself" />}><Stack gap={4}>{head}<Waiting lines={7} label="Loading your week" /></Stack></Beside>}</Stack>;
@@ -25,7 +25,6 @@ const Plan: ComponentType<ScreenProps> = ({ query, pane }) => {
 export default Plan;
 /** A session's open beside this, and has the lime button. */
 const beside = () => where.value.path.startsWith('/fitness/session/');
-const addMonths = (first: string, n: number) => { const m = Number(first.slice(0, 4)) * 12 + Number(first.slice(5, 7)) - 1 + n; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}-01`; };
 const NoPlan = ({ quiet }: { quiet: boolean }) => <Card title={<Text as="span" size={4} strong>No plan yet</Text>} actions={<><Button kind={quiet ? undefined : 'go'} href="/fitness/plan/new">Make a plan</Button><Button href="/fitness/workouts">Choose a workout</Button></>}>InFlite can make one that fits your week, and change it as you go.</Card>;
 
 /* ---- a week ---- */

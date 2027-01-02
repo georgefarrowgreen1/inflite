@@ -8,6 +8,7 @@ import { DRAWS, lacks, planOf, type GoingMap, type KeptMap } from '../../../part
 import { useNow } from '../../../parts/now.ts';
 import { NeedsConnection } from '../../../parts/state.tsx';
 import { count, dateName, dayAt, listOf, sizeName } from '../../../parts/words.ts';
+import { SheetIs } from '../../../parts/sheet-is.tsx';
 
 interface Of { id: string; title: string; line: Line }
 /** Whole megabytes: nobody knows it closer until it's here. */
@@ -24,7 +25,7 @@ function Going({ id, going, about: of }: { id: string; going: GoingMap; about: n
 export function KeepMap({ id, title, line, onClose }: Of & { onClose: () => void }) {
   const { zone, today } = useNow(), plan = useMemo(() => planOf(line), [line]), rows = maps.rows.value, row = rows?.get(id), going = maps.going.value.get(id), old = maps.old(id), size = plan ? plan.about + (rows?.size ? 0 : DRAWS) : 0, off = plan && rows ? maps.toMakeRoom(id, Math.max(0, size - (row?.size ?? 0))) : [], part = !!plan && !!row?.whole && lacks(row, plan), busy = !!going && !going.error;
   // (what went wrong is said here, and once it's been read it needn't be said again)
-  const shut = () => { if (going?.error && going.error !== 'offline') maps.clear(id); onClose(); }, sheet = (body: preact.ComponentChildren, footer?: preact.ComponentChildren) => <Sheet title="Keep the map on this device" onClose={shut} footer={footer}>{body}</Sheet>, keep = (words: string) => <Button kind="go" disabled={!online.value} onClick={() => keepMap(id, title, line)}>{words}</Button>;
+  const shut = () => { if (going?.error && going.error !== 'offline') maps.clear(id); onClose(); }, sheet = (body: preact.ComponentChildren, footer?: preact.ComponentChildren) => <Sheet title="Keep the map on this device" onClose={shut} footer={footer}><SheetIs a="d" />{body}</Sheet>, keep = (words: string) => <Button kind="go" disabled={!online.value} onClick={() => keepMap(id, title, line)}>{words}</Button>;
   if (!canKeepMaps) return sheet(<Text>This browser won’t keep maps, so they need a connection.</Text>); if (!plan) return sheet(<Text>{wrong('large')}</Text>); if (!rows) return sheet(<Waiting lines={2} label="Looking at this device" />);
   if (busy) return sheet(<Stack><Going id={id} going={going} about={size} /><Text size={2} tone="mut">You can close this. It goes on while InFlite’s open.</Text></Stack>);
   if (row?.whole) return sheet(<Stack><Text live>{`It’s on this device, ${sizeName(row.size)}, from ${dateName(dayAt(zone, row.day), today)}. ${old ? 'Roads may have changed since.' : part ? SOME : 'It opens with no connection.'}`}</Text>{row.to < 14 && <Closest />}{going?.error && <Text tone="bad" live>{wrong(going.error, true)}</Text>}{(old || part) && <NeedsConnection>Fetching it needs a connection.</NeedsConnection>}<Beside><Button onClick={() => takeOff(id, title)}>Take it off</Button></Beside></Stack>, old ? keep('Fetch it again') : part ? keep('Fetch the rest') : undefined);

@@ -68,8 +68,8 @@
       ""
      ],
      "title": "400 m in 1:18",
-     "text": "3:15 a km. Along the river, 19 December.",
-     "said": "400 m. 1:18, 3:15 a km. 19 December",
+     "text": "3:15 a km. Along the river, Saturday 19 December.",
+     "said": "400 m. 1:18, 3:15 a km. Saturday 19 December",
      "href": "/fitness/activities/itm_run",
      "open": "Along the river"
     },
@@ -86,8 +86,8 @@
       "3:50"
      ],
      "title": "2 seconds slower over 1 km",
-     "text": "3:52 a km. Along the river, 19 December.",
-     "said": "1 km. 3:52, 3:52 a km, and 3:50 before. 19 December",
+     "text": "3:52 a km. Along the river, Saturday 19 December.",
+     "said": "1 km. 3:52, 3:52 a km, and 3:50 before. Saturday 19 December",
      "href": "/fitness/activities/itm_run",
      "open": "Along the river"
     },
@@ -104,8 +104,8 @@
       ""
      ],
      "title": "A mile in 6:35",
-     "text": "4:05 a km. Along the river, 19 December.",
-     "said": "A mile. 6:35, 4:05 a km. 19 December",
+     "text": "4:05 a km. Along the river, Saturday 19 December.",
+     "said": "A mile. 6:35, 4:05 a km. Saturday 19 December",
      "href": "/fitness/activities/itm_run",
      "open": "Along the river"
     },
@@ -121,7 +121,7 @@
       "24:50",
       "25:02"
      ],
-     "said": "5 km. 24:50, 4:58 a km, and 25:02 before. 19 December",
+     "said": "5 km. 24:50, 4:58 a km, and 25:02 before. Saturday 19 December",
      "href": "/fitness/activities/itm_run",
      "open": "Along the river"
     },
@@ -138,8 +138,8 @@
       ""
      ],
      "title": "10 km in 52:00",
-     "text": "5:12 a km. Along the river, 2 November.",
-     "said": "10 km. 52:00, 5:12 a km. 2 November",
+     "text": "5:12 a km. Along the river, Monday 2 November.",
+     "said": "10 km. 52:00, 5:12 a km. Monday 2 November",
      "href": "/fitness/activities/itm_run",
      "open": "Along the river"
     }
@@ -183,7 +183,7 @@
     }
    ],
    "title": "12 seconds quicker over 5 km",
-   "text": "4:58 a km. Along the river, 19 December.",
+   "text": "4:58 a km. Along the river, Saturday 19 December.",
    "scale": {
     "low": 10.8,
     "high": 19,

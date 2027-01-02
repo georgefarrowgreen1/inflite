@@ -63,7 +63,7 @@
    "id": "heart",
    "k": "deep",
    "mark": "ribbon",
-   "name": "Heart through Today",
+   "name": "Heart through today",
    "inks": [
     0.6
    ],
@@ -1292,8 +1292,8 @@
      "ink": 0.6
     }
    ],
-   "title": "Settled after your session",
-   "text": "Back near 65 in about 1 hour.",
+   "title": "Your heart is as it usually is",
+   "text": "From 49 to 166 beats a minute.",
    "spans": [
     {
      "from": 0.521,
@@ -1315,12 +1315,6 @@
     "high": 172,
     "unit": "beats a minute"
    }
-  },
-  {
-   "id": "said",
-   "k": "deepSay",
-   "title": "Your heart is as it usually is",
-   "small": true
   },
   {
    "id": "night",

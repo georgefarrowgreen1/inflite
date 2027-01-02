@@ -14,7 +14,7 @@ const made = (o: Partial<Powered> = {}): Paper => ({ at: AT, ...powerPaper({ spo
 const row = (p: Paper, id: string) => p.parts.flatMap((x) => x.k === 'list' ? x.rows : []).find((r) => r.id === id);
 
 test('the best at each length over what it was, and it opens at twenty minutes', () => {
-  const p = good(made()), d = part<Deep>(p, 'power'); assert.equal(p.title, 'Power'); assert.deepEqual([d.mark, d.rest, d.inks], ['curve', '1200', [.33, null]]); assert.equal(d.title, 'Up 9 watts at 20 minutes'); assert.equal(d.text, 'River loop, 20 December.');
+  const p = good(made()), d = part<Deep>(p, 'power'); assert.equal(p.title, 'Power'); assert.deepEqual([d.mark, d.rest, d.inks], ['curve', '1200', [.33, null]]); assert.equal(d.title, 'Up 9 watts at 20 minutes'); assert.equal(d.text, 'River loop, Sunday 20 December.');
   const s = d.stops.find((x) => x.id === '1200')!; assert.deepEqual([s.figs, s.foot, s.href, s.open, s.title], [['258 W', '249 W'], '20 min', '/fitness/activities/itm_loop', 'River loop', undefined]); assert.match(s.said, /^20 minutes\. 258 W, and 249 W before/);
   assert.equal(d.stops[0]!.title, 'Down 8 watts at 5 seconds'); assert.equal(d.stops.at(-1)!.title, 'Up 7 watts at an hour'); assert.ok(d.axis.length <= 6 && d.axis.every((a, i) => !i || a.at - d.axis[i - 1]!.at >= .12), 'their names would run into each other');
 });
@@ -29,12 +29,12 @@ test('what’s under it is the web’s own: an hour, what’s above it, and how 
 });
 test('with nothing from before, one length, and what hasn’t a name yet, only what’s so is said', () => {
   const p = good(made({ got: { ...got, before: [], was: undefined } })), d = part<Deep>(p, 'power'); assert.deepEqual([d.inks, d.figs.map((f) => f.label), d.title], [[.33], ['The last 3 months'], '258 W for 20 minutes']); assert.equal(part(p, 'better'), undefined);
-  const one = part<Deep>(good(made({ got: { ...got, curve: [NOW[3]!], before: [], model: null }, names: new Map(), records: undefined })), 'power'); assert.deepEqual([one.stops.length, one.stops[0]!.at, one.rest, one.title, one.text, one.stops[0]!.open], [1, .5, '300', '296 W for 5 minutes', '15 December.', 'The ride it was']);
+  const one = part<Deep>(good(made({ got: { ...got, curve: [NOW[3]!], before: [], model: null }, names: new Map(), records: undefined })), 'power'); assert.deepEqual([one.stops.length, one.stops[0]!.at, one.rest, one.title, one.text, one.stops[0]!.open], [1, .5, '300', '296 W for 5 minutes', 'Tuesday 15 December.', 'The ride it was']);
   const same = part<Deep>(made({ got: { ...got, before: NOW } }), 'power'); assert.equal(same.title, 'The same at 20 minutes');
 });
 test('a run’s read as a pace, and quicker is higher', () => {
   const runs = { ...got, curve: [at(1000, 232, '2026-12-19', 'itm_run'), at(5000, 1490, '2026-12-19', 'itm_run'), at(10000, 3120, '2026-11-02', 'itm_run')], before: [at(1000, 230, '2026-08-01'), at(5000, 1502, '2026-08-01')], model: null }, p = good(made({ sport: 'run', got: runs, records: { ...records, bests: [{ kind: 'fast', at: 5000, name: '5 km', value: 1470, id: 'itm_r', day: '2026-05-02' }], rider: null }, names: new Map([['itm_run', 'Along the river']]) })), d = part<Deep>(p, 'power');
-  assert.equal(p.title, 'Pace'); assert.deepEqual([d.title, d.rest, d.text], ['12 seconds quicker over 5 km', '5000', '4:58 a km. Along the river, 19 December.']); assert.ok(d.stops[0]!.values[0]! > d.stops[1]!.values[0]!); assert.equal(d.stops[0]!.title, '2 seconds slower over 1 km'); assert.equal(d.stops[2]!.title, '10 km in 52:00'); assert.equal(part(p, 'limits'), undefined); assert.equal(row(p, 'best')!.end, '24:30');
+  assert.equal(p.title, 'Pace'); assert.deepEqual([d.title, d.rest, d.text], ['12 seconds quicker over 5 km', '5000', '4:58 a km. Along the river, Saturday 19 December.']); assert.ok(d.stops[0]!.values[0]! > d.stops[1]!.values[0]!); assert.equal(d.stops[0]!.title, '2 seconds slower over 1 km'); assert.equal(d.stops[2]!.title, '10 km in 52:00'); assert.equal(part(p, 'limits'), undefined); assert.equal(row(p, 'best')!.end, '24:30');
 });
 test('nothing yet says what would fill it, and nothing in this time says where the rest is', () => {
   const none = good(made({ got: { ...got, curve: [], before: [], model: null }, records: { ...records, bests: [], rider: null }, sports: [] })), s = part<DeepSay>(none, 'none'); assert.equal(s.title, 'No power yet'); assert.deepEqual(s.acts!.map((a) => a.href), ['/fitness/sources']); assert.equal(part(none, 'power'), undefined); assert.equal(row(none, 'records'), undefined);

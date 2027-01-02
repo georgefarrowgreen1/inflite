@@ -26,12 +26,32 @@ import XCTest
     XCTAssertTrue(waits(3) { (blocks.value as? String ?? "").hasPrefix("Third") }, String(describing: blocks.value))
   }
 
+  func testWhatIsCountedIsPickedUnderThePicture() {
+    opens("deep-year")
+    let climbing = app.buttons["Climbing"].firstMatch
+    XCTAssertTrue(climbing.waitForExistence(timeout: 8))
+    climbing.tap()
+    XCTAssertTrue(waits(4) { told.hasPrefix("press by climb") }, told)
+  }
+
   func testADayIsPulledUp() {
     opens("one-days")
     let monday = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Monday'")).firstMatch
     XCTAssertTrue(monday.waitForExistence(timeout: 8))
     let foot = monday.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     foot.press(forDuration: 0.05, thenDragTo: foot.withOffset(CGVector(dx: 0, dy: -140)), withVelocity: .slow, thenHoldForDuration: 0.1)
+    XCTAssertTrue(waits(4) { told.contains("press days mon:") && !told.contains("mon:0") }, told)
+  }
+
+  /// Anywhere over a day is pressed for it to be that tall. A finger there that goes up is the page’s, and no day’s changed by it.
+  func testADayIsPressedAndThePageScrollsOverIt() {
+    opens("one-days")
+    let monday = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Monday'")).firstMatch
+    XCTAssertTrue(monday.waitForExistence(timeout: 8))
+    let over = monday.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: -150))
+    over.press(forDuration: 0.05, thenDragTo: over.withOffset(CGVector(dx: 0, dy: -90)), withVelocity: .slow, thenHoldForDuration: 0.1)
+    XCTAssertFalse(waits(1) { told.contains("press days") }, told)
+    over.tap()
     XCTAssertTrue(waits(4) { told.contains("press days mon:") && !told.contains("mon:0") }, told)
   }
 

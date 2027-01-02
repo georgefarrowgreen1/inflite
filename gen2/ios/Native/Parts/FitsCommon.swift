@@ -163,10 +163,15 @@ private struct FitsWaits: View {
 /// is drawn as it is everywhere.
 struct FitsUnder: View {
   private let parts: [Part]
+  /// Rows with no name over them begin with a line, as they’re under something else.
+  private let ruled: Bool
   @Environment(\.colorScheme) private var scheme
 
   /// (what this app can’t draw has no room kept for it)
-  init(_ parts: [Part]) { self.parts = parts.filter { if case .other = $0.what { false } else { true } } }
+  init(_ parts: [Part], ruled: Bool = false) {
+    self.parts = parts.filter { if case .other = $0.what { false } else { true } }
+    self.ruled = ruled
+  }
 
   /// More than one was done today, so how it felt says which.
   private var isNamed: Bool {
@@ -184,7 +189,7 @@ struct FitsUnder: View {
   }
 
   @ViewBuilder private func one(_ part: Part) -> some View {
-    if case .list(let p) = part.what { FitsRows(part: p) } else if case .front(.outs(let p)) = part.what { FitsOuts(part: p) } else if part.id == "felt", case .choose(let p) = part.what, p.items.count == 5 {
+    if case .list(let p) = part.what { FitsRows(part: p, ruled: ruled) } else if case .front(.outs(let p)) = part.what { FitsOuts(part: p) } else if part.id == "felt", case .choose(let p) = part.what, p.items.count == 5 {
       FrontFelt(part: p, id: part.id, isNamed: isNamed, inks: FitsInk.felt(scheme), glows: false)
     } else if case .acts = part.what {
       // (as wide as Start, and everything else)
@@ -196,6 +201,7 @@ struct FitsUnder: View {
 /// A list with nothing behind it. Its rows are pressed from one side of the page to the other, and their words line up with the page’s.
 private struct FitsRows: View {
   let part: ListPart
+  var ruled = false
   @State private var isOpen = false
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -203,6 +209,7 @@ private struct FitsRows: View {
     VStack(alignment: .leading, spacing: 4) {
       if let title = part.title { PartTitle(title: title).padding(.horizontal, FitsRoom.side - 4) }
       VStack(spacing: 0) {
+        if ruled, part.title == nil { RowLine(lead: 0) }
         if let fold = part.fold {
           FoldRow(label: fold, isOpen: isOpen) { withAnimation(still ? nil : Animation.small) { isOpen.toggle() } }
           if isOpen { RowLine(lead: 0) }

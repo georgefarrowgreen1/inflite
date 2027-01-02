@@ -7,6 +7,7 @@ import { isOpen } from '../../parts/item.tsx'; import { useNow } from '../../par
 import { again as tryAgain, copyOf, letGo, saving, type Saving } from '../../parts/rides.ts'; import { Failed, More, NoMatch, Older } from '../../parts/state.tsx'; import { dayAt } from '../../parts/words.ts';
 import { AddByHand, AddFiles } from './add.tsx'; import { asNow, byHandHere, remember, useDone, useServices, useSettings, useShared, type Filter } from './asked.ts';
 import { foundSaid, hrefTo, isSport, latelyOf, rowSaid, sportOptions, weeksOf, yearOf, yearsFrom } from './done.ts'; import { Mark } from '../../parts/fit/mark.tsx'; import { Top } from './top.tsx';
+import { SheetIs } from '../../parts/sheet-is.tsx';
 
 type Got = AnswerOf<'fitness.activities'>;
 export default function Activities({ query }: ScreenProps) {
@@ -58,5 +59,5 @@ function Nothing({ onFile }: { onFile: () => void }) {
 function Sending({ of: s, zone, today }: { of: Saving; zone: string; today: string }) {
   const [asking, ask] = useState(false), b = { day: dayAt(zone, s.start), starts: new Date(s.start).toISOString(), minutes: s.minutes, load: 0 }, copy = async () => { try { const f = await copyOf(s.id), { giveAway } = await load(() => import('../../parts/fit/picture.ts')); if (f) await giveAway(f, s.name); else say('That isn’t on this device any more'); } catch (e) { say(failed(e).message); } }, over = async () => { ask(false); try { await letGo(s.id); say(`“${s.name}” is gone`); } catch (e) { say(failed(e).message); } };
   return <><Row wrap={!!s.say} lead={<Tile glyph={s.item ? 'fitness' : 'file'} />} title={s.name} detail={s.say ?? (s.item ? rowSaid(b, today, zone).detail : 'A file you added')} href={s.item ? hrefTo(s.item) : undefined} on={!!s.item && isOpen(hrefTo(s.item))} end={s.say ? <><Button label={`Try again: ${s.name}`} onClick={() => { void tryAgain(s.id); }}>Try again</Button><Menu label={`More for ${s.name}`} items={[{ label: 'Download it', glyph: 'down', onPick: () => { void copy(); } }, { label: 'Throw it away', glyph: 'bin', onPick: () => ask(true) }]} /></> : online.value && 'Sending'} />
-    {asking && <Sheet title="Throw it away?" onClose={() => ask(false)} footer={<><Button onClick={() => { void copy(); }}>Download it first</Button><Button kind="bad" onClick={() => { void over(); }}>Throw it away</Button></>}><Text>{`“${s.name}” isn’t in InFlite, so this may be the only copy of it. Once it’s gone it can’t be put back.`}</Text></Sheet>}</>;
+    {asking && <Sheet title="Throw it away?" onClose={() => ask(false)} footer={<><Button onClick={() => { void copy(); }}>Download it first</Button><Button kind="bad" onClick={() => { void over(); }}>Throw it away</Button></>}><SheetIs a="q" /><Text>{`“${s.name}” isn’t in InFlite, so this may be the only copy of it. Once it’s gone it can’t be put back.`}</Text></Sheet>}</>;
 }

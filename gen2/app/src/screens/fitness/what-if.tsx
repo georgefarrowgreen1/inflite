@@ -3,15 +3,13 @@ import { useMemo, useState } from 'preact/hooks';
 import { Button, Field, Line, Picks, Season as Picture, SeasonWait, Select, Stack, Title, Waiting, WouldBe, say } from '@inflite/ui';
 import type { Matters, Race, Season } from '@inflite/contract';
 import { newId, online } from '../../data.ts'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx'; import { addDays, isDay } from '../../parts/words.ts'; import { go, type ScreenProps } from '../../router.ts';
-import { KINDS } from './plan-draft.ts'; import { setRace, told } from './race-reads.ts'; import { MATTERS } from './race-sheets.tsx'; import { breakId, setBreak, setDays, useSeason, useTry, type Ask } from './reads.ts'; import { alongIn, flagsIn, heightsIn, monthsIn, nowIn, weeksIn, wouldBe, wrongDays } from './season-words.ts'; import { mondayOf } from './week.ts';
+import { KINDS } from './plan-draft.ts'; import { setRace, told } from './race-reads.ts'; import { breakId, setBreak, setDays, useSeason, useTry, type Ask } from './reads.ts'; import { alongIn, flagsIn, heightsIn, likelyDay, MATTERS, monthsIn, nowIn, weeksIn, wouldBe, wrongDays } from './season-words.ts'; import { mondayOf } from './week.ts';
 
 const DO = [{ value: 'race', label: 'Add a race' }, { value: 'break', label: 'Lose a week' }, { value: 'day', label: 'One more day' }] as const, BACK = { label: 'Back to your season', href: '/fitness/season' };
 export default function WhatIf({ query }: ScreenProps) {
   const r = useSeason(), s = r.data?.season;
   return <Stack gap={4}><Title title="What if?" back={BACK} />{s ? <><Older of={r} /><Trying was={s} first={DO.find((d) => d.value === query.do)?.value ?? 'race'} /></> : r.error && !r.waiting ? <Failed error={r.error} what="Your season" onRetry={() => { void r.refresh(); }} /> : <><SeasonWait of="if" label="Loading your season" /><Waiting lines={3} /></>}</Stack>;
 }
-/** A day there's room round: eight weeks after the last of what's coming, or twelve from now. A Saturday, or a Sunday for a run. */
-function likelyDay(s: Season): string { const last = s.races.filter((r) => r.days >= 0).at(-1)?.day, day = addDays(mondayOf(last ? addDays(last, 56) : addDays(s.today, 84)), 5); return day <= s.to ? day : addDays(mondayOf(addDays(s.today, 42)), 5); }
 function Trying({ was, first }: { was: Season; first: typeof DO[number]['value'] }) {
   const { today } = useNow(), [is, be] = useState<typeof DO[number]['value']>(first), [name, call] = useState(''), [kind, sort] = useState<Race['kind']>('sportive'), [day, on] = useState(() => likelyDay(was)), [matters, much] = useState<Matters>('main'), [from, start] = useState(() => addDays(mondayOf(today), 14)), [to, end] = useState(() => addDays(mondayOf(today), 20)), [ids] = useState(() => ({ race: `rac_${newId('key')}`, stretch: breakId() })), d = useDoing();
   const wrong = is === 'race' ? !isDay(day) ? { day: 'Choose its day.' } : day < today ? { day: 'Choose a day that’s still to come.' } : day > was.to ? { day: 'Choose a day in the next ten months.' } : {} : is === 'break' ? wrongDays(from, to, today) : {}, bad = wrong as { day?: string; from?: string; to?: string }, called = name.trim() || 'A new race';

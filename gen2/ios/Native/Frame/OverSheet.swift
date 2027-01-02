@@ -40,6 +40,8 @@ struct OverSheet: View {
         FootBar(acts: its.acts, ground: Room.sheet).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }
       }
     }
+    // (its buttons have gone, and the room for them goes too)
+    .onChange(of: its?.acts.isEmpty != false) { _, none in if none { foot = 0 } }
     .foregroundStyle(Ink.main)
     .environment(\.paperLook, .plain)
     .environment(\.focusOn, paper.focus)

@@ -9,7 +9,7 @@ export type Known = AnswerOf<'fitness.numbers'>;
 /** What's done again when one of them changes, as they'd call it, and whether that's every one of those there are, or only some. */
 interface Kind { name: string; /** beginning a sentence in the middle of one */ mid?: string; from: number; to: number; field: () => string; /** what it's for, in a line */ why: string; redo?: { sport?: 'ride' | 'run' | 'swim'; one: string; many: string; some?: true } }
 /** The ranges are InFlite's own (services/core/src/fitness/numbers.ts), so that a slip is said before anything's sent, connection or none. */
-const KINDS: Record<NumberName, Kind> = {
+export const KINDS: Record<NumberName, Kind> = {
   ftp: { name: 'FTP', from: 50, to: 600, field: () => 'Watts', why: 'About the most you could hold for an hour. How hard each ride was, and your power zones, come from it.', redo: { sport: 'ride', one: 'ride', many: 'rides', some: true } },
   heart: { name: 'Threshold heart rate', mid: 'threshold heart rate', from: 80, to: 230, field: () => 'Beats a minute', why: 'What your heart does over a hard hour. It says how hard something was when there’s no power.', redo: { one: 'activity', many: 'activities', some: true } },
   max: { name: 'Highest heart rate', mid: 'highest heart rate', from: 90, to: 240, field: () => 'Beats a minute', why: 'The highest you’ve ever seen, on your hardest day.' },

@@ -1,0 +1,629 @@
+{
+ "at": "/fitness/workouts/new",
+ "title": "Copy and change",
+ "says": "1 h 8 min, load 71",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/workouts",
+  "label": "Workouts"
+ },
+ "parts": [
+  {
+   "id": "steps",
+   "k": "deepWrite",
+   "says": "1 h 8 min, load 71",
+   "on": "n3",
+   "none": "No steps yet. Most start with a gentle warm-up.",
+   "add": {
+    "id": "add",
+    "label": "Add a step",
+    "glyph": "plus"
+   },
+   "items": [
+    {
+     "id": "n1",
+     "name": "Warm up",
+     "length": 14,
+     "from": 3,
+     "to": 8
+    },
+    {
+     "id": "n3",
+     "name": "Hard",
+     "length": 15,
+     "from": 11,
+     "to": 13
+    },
+    {
+     "id": "n4",
+     "name": "Easy",
+     "length": 8,
+     "from": 3
+    },
+    {
+     "id": "n3",
+     "name": "Hard",
+     "length": 15,
+     "from": 11,
+     "to": 13
+    },
+    {
+     "id": "n4",
+     "name": "Easy",
+     "length": 8,
+     "from": 3
+    },
+    {
+     "id": "n3",
+     "name": "Hard",
+     "length": 15,
+     "from": 11,
+     "to": 13
+    },
+    {
+     "id": "n4",
+     "name": "Easy",
+     "length": 8,
+     "from": 3
+    },
+    {
+     "id": "n5",
+     "name": "Cool down",
+     "length": 14,
+     "from": 5,
+     "to": 1
+    }
+   ],
+   "lengths": [
+    {
+     "mins": 0.25,
+     "label": "15 s"
+    },
+    {
+     "mins": 0.5,
+     "label": "30 s"
+    },
+    {
+     "mins": 0.75,
+     "label": "45 s"
+    },
+    {
+     "mins": 1,
+     "label": "1 min"
+    },
+    {
+     "mins": 1.5,
+     "label": "1 min 30 s"
+    },
+    {
+     "mins": 2,
+     "label": "2 min"
+    },
+    {
+     "mins": 2.5,
+     "label": "2 min 30 s"
+    },
+    {
+     "mins": 3,
+     "label": "3 min"
+    },
+    {
+     "mins": 4,
+     "label": "4 min"
+    },
+    {
+     "mins": 5,
+     "label": "5 min"
+    },
+    {
+     "mins": 6,
+     "label": "6 min"
+    },
+    {
+     "mins": 7,
+     "label": "7 min"
+    },
+    {
+     "mins": 8,
+     "label": "8 min"
+    },
+    {
+     "mins": 9,
+     "label": "9 min"
+    },
+    {
+     "mins": 10,
+     "label": "10 min"
+    },
+    {
+     "mins": 12,
+     "label": "12 min"
+    },
+    {
+     "mins": 15,
+     "label": "15 min"
+    },
+    {
+     "mins": 20,
+     "label": "20 min"
+    },
+    {
+     "mins": 25,
+     "label": "25 min"
+    },
+    {
+     "mins": 30,
+     "label": "30 min"
+    },
+    {
+     "mins": 40,
+     "label": "40 min"
+    },
+    {
+     "mins": 45,
+     "label": "45 min"
+    },
+    {
+     "mins": 50,
+     "label": "50 min"
+    },
+    {
+     "mins": 60,
+     "label": "1 h"
+    },
+    {
+     "mins": 75,
+     "label": "1 h 15 min"
+    },
+    {
+     "mins": 90,
+     "label": "1 h 30 min"
+    },
+    {
+     "mins": 120,
+     "label": "2 h"
+    },
+    {
+     "mins": 150,
+     "label": "2 h 30 min"
+    },
+    {
+     "mins": 180,
+     "label": "3 h"
+    },
+    {
+     "mins": 240,
+     "label": "4 h"
+    },
+    {
+     "mins": 300,
+     "label": "5 h"
+    }
+   ],
+   "levels": [
+    {
+     "high": 0.1183,
+     "ink": 0.03,
+     "label": "35%",
+     "text": "88 W"
+    },
+    {
+     "high": 0.1567,
+     "ink": 0.03,
+     "label": "40%",
+     "text": "100 W"
+    },
+    {
+     "high": 0.195,
+     "ink": 0.03,
+     "label": "45%",
+     "text": "113 W"
+    },
+    {
+     "high": 0.2333,
+     "ink": 0.03,
+     "label": "50%",
+     "text": "125 W"
+    },
+    {
+     "high": 0.2717,
+     "ink": 0.03,
+     "label": "55%",
+     "text": "138 W"
+    },
+    {
+     "high": 0.31,
+     "ink": 0.03,
+     "label": "60%",
+     "text": "150 W"
+    },
+    {
+     "high": 0.3483,
+     "ink": 0.03,
+     "label": "65%",
+     "text": "163 W"
+    },
+    {
+     "high": 0.3867,
+     "ink": 0.03,
+     "label": "70%",
+     "text": "175 W"
+    },
+    {
+     "high": 0.425,
+     "ink": 0.33,
+     "label": "75%",
+     "text": "188 W"
+    },
+    {
+     "high": 0.4633,
+     "ink": 0.33,
+     "label": "80%",
+     "text": "200 W"
+    },
+    {
+     "high": 0.5017,
+     "ink": 0.33,
+     "label": "85%",
+     "text": "213 W"
+    },
+    {
+     "high": 0.5247,
+     "ink": 0.33,
+     "label": "88%",
+     "text": "220 W"
+    },
+    {
+     "high": 0.54,
+     "ink": 0.6,
+     "label": "90%",
+     "text": "225 W"
+    },
+    {
+     "high": 0.5553,
+     "ink": 0.6,
+     "label": "92%",
+     "text": "230 W"
+    },
+    {
+     "high": 0.5783,
+     "ink": 0.6,
+     "label": "95%",
+     "text": "238 W"
+    },
+    {
+     "high": 0.6167,
+     "ink": 0.6,
+     "label": "100%",
+     "text": "250 W"
+    },
+    {
+     "high": 0.655,
+     "ink": 0.84,
+     "label": "105%",
+     "text": "263 W"
+    },
+    {
+     "high": 0.6933,
+     "ink": 0.84,
+     "label": "110%",
+     "text": "275 W"
+    },
+    {
+     "high": 0.7317,
+     "ink": 0.84,
+     "label": "115%",
+     "text": "288 W"
+    },
+    {
+     "high": 0.77,
+     "ink": 0.84,
+     "label": "120%",
+     "text": "300 W"
+    },
+    {
+     "high": 0.8083,
+     "ink": 0.84,
+     "label": "125%",
+     "text": "313 W"
+    },
+    {
+     "high": 0.8467,
+     "ink": 0.84,
+     "label": "130%",
+     "text": "325 W"
+    },
+    {
+     "high": 0.885,
+     "ink": 0.84,
+     "label": "135%",
+     "text": "338 W"
+    },
+    {
+     "high": 0.9233,
+     "ink": 0.84,
+     "label": "140%",
+     "text": "350 W"
+    },
+    {
+     "high": 0.9617,
+     "ink": 0.84,
+     "label": "145%",
+     "text": "363 W"
+    },
+    {
+     "high": 1,
+     "ink": 1,
+     "label": "150%",
+     "text": "375 W"
+    }
+   ]
+  },
+  {
+   "id": "picked",
+   "k": "list",
+   "rows": [
+    {
+     "id": "picked:step",
+     "title": "Hard, 12 min",
+     "detail": "Zone 3 to zone 4, 88% to 92%",
+     "acts": [
+      {
+       "id": "step:move",
+       "label": "Move",
+       "acts": [
+        {
+         "id": "step:sooner",
+         "label": "Earlier"
+        },
+        {
+         "id": "step:later",
+         "label": "Later"
+        }
+       ]
+      },
+      {
+       "id": "step:copy",
+       "label": "Copy it"
+      },
+      {
+       "id": "step:out",
+       "label": "Take it out",
+       "glyph": "bin"
+      }
+     ]
+    },
+    {
+     "id": "picked:rep",
+     "title": "Repeated 3 times",
+     "glyph": "repeat",
+     "acts": [
+      {
+       "id": "rep:add",
+       "label": "Add a step to it",
+       "glyph": "plus"
+      },
+      {
+       "id": "rep:apart",
+       "label": "Don’t repeat"
+      },
+      {
+       "id": "rep:move",
+       "label": "Move",
+       "acts": [
+        {
+         "id": "rep:sooner",
+         "label": "Earlier"
+        },
+        {
+         "id": "rep:later",
+         "label": "Later"
+        }
+       ]
+      },
+      {
+       "id": "rep:copy",
+       "label": "Copy it"
+      },
+      {
+       "id": "rep:out",
+       "label": "Take it all out",
+       "glyph": "bin"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rep:times",
+   "k": "input",
+   "kind": "number",
+   "label": "How many times",
+   "value": "3",
+   "keys": "numeric"
+  },
+  {
+   "id": "step:kind",
+   "k": "pick",
+   "label": "What",
+   "on": "work",
+   "items": [
+    {
+     "id": "warmup",
+     "label": "Warm up"
+    },
+    {
+     "id": "work",
+     "label": "Hard"
+    },
+    {
+     "id": "steady",
+     "label": "Steady"
+    },
+    {
+     "id": "rest",
+     "label": "Easy"
+    },
+    {
+     "id": "cooldown",
+     "label": "Cool down"
+    },
+    {
+     "id": "free",
+     "label": "As you like"
+    }
+   ]
+  },
+  {
+   "id": "step:long",
+   "k": "input",
+   "kind": "text",
+   "label": "How long",
+   "value": "12 min",
+   "hint": "Minutes, or say 30 s, 400 m or 5 km"
+  },
+  {
+   "id": "step:hard",
+   "k": "pick",
+   "label": "How hard",
+   "on": "4",
+   "items": [
+    {
+     "id": "1",
+     "label": "1, Recovery"
+    },
+    {
+     "id": "2",
+     "label": "2, Endurance"
+    },
+    {
+     "id": "3",
+     "label": "3, Tempo"
+    },
+    {
+     "id": "4",
+     "label": "4, Threshold"
+    },
+    {
+     "id": "5",
+     "label": "5, VO₂ max"
+    },
+    {
+     "id": "6",
+     "label": "6, Anaerobic"
+    },
+    {
+     "id": "7",
+     "label": "7, Sprint"
+    }
+   ]
+  },
+  {
+   "id": "step:from",
+   "k": "input",
+   "kind": "text",
+   "keys": "decimal",
+   "label": "% of threshold",
+   "value": "88"
+  },
+  {
+   "id": "step:to",
+   "k": "input",
+   "kind": "text",
+   "keys": "decimal",
+   "label": "Ending at, if it changes",
+   "value": "92"
+  },
+  {
+   "id": "name",
+   "k": "input",
+   "kind": "text",
+   "label": "Name",
+   "value": "Three by twelve, yours",
+   "most": 60
+  },
+  {
+   "id": "sport",
+   "k": "choose",
+   "label": "Sport",
+   "on": "ride",
+   "items": [
+    {
+     "id": "ride",
+     "label": "Ride"
+    },
+    {
+     "id": "run",
+     "label": "Run"
+    },
+    {
+     "id": "swim",
+     "label": "Swim"
+    }
+   ]
+  },
+  {
+   "id": "kind",
+   "k": "pick",
+   "label": "What it’s for",
+   "on": "Tempo",
+   "items": [
+    {
+     "id": "Endurance",
+     "label": "Endurance"
+    },
+    {
+     "id": "Recovery",
+     "label": "Recovery"
+    },
+    {
+     "id": "Tempo",
+     "label": "Tempo"
+    },
+    {
+     "id": "Sweet spot",
+     "label": "Sweet spot"
+    },
+    {
+     "id": "Threshold",
+     "label": "Threshold"
+    },
+    {
+     "id": "VO₂ max",
+     "label": "VO₂ max"
+    },
+    {
+     "id": "Anaerobic",
+     "label": "Anaerobic"
+    },
+    {
+     "id": "Test",
+     "label": "Test"
+    },
+    {
+     "id": "Strength",
+     "label": "Strength"
+    }
+   ]
+  },
+  {
+   "id": "about",
+   "k": "input",
+   "kind": "long",
+   "label": "Anything to remember",
+   "value": "Steady work just under what you could hold for an hour.",
+   "most": 500
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "keep",
+     "label": "Keep it",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

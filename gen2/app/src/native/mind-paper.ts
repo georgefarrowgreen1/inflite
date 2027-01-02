@@ -106,8 +106,8 @@ export interface MindSeen {
   talk?: { all: readonly Minded[]; waits?: Minded; rests: boolean; today: string; zone: string; from?: string; people?: readonly string[] };
 }
 export type Page = { paper: Omit<Paper, 'at'>; does: Record<string, Press> };
-/** What the shell says over every page, in what this one's made of. */
-const shelled = (all: readonly Part[]): Block[] => all.flatMap((p): Block[] => p.k === 'say' ? [{ id: `shell:${p.id}`, b: 'words', text: p.text, quiet: true }] : p.k === 'list' ? [{ id: `shell:${p.id}`, b: 'finds', items: p.rows.map((r) => ({ id: r.id, glyph: r.glyph ?? 'alert', tone: 'sun' as const, title: r.title, ...to(r.acts?.find((a) => a.href)?.href) })) }] : []);
+/** What the shell says over every page, in what this one's made of. (What's found is gone to and never pressed, so what's pressed on one of these is under it) */
+const shelled = (all: readonly Part[]): Block[] => all.flatMap((p): Block[] => p.k === 'say' ? [{ id: `shell:${p.id}`, b: 'words', text: p.text, quiet: true }] : p.k === 'list' ? [{ id: `shell:${p.id}`, b: 'finds', items: p.rows.map((r) => ({ id: r.id, glyph: r.glyph ?? 'alert', tone: 'sun' as const, title: r.title, ...to(r.acts?.find((a) => a.href)?.href) })) }, ...p.rows.flatMap((r) => r.acts?.filter((a) => !a.href) ?? []).slice(0, 1).map((a): Block => ({ id: `shell:${p.id}:do`, b: 'chips', items: [a] }))] : []);
 const EYES: Act[] = [{ id: 'eye:camera', label: 'Take a picture of something', glyph: 'image' }, { id: 'eye:photos', label: 'Choose a picture', glyph: 'library' }];
 const KEPT = (past: boolean): Act[] => [...(past ? [{ id: 'earlier', label: 'Earlier', glyph: 'clock', href: '/ask/earlier' }] : []), { id: 'memory', label: 'What Ask remembers', glyph: 'lock', href: '/ask/memory' }];
 export const SAY = 'say', NOTHING = 'What do you need?', FIRST = 'Something for you';

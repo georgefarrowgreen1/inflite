@@ -678,7 +678,7 @@ struct DeepTitle: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text(title).font(.title2.weight(.bold)).tracking(-0.4).foregroundStyle(Ink.main).minimumScaleFactor(0.75).contentTransition(still ? .identity : .opacity).accessibilityAddTraits(.isHeader)
+      Text(title).font(.title2.weight(.bold)).tracking(-0.6).foregroundStyle(Ink.main).minimumScaleFactor(0.75).contentTransition(still ? .identity : .opacity).accessibilityAddTraits(.isHeader)
       if let says, !says.isEmpty { Text(says).font(.subheadline).foregroundStyle(Ink.soft).minimumScaleFactor(0.8) }
     }
     .lineLimit(1)
@@ -704,7 +704,7 @@ private struct AskOneTop: View {
             Capsule().fill(Glow.go).frame(width: max(6, room.size.width * part)).animation(still ? nil : Animation.page, value: part)
           }
         }
-        .frame(height: 6)
+        .frame(height: 4)
         Text("\(ask.step) of \(ask.of)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.soft).fixedSize().accessibilityLabel("Question \(ask.step) of \(ask.of)")
       } else { Spacer(minLength: 0) }
       if let back {

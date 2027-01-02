@@ -19,6 +19,7 @@ import { insides, useScene } from './here.ts'; import { SHARES, besides, insideO
 import type { Act, RideShown } from './paper.ts';
 import { bitsOf, fig, goingOf, hillsOf, lapsShown, routeCells, sensorRows, signsOf, theirs, type Beat, type Near } from './record-paper.ts';
 import { Not, sheet, usePaper } from './wires.tsx';
+import { SheetIs } from '../parts/sheet-is.tsx';
 
 type Say = MakerProps['say']; type Note = RideShown['note'];
 const ICON = { ride: 'bike', run: 'run', walk: 'walk' } as Record<string, string>, SETTINGS: Act = { id: 'settings', label: 'Open Settings' }, openSettings = () => { void ask('settings', {}).catch(() => {}); };
@@ -108,7 +109,7 @@ function trainerSaid(v: Now, held: boolean, bare: boolean, got: boolean): Note {
     : is === 'cannot' ? { text: held ? 'Your trainer isn’t answering, so set it yourself.' : 'Your trainer can’t hold watts, so set it yourself.', acts: GOT } : bare && v.state === 'on' && v.ms > 5000 ? { text: 'Keep this open. With no sensor, your iPhone puts InFlite to sleep when it’s locked.', acts: GOT } : undefined;
 }
 /** Astra can't take over one that's going, so it's two rides, and that's asked first. */
-const askAstra = (v: Now, yes: () => void) => sheet((shut) => <Sheet title="Go on in Astra?" onClose={shut} footer={<><Button onClick={shut}>Stay here</Button><Button kind="go" onClick={() => { shut(); yes(); }}>Go on in Astra</Button></>}><Text>{`What you’ve done is saved as its own ride.${v.session && v.step ? ` Astra begins at ${v.step.is.name}.` : ''}`}</Text></Sheet>);
+const askAstra = (v: Now, yes: () => void) => sheet((shut) => <Sheet title="Go on in Astra?" onClose={shut} footer={<><Button onClick={shut}>Stay here</Button><Button kind="go" onClick={() => { shut(); yes(); }}>Go on in Astra</Button></>}><SheetIs a="q" /><Text>{`What you’ve done is saved as its own ride.${v.session && v.step ? ` Astra begins at ${v.step.is.name}.` : ''}`}</Text></Sheet>);
 function On({ say, v, shows, astra }: { say: Say; v: Now; shows: boolean; astra: () => void }) {
   const steps = useSteps(v.id), { ftp } = useToday(), fit = useRoute('fitness.get', {}, { fresh: 36e5 }).data, { now, zone } = useNow(), doing = useDoing(), far = useFar(v), over = v.state === 'finished', paused = v.state !== 'on', one = oneOf(v.sport), page = v.where === 'page', inside = !!v.inside, trainer = useTrainer(shows && !over && inside && insides(), 2000, true), sensors = useSensors(shows && !over, paused ? 1000 : 2000, trainer), onTv = useAstra() === 'here' && online.value, held = useRef(false), [got, gets] = useState(false), dropped = useDropped(sensors.near), watts = useSteady(v);
   const [lap, lapped] = useState(''), [told, tell] = useState(''), [later, notNow] = useState(false), power = v.battery ?? 1, dim = recorder.sparing.value && !paused && !inside, spare = () => { recorder.sparing.value = true; };

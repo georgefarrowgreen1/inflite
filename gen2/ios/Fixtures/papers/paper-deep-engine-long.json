@@ -23,6 +23,7 @@
       0.121
      ],
      "top": "Since 8 January",
+     "foot": "January",
      "figs": [],
      "title": "228 W",
      "text": "Since 8 January.",
@@ -35,6 +36,7 @@
       0.263
      ],
      "top": "Since 8 March",
+     "foot": "March",
      "figs": [],
      "title": "234 W",
      "text": "Since 8 March.",
@@ -47,6 +49,7 @@
       0.382
      ],
      "top": "Since 8 July",
+     "foot": "July",
      "figs": [],
      "title": "239 W",
      "text": "Since 8 July.",
@@ -59,25 +62,15 @@
       0.524
      ],
      "top": "Since 12 October",
-     "figs": [],
-     "title": "245 W",
-     "text": "Since 12 October.",
-     "said": "245 watts, since 12 October"
-    },
-    {
-     "id": "now",
-     "at": 0.62,
-     "values": [
-      0.524
-     ],
-     "top": "Now",
+     "foot": "October",
      "figs": [],
      "said": "245 watts now, since 12 October"
     }
    ],
-   "rest": "now",
+   "rest": "2026-10-12",
    "tall": 308,
    "runs": "before",
+   "until": 0.62,
    "lead": {
     "value": "245 W",
     "unit": "for an hour",
@@ -93,11 +86,7 @@
      "label": "July"
     },
     {
-     "at": 0.62,
-     "label": "December"
-    },
-    {
-     "at": 0.95,
+     "at": 1,
      "label": "October"
     }
    ],
@@ -105,7 +94,7 @@
    "title": "15 watts to go",
    "text": "Up 17 W since 8 January.",
    "ahead": {
-    "at": 0.97,
+    "at": 1,
     "value": 0.879,
     "label": "260"
    },

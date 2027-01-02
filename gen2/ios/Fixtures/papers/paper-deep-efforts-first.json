@@ -1,7 +1,7 @@
 {
  "at": "/fitness/activities/itm_held/review",
  "title": "Three by twelve",
- "says": "Today, 12:30, 1 h 8",
+ "says": "Today, 1 h 8",
  "look": "plain",
  "up": {
   "href": "/fitness/activities/itm_held",
@@ -55,9 +55,6 @@
   {
    "id": "each",
    "k": "deepTable",
-   "head": [
-    "Power"
-   ],
    "rows": [
     {
      "id": "1",

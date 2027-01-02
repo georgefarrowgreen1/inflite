@@ -1,0 +1,426 @@
+{
+ "at": "/fitness/plan/new",
+ "title": "Your plan",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/plan",
+  "label": "Plan"
+ },
+ "parts": [
+  {
+   "id": "weeks",
+   "k": "deep",
+   "mark": "bars",
+   "name": "Your plan, 15 weeks",
+   "inks": [
+    0.03,
+    0.33,
+    0.84,
+    1
+   ],
+   "stops": [
+    {
+     "id": "2026-12-21",
+     "at": 0,
+     "values": [
+      0,
+      0.889,
+      0,
+      0
+     ],
+     "top": "5 h 30",
+     "foot": "21 Dec",
+     "figs": [],
+     "said": "Week from 21 December. 5 hours 30 minutes"
+    },
+    {
+     "id": "2026-12-28",
+     "at": 0.071,
+     "values": [
+      0,
+      0.943,
+      0,
+      0
+     ],
+     "top": "5 h 50",
+     "foot": "28 Dec",
+     "figs": [],
+     "title": "Week from 28 December",
+     "text": "5 h 50 min, steady riding.",
+     "said": "Week from 28 December. 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-01-04",
+     "at": 0.143,
+     "values": [
+      0,
+      0.943,
+      0,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "4 Jan",
+     "figs": [],
+     "title": "Week from 4 January",
+     "text": "About 5 h 50 min, steady riding.",
+     "said": "Week from 4 January. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-01-11",
+     "at": 0.214,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "11 Jan",
+     "figs": [],
+     "title": "Week from 11 January",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 11 January. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-01-18",
+     "at": 0.286,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "18 Jan",
+     "figs": [],
+     "title": "Week from 18 January",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 18 January. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-01-25",
+     "at": 0.357,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "25 Jan",
+     "figs": [],
+     "title": "Week from 25 January",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 25 January. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-02-01",
+     "at": 0.429,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "1 Feb",
+     "figs": [],
+     "title": "Week from 1 February",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 1 February. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-02-08",
+     "at": 0.5,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "8 Feb",
+     "figs": [],
+     "title": "Week from 8 February",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 8 February. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-02-15",
+     "at": 0.571,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "15 Feb",
+     "figs": [],
+     "title": "Week from 15 February",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 15 February. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-02-22",
+     "at": 0.643,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "22 Feb",
+     "figs": [],
+     "title": "Week from 22 February",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 22 February. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-03-01",
+     "at": 0.714,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "1 Mar",
+     "figs": [],
+     "title": "Week from 1 March",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 1 March. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-03-08",
+     "at": 0.786,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "8 Mar",
+     "figs": [],
+     "title": "Week from 8 March",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 8 March. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-03-15",
+     "at": 0.857,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "15 Mar",
+     "figs": [],
+     "title": "Week from 15 March",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 15 March. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-03-22",
+     "at": 0.929,
+     "values": [
+      0.66,
+      0,
+      0,
+      0
+     ],
+     "top": "About 4 h 5",
+     "foot": "22 Mar",
+     "figs": [],
+     "title": "Week from 22 March",
+     "text": "About 4 h 5 min, easing off.",
+     "said": "Week from 22 March. About 4 hours 5 minutes"
+    },
+    {
+     "id": "2027-03-29",
+     "at": 1,
+     "values": [
+      0,
+      0,
+      0,
+      0.472
+     ],
+     "top": "About 2 h 55",
+     "foot": "Race",
+     "figs": [],
+     "title": "Week from 29 March",
+     "text": "About 2 h 55 min, the week of Fell Hundred.",
+     "said": "Week from 29 March. About 2 hours 55 minutes"
+    }
+   ],
+   "rest": "2026-12-21",
+   "axis": [
+    {
+     "at": 0,
+     "label": "21 Dec"
+    },
+    {
+     "at": 0.286,
+     "label": "18 Jan"
+    },
+    {
+     "at": 0.571,
+     "label": "15 Feb"
+    },
+    {
+     "at": 0.857,
+     "label": "15 Mar"
+    }
+   ],
+   "figs": [],
+   "title": "15 weeks to Fell Hundred on 4 April",
+   "text": "15 weeks to Fell Hundred on 4 April, the longest 5 h 50 min. The weeks still to come are a guide: InFlite chooses each as you get near it.",
+   "scale": {
+    "low": 0,
+    "high": 371,
+    "unit": "minutes"
+   }
+  },
+  {
+   "id": "expect",
+   "k": "deepSay",
+   "title": "What to expect",
+   "text": "About five and a half hours a week, with two hard days.",
+   "small": true
+  },
+  {
+   "id": "first",
+   "k": "list",
+   "rows": [
+    {
+     "id": "ses_today",
+     "title": "Three by twelve",
+     "detail": "Today, 1 h 8 min, load 72",
+     "glyph": "bike"
+    },
+    {
+     "id": "ses_next",
+     "title": "Easy spin",
+     "detail": "Tomorrow, 45 min, load 27",
+     "glyph": "bike"
+    },
+    {
+     "id": "rest:2026-12-24",
+     "title": "Rest",
+     "detail": "Thursday",
+     "tone": "past"
+    },
+    {
+     "id": "rest:2026-12-25",
+     "title": "Rest",
+     "detail": "Friday",
+     "tone": "past"
+    },
+    {
+     "id": "rest:2026-12-26",
+     "title": "Rest",
+     "detail": "Saturday",
+     "tone": "past"
+    },
+    {
+     "id": "rest:2026-12-27",
+     "title": "Rest",
+     "detail": "Sunday",
+     "tone": "past"
+    },
+    {
+     "id": "rest:2026-12-28",
+     "title": "Rest",
+     "detail": "Monday",
+     "tone": "past"
+    }
+   ],
+   "title": "The first seven days"
+  },
+  {
+   "id": "answers",
+   "k": "list",
+   "rows": [
+    {
+     "id": "answer:for",
+     "title": "Fell Hundred",
+     "detail": "A sportive, Sunday 4 April",
+     "press": "to:for",
+     "acts": [
+      {
+       "id": "to:day",
+       "label": "Its day"
+      },
+      {
+       "id": "to:kind",
+       "label": "What kind"
+      },
+      {
+       "id": "to:name",
+       "label": "Its name"
+      }
+     ]
+    },
+    {
+     "id": "answer:when",
+     "title": "7 hours a week",
+     "detail": "Tuesday, Wednesday, Thursday, Saturday and Sunday",
+     "press": "to:when",
+     "acts": [
+      {
+       "id": "to:usual",
+       "label": "Start from a usual week"
+      }
+     ]
+    },
+    {
+     "id": "answer:now",
+     "title": "Most weeks",
+     "detail": "How much you train now",
+     "press": "to:now"
+    },
+    {
+     "id": "answer:numbers",
+     "title": "No numbers yet",
+     "detail": "InFlite works them out as you go",
+     "press": "to:numbers",
+     "acts": [
+      {
+       "id": "to:heart",
+       "label": "Your heart rate"
+      }
+     ]
+    },
+    {
+     "id": "answer:lean",
+     "title": "All-round",
+     "detail": "And a run",
+     "press": "to:lean",
+     "acts": [
+      {
+       "id": "to:also",
+       "label": "A run or a swim"
+      }
+     ]
+    }
+   ],
+   "title": "Your answers"
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "save",
+     "label": "Start this plan",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

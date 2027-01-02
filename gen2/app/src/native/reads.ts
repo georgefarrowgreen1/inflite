@@ -18,9 +18,6 @@ import { signed, tidied } from './tidy.ts';
 import { wholeOver } from './whole.ts';
 import { wayHere } from './way-read.ts';
 import { unread } from './unread.ts';
-import { effect } from '@preact/signals';
-import { load } from '../data.ts';
-import { at as where, go } from '../router.ts';
 
 /** Where what's open over a page is said to be. */
 export const SHEET = '/~over';
@@ -87,7 +84,5 @@ export function reading(to: Reads): { now: () => void; soon: () => void; stop: (
   const any = () => soon(), typed = (e: Event) => { if ((e.target as Element).matches?.(FIELD)) typing = e.target as Element; soon(); }, left = () => { typing = null; };
   const see = new MutationObserver((all) => { if (all.some((m) => !(m.target as Element).closest?.('.i-dock, .i-toast'))) soon(); }); see.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
   const heard = [['input', any], ['change', any], ['transitionend', any], ['animationend', any], ['load', any], ['loadeddata', any], ['play', any], ['pause', any], ['ended', any], ['mapped', any], ['focusin', typed], ['resize', any]] as const; for (const [n, f] of heard) addEventListener(n, f, true); look();
-  // (something couldn't be sent, and they're to say what's to be done: it's asked over whatever page they're at)
-  const settles = effect(() => { const { path, list, pane } = where.value; if (!whole() || !('settle' in (pane ?? list).query)) return; void Promise.all([load(() => import('../settle.tsx')), load(() => import('./wires.tsx'))]).then(([{ default: Settle }, { sheet }]) => { go(path.split('?')[0]!, { replace: true }); sheet((shut) => h(Settle, { onClose: shut })); }, () => {}); });
-  return { now: look, soon: () => soon(), stop: () => { settles(); drawElsewhere(false); clearTimeout(due); see.disconnect(); left(); for (const [n, f] of heard) removeEventListener(n, f, true); } };
+  return { now: look, soon: () => soon(), stop: () => { drawElsewhere(false); clearTimeout(due); see.disconnect(); left(); for (const [n, f] of heard) removeEventListener(n, f, true); } };
 }

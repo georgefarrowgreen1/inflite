@@ -105,6 +105,8 @@ extension EnvironmentValues {
   @Entry var arrows: Bool = false
   /// The one that stands out is its colour and nothing else, with no rim and no glow: on Fitness’s seven, where nothing shines but glass.
   @Entry var actsAreFlat: Bool = false
+  /// What’s pressed is on glass, 52 tall, and never grey: on a page that’s about one picture (Pages/DeepPage.swift).
+  @Entry var actsAreGlass: Bool = false
   /// Whether the picture this is in has drawn itself in. Anywhere but on the page Fitness or Library has just opened on it has (`.fitsDraws`).
   @Entry var fitsDrawn: Bool = true
   /// What’s pressed here is answered here first: true, and nothing else is told of it. (Never mind, on Money’s cost, is the app’s own)

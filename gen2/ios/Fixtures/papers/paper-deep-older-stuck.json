@@ -1,0 +1,62 @@
+{
+ "at": "/fitness",
+ "title": "Fitness",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "is",
+   "k": "deepSay",
+   "title": "Moving your training needs a look",
+   "acts": [
+    {
+     "id": "start",
+     "label": "Try again",
+     "kind": "go"
+    },
+    {
+     "id": "bring",
+     "label": "Look at it",
+     "href": "/settings/moved"
+    }
+   ]
+  },
+  {
+   "id": "steps",
+   "k": "list",
+   "rows": [
+    {
+     "id": "step:activities",
+     "title": "Activities",
+     "detail": "The older InFlite isn’t answering.",
+     "glyph": "cloud",
+     "tone": "late"
+    },
+    {
+     "id": "step:files",
+     "title": "Their files",
+     "glyph": "clock"
+    },
+    {
+     "id": "step:plan",
+     "title": "Your plan",
+     "glyph": "clock"
+    }
+   ],
+   "title": "How far it’s got"
+  },
+  {
+   "id": "still",
+   "k": "list",
+   "rows": [
+    {
+     "id": "still:routes",
+     "title": "Routes",
+     "detail": "Planned, kept and ridden from here already",
+     "glyph": "route",
+     "href": "/fitness/routes"
+    }
+   ],
+   "title": "Here meanwhile"
+  }
+ ]
+}

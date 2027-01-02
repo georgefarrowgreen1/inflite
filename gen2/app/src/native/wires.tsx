@@ -9,11 +9,11 @@ import { hello } from '../native.ts';
 import { canSignIn } from '../parts/coming-in.ts';
 import { useNow } from '../parts/now.ts';
 import { asks } from '../router.ts';
-import { keyOf, offlineSaid, shellSaid } from './bits.ts';
+import { LOOK, keyOf, offlineSaid, shellSaid } from './bits.ts';
 import { DRIED, heldPages, readOn, type Looked } from './deep-list.ts';
 import { turned } from './locks.ts';
 import type { Does, MakerProps } from './made.ts';
-import { useScene, whole as built } from './here.ts';
+import { deep14, useScene, whole as built } from './here.ts';
 import type { Paper, Part, View } from './paper.ts';
 import { isLate, sendPic } from './run.tsx';
 
@@ -21,6 +21,7 @@ import { isLate, sendPic } from './run.tsx';
 const LONG = 6000;
 /** Says what's on the page each time it's drawn. Undefined: it isn't known yet. The app shows it's opening, or what was there last, and that it's late if that goes on. `kept`: as in made.ts. It's said once more as something locks here or opens (./locks.ts), the same or not: the app has let go of what it had. */
 export function usePaper(say: MakerProps['say'], paper: Omit<Paper, 'at'> | null | undefined, does?: Does, kept?: Omit<Paper, 'at'>): void {
+  does = lookable(does);
   void turned.value; const wait = paper === undefined; /* (as it's drawn, and not once it's been seen: Return can come between the two, and would go by the words from before) */ useLayoutEffect(() => { if (paper) say(paper, does, kept, true); }); useEffect(() => { if (paper !== undefined) say(paper, does, kept); }); useEffect(() => { if (!wait || built()) return; const t = setTimeout(() => say(null), LONG); return () => clearTimeout(t); }, [wait]);
 }
 /** The same, for a page with a strip of the valley behind it where there's a forecast to make one of. */
@@ -28,9 +29,9 @@ export function useStrip(say: MakerProps['say'], view: View, paper: Omit<Paper, 
 /** For a maker that has nothing to say of a place as it is, or not yet. */
 export const Not = ({ say, wait }: { say: MakerProps['say']; wait: boolean }) => { usePaper(say, wait ? undefined : null); return null; };
 /** What the shell says, as parts to go first. (A change that goes in a moment isn't news.) */
-export function useShellSaid(at: string): Part[] {
+export function useShellSaid(_at?: string): Part[] {
   const [slow, set] = useState(false), n = waiting.value, clock = useNow(); useEffect(() => { set(false); if (!n || !online.value) return; const t = setTimeout(() => set(true), 8000); return () => clearTimeout(t); }, [n > 0, online.value]);
-  return shellSaid(at, { online: online.value, waiting: n, slow, problems: problems.value, from: offlineSaid(asOf(), clock) });
+  return shellSaid({ online: online.value, waiting: n, slow, problems: problems.value, from: offlineSaid(asOf(), clock) });
 }
 /** The app's name for a picture, which it's given if it hasn't got it. */
 export const picOf = (src: string | undefined): string | undefined => { if (!src) return; const key = keyOf(src); sendPic(key, src); return key; };
@@ -38,6 +39,9 @@ export const picOf = (src: string | undefined): string | undefined => { if (!src
 export async function tried<T>(f: () => Promise<T> | T): Promise<{ ok: true; got: T } | { ok: false }> { try { return { ok: true, got: await f() }; } catch (e) { pass(failed(e).message); return { ok: false }; } }
 /** A sheet of the web's, over whatever's here: the app shows this page for as long as it's open (cover.ts). */
 export const sheet = (made: (shut: () => void) => ComponentChild): void => { const shut = () => { asks.value = null; }; asks.value = made(shut); };
+/** What's come back needing them to decide, asked over whichever page it's said on, in any app: as a page is said, what it does goes through this. */
+const decide = () => tried(async () => { const Settle = (await load(() => import('../settle.tsx'))).default; sheet((shut) => <Settle onClose={shut} />); });
+export const lookable = (does?: Does): Does | undefined => problems.value.length ? { ...does, [LOOK]: decide } : does;
 /** Files chosen straight away, from where something's pressed on the app's page, and no sheet of the web's before them. Only an app that asks for them itself has somewhere to stand that choice (`can.picks`).
  *  False: it can't be done here, so they're to be asked some other way. Thought better of, nothing's happened. */
 export function chooseHere(then: (files: File[]) => void, want?: Parameters<typeof askFiles>[1]): boolean {

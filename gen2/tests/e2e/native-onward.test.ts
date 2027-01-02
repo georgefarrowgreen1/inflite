@@ -29,7 +29,7 @@ test('something after an address that means nothing here is the same page', { ti
 });
 test('what couldn’t be sent is settled in a sheet, over whatever page they’re at', { timeout: 40_000 }, async () => {
   const it = await c.maya.make({ type: 'task', title: 'Milk', data: {} } as NewItem); await c.maya.ok('items.remove', `/v2/items/${it.id}?version=${it.version}`, { method: 'DELETE' }); await go('/mail'); await paper('/mail'); await p.evaluate((from) => { hands.data.items.change(from.id, { title: 'Oat milk' } as never, from as never); }, it);
-  const x = await paper('/mail', (y) => says(y, 'Look at it')); assert.ok(says(x, '/mail?settle=1')); await p.evaluate(() => pretend.says({ t: 'go', url: '/mail?settle=1' })); await paper(OVER, (y) => says(y, 'ilk')); await p.waitForFunction(() => !location.search); await shut(); assert.deepEqual(await bare(), []);
+  const x = await paper('/mail', (y) => says(y, 'Look at it')); assert.ok(!says(x, 'settle')); await press('/mail', 'problem:see'); await paper(OVER, (y) => says(y, 'ilk')); assert.equal(await p.evaluate(() => location.pathname + location.search), '/mail'); await shut(); assert.deepEqual(await bare(), []);
 });
 test('mail is looked through on the app’s page, and another mailbox is kept in step or not from there', { timeout: 60_000 }, async () => {
   await go('/mail'); let x = await paper('/mail', (y) => says(y, 'Spring fair')); assert.ok(says(x, 'Keep maya@other.example in step')); await press('/mail', 'search'); x = await paper('/mail', (y) => y.title === 'Search mail'); assert.equal(x.focus, 'find'); await press('/mail', 'find', 'seeds');
@@ -50,7 +50,7 @@ test('an official warning is all there in a sheet, whether or not it has a name 
   // (and by its address, as a notice opens it)
   await p.evaluate(() => pretend.says({ t: 'go', url: '/weather?warning=wrn_rain' })); await paper(OVER, (y) => says(y, 'Roads may flood')); await shut(); await paper('/weather', (y) => says(y, 'Amber rain warning')); assert.deepEqual(await bare(), []);
   // (and where InFlite wasn’t open: the sheet’s there before anything that reads it is)
-  for (const at of ['/weather?warning=wrn_rain', '/mail?settle=1']) { await p.goto('about:blank'); await p.goto(at); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); if (at.startsWith('/weather')) await paper(OVER, (y) => says(y, 'Roads may flood')); await paper(at.split('?')[0]!); assert.deepEqual(await p.evaluate(() => (globalThis as unknown as { cold: string[] }).cold.filter((x) => x !== '/~over' && x !== '/signin')), [], at); }
+  for (const at of ['/weather?warning=wrn_rain', '/mail?utm_source=letter']) { await p.goto('about:blank'); await p.goto(at); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); if (at.startsWith('/weather')) await paper(OVER, (y) => says(y, 'Roads may flood')); await paper(at.split('?')[0]!); assert.deepEqual(await p.evaluate(() => (globalThis as unknown as { cold: string[] }).cold.filter((x) => x !== '/~over' && x !== '/signin')), [], at); }
   await c.maya.device.context.unroute((u) => u.pathname === '/v2/weather').catch(() => {});
 });
 test('the rain map offers only what the app can draw', { timeout: 60_000 }, async () => { await go('/weather/map?whole=1'); const x = await paper('/weather/map', (y) => y.parts.some((q) => q.k === 'rain')); assert.ok(!x.acts!.some((a) => a.id === 'layers')); assert.deepEqual(await bare(), []); });

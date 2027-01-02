@@ -96,6 +96,7 @@ struct DeepPart: Decodable, Equatable {
     var wide: Double?
     var ink: Double?
     var line: [Double]?
+    var left: [String]?
     var top: String?
     var foot: String?
     var figs: [String]
@@ -147,6 +148,13 @@ struct DeepPart: Decodable, Equatable {
     var before: Act?
     var after: Act?
   }
+  /// What’s counted, straight under the picture: “Distance, Climbing, Time”.
+  struct Pick: Decodable, Equatable {
+    var id: String
+    var label: String
+    var on: String
+    var items: [ChoosePart.Item]
+  }
   enum Runs: String, Decodable { case both, before }
 
   var mark: DeepMark
@@ -165,9 +173,12 @@ struct DeepPart: Decodable, Equatable {
   var band: Band?
   var spans: [Span]?
   var ahead: Ahead?
+  var until: Double?
   var usual: Usual?
   var runs: Runs?
   var turn: Turn?
+  var pick: Pick?
+  var facts: [DeepFactsPart.Item]?
   var scale: Scale
 
   /// Where it opens, and goes back to.

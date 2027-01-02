@@ -20,7 +20,8 @@ import { daily, deep14, glassy, locksHere, mind11, rides, fits7, rest8, shelf13,
 import { insteadOf } from './instead.ts';
 import { KEEPS, keeping } from './keep.ts';
 import { isOpenLock, isShutAt, shutting, turned } from './locks.ts';
-import type { Does, Maker, SendPic } from './made.ts';
+import type { Does, Maker, MakerProps, SendPic } from './made.ts';
+import { useHome } from '../parts/rooms.tsx';
 import { PAGES } from './pages.ts';
 import { LOCKS, NATIVE, SINCE14, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
 import { STUDIO, WORLD } from './engine.ts';
@@ -57,7 +58,7 @@ const ready = new Set<string>(), early = earlyOf((path, id, value) => { const f 
 /** What's being done now was pressed a while ago, before this page had got to it. A browser asks for no files then: only as something's pressed. */
 let replays = false; export const isLate = (): boolean => replays;
 /** Whether this app came after that page did. */
-const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way)) && (fits7() || !SINCE7.includes(way)) && (rest8() || !SINCE8.includes(way)) && (deep14() || !SINCE14.includes(way)) && (locksHere() || !LOCKS.includes(way));
+const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way)) && (fits7() || !SINCE7.includes(way)) && (rest8() || !SINCE8.includes(way)) && (deep14() || !(SINCE14 as readonly string[]).includes(way)) && (locksHere() || !LOCKS.includes(way));
 /** Those of the newest pages whose maker has nothing to say of them as they are: they're read, as any other page is. */
 const left = new Set<string>(), newest = (path: string): boolean => SINCE4.includes(fits(path)?.way ?? '');
 /** Whether a maker says what's on it, and nothing's read there. */
@@ -153,11 +154,18 @@ export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string 
   for (const way of NATIVE) { const w = way.split('/'); if (w.length === p.length && w.every((x, i) => x === p[i] || x === ':id')) return w.includes(':id') ? { way, id: p[w.indexOf(':id')]! } : { way }; } return null;
 }
 class Safe extends Component<{ path: string; children?: ComponentChildren }> { override state = { gone: false }; static override getDerivedStateFromError() { return { gone: true }; } override componentDidCatch() { wrong(this.props.path, 'threw', this.props.path === here()); } override render() { return this.state.gone ? null : this.props.children; } }
+/** Fitness's pages and Astra's, but for routes, which were never in the older one alone. */
+const OLDER = /^\/(?:fitness(?!\/routes)|astra)(?:\/|$)/;
+/** While they're in the older InFlite still, each of those is the one page that says so (./older-page.tsx). The app never shows the older ones. */
+function Homed({ is: Is, ...p }: MakerProps & { is: Maker }) {
+  const home = useHome(p.at.startsWith('/astra') ? 'astra.home' : 'fitness.get'), old = home.is === 'older', [Old, set] = useState<{ is: Maker } | null>(null);
+  useEffect(() => { if (old && !Old) void load.quietly(() => import('./older-page.tsx')).then((m) => set({ is: m.default }), () => p.say(null)); }, [old]); return !old ? <Is {...p} /> : Old ? <Old.is {...p} /> : null;
+}
 function One({ url, shows }: { url: string; shows: boolean }) {
   const path = plain(url), f = useMemo(() => fits(path), [path]), [M, set] = useState<{ is: Maker } | null>(null), query = useMemo(() => Object.fromEntries(new URL(url, location.origin).searchParams), [url]), open = f && (daily() || f.way !== '/day/:id' && f.way !== '/week/:id') && since(f.way) && PAGES[f.way], live = useRef(true);
   useEffect(() => { live.current = true; for (const x of [ready, left, slow, lates, falls, trying, emptied, titles]) x.delete(path); if (due?.path === path) undue(); if (!open) leave(path); else void load.quietly(open).then((x) => { if (live.current) set({ is: x.default }); }, () => { if (live.current) wrong(path, 'file', shows); }); return () => { live.current = false; ready.delete(path); own.delete(path); early.drop(path); }; }, [path, open]);
   useEffect(() => { if (!shows || isShutAt(path) || !never()) return; clocked(path); return () => unclock(path); }, [path, open, shows, turned.value]);
-  if (!M) return null; const Is = M.is; return <Safe path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d, kept, only) => { if (only) { if (live.current && ready.has(path) && path !== held) does.set(path, d ?? {}); return; } if (!live.current || !p && path === held) return; /* (during a ride there's none, and it's the world that's seen: there's nothing under it to read, and what was there stays for when it's over) */ if (!p && deep14() && path === here() && world()) return; if (!p && read(f!.way)) return leave(path); if (p?.waiting && !p.parts.length && !p.acts?.length && never() && path !== held) { /* (one that's read meanwhile is as it's read) */ if (!left.has(path)) blank(path, p.title, d ?? {}); return; } left.delete(path); slow.delete(path); if (p) own.set(path, [p, d, kept]); said(path, p, d, kept); }} /></Safe>;
+  if (!M) return null; const Is = deep14() && OLDER.test(path) ? Homed : M.is, its = Is === Homed ? { is: M.is } : {}; return <Safe path={path}><Is {...its as { is: Maker }} at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d, kept, only) => { if (only) { if (live.current && ready.has(path) && path !== held) does.set(path, d ?? {}); return; } if (!live.current || !p && path === held) return; /* (during a ride there's none, and it's the world that's seen: there's nothing under it to read, and what was there stays for when it's over) */ if (!p && deep14() && path === here() && world()) return; if (!p && read(f!.way)) return leave(path); if (p?.waiting && !p.parts.length && !p.acts?.length && never() && path !== held) { /* (one that's read meanwhile is as it's read) */ if (!left.has(path)) blank(path, p.title, d ?? {}); return; } left.delete(path); slow.delete(path); if (p) own.set(path, [p, d, kept]); said(path, p, d, kept); }} /></Safe>;
 }
 /** The places the menu goes to, and the week and the month round today, are made ready one at a time once the page has settled: each opens as it is at once, and is put right as it's got to. They're drawn from what's here (Quiet), so they ask for nothing that is.
  *  `anew`: something's been taken back, and what the app keeps is to be drawn again without it. What each is made from may have it on it still, so then each asks for what isn't good any more. */

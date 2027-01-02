@@ -16,6 +16,7 @@ struct DeepWriteView: View {
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.accessibilityVoiceOverEnabled) private var listens
+  @Environment(\.accessibilitySwitchControlEnabled) private var switched
   @Environment(\.dynamicTypeSize) private var type
 
   /// What a finger has hold of, as it was when it took it.
@@ -46,7 +47,7 @@ struct DeepWriteView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text(part.says).font(.headline).foregroundStyle(Ink.main).contentTransition(still ? .identity : .numericText()).fixedSize(horizontal: false, vertical: true).padding(.horizontal, FitsRoom.side).accessibilityAddTraits(.isHeader)
-      if items.isEmpty { nothing } else if type.isAccessibilitySize || listens { list } else {
+      if items.isEmpty { nothing } else if type.isAccessibilitySize || listens || switched { list } else {
         picture
         if let at { words(items[at]) }
       }
@@ -79,7 +80,7 @@ struct DeepWriteView: View {
     .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { spot.origin = $0 }
     .contentShape(Rectangle())
     .onTapGesture { place in if let n = HandSums.near(Double(place.x), all) { pick(n) } }
-    .gesture(HandPull(begins: { from, isAcross in takes(from, isAcross) }, moved: { at, by in pulls(at, by) }, ended: { letGo($0) }))
+    .gesture(HandPull(wants: { from, isAcross in shows && takes(from, isAcross) != nil }, began: { from, isAcross in held = takes(from, isAcross) }, moved: { at, by in pulls(at, by) }, ended: { letGo($0) }))
     .accessibilityHidden(true)
   }
   private func handles(_ block: HandSums.Block) -> some View {
@@ -160,19 +161,20 @@ struct DeepWriteView: View {
     withAnimation(still ? nil : Animation.small) { picked = n }
     if isAnother { tells("pick:\(items[n].id)") }
   }
-  private func takes(_ from: CGPoint, _ isAcross: Bool) -> Bool {
+  /// What it has hold of there. Nil: nothing, and it’s the page’s.
+  private func takes(_ from: CGPoint, _ isAcross: Bool) -> Held? {
     let x = Double(from.x - spot.origin.x), up = Double(Self.tall - (from.y - spot.origin.y)), now = scale
+    guard x >= 0, x <= Double(wide), up >= 0, up <= Double(Self.tall) else { return nil }
     let all = HandSums.blocks(part, items, scale: now)
-    guard let near = HandSums.near(x, all) else { return false }
+    guard let near = HandSums.near(x, all) else { return nil }
     var grip = HandSums.grip(x, all, picked: at)
     // (over the top of it, and across from its top, it’s the page that’s scrolled or the next that’s picked)
     if grip == .edge, !isAcross { grip = .top }
     if grip == .top, isAcross { grip = .along }
-    if grip == .top, let at, up > max(all[at].from, all[at].to) * Double(Self.most) + 40 { return false }
-    guard grip == .top || isAcross else { return false }
+    if grip == .top, let at, up > max(all[at].from, all[at].to) * Double(Self.most) + 40 { return nil }
+    guard grip == .top || isAcross else { return nil }
     let n = grip == .along ? near : at ?? near
-    held = Held(grip: grip, n: n, was: items[n], scale: now)
-    return true
+    return Held(grip: grip, n: n, was: items[n], scale: now)
   }
   private func pulls(_ point: CGPoint, _ by: CGSize) {
     guard let held, items.indices.contains(held.n) else { return }

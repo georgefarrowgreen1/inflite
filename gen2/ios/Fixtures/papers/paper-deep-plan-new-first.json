@@ -1,0 +1,52 @@
+{
+ "at": "/fitness/plan/new",
+ "title": "Make a plan",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/plan",
+  "label": "Plan"
+ },
+ "parts": [
+  {
+   "id": "for",
+   "k": "ask1",
+   "step": 1,
+   "of": 9,
+   "title": "What’s it for?",
+   "text": "InFlite plans a fortnight at a time, from the days you have, how your training goes and how you’ve slept. Nothing’s kept until the end.",
+   "answer": {
+    "is": "choice",
+    "on": [
+     "fitter"
+    ],
+    "items": [
+     {
+      "id": "event",
+      "title": "A race or an event",
+      "text": "The work builds up to the day, then eases off so that you’re fresh for it."
+     },
+     {
+      "id": "fitter",
+      "title": "Get fitter",
+      "text": "A little more each week, and a lighter one every fourth so that it sinks in."
+     },
+     {
+      "id": "hold",
+      "title": "Stay where I am",
+      "text": "Enough to keep what you have, with room for everything else."
+     },
+     {
+      "id": "follow",
+      "title": "Something to follow",
+      "text": "Set weeks for one thing, from the first day to the last. They don’t change with your days."
+     }
+    ]
+   },
+   "next": {
+    "id": "next",
+    "label": "Next",
+    "kind": "go"
+   }
+  }
+ ]
+}
