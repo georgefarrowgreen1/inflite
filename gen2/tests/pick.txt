@@ -1,0 +1,1 @@
+--test-name-pattern=Mac|words tests/e2e/native-astra-pages.test.ts
