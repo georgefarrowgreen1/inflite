@@ -1,0 +1,4 @@
+tests/e2e/native-looks.test.ts tests/e2e/native-kept.test.ts
+tests/e2e/native-looks.test.ts
+tests/e2e/native-settled.test.ts tests/e2e/native-onward.test.ts
+tests/e2e/native-near.test.ts tests/e2e/native-letters.test.ts
