@@ -15,6 +15,7 @@ export interface Keeping {
    *  the app throws away the next time it opens. What each says after that is kept without the wait, so they're to be drawn again. */ again: () => void;
   /** Something's been locked on this iPhone (./locks.ts). What the app has kept was never said with any of it open, as it takes none then, so that stays; and each is kept again as it's next said, the same as it was or not. */ anew: () => void;
   /** They've signed out: the app has let go of all of them, and nothing that's waiting is sent. `gone`: it's known to be so, and not only that nobody's here yet. */ drop: (gone?: boolean) => void;
+  /** Something's just been locked for the first time, and the app has thrown away all it had kept: there's none until each is kept again. */ forgot: () => void;
   /** Today as the app was just given it, which it keeps by itself; or that what it was given is only what stands in for it. */ today: (is: boolean) => void;
   /** Whether the app has that page to show, from the last time it was open, before this one's said anything of it. */ has: (path: string) => boolean;
 }
@@ -30,23 +31,24 @@ export const sure = (...all: { stale: boolean }[]): boolean => !taken.value || a
 /** How long an empty one's good for, in ms: the app takes none that's over already. */
 const BARE = 2000;
 /** `can`: whether the app keeps any. `who`: whose they are, by account. `till`: the end of their day. */
-export function keeping(to: { can: () => boolean; who: () => string | undefined; till: () => string; keep: (paper: Paper, till: string) => Promise<unknown> }, after = 3000): Keeping {
+export function keeping(to: { can: () => boolean; who: () => string | undefined; till: () => string; keep: (paper: Paper, till: string) => Promise<unknown>; /** whether something that's locked is open just now: the app keeps nothing until it's shut, though it's told, and has the one from before still */ open?: () => boolean }, after = 3000): Keeping {
   const due = new Map<string, { is: string; wait: ReturnType<typeof setTimeout> }>(), sent = new Map<string, string>(), off = (path: string) => { clearTimeout(due.get(path)?.wait); due.delete(path); };
   /** Those that were taken back, until they're kept again. */
   const bared = new Set<string>();
   // (an app that was slow to get to it had none that was good any more, and so has the old one still: it's told again)
   const bare = (path: string, tries = 3): void => { mark(path); const who = to.who(), till = Date.now() + BARE; void to.keep({ at: path, title: NAMES[path]!, look: 'plain', parts: [] }, new Date(till).toISOString()).catch(() => {}).then(() => { if (Date.now() >= till && tries > 1 && bared.has(path) && to.who() === who) bare(path, tries - 1); }); };
   return {
-    anew() { for (const path of KEEPS) { off(path); sent.delete(path); } },
+    anew() { for (const path of KEEPS) { off(path); sent.delete(path); /* (what was taken back while something was open wasn't heard: it is now) */ if (bared.has(path) && to.can() && to.who()) bare(path); } },
     drop(gone) { for (const path of [...due.keys()]) off(path); sent.clear(); bared.clear(); taken.value = 0; if (gone) for (const path of Object.keys(marks())) mark(path); },
-    today(is) { const who = to.who(); mark('/', is && who && to.can() ? [who, Math.min(Date.now() + LEFT, Date.parse(to.till()))] : undefined); },
+    forgot() { sent.clear(); for (const path of Object.keys(marks())) mark(path); },
+    today(is) { const who = to.who(); if (is && to.open?.()) return; mark('/', is && who && to.can() ? [who, Math.min(Date.now() + LEFT, Date.parse(to.till()))] : undefined); },
     has(path) { const its = marks()[path]; return !!its && to.can() && its[0] === to.who() && its[1] > Date.now(); },
     again() { for (const path of KEEPS) { off(path); sent.delete(path); bared.add(path); if (to.can() && to.who()) bare(path); } taken.value++; },
     put(path, paper) {
       // (one with nothing on it but "Try again" would be opened on in place of the good one there is)
       if (!KEEPS.includes(path)) return; const x = paper && !paper.waiting && paper.parts.some((p) => p.k !== 'acts') ? fitting(path, paper) : null; if (!x) return off(path);
       const who = to.who(), till = to.till(), is = `${who} ${till} ${x.json}`; if (due.get(path)?.is === is) return; off(path); if (sent.get(path) === is) return;
-      due.set(path, { is, wait: setTimeout(() => { due.delete(path); if (!to.can() || !who || to.who() !== who || Date.parse(till) <= Date.now()) return; bared.delete(path); sent.set(path, is); to.keep(x.all, till).then(() => { if (to.who() === who && !bared.has(path)) mark(path, [who, Date.parse(till)]); }, () => { /* (it's asked again when there's something else on it) */ }); }, bared.has(path) ? 0 : after) });
+      due.set(path, { is, wait: setTimeout(() => { due.delete(path); if (!to.can() || !who || to.who() !== who || Date.parse(till) <= Date.now()) return; bared.delete(path); sent.set(path, is); const unkept = !!to.open?.(); to.keep(x.all, till).then(() => { if (!unkept && !to.open?.() && to.who() === who && !bared.has(path)) mark(path, [who, Date.parse(till)]); }, () => { /* (it's asked again when there's something else on it) */ }); }, bared.has(path) ? 0 : after) });
     },
   };
 }

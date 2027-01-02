@@ -19,7 +19,7 @@ import { ChatPick } from '../screens/chat/pick.tsx';
 import { Report } from '../screens/chat/report.tsx';
 import { useHue } from '../screens/chat/who.tsx';
 import { LETTERS, isOut, keepable, newOf } from '../screens/chat/words.ts';
-import { go } from '../router.ts';
+import { at as where, go, plain } from '../router.ts';
 import { quietly, wholeOf } from './bits.ts';
 import type { Wanted } from './chat-more.tsx';
 import { canOf, chatPaper, insteadOf, plainOne } from './chat-paper.ts';
@@ -57,9 +57,9 @@ function Shut({ say, stands }: MakerProps & { stands: ReturnType<typeof standing
 function Gone({ id, say, group }: MakerProps & { group: boolean }) {
   const { chat } = useTalk(id!); usePaper(say, chat !== null ? { title: 'Chat', look: 'plain', ...UP, waiting: true, parts: [] } : { title: 'Chat', look: 'plain', ...UP, parts: [{ id: 'gone', k: 'none', title: group ? 'You’re not in this group' : 'You can’t chat with them now', text: group ? 'You left it, or it isn’t there any more.' : 'They’ve left InFlite, or one of you ended the chat. You can ask them again from People.', glyph: 'chat', acts: [{ id: 'people', label: 'Go to People', href: '/people' }] }] }); return null;
 }
-/** Whatever else there is to do here, in a sheet over it, fetched as it's wanted. `then`: it's been shut. */
+/** Whatever else there is to do here, in a sheet over it, fetched as it's wanted. `then`: it's been shut. (Chats may have locked while it was coming, or they've gone somewhere else: then it's for nobody, and what a chat's made of would be over a page that isn't locked.) */
 function more(chat: Of | undefined, want: Wanted, onAt: (line: string) => void = () => {}, then: () => void = () => {}): void {
-  void tried(() => load(() => import('./chat-more.tsx'))).then((x) => { if (!x.ok) return then(); const { Away, ChatMore } = x.got; sheet((shut) => { const off = () => { shut(); then(); }; return <Till shut={off}>{chat ? <ChatMore chat={chat} want={want} onAt={onAt} onClose={off} /> : <Away onClose={off} />}</Till>; }); });
+  const from = plain(where.peek().path); void tried(() => load(() => import('./chat-more.tsx'))).then((x) => { if (!x.ok || isShut('chats') || plain(where.peek().path) !== from) return then(); const { Away, ChatMore } = x.got; sheet((shut) => { const off = () => { shut(); then(); }; return <Till shut={off}>{chat ? <ChatMore chat={chat} want={want} onAt={onAt} onClose={off} /> : <Away onClose={off} />}</Till>; }); });
 }
 /** Gives the app one photo, once it's been opened here; and as large as can be sent once they've pressed it, to be looked at. */
 function Pic({ line, file, id, large, on }: { line: string; file: string; id: string; large: boolean; on: (id: string) => void }) { const src = usePhoto(line, file); useEffect(() => { if (src) { sendPic(id, src); on(id); } }, [src]); useEffect(() => { if (src && large) void larger(id, src).catch(() => {}); }, [src, large]); return null; }
@@ -142,7 +142,7 @@ function Talking({ at, query, say, shows, chat }: MakerProps & { chat: Of }) {
   for (const x of pics) does[`see:${x.line}`] = () => see(x.id);
   // (chats can't be reached at all: with a button, where something can be done about it)
   const way = new4 && stands ? opens(stands.way) : undefined, outOf: Part[] = way && stands && online.value ? [{ id: 'standing', k: 'note', text: `${stands.title}. ${stands.text}`, acts: [way] }] : quietly('standing', stands && online.value && `${stands.title}. ${stands.text}`);
-  useStrip(say, 'shore', opening ? undefined : !ok ? null : { ...(writes ? { focus: 'say' } : {}), ...chatPaper({ chat, talk, clock, me: mine.value?.account, home: location.origin, most, newFrom: from.current, ...(every ? { instead: every } : {}), ...(spot ? { back: true } : {}), readBy, photo: (_, file) => had.has(`chat:${file}`) ? `chat:${file}` : undefined, face: (l) => { const pic = picOf(l.avatar ?? undefined); return { id: hue(l.by), ...(pic ? { pic } : {}) }; },
+  useStrip(say, 'shore', opening ? undefined : !ok ? null : { ...(writes ? { focus: 'say' } : {}), ...chatPaper({ chat, talk, newest: base.lines, clock, me: mine.value?.account, home: location.origin, most, newFrom: from.current, ...(every ? { instead: every } : {}), ...(spot ? { back: true } : {}), readBy, photo: (_, file) => had.has(`chat:${file}`) ? `chat:${file}` : undefined, face: (l) => { const pic = picOf(l.avatar ?? undefined); return { id: hue(l.by), ...(pic ? { pic } : {}) }; },
     text: back ?? given.current, ...(holds ? { marked: true, ...(re ? { re } : {}) } : {}), glass: glassy(), whole: new4, day: (line) => days[line], top, notes: [...shell, ...outOf] }) }, does);
   return <>{cards.map((l) => <Day key={l.id} of={l} on={(i, then) => know((was) => ({ ...was, [i]: then }))} />)}{pics.map((x) => <Pic key={x.id} {...x} large={large === x.id} on={(i) => have((was) => was.has(i) ? was : new Set([...was, i]))} />)}</>;
 }

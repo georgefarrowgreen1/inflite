@@ -125,6 +125,21 @@ test('changing one, or picking several, is a sheet over this page, and what’s 
     await press('say', 'Still here'); const last = one(await once((y) => one(y, 'Still here')), 'Still here')!.id; await m.at(`${c.path}?at=${last}&do=hide`); await once((y) => one(y, 'Still here')); await m.waitForTimeout(900); assert.ok(one((await c.now())!, 'Still here')); assert.equal(await m.getByRole('dialog').count(), 0); assert.notEqual(await m.title(), 'THE WEB PAGE'); assert.deepEqual(m.errors, []);
   } finally { await c.end(); }
 });
+test('who’s named in it is still named once it’s changed, and picking reaches back as far as there is', { timeout: 110_000 }, async () => {
+  const c = await held(), { m, tom, his, press, once } = c;
+  try {
+    await m.at(c.path); await m.evaluate(([id, who]) => whole.chat.say(id, { t: '@Tom bring teh map', at: [{ who, from: 0, to: 4 }] }), [tom, TOM] as const); const id = one(await once((y) => one(y, '@Tom bring teh map')?.can?.includes('edit')), '@Tom bring teh map')!.id, has = async (t: string) => (await c.theirs((all) => all.some((l) => l.body?.t === t))).find((l) => l.body?.t === t)!.body!.at; assert.deepEqual(await has('@Tom bring teh map'), [{ who: TOM, from: 0, to: 4 }]);
+    const to = async (t: string) => { await press(`edit:${id}`); const words = m.sheet.getByLabel('What it says'); await words.waitFor(); await words.fill(t); await m.sheet.getByRole('button', { name: 'Save' }).click(); return has(t); }; assert.deepEqual(await to('@Tom bring the map'), [{ who: TOM, from: 0, to: 4 }]); await once((y) => one(y, '@Tom bring the map')); assert.deepEqual(await to('Oh, @Tom bring the map'), [{ who: TOM, from: 4, to: 8 }]); await once((y) => one(y, 'Oh, @Tom bring the map')); assert.equal(await to('Oh, Tam bring the map'), undefined, 'the name’s been changed, so it’s nobody’s');
+    for (let i = 1; i <= 34; i++) await his.h.say(tom, { t: `Stop ${i}` }); const last = one(await once((y) => one(y, 'Stop 34')), 'Stop 34')!.id; await press(`pick:${last}`); await picking(m, '1 chosen'); assert.equal(await m.sheet.getByRole('checkbox', { name: 'Stop 2', exact: true }).count(), 0, 'there are too few for this to say anything'); await m.sheet.getByRole('button', { name: 'Earlier messages' }).click(); await m.sheet.getByRole('checkbox', { name: 'Stop 2', exact: true }).check(); await picking(m, '2 chosen'); assert.deepEqual(m.errors, []);
+  } finally { await c.end(); }
+});
+test('a sheet that’s still on its way isn’t opened over somewhere else', { timeout: 60_000 }, async () => {
+  const c = await held(), { m, tom, his, press, once } = c;
+  try {
+    await his.h.say(tom, { t: 'Nine?' }); await m.at(c.path); const nine = one(await once((y) => one(y, 'Nine?')), 'Nine?')!.id; let let1 = () => {}; const held1 = new Promise<void>((ok) => { let1 = ok; }), asked: string[] = []; await m.route('**/*.js', async (r) => { asked.push(r.request().url()); await held1; await r.fallback(); });
+    await press(`pick:${nine}`); for (let i = 0; i < 40 && !asked.length; i++) await m.waitForTimeout(100); assert.ok(asked.length, 'it was here already, so this proves nothing'); await m.evaluate(() => whole.go('/people')); await m.waitForFunction(() => location.pathname === '/people'); let1(); await m.waitForTimeout(1500); assert.equal(await m.getByRole('dialog').count(), 0); assert.deepEqual(m.errors, []);
+  } finally { await c.end(); }
+});
 test('an app that can’t hold a message has the page it always had, and nothing held is done there', { timeout: 60_000 }, async () => {
   const c = await held(false), { m, tom, his, press, once } = c;
   try {

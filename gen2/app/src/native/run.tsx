@@ -18,7 +18,7 @@ import { behindOf } from './behind.ts';
 import { coverOf, sheetOf } from './cover.ts';
 import { daily, glassy, locksHere, mind11, rides, fits7, rest8, shelf13, whole } from './here.ts';
 import { KEEPS, keeping } from './keep.ts';
-import { isShutAt, shutting, turned } from './locks.ts';
+import { isOpenLock, isShutAt, shutting, turned } from './locks.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
 import { LOCKS, NATIVE, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
@@ -44,7 +44,7 @@ function over(paper: Omit<Paper, 'at'> | null, what: Does): void { if (paper) do
 let reads: ReturnType<typeof reading> | undefined, blind = false;
 const cover = coverOf({ paper: told, none: toldNone, said: (text, act) => tellApp(text, act), changed: () => rests() }, here, (text) => [...document.querySelectorAll('.i-toast span')].some((x) => x.textContent === text), unsay, undefined, never);
 /** Those the app opens on another time, before this one has started: only made ones, and each only as its maker says it may be kept. */
-const keep = keeping({ can: () => hello.peek()?.can.keeps === true, who: () => me.peek()?.account, till: () => { const { zone, today } = nowHere(); return instantOn(zone, addDays(today, 1), '00:00'); }, keep: (paper, till) => ask('native.keep', { paper, till }) });
+const keep = keeping({ can: () => hello.peek()?.can.keeps === true, who: () => me.peek()?.account, till: () => { const { zone, today } = nowHere(); return instantOn(zone, addDays(today, 1), '00:00'); }, keep: (paper, till) => ask('native.keep', { paper, till }), open: isOpenLock });
 /** Where one of Astra's own screens is read just now, over whatever that address would say of itself. */
 let held: string | undefined;
 /** The pages this one's got to as well: until then, the app shows the page as it kept it. What's pressed on it by then waits for this one, in the order it was pressed, and five seconds at most: but for which of Fitness's or Library's pages is open, which the app says only once. */
@@ -71,7 +71,7 @@ const keeps = (path: string): boolean => keep.has(path) && !!passHere(hello.peek
 /** Which time each is being tried, and those that were tried again and haven't come yet. */
 const nths = new Map<string, number>(), tried = new Set<string>(), trying = new Set<string>(), turns = signal(0), nthOf = (path: string) => `${path} ${nths.get(path) ?? 0}`;
 let due: { path: string; on: ReturnType<typeof setTimeout> } | undefined; const undue = () => { clearTimeout(due?.on); due = undefined; };
-const stand = (path: string, why: Parameters<typeof standIn>[1], title?: string) => { if (path === '/') keep.today(false); cover.put(path, standIn(path, why, title)); }, falling = (path: string, why: Reason) => { miss(path, why); stand(path, why === 'threw' || why === 'file' ? 'lost' : 'cannot'); };
+const stand = (path: string, why: Parameters<typeof standIn>[1], title?: string) => { if (path === '/') keep.today(false); cover.put(path, standIn(path, why, title)); }, lost = (path: string, why: Reason) => stand(path, why === 'threw' || why === 'file' ? 'lost' : 'cannot'), falling = (path: string, why: Reason) => { miss(path, why); lost(path, why); };
 /** It can't be shown: that's said in its place, with a way to try again and a way back. One that's only being made ready says so once they're there. */
 function fell(path: string, why: Reason): void { trying.delete(path); early.drop(path); does.delete(path); keep.put(path, null); ready.delete(path); falls.set(path, why); if (path === here()) falling(path, why); }
 const unread = (path: string): void => { if (due?.path === path || falls.has(path)) return; undue(); due = { path, on: setTimeout(() => { due = undefined; if (path === here() && never()) fell(path, 'unread'); }, WAITS.unread) }; };
@@ -169,8 +169,8 @@ function All() {
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path: name(path), ...(clear && { clear }), ...(stays && { stays }) })); }, [path, on, clear, stays]);
   // (as it's drawn, not after: somebody can have gone on between the two, and this page would be put down at the next one's place, as if it had made way for it)
-  useLayoutEffect(() => { behind.at(path, entry()?.n ?? 0); }, [path]); const reader = on && daily();
-  useEffect(() => { if (on && !made(path) && !daily()) none(path); cover.moved(); const why = on && never() && falls.get(path); if (why) falling(path, why); reads?.soon(); }, [path, on, turned.value]);
+  useLayoutEffect(() => { behind.at(path, entry()?.n ?? 0); }, [path]); const reader = on && daily(), met = useRef('');
+  useEffect(() => { if (on && !made(path) && !daily()) none(path); cover.moved(); const why = on && never() && falls.get(path), been = met.current === path; /* (said again as a lock's opened, it's the same one, and counted once. While it's locked it's the app's cover that's there) */ if (!isShutAt(path)) { met.current = path; if (why) (been ? lost : falling)(path, why); } reads?.soon(); }, [path, on, turned.value]);
   useEffect(() => {
     if (!reader) return; const whose = (p: unknown, path: string) => { held = p && studioOpen() ? path : undefined; };
     // (Astra's own screens have gone from over it, so it's as its maker had it)
@@ -195,4 +195,4 @@ function All() {
 /** The file that makes the page that's open now, asked for before it's to be drawn (native.ts). Which app it is isn't known yet, so nothing's said of it. */
 export const fetchPage = (): void => { const f = fits(plain(at.peek().path)), open = f && PAGES[f.way]; if (open) quietly(open()); };
 let root: HTMLElement | undefined;
-export function begin(): void { if (root) return; root = document.createElement('div'); goes.say = cover.say; watch(); shutting.add((shut) => { if (shut.length) unlearn(); }); turned.subscribe(again); render(<All />, root); }
+export function begin(): void { if (root) return; root = document.createElement('div'); goes.say = cover.say; watch(); shutting.add((shut, on) => { if (shut.length) unlearn(); /* (the app lets go of all it's kept as something's first locked) */ if (on.length) keep.forgot(); }); turned.subscribe(again); render(<All />, root); }

@@ -104,6 +104,8 @@ test('only what can be done is offered, as the web’s own menu has it', () => {
 test('what’s being answered is over the box, and an answer begun on the web can be gone on with', () => {
   const l = line(tom, 5, { body: { v: 1, t: 'Bring proper boots' } }), box = (re: string, c = one) => part(paper(c, [l, line(maya, 2, { id: 'msg_mine' })], { marked: true, whole: true, re }), 'field')!.re, off = { id: 'answer:off', label: 'Don’t answer it', glyph: 'close' };
   assert.deepEqual(box(l.id), { label: 'Answering Tom', text: 'Bring proper boots', off }); assert.equal(box(l.id, group)!.label, 'Answering Tom Reyes'); assert.equal(box('msg_mine')!.label, 'Answering yourself'); assert.deepEqual(box('msg_gone'), { label: 'Answering an earlier message', off });
+  // (the page has gone to one further back, and what's being answered is among the newest)
+  assert.deepEqual(part(paper(one, [line(tom, 90)], { marked: true, whole: true, re: l.id, newest: [l] }), 'field')!.re, { label: 'Answering Tom', text: 'Bring proper boots', off });
   const ok = (draft: Talk['draft'], re: boolean) => plainOne(one, talk(one, [], { draft }), new Set(), { mine: false, late: false, re }), file = { id: 'p', file: new Blob(), kind: 'photo' as const }; assert.deepEqual([ok({ t: 'x', re: 'msg_1' }, true), ok({ t: 'x', re: 'msg_1' }, false), ok({ t: '', files: [file] }, true)], [true, false, false]);
 });
 test('three hundred messages with all of it on them are a page the app can be given', () => {
