@@ -1,0 +1,3 @@
+tests/e2e/money.test.ts
+--test-timeout=900000 tests/e2e/money.test.ts
+--test-timeout=900001 tests/e2e/money.test.ts
