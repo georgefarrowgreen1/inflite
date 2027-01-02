@@ -117,10 +117,21 @@ final class KeptRuleTests: XCTestCase {
     XCTAssertNil(place([]))
     XCTAssertNil(place(["/people", "/"]), "that’s how it opens anyway")
     for path in [
-      "/astra", "/astra/ride", "/astra/garage", "/astra/event/evt_1", "/fitness/record", "/fitness/routes/new", "/welcome", "/mail/new", "/new", "/settings/recovery", "/settings/key", "/settings/delete", "/money/company", "/people/ask", "/allow",
+      "/astra", "/astra/ride", "/astra/garage", "/astra/event/evt_1", "/fitness/record", "/fitness/routes/new", "/welcome", "/mail/new", "/new", "/settings/recovery", "/settings/key", "/settings/delete", "/settings/bring", "/money/company", "/people/ask", "/allow",
+      "/fitness/workouts/new", "/fitness/plan/new", "/fitness/season/what-if", "/ask/plan/pl_1",
       "/ask/job", "/ask/job/job_1", "/ask/job/new", "/ask/left", "/ask/left/run_1", "/ask/like", "/ask/like/lk_1", "/ask/more/app_1", "/signin", "/~over", "/status", "//news.example/", "/week?write=1", "/people#abc",
     ] { XCTAssertNil(place(["/", path]), path) }
-    for path in ["/week", "/people/p_sam", "/people/chat/cht_1", "/item/itm_1", "/fitness/routes/rt_1", "/mail/ml_1", "/settings", "/library", "/ask", "/ask/earlier", "/ask/more-sleep"] { XCTAssertNotNil(place(["/", path]), path) }
+    for path in ["/week", "/people/p_sam", "/people/chat/cht_1", "/item/itm_1", "/fitness/routes/rt_1", "/mail/ml_1", "/settings", "/library", "/ask", "/ask/earlier", "/ask/more-sleep", "/ask/planning", "/search", "/settings/moved", "/settings/mail/who", "/fitness/season", "/fitness/session/ses_1", "/fitness/workouts/wo_1", "/fitness/activities/act_1/review", "/fitness/progress/year/2026", "/settings/access/app_1/sees"] { XCTAssertNotNil(place(["/", path]), path) }
+  }
+
+  /// Every page there is has been thought of: a new one that isn’t to be come back to is one of these, and any other is.
+  func testEveryPageIsComeBackToOrIsnt() {
+    let never: Set<String> = [
+      "/", "/astra", "/astra/ride", "/astra/garage", "/astra/events", "/astra/event/:id", "/astra/times", "/astra/phone", "/astra/mac", "/fitness/record", "/fitness/routes/new", "/fitness/workouts/new", "/fitness/plan/new", "/fitness/season/what-if",
+      "/welcome", "/mail/new", "/money/company", "/people/ask", "/ask/plan/:id", "/ask/job/new", "/ask/job/:id", "/ask/left/:id", "/ask/like/:id", "/ask/more/:id", "/settings/recovery", "/settings/key", "/settings/bring", "/settings/delete",
+    ]
+    for path in NativePaths.all { XCTAssertEqual(place(["/", path.replacingOccurrences(of: ":id", with: "x1")]) == nil, never.contains(path), path) }
+    XCTAssertTrue(never.isSubset(of: NativePaths.all))
   }
 
   /// Whatever’s in the file, it goes nowhere that isn’t so.

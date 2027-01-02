@@ -75,9 +75,10 @@ struct KeptPlace: Codable, Equatable {
   }
 
   /// What’s being done there wouldn’t be there any more, or it says nothing without what was asked of it.
-  private static let never: Set<String> = [NativePaths.record, "/welcome", "/mail/new", "/fitness/routes/new", "/settings/recovery", "/settings/key", "/settings/delete", "/money/company", "/people/ask"]
-  /// What they’re asked once, and answer: a job to set up, what it left for them, something to remember, and letting an assistant see more.
-  private static let asked = ["job", "left", "like", "more"]
+  private static let never: Set<String> = [NativePaths.record, "/welcome", "/mail/new", "/fitness/routes/new", "/settings/recovery", "/settings/key", "/settings/delete", "/settings/bring", "/money/company", "/people/ask",
+    "/fitness/workouts/new", "/fitness/plan/new", "/fitness/season/what-if"]
+  /// What they’re asked once, and answer: a plan or a vote that waits for a yes, a job to set up, what it left for them, something to remember, and letting an assistant see more.
+  private static let asked = ["plan", "job", "left", "like", "more"]
   static func opens(_ path: String) -> Bool {
     NativePaths.isMade(path) && path != "/astra" && !path.hasPrefix("/astra/") && !never.contains(path) && !asked.contains { path == "/ask/\($0)" || path.hasPrefix("/ask/\($0)/") }
   }
