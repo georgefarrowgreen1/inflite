@@ -409,7 +409,7 @@ final class DeepTests: XCTestCase {
 
   // MARK: Astra
 
-  private let worlds = ["astra-first", "astra-first-wrong", "astra-cannot", "astra-away", "astra-mac", "ride-getting", "ride-late", "ride-elsewhere", "ride-set-up", "ride-set-up-bare", "ride-set-up-long", "astra-paused", "ride-done", "ride-throw", "ride-joining", "ride-waiting", "ride-not-kept"]
+  private let worlds = ["astra-first", "astra-first-wrong", "astra-cannot", "astra-away", "astra-mac", "ride-getting", "ride-late", "ride-elsewhere", "ride-set-up", "ride-set-up-bare", "ride-set-up-long", "astra-paused", "ride-done", "ride-throw", "ride-joining", "ride-waiting", "ride-not-kept", "astra-first-world", "astra-mac-world", "ride-set-up-world", "ride-done-world", "ride-throw-world"]
 
   func testAPageOfAstrasBeginsWithItsWorld() throws {
     for name in worlds {
@@ -425,6 +425,58 @@ final class DeepTests: XCTestCase {
     XCTAssertTrue(NativePaths.isMade("/astra/mac"))
   }
 
+  /// With no picture of its world there’s no gap where that would be, and the clock isn’t white on a white page.
+  func testAPageWithNoPictureOfItsWorldIsAsAnyOther() {
+    for isLow in [true, false] { XCTAssertEqual(WorldSums.top(hasPicture: false, isLow: isLow, tall: 844, edge: 47), WorldSums.bare) }
+    XCTAssertLessThan(WorldSums.bare, 20)
+    XCTAssertFalse(WorldSums.isOver(hasPicture: false, isScrolled: false))
+    XCTAssertTrue(WorldSums.isOver(hasPicture: true, isScrolled: false))
+    XCTAssertFalse(WorldSums.isOver(hasPicture: true, isScrolled: true))
+  }
+
+  /// Measured off its picture on a Mac (ride-set-up, 956 tall): from the top of the road’s name to the foot of “Choose another road” is 401, with one line said of its hills, and Ride and the menu have 159 of the foot, or 145 on a phone with a round button. What goes under Ride fades over 14 more.
+  func testWhatIsPressedUnderTheHillsIsWholeOverRide() {
+    for (tall, edge, foot) in [(667.0, 20.0, 145.0), (812, 50, 159), (844, 47, 159), (852, 59, 159), (874, 62, 159), (932, 59, 159), (956, 62, 159)] {
+      let top = WorldSums.top(hasPicture: true, isLow: false, tall: tall, edge: edge), name = edge + 52 + 6
+      XCTAssertLessThanOrEqual(name + top + 401, tall - foot - 14, "\(tall)")
+      XCTAssertTrue(top >= WorldSums.least && top <= WorldSums.most, "\(tall)")
+    }
+  }
+
+  /// So it is with a name that’s on two lines, or a road with a best time that’s ridden the other way round. Apple’s bold at 50 is about 21.9 a letter.
+  func testItIsWholeUnderALongNameToo() {
+    for (tall, edge, wide) in [(812.0, 50.0, 375.0), (844, 47, 390), (874, 62, 402), (956, 62, 440)] {
+      for (letters, count) in [("Highland crossing", 1), ("Northern Highlands", 1), ("Northern Highlands, Cairn Mòr", 2)] {
+        let room = wide - 48, each = 21.9, full = Double(letters.count) * each, scale = letters.count > 18 ? 0.7 : WorldSums.scale(wide: full, room: room)
+        let lines = WorldSums.lines(letters.split(separator: " ").map { Double($0.count) * each * scale }, space: each * scale, room: room + 0.01)
+        XCTAssertEqual(lines, count, "\(letters), \(wide)")
+        let more = Double(lines - 1) * 50 * scale * 1.2 + 22.1, top = WorldSums.top(hasPicture: true, isLow: false, tall: tall, edge: edge, more: more)
+        XCTAssertLessThanOrEqual(edge + 58 + top + 401 + more, tall - 159 - 14, "\(letters), \(tall)")
+        XCTAssertGreaterThanOrEqual(top, WorldSums.least)
+      }
+    }
+    XCTAssertEqual(WorldSums.scale(wide: 263, room: 342), 1)
+    XCTAssertEqual(WorldSums.lines([], space: 5, room: 300), 1)
+    XCTAssertEqual(WorldSums.lines([400, 20], space: 5, room: 300), 2)
+  }
+
+  /// A picture that’s late doesn’t move what they’re about to press, or the box they’re typing in.
+  func testALatePictureDoesNotMoveWhatIsBeingUsed() {
+    XCTAssertTrue(WorldSums.comes(after: 0.4, isTouched: false))
+    XCTAssertFalse(WorldSums.comes(after: 0.4, isTouched: true))
+    XCTAssertFalse(WorldSums.comes(after: 20, isTouched: false))
+  }
+
+  /// The picture’s whole behind the clock, and nearly gone behind the name, wherever that is.
+  func testThePictureGoesBeforeTheNameIsRead() {
+    for top in [WorldSums.least, WorldSums.low, 165, WorldSums.most] {
+      let high = WorldSums.high(top: top), fade = WorldSums.fade(top: top), name = (WorldSums.over + top + 20) / high
+      XCTAssertGreaterThan(fade.from * high, 50, "\(top)")
+      XCTAssertTrue(fade.from > 0 && fade.to > fade.from && fade.to < 1, "\(top)")
+      XCTAssertLessThan((fade.to - name) / (fade.to - fade.from), 0.3, "\(top)")
+    }
+  }
+
   func testHowFarItIsIsSaidOrThatNobodyKnows() throws {
     guard case .deep(.world(let some))? = try paper("ride-getting").parts.first?.what, case .deep(.world(let late))? = try paper("ride-late").parts.first?.what, case .deep(.world(let none))? = try paper("astra-mac").parts.first?.what else { return XCTFail("no world") }
     XCTAssertEqual(some.going, .some(0.4))
@@ -434,7 +486,7 @@ final class DeepTests: XCTestCase {
 
   /// The menu’s there while a ride’s being set up, and never once there’s a ride to lose.
   func testOnlySettingUpHasTheMenu() throws {
-    for name in ["ride-set-up", "ride-set-up-bare", "ride-set-up-long"] { XCTAssertTrue(try paper(name).setsUpRide, name) }
+    for name in ["ride-set-up", "ride-set-up-bare", "ride-set-up-long", "ride-set-up-world"] { XCTAssertTrue(try paper(name).setsUpRide, name) }
     for name in ["ride-getting", "ride-late", "astra-paused", "ride-done", "ride-throw", "ride-joining", "ride-waiting", "astra-first"] { XCTAssertFalse(try paper(name).setsUpRide, name) }
   }
 

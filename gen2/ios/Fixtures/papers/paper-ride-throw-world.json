@@ -1,0 +1,29 @@
+{
+ "at": "/astra/ride",
+ "title": "Throw this ride away?",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "Throw this ride away?",
+   "text": "It’s only on this device, so it can’t be got back."
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "throw",
+     "label": "Throw it away",
+     "kind": "danger"
+    },
+    {
+     "id": "hold",
+     "label": "Keep it",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

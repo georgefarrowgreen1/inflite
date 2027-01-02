@@ -5,7 +5,7 @@ import { effect, signal } from '@preact/signals';
 import { frame, refused, type Command, type Frame } from '@inflite/astra/rules/pair.js';
 import { journeyStages } from '@inflite/astra/rules/book.js';
 import { canDraw, say as pass } from '@inflite/ui';
-import { call, failed, load, me, newId, online, useRoute } from '../data.ts';
+import { CallFailed, call, failed, load, me, newId, online, useRoute } from '../data.ts';
 import { ask, hello, plainly, trainer, tv } from '../native.ts';
 import { useNow } from '../parts/now.ts';
 import type { Joined, Role } from '../parts/ride/trainer.ts';
@@ -20,25 +20,15 @@ import { filesHere, own, saveAsItIs, seenMoved, throwAway, useHere } from '../sc
 import { STARTERS, TOURS, nameOf, passed, rideOn, soonOf, useRiding, whereOf } from '../screens/astra/home.tsx';
 import { laps, type PhoneSide } from '../screens/astra/phone-say.ts';
 import { ONLY_HERE, useWaiting, waitsSaid } from '../screens/astra/waits.ts';
-import { TRACE, WORLD, asHeard, frontPaper, hearing, ridePaper, wayAsked, wayId, type Door, type Front, type HeardOf, type Kit } from './astra-paper.ts';
+import { TRACE, asHeard, frontPaper, hearing, ridePaper, wayAsked, wayId, type Door, type Front, type HeardOf, type Kit } from './astra-paper.ts';
 import { useGap, type Gap } from './astra-first.tsx';
 import { RidePage } from './ride-page.tsx';
+import { useWorld } from './world-pic.ts';
+import { somewhere } from './deep-astra.ts';
 import { asksMore, deep14, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import type { Row } from './paper.ts';
 import { tried, usePaper, useShellSaid } from './wires.tsx';
-
-/* ---- the picture of its world ---- */
-let sent = '';
-/** Larger than a face, as it's the whole of what's behind a page, and as good as it can be in what the app takes. */
-async function sendWorld(account: string, src: string): Promise<void> {
-  if (sent === account) return; sent = account;
-  try {
-    const all = await createImageBitmap(await (await fetch(src)).blob()), w = Math.min(all.width, all.height * .68), k = Math.min(1, 960 / all.height), c = new OffscreenCanvas(Math.round(w * k), Math.round(all.height * k)); c.getContext('2d')!.drawImage(all, (all.width - w) / 2, 0, w, all.height, 0, 0, c.width, c.height); all.close();
-    for (const quality of [.8, .65, .5, .35]) { const b = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality })).arrayBuffer()); if (b.length > 148_000) continue; let text = ''; for (let i = 0; i < b.length; i += 8192) text += String.fromCharCode(...b.subarray(i, i + 8192)); await ask('native.pic', { key: WORLD, jpeg: btoa(text) }); return; }
-  } catch { sent = ''; }
-}
-const useWorld = () => { const who = me.value?.account, src = files?.coast; useEffect(() => { if (who && src) void sendWorld(who, src); }, [who, src]); };
 
 /* ---- the ride ---- */
 /** As often as the figures on it are read. */
@@ -94,6 +84,8 @@ function useKit(shows: boolean): { kit: Kit | null; does: Does } {
 }
 
 /* ---- the front page ---- */
+/** What's wrong is said as the app has it. */
+const ours = <T,>(f: () => Promise<T>): Promise<T> => f().catch((e: unknown) => { throw e instanceof CallFailed ? new CallFailed(e.code, somewhere(e.message)) : e; });
 const Front: Maker = ({ at, query, shows, say }) => {
   const here = useHere(), home = useRoute('astra.home', {}, { fresh: 60e3 }), next = useRoute('astra.next', {}, { keep: false, every: 60e3 }), fit = useRoute('fitness.get', {}, { fresh: 60e3 }), riding = useRiding(), last = useRoute('fitness.activities', { query: { sport: 'ride', limit: 40 } }, { fresh: 60e3 }), waiting = useWaiting(here?.paused), shell = useShellSaid(at);
   const isNew = deep14(), [later, leave] = useState(false), [look, seek] = useState(0);
@@ -122,7 +114,7 @@ const Front: Maker = ({ at, query, shows, say }) => {
     /** Whichever of these is true first, as the web's page has it. */
     function door(): Door {
       const p = here!.paused, l = here!.last;
-      if (p) { does['paused:save'] = async () => { if (saving) return; save(true); const r = await tried(saveAsItIs); save(false); if (r.ok) pass(await waitsSaid()); }; does['paused:throw'] = () => tried(throwAway); return { title: 'You’ve a ride waiting', says: `${[p.name || name(p), lengthName(p.secs / 60), distance(p.metres)].join(', ')}${p.others ? `. ${cap(count(p.others, 'older one'))} ${p.others === 1 ? 'waits' : 'wait'} after it.` : ''}`, acts: [{ id: 'paused:throw', label: 'Throw it away', kind: 'danger', ...(saving && { off: true }), sure: { title: 'Throw it away?', detail: 'This ride is only on this device. Throw it away?', label: 'Throw away' } }, { id: 'paused:save', label: saving ? 'Saving it' : 'Save it as it is', ...(saving && { off: true }) }, { id: 'paused:go', label: 'Carry on', kind: 'go', href: '/astra/ride' }] }; }
+      if (p) { does['paused:save'] = async () => { if (saving) return; save(true); const r = await tried(() => ours(saveAsItIs)); save(false); if (r.ok) pass(await waitsSaid()); }; does['paused:throw'] = () => tried(() => ours(throwAway)); return { title: 'You’ve a ride waiting', says: `${[p.name || name(p), lengthName(p.secs / 60), distance(p.metres)].join(', ')}${p.others ? `. ${cap(count(p.others, 'older one'))} ${p.others === 1 ? 'waits' : 'wait'} after it.` : ''}`, acts: [{ id: 'paused:throw', label: 'Throw it away', kind: 'danger', ...(saving && { off: true }), sure: { title: 'Throw it away?', detail: 'This ride is only on this device. Throw it away?', label: 'Throw away' } }, { id: 'paused:save', label: saving ? 'Saving it' : 'Save it as it is', ...(saving && { off: true }) }, { id: 'paused:go', label: 'Carry on', kind: 'go', href: '/astra/ride' }] }; }
       const n = off ? null : next.data?.next, e = off ? undefined : soonOf(events, now), s = fit.data?.today.day === today ? fit.data.today.session : null;
       if (n && !passed.value.includes(n.id) && Date.parse(n.until) > now) {
         does['next:not'] = () => { passed.value = [...passed.peek(), n.id]; };

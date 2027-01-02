@@ -745,7 +745,7 @@ private struct TopBar: View {
   /// How far it’s been scrolled.
   private var veil: Double { isFront ? stage.veil : 0 }
   /// A picture’s behind it, so it’s white on glass.
-  private var isHero: Bool { isFront && stage.hero && veil < 0.6 }
+  private var isHero: Bool { isFront && stage.isOverPicture && veil < 0.6 }
   private var isSky: Bool { paper?.isSky == true }
   private var named: Bool { (!isFull || isSky) && veil > 0.55 }
   /// Its own bar’s there.
@@ -786,7 +786,7 @@ private struct TopBar: View {
     // (over a picture that’s one thing to VoiceOver, and goes up under the clock, it’s read last as the menu is: from iOS 27 what’s read last is what’s on top where a finger is, and Back was found to be the picture. Two fingers drawn in a Z goes back from anywhere)
     // (-1 is what does it: at -0.5 the picture was still found. Tried on a Mac side by side)
     // (so is anything else that’s gone up behind it. At a page’s top nothing has, and Back’s read first as ever)
-    .accessibilitySortPriority(isFront && (stage.hero || stage.over || stage.veil > 0) ? -1 : 0)
+    .accessibilitySortPriority(isFront && (stage.isOverPicture || stage.over || stage.veil > 0) ? -1 : 0)
     .background(alignment: .top) {
       SoftEdge(edge: .top, height: top + PageTop.tall + 26)
         .opacity(isChat ? 1 : min(1, veil * 1.6))
@@ -804,7 +804,7 @@ private struct ClockWords: View {
   let scheme: ColorScheme
   @Environment(Stage.self) private var stage
 
-  private var isWhite: Bool { isOver && (scheme == .dark || !stage.sheetUp && (isFull || stage.hero)) }
+  private var isWhite: Bool { isOver && (scheme == .dark || !stage.sheetUp && (isFull || stage.isOverPicture)) }
 
   var body: some View {
     Color.clear
