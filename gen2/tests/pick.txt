@@ -1,0 +1,3 @@
+tests/e2e/own-wayin.test.ts
+tests/e2e/quiet.test.ts
+app/test/native-wayin.test.ts
