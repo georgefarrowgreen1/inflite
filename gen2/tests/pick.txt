@@ -1,0 +1,5 @@
+tests/e2e/b1.test.ts
+tests/e2e/b1.test.ts
+tests/e2e/account.test.ts
+tests/e2e/owner-people.test.ts
+tests/e2e/second.test.ts tests/e2e/native-settled.test.ts
