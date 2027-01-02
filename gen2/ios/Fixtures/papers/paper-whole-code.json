@@ -1,0 +1,14 @@
+{
+ "at": "/~over",
+ "title": "Link to this chat",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "qr",
+   "k": "qr",
+   "label": "A code that opens the chat",
+   "value": "https://example.example/join/made-up"
+  }
+ ],
+ "shape": "d"
+}

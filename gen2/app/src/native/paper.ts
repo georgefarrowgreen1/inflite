@@ -5,7 +5,7 @@
 /** What the sky's doing at a time. Only ever a real forecast, or a real day that's been. */
 import type { WroteLine } from './lines.ts';
 import type { StudioParts } from './parts-studio.ts'; import type { TrustParts } from './parts-trust.ts'; import type { TuneParts } from './parts-tune.ts'; import type { FrontParts } from './parts-front.ts'; import type { RoomParts } from './parts-rooms.ts'; import type { LetterParts } from './parts-letter.ts'; import type { InvestParts } from './parts-invest.ts'; import type { KeptParts } from './parts-kept.ts'; import type { LateParts } from './parts-late.ts';
-import type { DeepParts, Shape } from './parts-deep.ts'; import type { MindParts } from './parts-mind.ts'; import type { FitsParts } from './parts-fits.ts'; import type { ShelfParts } from './parts-shelf.ts';
+import type { DeepParts, Shape } from './parts-deep.ts'; import type { WholeParts } from './parts-whole.ts'; import type { MindParts } from './parts-mind.ts'; import type { FitsParts } from './parts-fits.ts'; import type { ShelfParts } from './parts-shelf.ts';
 import type { DoneParts } from './parts-done.ts'; import type { KitParts } from './parts-kit.ts'; import type { PlanParts } from './parts-plan.ts'; import type { PlannerParts } from './parts-planner.ts';
 type Spot = [lat: number, lon: number];
 export interface Chart {
@@ -135,6 +135,7 @@ export type Part = { id: string } & (
   | RoomParts
   // (and only where it’s 11 or more: the page Ask makes to answer something. `mind11()`)
   | DeepParts
+  | WholeParts
   | MindParts
   // (and only where it’s 12 or more: Fitness as seven pages side by side, each with parts of its own inside. `fits12()`)
   | FitsParts

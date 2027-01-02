@@ -1,14 +1,14 @@
 // What joining, signing in and settings needed.
 import type { ComponentChildren } from 'preact';
-import { useId, useMemo, useRef, useState } from 'preact/hooks';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Button } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
-import { qr } from './qr.ts';
+import { qr } from './qr.ts'; import { tellOf } from './told.ts';
 
 /** A code for another device's camera: dark on light in every theme, or a camera can't read it. `label` says what it's for. */
 export function QrCode({ value, label }: { value: string; label: string }) {
-  const rows = useMemo(() => qr(value), [value]); if (!rows) return null; const n = rows.length + 8;
-  return <svg class="i-b1-qr" viewBox={`0 0 ${n} ${n}`} role="img" aria-label={label} shape-rendering="crispEdges"><rect width={n} height={n} /><path d={rows.map((r, y) => r.map((on, x) => on ? `M${x + 4} ${y + 4}h1v1h-1z` : '').join('')).join('')} /></svg>;
+  const rows = useMemo(() => qr(value), [value]), box = useRef<SVGSVGElement>(null); useLayoutEffect(() => tellOf(box.current, { is: 'code', value, label })); if (!rows) return null; const n = rows.length + 8;
+  return <svg class="i-b1-qr" ref={box} viewBox={`0 0 ${n} ${n}`} role="img" aria-label={label} shape-rendering="crispEdges"><rect width={n} height={n} /><path d={rows.map((r, y) => r.map((on, x) => on ? `M${x + 4} ${y + 4}h1v1h-1z` : '').join('')).join('')} /></svg>;
 }
 /** Something to be copied or written down exactly: a key, a token, an address. `large` when it's to be copied by hand. */
 export function CopyBox({ label, value, hint, large, prose, secret, brief }: { label: string; value: string; hint?: string; large?: boolean; /** it's something to read, in lines of its own */ prose?: boolean; /** only ever shown here: the iPhone app never has it to draw itself */ secret?: boolean; /** it opens something: the iPhone app copies it for this iPhone and a few minutes, and no longer */ brief?: boolean }) {

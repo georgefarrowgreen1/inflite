@@ -1,0 +1,22 @@
+{
+ "at": "/~over",
+ "title": "The lake at six",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "view",
+   "k": "view",
+   "items": [
+    {
+     "id": "lake",
+     "title": "The lake at six",
+     "text": "Ada Lind, Saturday",
+     "pic": "big:made:lake",
+     "shape": 0.75
+    }
+   ],
+   "at": "lake",
+   "once": true
+  }
+ ]
+}

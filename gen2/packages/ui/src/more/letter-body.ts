@@ -1,0 +1,42 @@
+// A letter's clean copy (services/mail/src/clean.ts), made ready for the app's own frame (ios/Native/Parts/LetterFrame.swift), where no script ever runs: what the website's frame does with a script as a letter opens (services/web/src/headers.ts) is done here
+// first. Everything that could act is taken out again as well, whatever it was cleaned of before: what's in a letter is somebody else's.
+import { own } from './mail-html.ts';
+
+/** Nothing of these, nor anything in them. */
+const OUT = 'script, iframe, frame, frameset, object, embed, applet, form, input, button, select, textarea, base, meta, link, svg, math, video, audio, source, track, canvas, template, noscript, portal, dialog, title';
+/** As narrow as an iPhone is. Anything that says it's wider is made to fit. */
+const WIDE = 330;
+const faint = (c: string): boolean => { const n = (c.match(/[\d.]+/g) ?? []).map(Number); return n.length < 3 || .2126 * n[0]! + .7152 * n[1]! + .0722 * n[2]! < 150; };
+/** What's under the link is where it goes, and only a web page's followed. */
+const WEB = /^https?:\/\//i, INSIDE = /^data:image\/(png|jpe?g|gif|webp|avif|bmp);base64,/i, PICTURE = /^(https:\/\/|data:image\/(png|jpe?g|gif|webp|avif|bmp);base64,)/i;
+/** A look that could take a part of it out of its place, move, or ask for something. */
+const FAR = /^(position|z-index|inset|animation|transition|transform|translate|scale|rotate|filter|backdrop-filter|cursor|content|behavior|-moz-binding|-webkit-(?:animation|transition|transform|filter))/i, SHEET = /(^|[{;\s])(?:-webkit-)?(?:position|z-index|inset[\w-]*|animation[\w-]*|transition[\w-]*|transform[\w-]*|translate|scale|rotate|(?:backdrop-)?filter|cursor|content|behavior|-moz-binding)\s*:[^;}]*/gi;
+/** What one's look is, one thing at a time. What's hidden in it by a backslash or a comment isn't read, and isn't kept. */
+function looksOf(style: string): [name: string, value: string][] {
+  const out: [string, string][] = []; let at = '', deep = 0, q = ''; for (const c of `${style.replace(/\/\*[\s\S]*?\*\//g, '')};`) { if (c === ';' && !deep && !q) { const n = at.indexOf(':'); if (n > 0) out.push([at.slice(0, n).trim().toLowerCase(), at.slice(n + 1).trim()]); at = ''; continue; } if (q) { if (c === q) q = ''; } else if (c === '"' || c === "'") q = c; else if (c === '(') deep++; else if (c === ')') deep = Math.max(0, deep - 1); at += c; }
+  return out.filter(([k, v]) => v && !`${k}${v}`.includes('\\') && !FAR.test(k) && (!/url\(|image-set\(|expression\(/i.test(v) || /^url\(\s*["']?data:image\/(?!svg)[^)]*\)$/i.test(v)));
+}
+/** This page's own rules don't let a look be written in a page, and a letter's read in one: it'd be told of each, and would know nothing of any. So they go by other names while it's read. */
+const away = (html: string): string => html.replace(/<style\b/gi, '<xmp data-ifl-c').replace(/<\/style\b/gi, '</xmp').replace(/(\s|["'/])style(\s*=)/gi, '$1data-ifl-s$2'), back = (html: string): string => html.replaceAll('<xmp data-ifl-c=""', '<style').replaceAll('</xmp', '</style').replaceAll('data-ifl-s=', 'style='), LOOK = 'data-ifl-s';
+
+/** `pictures`: they've asked for its pictures. Until then there's nowhere outside named in it but where its links go. */
+export function letterBody(html: string, pictures: boolean): { body: string; own: boolean } {
+  const mine = own(html), d = new DOMParser().parseFromString(away(html), 'text/html'), box = d.createElement('div');
+  for (const x of d.querySelectorAll(OUT)) x.remove();
+  const sheets = [...d.querySelectorAll('[data-ifl-c]')].filter((x) => x.localName === 'xmp').map((x) => { const to = d.createElement('xmp'); to.setAttribute('data-ifl-c', ''); to.textContent = (x.textContent ?? '').replace(/\/\*[\s\S]*?\*\//g, '').replaceAll('\\', '').replace(/@import[^;]*;?/gi, '').replace(SHEET, '$1').replace(/(?:url|image-set)\([^)]*\)?/gi, 'none').replaceAll('<', '').replace(mine ? /([{;\s])color\s*:\s*([^;}!]+)/gi : /(?!)/g, (_, a: string, v: string) => `${a}color:${faint(v) ? `var(--own,${v.trim()})` : v}`); return to; }); for (const x of d.querySelectorAll('xmp, [data-ifl-c]')) x.remove();
+  for (const x of [...sheets, ...d.body.childNodes]) box.appendChild(x); let wide = false;
+  for (const x of box.querySelectorAll<HTMLElement>('*')) {
+    for (const { name } of [...x.attributes]) if (/^on|^(srcset|ping|download|target|formaction|action|autofocus|contenteditable|tabindex|accesskey|srcdoc|usemap|ismap|popover|popovertarget|inert)$/i.test(name)) x.removeAttribute(name);
+    for (const k of ['src', 'background', 'poster']) { const v = x.getAttribute(k); if (v !== null && (k === 'poster' || !(pictures ? PICTURE : INSIDE).test(v.trim()))) x.removeAttribute(k); }
+    if (x.localName === 'a' || x.localName === 'area') { const to = x.getAttribute('href')?.trim() ?? ''; if (WEB.test(to)) x.setAttribute('href', to); else x.removeAttribute('href'); } else x.removeAttribute('href');
+    const its = looksOf(x.getAttribute(LOOK) ?? ''), px = (k: string) => { const v = its.find(([n]) => n === k)?.[1] ?? ''; return /^[\d.]+px/i.test(v) ? parseFloat(v) : 0; };
+    // (a colour that was chosen for white paper can't be read on black, where there's no paper of the letter's own: the frame says what it is there)
+    if (mine) { const c = x.getAttribute('color'); if (c) { x.removeAttribute('color'); if (!its.some(([k]) => k === 'color')) its.push(['color', c]); } for (const l of its) if (l[0] === 'color') { const v = l[1].replace(/!.*$/, '').replace(/[^\w#(),.%\s-]/g, '').trim(); l[1] = faint(v) ? `var(--own,${v})` : v; } }
+    if (its.length) x.setAttribute(LOOK, its.map(([k, v]) => `${k}:${v}`).join(';')); else x.removeAttribute(LOOK);
+    if (Math.max(Number(/^\s*(\d+)(?:px)?\s*$/.exec(x.getAttribute('width') ?? '')?.[1] ?? 0), px('width'), px('min-width')) > WIDE) { x.classList.add('ifl-w'); wide = true; }
+  }
+  for (const i of box.querySelectorAll<HTMLImageElement>('img:not([src])')) { const t = i.alt.trim(); if (!t) { i.remove(); continue; } const s = d.createElement('span'); s.className = 'ifl-p'; s.textContent = t; i.replaceWith(s); }
+  // (what it answers is folded away, where there's anything before it)
+  const q = box.querySelector('.gmail_quote, blockquote[type=cite]'); if (q) { const r = d.createRange(); r.setStart(box, sheets.length); r.setEndBefore(q); if (r.toString().trim()) { const f = d.createElement('details'), s = d.createElement('summary'); s.textContent = 'Show what it answers'; s.className = 'ifl-q'; q.parentNode!.insertBefore(f, q); f.appendChild(s); f.appendChild(q); } }
+  return { body: back(`<div id="m"${wide ? ' class="ifl-f"' : ''}>${box.innerHTML}</div>`), own: mine };
+}

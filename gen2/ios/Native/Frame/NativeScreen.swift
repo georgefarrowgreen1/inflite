@@ -74,7 +74,8 @@ struct NativeScreen: View {
 
   private var window: some View {
     shown
-      .modifier(AskedOver(native: native, isOn: covers))
+      // (a sheet, or what’s over the whole screen: pictures and maps)
+      .modifier(WholeOver(native: native, covers: covers))
       .environment(native)
       .environment(Stage.shared)
       .onChange(of: isUnder, initial: true) { _, now in web.clear(now) }
@@ -254,7 +255,7 @@ private struct GalleryScreen: View {
         if !Gallery.others.isEmpty || UserDefaults.standard.bool(forKey: "IFHeard") || paper.at == NativePaths.wayIn || !NativePaths.isMade(paper.at) { HeardWords(heard: Gallery.heard) }
       #endif
     }
-    .modifier(AskedOver(native: native, isOn: true))
+    .modifier(WholeOver(native: native, covers: true))
     .environment(native)
     .environment(Stage.shared)
     // (what’s locked isn’t taken: it’s said again as it opens, as the web page would)
@@ -267,6 +268,7 @@ private struct GalleryScreen: View {
       for other in Gallery.others { native.take(other) }
       #if DEBUG
         for paper in [paper] + Gallery.others { for its in Gallery.pictures(paper) { native.take(picture: its.data, its.key) } }
+        for paper in [paper] + Gallery.others { Gallery.bigs(paper) }
         // (`kept-off`, and so on: what’s said over a page that’s as it was kept)
         let name: String = UserDefaults.standard.string(forKey: "IFGallery") ?? ""
         if name.hasPrefix("kept-") { Stage.shared.trouble = LateTrouble(rawValue: String(name.dropFirst(5))) }

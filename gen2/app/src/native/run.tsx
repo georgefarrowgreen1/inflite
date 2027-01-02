@@ -28,6 +28,7 @@ import { worn } from './skin.ts';
 import { earlyOf } from './early.ts';
 import { tell } from './tiles.ts';
 import { WAY_IN, wayIn } from './way-in.ts';
+import { forgetBig } from './whole-send.ts';
 
 const does = new Map<string, Does>(), pics = new Set<string>();
 const quietly = (p: Promise<unknown>) => { p.catch(() => {}); }, plain = (url: string) => url.split(/[?#]/)[0]!;
@@ -73,7 +74,7 @@ const sendMade = (key: string, make: () => Promise<Blob>): void => { if (pics.ha
 let undo: (() => unknown) | undefined;
 export function tellApp(text: string, act?: { label: string; does: () => unknown }): void { undo = act?.does; const a: Act | undefined = act && { id: 'said:undo', label: act.label }; quietly(ask('native.said', { text: text.slice(0, 500), ...(a ? { act: a } : {}) })); }
 /** Something's been locked: what the app has, or has been told to keep, was said with it in. So all of it's said again, as each page is drawn without it (usePaper), and nothing that was going to be is. The pages themselves stay as they are, with whatever's half written or half planned on them. */
-function afresh(): void { cover.clear(); keep.anew(); ready.clear(); undo = undefined; unsay(); }
+function afresh(): void { cover.clear(); keep.anew(); ready.clear(); forgetBig(); undo = undefined; unsay(); }
 /** Once the app knows that (it let go of all that was said before then), and as something opens: every page that's here is said again, the same or not, and so is a sheet that changed under the cover. */
 const again = (): void => { cover.clear(); keep.anew(); sheet.again(); reads?.soon(); };
 /** The app's own page covers this one just now. */
@@ -145,7 +146,7 @@ function All() {
   const [taken, take] = useState(0), anew = () => { keep.again(); take((n) => n + 1); }; useEffect(() => onGone(anew), []);
   // (a name with an amount in it is on what's kept of Library's seven only while Money isn't hidden, ./shelf-kept.ts. That's changed on Settings, or on another device, and Library may not be drawn again today: so the old one goes at once, as with what's been taken back, and it's made again. An older app's has the same names either way)
   const hidden = on && shelf13() && me.value ? !!me.value.day?.off?.includes('money') : undefined, hid = useRef<boolean | undefined>(undefined); useEffect(() => { if (hidden === undefined) return; const was = hid.current; hid.current = hidden; if (was !== undefined && was !== hidden) anew(); }, [hidden]);
-  useEffect(() => { if (on) return; cover.clear(!!shut()); keep.drop(); does.clear(); left.clear(); /* (nor does the app keep anything of whoever's gone: its pictures are to be sent again) */ ready.clear(); pics.clear(); early.drop(); undo = undefined; }, [on]);
+  useEffect(() => { if (on) return; cover.clear(!!shut()); keep.drop(); does.clear(); left.clear(); /* (nor does the app keep anything of whoever's gone: its pictures are to be sent again) */ ready.clear(); pics.clear(); forgetBig(); early.drop(); undo = undefined; }, [on]);
   return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows />{whole() && <Warm key={taken} at={path} anew={taken > 0} />}</> : null;
 }
 /** The file that makes the page that's open now, asked for before it's to be drawn (native.ts). Which app it is isn't known yet, so nothing's said of it. */

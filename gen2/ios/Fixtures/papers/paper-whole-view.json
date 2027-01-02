@@ -1,0 +1,40 @@
+{
+ "at": "/~over",
+ "title": "The lake at six",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "view",
+   "k": "view",
+   "items": [
+    {
+     "id": "lake",
+     "title": "The lake at six",
+     "text": "Ada Lind, Saturday",
+     "pic": "big:made:lake",
+     "shape": 0.75
+    },
+    {
+     "id": "above",
+     "title": "From the top",
+     "text": "Ada Lind, Saturday",
+     "pic": "big:made:above",
+     "shape": 0.75
+    }
+   ],
+   "at": "lake"
+  }
+ ],
+ "acts": [
+  {
+   "id": "view:do:0",
+   "label": "Share it",
+   "glyph": "share"
+  },
+  {
+   "id": "view:do:1",
+   "label": "Save it",
+   "glyph": "download"
+  }
+ ]
+}

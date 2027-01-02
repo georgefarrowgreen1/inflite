@@ -43,9 +43,12 @@ struct PicView: View {
 }
 
 /// Apple’s own scrolling and pinching, with the picture kept in the middle. A larger copy that comes while it’s being looked at takes its place where it is.
-private struct PicZoom: UIViewRepresentable {
+struct PicZoom: UIViewRepresentable {
   let image: UIImage
   @Binding var words: String
+  /// Pressed once, where that does something; and whether it’s been come closer to.
+  var tapped: (() -> Void)?
+  var near: ((Bool) -> Void)?
 
   func makeCoordinator() -> Keeper { Keeper() }
 
@@ -62,10 +65,15 @@ private struct PicZoom: UIViewRepresentable {
     let twice = UITapGestureRecognizer(target: context.coordinator, action: #selector(Keeper.twice(_:)))
     twice.numberOfTapsRequired = 2
     view.addGestureRecognizer(twice)
+    let once = UITapGestureRecognizer(target: context.coordinator, action: #selector(Keeper.once(_:)))
+    once.require(toFail: twice)
+    view.addGestureRecognizer(once)
     if ImageAnalyzer.isSupported { view.reads(for: context.coordinator) }
     return view
   }
   func updateUIView(_ view: PicScroll, context: Context) {
+    context.coordinator.tapped = tapped
+    context.coordinator.near = near
     guard view.pic.image !== image else { return }
     view.pic.image = image
     context.coordinator.read(image, on: view) { words = $0 }
@@ -75,6 +83,24 @@ private struct PicZoom: UIViewRepresentable {
   @MainActor final class Keeper: NSObject, UIScrollViewDelegate, ImageAnalysisInteractionDelegate {
     private static let analyzer = ImageAnalyzer()
     var reading: Task<Void, Never>?
+    var tapped: (() -> Void)?
+    var near: ((Bool) -> Void)?
+    private var isNear = false
+
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+      let now = scrollView.zoomScale > 1.01
+      if now != isNear {
+        isNear = now
+        near?(now)
+      }
+    }
+    /// (a word or a number that’s pressed is that, and not the picture)
+    @objc func once(_ tap: UITapGestureRecognizer) {
+      guard let tapped, let view = tap.view as? PicScroll else { return }
+      let at = tap.location(in: view.pic)
+      if view.held?.hasInteractiveItem(at: at) == true || view.held?.hasActiveTextSelection == true { return }
+      tapped()
+    }
 
     /// Read once it’s been still a moment, and again as a larger copy comes. Only ever one that’s open.
     func read(_ image: UIImage, on view: PicScroll, found: @escaping (String) -> Void) {
@@ -113,7 +139,7 @@ private struct PicZoom: UIViewRepresentable {
   }
 }
 
-private final class PicScroll: UIScrollView {
+final class PicScroll: UIScrollView {
   let pic = UIImageView()
   /// Apple’s own, for what’s held on it. Nil on an iPhone that can’t.
   private(set) var held: ImageAnalysisInteraction?
