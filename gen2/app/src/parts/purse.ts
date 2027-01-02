@@ -37,6 +37,8 @@ async function read(): Promise<void> {
   try {
     const first = loaded !== who, [all, was, t, a] = await Promise.all([items.all((i) => i.type === 'money' || isOurs(i)), ...[SURE, TRIED, AWAY].map((k) => first ? kept.get(k).catch(() => undefined) : undefined)] as const); if (!mayStill()) return; if (isDown()) { stale = true; return; }
     const tasks = all.flatMap((i): PurseIn['tasks'] => i.type === 'task' ? [{ id: i.id, title: i.title, links: i.links, done: !!i.data.done, /* (one that's been given a time is for that day where they are, which needn't be the day it is in Greenwich) */ ...(i.data.due ? { due: i.data.due.length > 10 ? dayAt(nowHere().zone, i.data.due) : i.data.due } : {}) }] : []), since = addDays(nowHere().today, -7), lives = (x: { task: string }) => tasks.some((y) => y.id === x.task && (y.due ?? '').slice(0, 10) >= since);
+    // (what's been read from this device isn't to hand until it's been asked for by name, and nothing else on the page may name a reminder that's for another day: so its Stop or Done would have found nothing the first time)
+    for (const t of tasks) items.now(t.id);
     batch(() => { if (first) { loaded = who; if (was === true && sure.peek() === null) sure.value = true; thought.value = Array.isArray(t) ? t as typeof thought.value : []; away.value = a && typeof a === 'object' ? a as Record<string, string> : {}; } had.value = { who, items: all.filter((i) => i.type === 'money'), tasks }; });
     // (what a cost was is only wanted while there's something to remind them of it)
     const still = thought.peek().filter(lives); if (still.length !== thought.peek().length) keeps(TRIED, thought, still);
