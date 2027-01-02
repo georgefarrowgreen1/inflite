@@ -1,0 +1,189 @@
+{
+ "at": "/library/folder/doc_kitchen",
+ "title": "Everything to do with the kitchen, the roof and the garden wall",
+ "look": "plain",
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ },
+ "parts": [
+  {
+   "id": "things",
+   "k": "rows",
+   "says": "Shared in The Hollin Road household",
+   "faces": [
+    {
+     "id": "acc_ada",
+     "name": "Ada Lind"
+    }
+   ],
+   "groups": [
+    {
+     "id": "top",
+     "head": "At the top",
+     "rows": [
+      {
+       "id": "top:need",
+       "title": "What we still need",
+       "detail": "Note. Handles, a tap and the long shelf",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/need",
+       "right": {
+        "id": "unpin:need",
+        "label": "Take from the top",
+        "glyph": "minus"
+       },
+       "swipe": [
+        {
+         "id": "move:need",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:need",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "week",
+     "rows": [
+      {
+       "id": "kept:long",
+       "title": "The quote from Hollin Plumbing for the boiler, the sink and everything that goes under it.pdf",
+       "detail": "Paper, expires tomorrow, in Drive, on this iPhone",
+       "glyph": "file",
+       "mini": "paper",
+       "href": "/file/long",
+       "right": {
+        "id": "pin:long",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:long",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:long",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:quote",
+       "title": "Quote from Hollin Plumbing.pdf",
+       "detail": "Paper, 84 KB",
+       "glyph": "file",
+       "mini": "paper",
+       "href": "/file/quote",
+       "right": {
+        "id": "pin:quote",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:quote",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:quote",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:need",
+       "title": "What we still need",
+       "detail": "Note. Handles, a tap and the long shelf",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/need",
+       "right": {
+        "id": "unpin:need",
+        "label": "Take from the top",
+        "glyph": "minus"
+       },
+       "swipe": [
+        {
+         "id": "move:need",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:need",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "This week"
+    }
+   ],
+   "next": "more"
+  }
+ ],
+ "acts": [
+  {
+   "id": "search",
+   "label": "Search",
+   "glyph": "search",
+   "href": "/search"
+  },
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:note",
+     "label": "Note",
+     "glyph": "note"
+    },
+    {
+     "id": "add:files",
+     "label": "File or scan",
+     "glyph": "file"
+    }
+   ]
+  },
+  {
+   "id": "corner",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "choose",
+     "label": "Choose several",
+     "glyph": "check"
+    },
+    {
+     "id": "folder:name",
+     "label": "Rename",
+     "glyph": "edit"
+    },
+    {
+     "id": "bin",
+     "label": "Open the Bin",
+     "glyph": "bin",
+     "href": "/bin"
+    }
+   ]
+  }
+ ]
+}

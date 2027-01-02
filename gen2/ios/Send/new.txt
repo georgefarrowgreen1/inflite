@@ -75,3 +75,17 @@ whole-crop
 whole-letter
 whole-letter-own
 whole-letter-waits
+deep-library-folder
+deep-library-folder-none
+deep-library-folder-chosen
+deep-library-folder-late
+deep-library-folder-long
+deep-library-notes
+deep-mail-box
+deep-mail-box-late
+deep-mail-box-long
+deep-mail-search
+deep-mail-none
+deep-mail-chosen
+deep-mail-choose
+deep-mail-shut

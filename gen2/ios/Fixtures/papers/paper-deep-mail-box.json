@@ -1,0 +1,194 @@
+{
+ "at": "/mail/box/sent",
+ "title": "Sent",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "letters",
+   "k": "rows",
+   "find": {
+    "id": "find",
+    "label": "Search Sent",
+    "value": ""
+   },
+   "chips": {
+    "id": "show",
+    "on": "all",
+    "items": [
+     {
+      "id": "all",
+      "label": "All"
+     },
+     {
+      "id": "flagged",
+      "label": "Flagged"
+     },
+     {
+      "id": "files",
+      "label": "With files"
+     }
+    ]
+   },
+   "groups": [
+    {
+     "id": "week",
+     "rows": [
+      {
+       "id": "letter:a",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "06:12",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/a",
+       "right": {
+        "id": "archive:a",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:a",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:a",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:b",
+       "title": "To Hollin Plumbing",
+       "detail": "Boiler\n2 files",
+       "end": "22 December",
+       "face": {
+        "id": "to.hollin.plumbing@mail.example",
+        "name": "To Hollin Plumbing"
+       },
+       "href": "/mail/b",
+       "right": {
+        "id": "archive:b",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:b",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:b",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "This week"
+    },
+    {
+     "id": "m2026-12",
+     "rows": [
+      {
+       "id": "letter:c",
+       "title": "To Ben Nolan (3)",
+       "detail": "River loop on Sunday",
+       "end": "16 December",
+       "face": {
+        "id": "to.ben.nolan@mail.example",
+        "name": "To Ben Nolan"
+       },
+       "href": "/mail/c",
+       "right": {
+        "id": "archive:c",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:c",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:c",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "December"
+    },
+    {
+     "id": "m2026-11",
+     "rows": [
+      {
+       "id": "letter:d",
+       "title": "To Jo Reyes",
+       "detail": "No subject\nThe second week of January would suit us.",
+       "end": "16 November",
+       "face": {
+        "id": "to.jo.reyes@mail.example",
+        "name": "To Jo Reyes"
+       },
+       "href": "/mail/d",
+       "right": {
+        "id": "archive:d",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:d",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:d",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "November"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "write",
+   "label": "New message",
+   "glyph": "edit",
+   "href": "/mail/new"
+  },
+  {
+   "id": "corner",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "choose",
+     "label": "Choose several",
+     "glyph": "check"
+    }
+   ]
+  }
+ ]
+}

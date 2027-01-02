@@ -1,0 +1,1834 @@
+{
+ "at": "/library?kind=note",
+ "title": "Notes",
+ "look": "plain",
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ },
+ "parts": [
+  {
+   "id": "things",
+   "k": "rows",
+   "chips": {
+    "id": "kind",
+    "on": "note",
+    "items": [
+     {
+      "id": "note",
+      "label": "Notes"
+     }
+    ]
+   },
+   "groups": [
+    {
+     "id": "top",
+     "head": "At the top",
+     "rows": [
+      {
+       "id": "top:n5",
+       "title": "Ride notes 59",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n5",
+       "right": {
+        "id": "unpin:n5",
+        "label": "Take from the top",
+        "glyph": "minus"
+       },
+       "swipe": [
+        {
+         "id": "move:n5",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n5",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "top:n6",
+       "title": "Ride notes 58",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n6",
+       "right": {
+        "id": "unpin:n6",
+        "label": "Take from the top",
+        "glyph": "minus"
+       },
+       "swipe": [
+        {
+         "id": "move:n6",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n6",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "week",
+     "rows": [
+      {
+       "id": "kept:n0",
+       "title": "Ride notes 64",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n0",
+       "right": {
+        "id": "pin:n0",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n0",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n0",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "This week"
+    },
+    {
+     "id": "m2026-12",
+     "rows": [
+      {
+       "id": "kept:n1",
+       "title": "Ride notes 63",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n1",
+       "right": {
+        "id": "pin:n1",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n1",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n1",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n2",
+       "title": "Ride notes 62",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n2",
+       "right": {
+        "id": "pin:n2",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n2",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n2",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n3",
+       "title": "Ride notes 61",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n3",
+       "right": {
+        "id": "pin:n3",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n3",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n3",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n4",
+       "title": "Ride notes 60",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n4",
+       "right": {
+        "id": "pin:n4",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n4",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n4",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n5",
+       "title": "Ride notes 59",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n5",
+       "right": {
+        "id": "unpin:n5",
+        "label": "Take from the top",
+        "glyph": "minus"
+       },
+       "swipe": [
+        {
+         "id": "move:n5",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n5",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "December"
+    },
+    {
+     "id": "m2026-11",
+     "rows": [
+      {
+       "id": "kept:n6",
+       "title": "Ride notes 58",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n6",
+       "right": {
+        "id": "unpin:n6",
+        "label": "Take from the top",
+        "glyph": "minus"
+       },
+       "swipe": [
+        {
+         "id": "move:n6",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n6",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n7",
+       "title": "Ride notes 57",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n7",
+       "right": {
+        "id": "pin:n7",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n7",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n7",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n8",
+       "title": "Ride notes 56",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n8",
+       "right": {
+        "id": "pin:n8",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n8",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n8",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n9",
+       "title": "Ride notes 55",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n9",
+       "right": {
+        "id": "pin:n9",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n9",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n9",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n10",
+       "title": "Ride notes 54",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n10",
+       "right": {
+        "id": "pin:n10",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n10",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n10",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n11",
+       "title": "Ride notes 53",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n11",
+       "right": {
+        "id": "pin:n11",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n11",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n11",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n12",
+       "title": "Ride notes 52",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n12",
+       "right": {
+        "id": "pin:n12",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n12",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n12",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n13",
+       "title": "Ride notes 51",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n13",
+       "right": {
+        "id": "pin:n13",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n13",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n13",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "November"
+    },
+    {
+     "id": "m2026-10",
+     "rows": [
+      {
+       "id": "kept:n14",
+       "title": "Ride notes 50",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n14",
+       "right": {
+        "id": "pin:n14",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n14",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n14",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n15",
+       "title": "Ride notes 49",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n15",
+       "right": {
+        "id": "pin:n15",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n15",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n15",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n16",
+       "title": "Ride notes 48",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n16",
+       "right": {
+        "id": "pin:n16",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n16",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n16",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n17",
+       "title": "Ride notes 47",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n17",
+       "right": {
+        "id": "pin:n17",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n17",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n17",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n18",
+       "title": "Ride notes 46",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n18",
+       "right": {
+        "id": "pin:n18",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n18",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n18",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n19",
+       "title": "Ride notes 45",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n19",
+       "right": {
+        "id": "pin:n19",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n19",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n19",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n20",
+       "title": "Ride notes 44",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n20",
+       "right": {
+        "id": "pin:n20",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n20",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n20",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n21",
+       "title": "Ride notes 43",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n21",
+       "right": {
+        "id": "pin:n21",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n21",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n21",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "October"
+    },
+    {
+     "id": "m2026-09",
+     "rows": [
+      {
+       "id": "kept:n22",
+       "title": "Ride notes 42",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n22",
+       "right": {
+        "id": "pin:n22",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n22",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n22",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n23",
+       "title": "Ride notes 41",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n23",
+       "right": {
+        "id": "pin:n23",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n23",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n23",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n24",
+       "title": "Ride notes 40",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n24",
+       "right": {
+        "id": "pin:n24",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n24",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n24",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n25",
+       "title": "Ride notes 39",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n25",
+       "right": {
+        "id": "pin:n25",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n25",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n25",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n26",
+       "title": "Ride notes 38",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n26",
+       "right": {
+        "id": "pin:n26",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n26",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n26",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n27",
+       "title": "Ride notes 37",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n27",
+       "right": {
+        "id": "pin:n27",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n27",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n27",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n28",
+       "title": "Ride notes 36",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n28",
+       "right": {
+        "id": "pin:n28",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n28",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n28",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "September"
+    },
+    {
+     "id": "m2026-08",
+     "rows": [
+      {
+       "id": "kept:n29",
+       "title": "Ride notes 35",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n29",
+       "right": {
+        "id": "pin:n29",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n29",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n29",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n30",
+       "title": "Ride notes 34",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n30",
+       "right": {
+        "id": "pin:n30",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n30",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n30",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n31",
+       "title": "Ride notes 33",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n31",
+       "right": {
+        "id": "pin:n31",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n31",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n31",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n32",
+       "title": "Ride notes 32",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n32",
+       "right": {
+        "id": "pin:n32",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n32",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n32",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n33",
+       "title": "Ride notes 31",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n33",
+       "right": {
+        "id": "pin:n33",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n33",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n33",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n34",
+       "title": "Ride notes 30",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n34",
+       "right": {
+        "id": "pin:n34",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n34",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n34",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n35",
+       "title": "Ride notes 29",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n35",
+       "right": {
+        "id": "pin:n35",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n35",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n35",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n36",
+       "title": "Ride notes 28",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n36",
+       "right": {
+        "id": "pin:n36",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n36",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n36",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "August"
+    },
+    {
+     "id": "m2026-07",
+     "rows": [
+      {
+       "id": "kept:n37",
+       "title": "Ride notes 27",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n37",
+       "right": {
+        "id": "pin:n37",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n37",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n37",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n38",
+       "title": "Ride notes 26",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n38",
+       "right": {
+        "id": "pin:n38",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n38",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n38",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n39",
+       "title": "Ride notes 25",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n39",
+       "right": {
+        "id": "pin:n39",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n39",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n39",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n40",
+       "title": "Ride notes 24",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n40",
+       "right": {
+        "id": "pin:n40",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n40",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n40",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n41",
+       "title": "Ride notes 23",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n41",
+       "right": {
+        "id": "pin:n41",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n41",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n41",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n42",
+       "title": "Ride notes 22",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n42",
+       "right": {
+        "id": "pin:n42",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n42",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n42",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n43",
+       "title": "Ride notes 21",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n43",
+       "right": {
+        "id": "pin:n43",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n43",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n43",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n44",
+       "title": "Ride notes 20",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n44",
+       "right": {
+        "id": "pin:n44",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n44",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n44",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "July"
+    },
+    {
+     "id": "m2026-06",
+     "rows": [
+      {
+       "id": "kept:n45",
+       "title": "Ride notes 19",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n45",
+       "right": {
+        "id": "pin:n45",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n45",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n45",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n46",
+       "title": "Ride notes 18",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n46",
+       "right": {
+        "id": "pin:n46",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n46",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n46",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n47",
+       "title": "Ride notes 17",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n47",
+       "right": {
+        "id": "pin:n47",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n47",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n47",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n48",
+       "title": "Ride notes 16",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n48",
+       "right": {
+        "id": "pin:n48",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n48",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n48",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n49",
+       "title": "Ride notes 15",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n49",
+       "right": {
+        "id": "pin:n49",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n49",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n49",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n50",
+       "title": "Ride notes 14",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n50",
+       "right": {
+        "id": "pin:n50",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n50",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n50",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n51",
+       "title": "Ride notes 13",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n51",
+       "right": {
+        "id": "pin:n51",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n51",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n51",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "June"
+    },
+    {
+     "id": "m2026-05",
+     "rows": [
+      {
+       "id": "kept:n52",
+       "title": "Ride notes 12",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n52",
+       "right": {
+        "id": "pin:n52",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n52",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n52",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n53",
+       "title": "Ride notes 11",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n53",
+       "right": {
+        "id": "pin:n53",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n53",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n53",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n54",
+       "title": "Ride notes 10",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n54",
+       "right": {
+        "id": "pin:n54",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n54",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n54",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n55",
+       "title": "Ride notes 9",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n55",
+       "right": {
+        "id": "pin:n55",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n55",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n55",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n56",
+       "title": "Ride notes 8",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n56",
+       "right": {
+        "id": "pin:n56",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n56",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n56",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n57",
+       "title": "Ride notes 7",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n57",
+       "right": {
+        "id": "pin:n57",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n57",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n57",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n58",
+       "title": "Ride notes 6",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n58",
+       "right": {
+        "id": "pin:n58",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n58",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n58",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n59",
+       "title": "Ride notes 5",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n59",
+       "right": {
+        "id": "pin:n59",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n59",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n59",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "May"
+    },
+    {
+     "id": "m2026-04",
+     "rows": [
+      {
+       "id": "kept:n60",
+       "title": "Ride notes 4",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n60",
+       "right": {
+        "id": "pin:n60",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n60",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n60",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n61",
+       "title": "Ride notes 3",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n61",
+       "right": {
+        "id": "pin:n61",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n61",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n61",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n62",
+       "title": "Ride notes 2",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n62",
+       "right": {
+        "id": "pin:n62",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n62",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n62",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:n63",
+       "title": "Ride notes 1",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/n63",
+       "right": {
+        "id": "pin:n63",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:n63",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:n63",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "April"
+    }
+   ],
+   "edge": [
+    {
+     "group": "week",
+     "label": "Now"
+    },
+    {
+     "group": "m2026-12",
+     "label": "Dec"
+    },
+    {
+     "group": "m2026-11",
+     "label": "Nov"
+    },
+    {
+     "group": "m2026-10",
+     "label": "Oct"
+    },
+    {
+     "group": "m2026-09",
+     "label": "Sep"
+    },
+    {
+     "group": "m2026-08",
+     "label": "Aug"
+    },
+    {
+     "group": "m2026-07",
+     "label": "Jul"
+    },
+    {
+     "group": "m2026-06",
+     "label": "Jun"
+    },
+    {
+     "group": "m2026-05",
+     "label": "May"
+    },
+    {
+     "group": "m2026-04",
+     "label": "Apr"
+    }
+   ],
+   "next": "more"
+  }
+ ],
+ "acts": [
+  {
+   "id": "search",
+   "label": "Search",
+   "glyph": "search",
+   "href": "/search"
+  },
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:note",
+     "label": "Note",
+     "glyph": "note"
+    },
+    {
+     "id": "add:files",
+     "label": "File or scan",
+     "glyph": "file"
+    }
+   ]
+  },
+  {
+   "id": "corner",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "choose",
+     "label": "Choose several",
+     "glyph": "check"
+    },
+    {
+     "id": "folder:name",
+     "label": "Rename",
+     "glyph": "edit"
+    },
+    {
+     "id": "bin",
+     "label": "Open the Bin",
+     "glyph": "bin",
+     "href": "/bin"
+    }
+   ]
+  }
+ ]
+}

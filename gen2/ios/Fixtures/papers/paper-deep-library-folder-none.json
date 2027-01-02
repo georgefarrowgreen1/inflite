@@ -1,0 +1,63 @@
+{
+ "at": "/library/folder/doc_kitchen",
+ "title": "Kitchen",
+ "look": "plain",
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ },
+ "parts": [
+  {
+   "id": "things",
+   "k": "rows",
+   "groups": [],
+   "none": {
+    "title": "This folder’s empty",
+    "text": "Add something with the plus."
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "search",
+   "label": "Search",
+   "glyph": "search",
+   "href": "/search"
+  },
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:note",
+     "label": "Note",
+     "glyph": "note"
+    },
+    {
+     "id": "add:files",
+     "label": "File or scan",
+     "glyph": "file"
+    }
+   ]
+  },
+  {
+   "id": "corner",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "folder:name",
+     "label": "Rename",
+     "glyph": "edit"
+    },
+    {
+     "id": "bin",
+     "label": "Open the Bin",
+     "glyph": "bin",
+     "href": "/bin"
+    }
+   ]
+  }
+ ]
+}

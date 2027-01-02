@@ -1,0 +1,25 @@
+{
+ "at": "/mail",
+ "title": "Mail",
+ "look": "plain",
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "No mailbox yet",
+   "text": "Connect one you have already, and you can read and answer it here.",
+   "acts": [
+    {
+     "id": "connect",
+     "label": "Connect a mailbox",
+     "href": "/settings/connections",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

@@ -3,6 +3,8 @@ import SwiftUI
 extension EnvironmentValues {
   /// How wide what’s at the start of each row of a list is, so that all its titles line up. Nil: as wide as this one’s own.
   @Entry var rowLead: CGFloat? = nil
+  /// What’s drawn at its start in place of its glyph (`RowMini`).
+  @Entry var rowMini: String? = nil
 }
 
 extension PaperRow {
@@ -35,6 +37,7 @@ struct RowView: View {
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.arrows) private var arrows
   @Environment(\.rowLead) private var given
+  @Environment(\.rowMini) private var mini
   @Environment(\.colorSchemeContrast) private var contrast
   @State private var pulled: CGFloat = 0
   @State private var wide: CGFloat = 0
@@ -175,6 +178,8 @@ struct RowView: View {
         Picture(pic)
           .frame(width: 44, height: 44)
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      } else if let mini {
+        RowMini(kind: mini, id: row.id)
       } else if let glyph = row.glyph {
         GlyphTile(glyph, isLate: isLate)
       }

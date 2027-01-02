@@ -18,6 +18,21 @@ final class DeepTests: XCTestCase {
   private let asks = ["one-days", "one-wheel", "one-choice", "one-date", "one-find", "one-hills", "one-words", "one-making"]
   private let trainings = ["deep-training", "deep-training-none", "deep-training-first", "deep-training-late", "deep-training-long"]
 
+  private let lists = ["deep-library-folder", "deep-library-folder-none", "deep-library-folder-chosen", "deep-library-folder-long", "deep-library-notes", "deep-mail-box", "deep-mail-box-long", "deep-mail-search", "deep-mail-none", "deep-mail-chosen"]
+
+  func testTheLongListsAreDrawnAndHaveSearchAndAddOverTheMenu() throws {
+    for name in lists { XCTAssertNotNil(try paper(name).long, name) }
+    for path in ["/library/folder/doc_kitchen", "/mail/box/sent", "/people/mail/thr_1", "/people/ask", "/fitness/friends/spc_lot"] { XCTAssertTrue(NativePaths.isMade(path), path) }
+    let folder = try paper("deep-library-folder")
+    XCTAssertEqual(folder.tools?.search.id, "search")
+    XCTAssertEqual(folder.corner.map(\.id), ["corner"])
+    XCTAssertEqual(folder.long?.its.groups[0].rows[1].mini, "paper")
+    let chosen = try paper("deep-library-folder-chosen")
+    XCTAssertNil(chosen.tools)
+    XCTAssertEqual(chosen.corner.map(\.id), ["choose:stop"])
+    XCTAssertNil(try paper("deep-mail-box").tools)
+  }
+
   func testTheyAreAllDrawn() throws {
     for name in kit + trainings {
       let one = try paper(name)

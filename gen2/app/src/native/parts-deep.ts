@@ -78,7 +78,7 @@ export interface AskOne { /** which it is, and of how many. 0 of 0: it's the onl
 
 /* ---- a long list ---- */
 /** A row, and what a swipe to the left shows: two at most, the last of them for taking it away. */
-export type LongRow = Row & { swipe?: Act[] };
+export type LongRow = Row & { swipe?: Act[]; /** drawn small in place of its glyph: what's written, or a sheet of paper. A list is as a note is. VoiceOver has it from the words */ mini?: 'note' | 'list' | 'paper' };
 export interface Long {
   /** how many, and who with, under its name */ says?: string; faces?: { id: string; name: string; pic?: string; ink?: string }[];
   /** one's picked: what it's told is the chip's id */ chips?: { id: string; on: string; items: { id: string; label: string; n?: string }[] };

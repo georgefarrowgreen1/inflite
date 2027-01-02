@@ -21,9 +21,10 @@ import { NONE, SECTIONS, roomSaid, stoppedOf } from '../screens/library.tsx';
 import { BringSheet, FilesSheet, FolderGo, goingOf, removeThese } from '../screens/library/sheets.tsx';
 import { addDoes } from './add-menu.tsx';
 import { older } from './bits.ts';
-import { glassy, rooms10, shelf13, whole as grown } from './here.ts';
+import { deep14, glassy, rooms10, shelf13, whole as grown } from './here.ts';
 import { useInside } from './library-cards.tsx';
 import { useTiles } from './library-tiles.tsx';
+import { KeptKind } from './library-list.tsx';
 import { CARDS, libraryPaper, sayFirst, type Kept } from './library-paper.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { useRooms } from './rooms.tsx';
@@ -37,7 +38,7 @@ const remove = (id: string) => tried(async () => {
   if (going.inside.length) sheet((shut) => <FolderGo of={all} going={going} onClose={shut} onDone={shut} />); else removeThese(all, going);
 });
 /** An app with room for it begins with what's in each sort of thing, a page to each in one that has them side by side; each of those, and everything, is the list below. */
-const Library: Maker = (p) => rooms10() && !p.query.kind && !p.query.space && !Object.keys(p.query).length && me.value ? shelf13() ? <Pages7 {...p} /> : <Rooms {...p} /> : <Shelf {...p} />;
+const Library: Maker = (p) => rooms10() && !p.query.kind && !p.query.space && !Object.keys(p.query).length && me.value ? shelf13() ? <Pages7 {...p} /> : <Rooms {...p} /> : deep14() && me.value ? <Long {...p} /> : <Shelf {...p} />;
 /** What both have to say first, and what's done about it. */
 function useFirst(at: string) {
   const clock = useNow(), shell = useShellSaid(at), guest = me.value?.role === 'guest', first = useRoute('library.get', { query: { kind: 'all', space: undefined } }), room = useRoute('files.room', me.value && !guest ? {} : null, { fresh: 60e3 }).data, moves = useRoute('moves.list', {}, { fresh: 60e3 }).data, [shut, put] = useKept<string>('moves.shut'), stuck = guest ? undefined : stoppedOf(moves), what = stuck && `${stuck.id} ${stuck.parts.map((p) => p.note).join(' ')}`, coming = useOnItsWay('files', !guest);
@@ -46,6 +47,8 @@ function useFirst(at: string) {
 function Rooms({ at, say }: MakerProps) { const o = useFirst(at), x = useRooms(true, [...o.notes, ...o.now], o.adds); usePaper(say, x.paper, x.does, x.kept); return <>{x.draws}</>; }
 /** The same as seven pages side by side, for an app at 13: what's over all of them is only ever about the connection and what's waiting, and the rest is on All and Files. */
 function Pages7({ at, say, shows }: MakerProps) { const o = useFirst(at), x = useShelf({ shows, notes: o.notes, now: o.now, adds: o.adds }); usePaper(say, x.paper, x.does, x.kept); return <>{x.draws}</>; }
+/** One of the long lists, for an app with the rebuilt pages. What's said of files is said where there are files. */
+function Long(p: MakerProps) { const o = useFirst(p.at), files = !p.query.kind || p.query.kind === 'all' || p.query.kind === 'file'; return <KeptKind {...p} notes={files && !p.query.space ? o.now : []} does={o.adds} />; }
 const stoppedSaid = (id: string) => `${id === 'files' ? 'Some of your files' : 'Your photo'} couldn’t be brought from the older InFlite.`;
 const upSaid = () => uploads.value.map((u) => { const up = `${Math.round(u.done * 100)}% up`; return { id: u.id, name: u.name, again: !!u.again, said: u.error ? u.error.message : u.paused ? `Waiting for your connection${u.done ? `, ${up}` : ''}` : u.done >= 1 ? 'Nearly there' : !u.done ? 'Waiting its turn' : up }; });
 const upDoes = (): Does => { const does: Does = {}; for (const u of uploads.value) { does[`up:stop:${u.id}`] = () => u.stop(); if (u.again) does[`up:again:${u.id}`] = () => u.again!(); } return does; };

@@ -1,0 +1,78 @@
+{
+ "at": "/mail?q=boiler",
+ "title": "Search mail",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "letters",
+   "k": "rows",
+   "says": "1 message",
+   "find": {
+    "id": "find",
+    "label": "Search mail",
+    "value": "boiler"
+   },
+   "groups": [
+    {
+     "id": "week",
+     "rows": [
+      {
+       "id": "letter:b",
+       "title": "To Hollin Plumbing",
+       "detail": "Boiler\n2 files",
+       "end": "22 December",
+       "face": {
+        "id": "to.hollin.plumbing@mail.example",
+        "name": "To Hollin Plumbing"
+       },
+       "href": "/mail/b",
+       "right": {
+        "id": "archive:b",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:b",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:b",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "This week"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "write",
+   "label": "New message",
+   "glyph": "edit",
+   "href": "/mail/new"
+  },
+  {
+   "id": "corner",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "choose",
+     "label": "Choose several",
+     "glyph": "check"
+    }
+   ]
+  }
+ ]
+}

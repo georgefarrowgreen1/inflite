@@ -39,6 +39,15 @@ extension Paper {
     return nil
   }
 }
+extension Paper {
+  /// A long list’s Search and +, which are over the menu as Library’s own are. Nil while several are being picked, and where nothing can be added: then they’re in the corner like anything else.
+  var tools: (search: Act, add: Act)? {
+    guard let long, long.its.chosen == nil, let all = acts, let search = all.first(where: { $0.id == "search" }), let add = all.first(where: { $0.id == "add" }), add.acts?.isEmpty == false else { return nil }
+    return (search, add)
+  }
+  /// What’s left for the corner.
+  var corner: [Act] { tools == nil ? acts ?? [] : (acts ?? []).filter { $0.id != "search" && $0.id != "add" } }
+}
 extension DeepMore {
   var isOfDeep: Bool {
     switch self {
@@ -457,12 +466,16 @@ struct LongPart: Decodable, Equatable {
   struct One: Decodable, Equatable, Identifiable {
     var row: PaperRow
     var swipe: [Act]
+    /// Drawn small in place of its glyph: `note`, `list` or `paper`.
+    var mini: String?
     var id: String { row.id }
 
-    private enum Keys: String, CodingKey { case swipe }
+    private enum Keys: String, CodingKey { case swipe, mini }
     init(from decoder: Decoder) throws {
       row = try PaperRow(from: decoder)
-      swipe = Array((try decoder.container(keyedBy: Keys.self).decodeIfPresent([Act].self, forKey: .swipe) ?? []).prefix(2))
+      let its = try decoder.container(keyedBy: Keys.self)
+      swipe = Array((try its.decodeIfPresent([Act].self, forKey: .swipe) ?? []).prefix(2))
+      mini = try its.decodeIfPresent(String.self, forKey: .mini)
     }
   }
   struct Group: Decodable, Equatable, Identifiable {

@@ -8,6 +8,7 @@ struct ListPage: View {
   /// The last row that more was asked for at, so that it’s asked once.
   @State private var asked: String?
   @Environment(Native.self) private var native
+  @Environment(Stage.self) private var stage
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -34,8 +35,14 @@ struct ListPage: View {
       .safeAreaInset(edge: .bottom, spacing: 0) { if let chosen = its.chosen { LongChosen(chosen: chosen).transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity)) } }
       .animation(still ? nil : Animation.small, value: its.chosen == nil)
       .environment(\.arrows, true)
+      .onChange(of: tools, initial: true) { _, now in
+        if let now { stage.tools = now } else if stage.tools?.at == paper.at { stage.tools = nil }
+      }
+      .onDisappear { if stage.tools?.at == paper.at { stage.tools = nil } }
     }
   }
+  /// Search and +, over the menu while this page shows.
+  private var tools: StageTools? { native.path == paper.at ? paper.tools.map { StageTools(at: paper.at, search: $0.search, add: $0.add) } : nil }
 
   private func hasEdge(_ its: LongPart) -> Bool { (its.edge?.count ?? 0) > 2 && !type.isAccessibilitySize }
   private func more(_ its: LongPart, _ near: String?) {
@@ -103,6 +110,10 @@ private struct LongChips: View {
   }
 }
 
+extension LongPart.One {
+  var lead: CGFloat { mini == nil ? row.lead : 44 }
+}
+
 /// The groups and their rows, for whatever they’re stacked in.
 struct LongRows: View {
   let part: LongPart
@@ -111,7 +122,7 @@ struct LongRows: View {
   var near: String?
   var more: () -> Void = {}
 
-  private var lead: CGFloat { part.groups.flatMap { $0.rows.prefix(40) }.map(\.row.lead).max() ?? 0 }
+  private var lead: CGFloat { part.groups.flatMap { $0.rows.prefix(40) }.map(\.lead).max() ?? 0 }
 
   var body: some View {
     if part.groups.allSatisfy(\.rows.isEmpty), let none = part.none { DeepSayView(part: none).padding(.top, 20) }
@@ -144,9 +155,10 @@ private struct LongRow: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      if !isFirst { RowLine(lead: one.row.lead == 0 ? 0 : lead) }
+      if !isFirst { RowLine(lead: one.lead == 0 ? 0 : lead) }
       RowView(one.row)
         .environment(\.rowLead, lead)
+        .environment(\.rowMini, one.mini)
         .allowsHitTesting(!isOpen)
         .offset(x: away)
         .overlay { if isOpen { Color.clear.contentShape(Rectangle()).offset(x: away).onTapGesture { goes(nil) }.accessibilityHidden(true) } }
@@ -208,8 +220,13 @@ private struct LongChosen: View {
 
   var body: some View {
     VStack(spacing: 8) {
-      Text(chosen.says).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.main).contentTransition(.numericText())
-      ActsRow(acts: chosen.acts)
+      HStack(spacing: 8) {
+        Text(chosen.says).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.main).contentTransition(.numericText()).frame(maxWidth: .infinity, alignment: .leading)
+        ForEach(chosen.acts.filter { $0.acts?.isEmpty == false }) { act in LongMenu(act: act) }
+      }
+      .padding(.leading, 6)
+      .frame(minHeight: 30)
+      ActsRow(acts: chosen.acts.filter { $0.acts == nil })
     }
     .padding(14)
     .glass(28)
@@ -217,6 +234,21 @@ private struct LongChosen: View {
     .padding(.vertical, 8)
     .frame(maxWidth: Room.widest)
     .frame(maxWidth: .infinity)
+  }
+}
+
+/// The rest of what can be done with them.
+private struct LongMenu: View {
+  let act: Act
+  @Environment(Native.self) private var native
+
+  var body: some View {
+    Menu {
+      ForEach(act.acts ?? []) { one in Button(role: one.kind == .danger ? .destructive : nil) { native.press(one) } label: { MenuWords(act: one) }.disabled(one.off == true) }
+    } label: {
+      Text(act.label).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main).padding(.horizontal, 14).frame(minHeight: Look.tap).background { Capsule().fill(Ink.fill).padding(.vertical, 5) }.contentShape(Rectangle())
+    }
+    .menuOrder(.fixed)
   }
 }
 

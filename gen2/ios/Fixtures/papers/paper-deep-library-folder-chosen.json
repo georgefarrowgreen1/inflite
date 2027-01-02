@@ -1,0 +1,141 @@
+{
+ "at": "/library/folder/doc_kitchen",
+ "title": "Kitchen",
+ "look": "plain",
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ },
+ "parts": [
+  {
+   "id": "things",
+   "k": "rows",
+   "says": "9 things, with Ada Lind",
+   "faces": [
+    {
+     "id": "acc_ada",
+     "name": "Ada Lind"
+    }
+   ],
+   "groups": [
+    {
+     "id": "week",
+     "rows": [
+      {
+       "id": "kept:tiles",
+       "title": "Tiles by the window.jpg",
+       "detail": "Picture, 2.1 MB",
+       "tick": {
+        "id": "pick:tiles",
+        "on": false
+       }
+      },
+      {
+       "id": "kept:quote",
+       "title": "Quote from Hollin Plumbing.pdf",
+       "detail": "Paper, 84 KB",
+       "tick": {
+        "id": "pick:quote",
+        "on": true
+       }
+      },
+      {
+       "id": "kept:need",
+       "title": "What we still need",
+       "detail": "Note. Handles, a tap and the long shelf",
+       "tick": {
+        "id": "pick:need",
+        "on": false
+       }
+      }
+     ],
+     "head": "This week"
+    },
+    {
+     "id": "m2026-12",
+     "rows": [
+      {
+       "id": "kept:oak",
+       "title": "Worktop, oak.jpg",
+       "detail": "Picture, 3 MB",
+       "tick": {
+        "id": "pick:oak",
+        "on": false
+       }
+      },
+      {
+       "id": "kept:sink",
+       "title": "Old sink.jpg",
+       "detail": "Picture, 1.8 MB",
+       "tick": {
+        "id": "pick:sink",
+        "on": false
+       }
+      },
+      {
+       "id": "kept:sizes",
+       "title": "Measurements",
+       "detail": "Note. The window’s 1,180 wide",
+       "tick": {
+        "id": "pick:sizes",
+        "on": false
+       }
+      },
+      {
+       "id": "kept:boiler",
+       "title": "Boiler guarantee.pdf",
+       "detail": "Paper, expires in March",
+       "tick": {
+        "id": "pick:boiler",
+        "on": false
+       }
+      },
+      {
+       "id": "kept:paint",
+       "title": "Paint colours.jpg",
+       "detail": "Picture, 900 KB",
+       "tick": {
+        "id": "pick:paint",
+        "on": false
+       }
+      },
+      {
+       "id": "kept:oven",
+       "title": "Oven leaflet.pdf",
+       "detail": "Paper, 4 MB",
+       "tick": {
+        "id": "pick:oven",
+        "on": true
+       }
+      }
+     ],
+     "head": "Earlier"
+    }
+   ],
+   "chosen": {
+    "says": "2 chosen",
+    "acts": [
+     {
+      "id": "chosen:folder",
+      "label": "Folder"
+     },
+     {
+      "id": "chosen:share",
+      "label": "Share"
+     },
+     {
+      "id": "chosen:remove",
+      "label": "Remove",
+      "kind": "danger"
+     }
+    ]
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "choose:stop",
+   "label": "Done"
+  }
+ ]
+}
