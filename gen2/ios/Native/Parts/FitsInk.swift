@@ -9,6 +9,9 @@ enum FitsInk {
   /// A session’s zones, 0 to 7, right in the light and the dark by themselves: what `PlanShape`’s `inks` is given.
   static func zone(_ zone: Int) -> Color { zones[min(7, max(0, zone))] }
   private static let zones: [Color] = (0...7).map { zone in both { FitsScale.ink(zone: zone, dark: $0) } }
+  /// Seven that are told apart, easiest first, for a map whose key names each of them: 1 to 3 are all the one blue as zones.
+  static func step(_ level: Int) -> Color { steps[min(6, max(0, level - 1))] }
+  private static let steps: [Color] = (1...7).map { level in both { FitsScale.ink(FitsScale.of(step: level), dark: $0) } }
 
   /// Behind a picture where there’s nothing, and what’s there but nobody knows how hard it was.
   static let ghost = both { FitsScale.ghost(dark: $0) }

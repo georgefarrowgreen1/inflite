@@ -924,6 +924,8 @@ struct Paper: Equatable {
     let isRide = ["/astra/ride", "/astra/phone"].contains(at) && its?["look"] as? String == Look.full.rawValue
     if isRide || at == NativePaths.over || at == NativePaths.wayIn { reader.userInfo[.isStrict] = true }
     guard data.count <= most, let paper = try? reader.decode(Paper.self, from: data), NativePaths.has(paper.at) || paper.at == NativePaths.wayIn || paper.at == NativePaths.over else { throw BridgeCode.wrong }
+    // (a step of signing in with something missing from it might be missing what it warns of, and there’s nobody signed in to ask for the rest)
+    guard paper.at != NativePaths.wayIn || !paper.hasMore else { throw BridgeCode.wrong }
     return paper
   }
 }

@@ -62,7 +62,7 @@ struct MapPage: View {
     .accessibilityAction(.escape) { native.shut() }
   }
 
-  private func ink(_ level: Int) -> Color { level == 0 ? Glow.coral : FitsInk.zone(level) }
+  private func ink(_ level: Int) -> Color { level == 0 ? Glow.coral : FitsInk.step(level) }
   private func find(_ at: CGPoint, _ proxy: MapProxy, reach: Double, was: Int?) -> Int? {
     let spots: [(x: Double, y: Double)] = places.map { place in
       guard let its = proxy.convert(place, to: .global) else { return (x: .infinity, y: .infinity) }

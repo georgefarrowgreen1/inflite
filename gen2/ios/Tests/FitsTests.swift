@@ -291,4 +291,16 @@ final class FitsTests: XCTestCase {
       XCTAssertEqual(FitsScale.ink(.nan, dark: isDark), FitsScale.ink(0, dark: isDark))
     }
   }
+
+  /// The key of a ride on the whole screen names each of seven, so no two are the one colour.
+  func testSevenEffortsAreToldApart() {
+    XCTAssertEqual(FitsScale.of(step: 1), 0)
+    XCTAssertEqual(FitsScale.of(step: 7), 1)
+    XCTAssertEqual(FitsScale.of(step: 0), 0)
+    XCTAssertEqual(FitsScale.of(step: 9), 1)
+    for isDark in [false, true] {
+      let inks = (1...7).map { FitsScale.ink(FitsScale.of(step: $0), dark: isDark) }
+      for (a, b) in zip(inks, inks.dropFirst()) { XCTAssertGreaterThan(abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue), 0.12) }
+    }
+  }
 }

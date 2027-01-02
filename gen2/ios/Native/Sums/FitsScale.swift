@@ -47,6 +47,8 @@ enum FitsScale {
     case .hrv: return 0.33
     }
   }
+  /// Seven efforts that each have a name beside them, evenly from the easiest to the hardest.
+  static func of(step: Int) -> Double { Double(min(7, max(1, step)) - 1) / 6 }
   /// A session’s seven zones: 1 to 3 easy, then harder. Nil for 0, what nobody knows the hardness of, which has no place on it and is drawn plain.
   static func of(zone: Int) -> Double? {
     switch zone {

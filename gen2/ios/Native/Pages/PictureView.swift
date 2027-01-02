@@ -282,7 +282,7 @@ struct WholeWait: View {
     VStack(spacing: 14) {
       ProgressView().controlSize(.large)
       if late > 0 { Text("Still on its way").font(.subheadline) }
-      if late > 1, let again { Button("Try again", action: again).font(.body.weight(.semibold)).frame(minWidth: 44, minHeight: 44) }
+      if late > 1, let again { Button("Try again", action: again).font(.body.weight(.semibold)).foregroundStyle(Glow.words).frame(minWidth: 44, minHeight: 44) }
     }
     .frame(maxWidth: .infinity, minHeight: 120)
     .task {
@@ -300,7 +300,7 @@ struct WholeMissing: View {
   var body: some View {
     VStack(spacing: 14) {
       Text(text).font(.body).multilineTextAlignment(.center)
-      Button("Try again", action: again).font(.body.weight(.semibold)).frame(minWidth: 44, minHeight: 44)
+      Button("Try again", action: again).font(.body.weight(.semibold)).foregroundStyle(Glow.words).frame(minWidth: 44, minHeight: 44)
     }
     .padding(24)
     .frame(maxWidth: .infinity, minHeight: 120)
