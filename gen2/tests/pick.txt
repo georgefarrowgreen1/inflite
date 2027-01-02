@@ -1,0 +1,8 @@
+tests/e2e/native-view.test.ts
+tests/e2e/native-read.test.ts
+tests/e2e/native-deep.test.ts
+tests/e2e/native-whole.test.ts
+tests/e2e/mail.test.ts
+tests/e2e/view.test.ts tests/e2e/photo.test.ts
+tests/e2e/file.test.ts tests/e2e/b1.test.ts
+tests/e2e/native-chat.test.ts
