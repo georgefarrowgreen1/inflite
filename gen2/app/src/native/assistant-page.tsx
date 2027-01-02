@@ -26,7 +26,7 @@ import { MORE, type Page as Paper } from './settled-bits.ts';
 import { FIRST, away, settledAs, useOver, coming } from './settled.tsx';
 import { sheet, tried, usePaper } from './wires.tsx';
 
-const UP = { href: '/settings/access', label: 'What can get in' }, GONE: Paper = { title: 'That assistant', look: 'plain', up: UP, parts: [{ id: 'stand:gone', k: 'say', text: 'That assistant isn’t here. Its access may have ended.' }] };
+const UP = { href: '/settings/access', label: 'What can get in' }, GONE: Paper = { title: 'That assistant', look: 'plain', up: UP, parts: [{ id: 'stand:gone', k: 'say', text: 'That assistant isn’t here. Its access may have ended.' }, { id: 'stand:to', k: 'acts', acts: [{ id: 'all', label: 'What can get in', href: '/settings/access' }] }] };
 const useWay = (id: string) => { const all = useRoute('access.list', {}); return { all, w: all.data?.access.find((x) => x.id === id && x.kind === 'app' && x.reach) }; };
 /** One of the four, as it stands now: what's pressed in it shows at once, and it's put right by what comes back. */
 function Changing({ id, which, shut }: { id: string; which: Which; shut: () => void }) { const { w } = useWay(id); return w?.reach ? <One of={w} had={w.reach} which={which} shut={shut} /> : null; }

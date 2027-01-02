@@ -23,14 +23,13 @@ import type { Page as Paper } from './settled-bits.ts';
 import { FIRST, settledAs, useOver, usePhoneHealth } from './settled.tsx';
 import { sheet, usePaper } from './wires.tsx';
 
-const UP = { href: '/settings/connections', label: 'Connections' }, GONE: Paper = { title: 'That connection', look: 'plain', up: UP, parts: [{ id: 'stand:gone', k: 'say', text: 'That connection isn’t here.' }] };
+const UP = { href: '/settings/connections', label: 'Connections' }, GONE: Paper = { title: 'That connection', look: 'plain', up: UP, parts: [{ id: 'stand:gone', k: 'say', text: 'That connection isn’t here.' }, { id: 'stand:to', k: 'acts', acts: [{ id: 'see', label: 'See them all', href: '/settings/connections' }] }] };
 function Page(p: MakerProps) {
-  const guest = me.value!.role === 'guest', all = useRoute('connections.list', guest ? null : {}), id = p.id!, list = all.data && linksOf(all.data.connections, me.value?.has.older), c = id === DRIVE ? undefined : list?.find((x) => x.id === id), drive = id === DRIVE && !guest;
+  const guest = me.value!.role === 'guest', all = useRoute('connections.list', guest ? null : {}), id = p.id!, list = all.data && linksOf(all.data.connections, me.value?.has.older), c = id === DRIVE ? undefined : list?.find((x) => x.id === id), drive = id === DRIVE && !guest, clock = useNow();
   // (somewhere to keep files is looked after with them, as on the web)
   useEffect(() => { if (drive) go('/settings/storage', { replace: true }); }, [drive]);
-  return c ? <One key={c.id} {...p} of={c} all={list!} stale={older(all, online.value, useNowOnce())} /> : <Without {...p} id={id} guest={guest} none={!!list && !drive} error={all.error && !all.waiting ? all.error : null} again={() => all.refresh()} />;
+  return c ? <One key={c.id} {...p} of={c} all={list!} stale={older(all, online.value, clock)} /> : <Without {...p} id={id} guest={guest} none={!!list && !drive} error={all.error && !all.waiting ? all.error : null} again={() => all.refresh()} />;
 }
-const useNowOnce = () => { const { now, zone } = useNow(); return { now, zone }; };
 function Without({ say, id, guest, none, error, again }: MakerProps & { id: string; guest: boolean; none: boolean; error: Parameters<typeof lost>[1] | null; again: () => void }) {
   const { data, waiting } = useRoute('moves.list', none && id.startsWith('gen1-') ? {} : null), part = data?.moves.flatMap((m) => m.parts).find((p) => p.id === id), name = HERE[id];
   usePaper(say, guest ? elsewherePaper(GUEST) : !none ? error ? lost('That connection', error, online.value, { up: UP }) : undefined : waiting ? undefined

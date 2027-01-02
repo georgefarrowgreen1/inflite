@@ -13,7 +13,7 @@ import { Not, tried, usePaper, useShellSaid } from './wires.tsx';
 /** An older app, and "Look at it" over a change that couldn't be kept, are given what's read. `may`: whose page it is. */
 export const settledAs = (Page: ComponentType<MakerProps>, may?: (who: Me) => boolean): Maker => (p) => !me.value || !deep14() || 'whole' in p.query ? <Not say={p.say} wait={false} /> : may && !may(me.value) ? <Gone {...p} /> : <Page {...p} />;
 /** One that isn't a setting, or isn't for them: the web says the same of both. */
-function Gone({ say }: MakerProps) { usePaper(say, { title: 'Settings', look: 'plain', up: UP, parts: [{ id: 'stand:gone', k: 'say', text: 'That setting isn’t here. They’re all in the list.' }, { id: 'go', k: 'acts', acts: [{ id: 'see', label: 'Go to Settings', href: '/settings' }] }] }); return null; }
+function Gone({ say }: MakerProps) { usePaper(say, { title: 'Settings', look: 'plain', up: UP, parts: [{ id: 'stand:gone', k: 'say', text: 'That setting isn’t here. They’re all in the list.' }, { id: 'stand:to', k: 'acts', acts: [{ id: 'see', label: 'Go to Settings', href: '/settings' }] }] }); return null; }
 export const Absent = settledAs(Gone), notGuest = (who: Me): boolean => who.role !== 'guest', runsIt = (who: Me): boolean => who.role === 'owner';
 /** The web has one of them after a ? on the list's own address. Here it's a page by itself, that Back goes from to the list. */
 export function Onward({ say, to }: Pick<MakerProps, 'say'> & { to: string }) { usePaper(say, undefined); useEffect(() => { go(to, { replace: true }); }, [to]); return null; }

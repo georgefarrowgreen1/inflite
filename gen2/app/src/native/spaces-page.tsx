@@ -15,7 +15,7 @@ import { FIRST, Onward, settledAs, useOver } from './settled.tsx';
 import { spacePaper, spacesPaper } from './spaces-paper.ts';
 import { picOf, sheet, usePaper } from './wires.tsx';
 
-const GONE: Paper = { title: 'Spaces', look: 'plain', up: { href: '/settings/spaces', label: 'Spaces' }, parts: [{ id: 'stand:gone', k: 'say', text: 'That space isn’t here. It may have been closed, or you’re not in it any more.' }] };
+const GONE: Paper = { title: 'Spaces', look: 'plain', up: { href: '/settings/spaces', label: 'Spaces' }, parts: [{ id: 'stand:gone', k: 'say', text: 'That space isn’t here. It may have been closed, or you’re not in it any more.' }, { id: 'stand:to', k: 'acts', acts: [{ id: 'all', label: 'See your spaces', href: '/settings/spaces' }] }] };
 function Page({ at, say, id }: MakerProps) {
   const who = me.value!, guest = who.role === 'guest', all = useRoute('spaces.list', {}), names = useNames(), people = useRoute('people.list', {}, { fresh: 60e3 }).data?.people ?? [], clock = useNow(), over = useOver(at), spaces = all.data?.spaces, s = id ? spaces?.find((x) => x.id === id && x.kind !== 'private') : undefined, o = { ...over, notes: [...over.notes, ...older(all, online.value, clock)] };
   const left = () => go('/settings/spaces', { replace: true }), ask = (what: Parameters<typeof InSpace>[0]['what']) => () => s && sheet((shut) => <InSpace of={s} what={what} onClose={shut} onLeft={left} />);

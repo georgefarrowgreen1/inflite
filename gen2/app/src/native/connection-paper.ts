@@ -26,7 +26,7 @@ export function connectionPaper(o: ConnectionIn): Page {
 /** A guest has none. */
 export const GUEST = { title: 'Connections', text: 'Guests can’t connect anything. You see what’s shared with you. To connect your own calendars, ask whoever invited you to make you a member.', go: { label: 'See Settings', href: '/settings' } };
 /** One that isn't in the list: where it's gone to, when that's known. */
-export const elsewherePaper = (o: { title: string; text: string; go: { label: string; href: string } }): Page => ({ title: o.title, look: 'plain', up: UP, parts: [{ id: 'stand:gone', k: 'say', text: o.text }, { id: 'go', k: 'acts', acts: [{ id: 'see', ...o.go }] }] });
+export const elsewherePaper = (o: { title: string; text: string; go: { label: string; href: string } }): Page => ({ title: o.title, look: 'plain', up: UP, parts: [{ id: 'stand:gone', k: 'say', text: o.text }, { id: 'stand:to', k: 'acts', acts: [{ id: 'see', ...o.go }] }] });
 
 /* ---- assistants ---- */
 /** `fresh`: one that's been added since this was opened. `add`: what each is added by. */
