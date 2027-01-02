@@ -1,0 +1,2 @@
+tests/e2e/native-inside.test.ts tests/e2e/native-read.test.ts tests/e2e/native-whole.test.ts tests/e2e/native-trust.test.ts tests/e2e/native-studio.test.ts
+tests/e2e/native-inside.test.ts
