@@ -216,6 +216,114 @@ final class WholeTests: XCTestCase {
     XCTAssertEqual(try framed("whole-letter-night")?.night, true)
     XCTAssertNil(try framed("whole-letter")?.night, "one from before says nothing of it, and is read")
   }
+  // MARK: A letter on its way into its frame
+
+  /// Put in again before the first had begun, either may be asked about first, or only one of them: whichever it is, the letter’s let in.
+  func testALetterPutInTwiceIsNeverTurnedAway() {
+    var its = LetterComing()
+    its.put()
+    its.put()
+    XCTAssertTrue(its.isOurs)
+    its.begins()
+    XCTAssertTrue(its.isOurs, "the one that’s wanted would be refused, and the page left empty")
+    its.begins()
+    XCTAssertFalse(its.isOurs, "nothing else may be gone to")
+    // (the first one’s word, that it had all come, crossed the second on its way)
+    its.put()
+    its.ended(isLast: false, isHere: true)
+    XCTAssertTrue(its.isOurs)
+    XCTAssertFalse(its.isDone)
+    its.put()
+    its.begins()
+    its.ended(isLast: true, isHere: true)
+    XCTAssertFalse(its.isOurs, "one that never began leaves no way in for anything else")
+  }
+  /// A question put to a page that was giving way to the next can be lost. It’s asked again, and the lost one’s answer isn’t taken if it comes after all.
+  func testAQuestionThatsLostIsAskedAgain() throws {
+    var its = LetterComing()
+    its.put()
+    let first = try XCTUnwrap(its.ask())
+    XCTAssertNil(its.ask())
+    XCTAssertFalse(its.isStale(), "the first hasn’t been answered")
+    XCTAssertTrue(its.isSilent(first))
+    let second = try XCTUnwrap(its.ask())
+    XCTAssertFalse(its.isSilent(first))
+    XCTAssertTrue(its.answers(second))
+    XCTAssertFalse(its.answers(first), "what it was before is no news")
+    XCTAssertFalse(its.isStale())
+    // (and what changed meanwhile is asked about)
+    let third = try XCTUnwrap(its.ask())
+    XCTAssertNil(its.ask())
+    XCTAssertTrue(its.answers(third))
+    XCTAssertTrue(its.isStale())
+    XCTAssertFalse(its.isStale())
+    // (put in again, whatever was out isn’t waited for)
+    let old = try XCTUnwrap(its.ask())
+    its.put()
+    let slow = try XCTUnwrap(its.ask())
+    XCTAssertFalse(its.answers(old), "that was of what’s gone")
+    // (a phone that’s slow to answer is heard all the same)
+    XCTAssertTrue(its.isSilent(slow))
+    let next = its.ask()
+    XCTAssertNotNil(next)
+    XCTAssertTrue(its.answers(slow))
+    XCTAssertNil(its.ask(), "the next is still out")
+  }
+  func testAPageThatNeverAnswersIsntAskedForEver() {
+    var its = LetterComing(), n = 0
+    its.put()
+    while let ask = its.ask(), its.isSilent(ask) { n += 1; if n > 50 { break } }
+    XCTAssertEqual(n, 4)
+    XCTAssertNil(its.falls(back: 400), "what’s there may not be the letter yet")
+    its.ended(isLast: true, isHere: true)
+    XCTAssertEqual(its.falls(back: 400), 400)
+    XCTAssertNil(its.falls(back: 0))
+  }
+  /// While it’s coming it’s asked about; with nothing coming it’s put in again; and in the end it’s said that it couldn’t be opened.
+  func testOneThatStopsComingIsPutInAgain() {
+    var its = LetterComing()
+    its.put()
+    XCTAssertEqual(its.look(isLoading: true), .ask)
+    its.ended(isLast: true, isHere: false)
+    XCTAssertEqual(its.look(isLoading: false), .put)
+    its.put()
+    its.put()
+    XCTAssertEqual(its.look(isLoading: false), .lost)
+    its.anew()
+    XCTAssertEqual(its.look(isLoading: false), .put)
+    its.put()
+    its.ended(isLast: true, isHere: true)
+    XCTAssertEqual(its.look(isLoading: false), .ask)
+    its.isHere()
+    XCTAssertEqual(its.look(isLoading: false), .rest)
+    // (stopped by iOS while it was in: it isn’t there any more, and it’s put in again only so often)
+    XCTAssertTrue(its.fell())
+    XCTAssertFalse(its.isIn)
+    XCTAssertTrue(its.fell())
+    XCTAssertFalse(its.fell())
+  }
+  func testItsAskedAboutTillThereHasLongBeenSomethingToPress() {
+    XCTAssertGreaterThan(LetterComing.looks.reduce(0, +), LateSums.silent)
+    XCTAssertTrue(LetterRules.document("", own: true, pictures: false, size: 17, label: "A").contains("<body id=\"ifl-letter\" data-turn=\"0\">"))
+    XCTAssertTrue(LetterRules.document("", own: true, pictures: false, size: 17, label: "A", turn: 3).contains("data-turn=\"3\""))
+    XCTAssertTrue(LetterRules.asks.contains("'ifl-letter'"))
+  }
+  /// The room that’s kept for it is about as tall as it’ll be.
+  func testTheRoomKeptForALetter() {
+    let stay = "<div id=\"m\"><h2>You’re booked</h2><p>Friday 8 to Sunday 10 January, 2 nights</p><p>Two people</p><p>Arrive from 15:00</p><p><b>£184, paid</b></p><hr></div>"
+    let room = LetterRules.room(stay, size: 17, wide: 353)
+    // (it’s 190 on a phone)
+    XCTAssertGreaterThan(room, 150)
+    XCTAssertLessThan(room, 230)
+    XCTAssertEqual(LetterRules.room("", size: 17, wide: 353), 60)
+    XCTAssertEqual(LetterRules.room(String(repeating: "<p>A line of it that’s read</p>", count: 20_000), size: 17, wide: 353), 600)
+    XCTAssertGreaterThan(LetterRules.room(stay, size: 40, wide: 353), room)
+    XCTAssertEqual(LetterRules.room("<style>p{color:red}p{color:red}p{color:red}p{color:red}p{color:red}p{color:red}</style><p>Hi</p>", size: 17, wide: 353), 60, "what’s never seen needs no room")
+    let folded = "<p>Hi</p><details><summary>Show what it answers</summary><p>" + String(repeating: "word ", count: 400) + "</p></details>"
+    XCTAssertLessThan(LetterRules.room(folded, size: 17, wide: 353), 120)
+    XCTAssertGreaterThanOrEqual(LetterRules.room("<p>&nbsp;<", size: 17, wide: 0), 60, "one that’s cut short is still read")
+  }
+
   private func framed(_ name: String) throws -> FramedPart? {
     for part in try read(name).parts { if case .whole(.framed(let its)) = part.what { return its } }
     return nil

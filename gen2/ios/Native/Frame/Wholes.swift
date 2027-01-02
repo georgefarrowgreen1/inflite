@@ -13,6 +13,18 @@ import UIKit
     fileprivate(set) var letter: String?
     fileprivate(set) var film: URL?
     fileprivate(set) var isLost = false
+    /// How tall a letter was when it was last seen: come back to, it has that much room from the first.
+    @ObservationIgnored var tall: Double?
+    @ObservationIgnored private var kept: (size: Double, wide: Double, room: Double)?
+    /// The room to keep for a letter till it’s in its frame.
+    func room(size: Double, wide: Double) -> Double {
+      if let tall { return tall }
+      guard let letter else { return LetterRules.usual }
+      if let kept, kept.size == size, kept.wide == wide { return kept.room }
+      let room = LetterRules.room(letter, size: size, wide: wide)
+      kept = (size, wide, room)
+      return room
+    }
     @ObservationIgnored fileprivate var pieces: BigPieces?
     @ObservationIgnored fileprivate var data = Data()
     @ObservationIgnored fileprivate var file: FileHandle?

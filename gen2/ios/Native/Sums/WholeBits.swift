@@ -267,7 +267,7 @@ enum LetterRules {
   }
 
   /// The whole of what’s put in the frame. `own`: only somebody’s writing, on the app’s own page. `night`: one with a look of its own whose colours are said for both, on the page as well. Either turns with the phone by itself, and isn’t put in again for it. Any other’s on white paper, as it was made to be.
-  static func document(_ body: String, own: Bool, night: Bool = false, pictures: Bool, size: Double, label: String) -> String {
+  static func document(_ body: String, own: Bool, night: Bool = false, pictures: Bool, size: Double, label: String, turn: Int = 0) -> String {
     let scheme = own || night ? "light dark" : "light"
     let words = own ? "CanvasText" : night ? "light-dark(#1b1d28,#f2f2f5)" : "#1b1d28", links = own ? "LinkText" : night ? "light-dark(#0b57d0,#8ab4f8)" : "#0b57d0"
     // (what was white paper is the page: Room.ground. And a dark mark on nothing, as many a firm’s is, has a thin light edge to be seen by)
@@ -283,7 +283,8 @@ enum LetterRules {
       .ifl-q{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:default}
       """
     let head = #"<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="\#(policy(pictures: pictures))"><meta http-equiv="x-dns-prefetch-control" content="off"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=4"><title>\#(plain(label))</title><style>\#(css)</style></head>"#
-    return "\(head)<body>\(body)</body></html>"
+    // (its name’s how the app knows that what’s in the frame is the letter, and not the nothing that was there before it)
+    return "\(head)<body id=\"ifl-letter\" data-turn=\"\(turn)\">\(body)</body></html>"
   }
   static func plain(_ text: String) -> String {
     text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
