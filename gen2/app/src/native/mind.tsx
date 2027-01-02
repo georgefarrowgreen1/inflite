@@ -10,7 +10,7 @@ const JUST_NOW = 15_000;
 function cameBack(): boolean { const s = history.state as { ask?: true } | null; if (s?.ask) return true; history.replaceState({ ...s, ask: true }, ''); return false; }
 
 const Mind: Maker = ({ at, query, say }) => {
-  const { talk: told, ...seen } = useMinded(), { of } = seen, line = talks(), who = me.value, shell = useShellSaid(at), whole = 'whole' in query, about = useMemo(() => of && line ? behindOf(talkOf(told.all), of) : aboutOf(of), [of, line, told.all.length]), hid = !!who?.day?.off.includes('weather');
+  const { talk: told, ...seen } = useMinded(), { of } = seen, line = talks(), who = me.value, shell = useShellSaid(at), about = useMemo(() => of && line ? behindOf(talkOf(told.all), of) : aboutOf(of), [of, line, told.all.length]), hid = !!who?.day?.off.includes('weather');
   // (what was asked this morning isn't what they've come back for, unless it waits for them. It's still in Earlier. In an app that has the line they come to Ask's start with what they were at a press away, and to its page by going back)
   useEffect(() => {
     void readyMind(); void lookBack(); const all = minded.peek(), back = cameBack(); if (all.some(isBusy)) return; if (isOver(all, Date.now(), nowHere().today)) return ends();
@@ -18,12 +18,12 @@ const Mind: Maker = ({ at, query, say }) => {
   }, []);
   // (said to the orb, on any page; or asked where InFlite looks for things, which knows only of Ask's older way in: ../parts/palette.tsx)
   useEffect(() => { const s = spoken.value; if (!s) return; spoken.value = null; void put(s.text, { on: s.on }); }, [spoken.value]);
-  useEffect(() => { const t = talk.peek().turns.at(-1); if (!t || t.before || isMind(t.id) || whole || Date.now() - t.at > JUST_NOW) return; startAfresh(); void put(t.asked); }, [talk.value]);
+  useEffect(() => { const t = talk.peek().turns.at(-1); if (!t || t.before || isMind(t.id) || Date.now() - t.at > JUST_NOW) return; startAfresh(); void put(t.asked); }, [talk.value]);
   useEffect(() => { const id = query.first; if (!id) return; openFirst(id); return () => { if (chosen.peek() === id) chosen.value = undefined; }; }, [query.first]);
   // (a page about another day has that day's weather and light. Until that's known, and where it's hidden, it has what's here)
   const [then, know] = useState<Seen | null>(null), day = about.is === 'day' ? about.day : undefined, valley = useScene(about.is === 'fit' ? 'ridge' : 'reeds');
   useEffect(() => { if (!day || hid) return; let on = true; void (async () => { const r = reads(); if (!r.home) return; const forecast = await r.weather(r.home, day); if (on && forecast) know({ forecast, day }); })().catch(() => {}); return () => { on = false; }; }, [day, hid]);
   const its = about.is === 'day' && then?.day === about.day ? sceneThen({ ...then, ...(about.at === undefined ? {} : { at: about.at }) }, 'shore', nowHere().now) : undefined;
-  const page = whole || !who ? null : mindPaper({ ...seen, ...(line ? { talk: told } : {}), ...(holds() ? { holds: true } : {}), shell, scene: hid ? null : its ?? valley ?? null, about }), does: Does = Object.fromEntries(Object.entries(page?.does ?? {}).map(([id, p]) => [id, (v?: string) => { void press(p, of, v); }])); usePaper(say, page?.paper ?? null, does); return null;
+  const page = !who ? null : mindPaper({ ...seen, ...(line ? { talk: told } : {}), ...(holds() ? { holds: true } : {}), shell, scene: hid ? null : its ?? valley ?? null, about }), does: Does = Object.fromEntries(Object.entries(page?.does ?? {}).map(([id, p]) => [id, (v?: string) => { void press(p, of, v); }])); usePaper(say, page?.paper ?? null, does); return null;
 };
 export default Mind;

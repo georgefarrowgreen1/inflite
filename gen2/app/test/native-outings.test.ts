@@ -35,3 +35,7 @@ test('with nothing yet it says how to begin, and a great many are still a page',
   const lots = Array.from({ length: 1500 }, (_, i) => did(new Date(Date.parse(TODAY) - i * 864e5).toISOString().slice(0, 10), 'ride', 'Round the lake', 30, 90, i % 40 + 1)), p = paper({ months: monthsOf(lots, false), most: 99 }); isPaper({ at: '/fitness/activities', ...p }); assert.equal(p.parts.at(-1)!.id, 'rest'); assert.ok(JSON.stringify(p).length < 256_000);
 });
 test('the made-up one the app draws', () => { fixture('outings', { at: '/fitness/activities', ...paper() }); });
+test('an app that draws every page is never sent to the web’s own: what there’s no room for begins again further back, with a way to the newest', () => {
+  const lots = Array.from({ length: 1500 }, (_, i) => did(new Date(Date.parse(TODAY) - i * 864e5).toISOString().slice(0, 10), 'ride', 'Round the lake', 30, 90, i % 40 + 1)), months = monthsOf(lots, false), p = paper({ months, most: 99, opens: true }), last = p.parts.at(-1) as Extract<Part, { k: 'list' }>; isPaper({ at: '/fitness/activities', ...p }); assert.ok(!JSON.stringify(p).includes('whole=1'));
+  const key = /^rest:(.+)$/.exec(last.rows[0]!.press!)![1]!, from = months.findIndex((m) => m.key === key); assert.ok(from > 0); const next = paper({ months: months.slice(from), most: 99, opens: true, back: true }); isPaper({ at: '/fitness/activities', ...next }); assert.equal((next.parts.find((x) => x.id === 'newest') as typeof last).rows[0]!.press, 'newest'); assert.ok(!p.parts.some((x) => x.id === 'newest'));
+});

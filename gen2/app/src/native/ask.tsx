@@ -59,7 +59,7 @@ async function make(t: Turn): Promise<void> {
 }
 
 const Asked: Maker = ({ at, query, say }) => {
-  const { id, turns } = talk.value, last = turns.at(-1), shell = useShellSaid(at), waits = useRoute('plans.list', {}), whole = 'whole' in query, [first, have] = useState<readonly Own[]>(), was = past.value, mine = useMemo(() => { const { now, zone } = nowHere(); return tries(hourAt(now, zone)); }, [id]);
+  const { id, turns } = talk.value, last = turns.at(-1), shell = useShellSaid(at), waits = useRoute('plans.list', {}), whole = 'whole' in query && !newest(), [first, have] = useState<readonly Own[]>(), was = past.value, mine = useMemo(() => { const { now, zone } = nowHere(); return tries(hourAt(now, zone)); }, [id]);
   useEffect(() => { void lookBack(); void look(); }, []);
   // (said to the orb, on any page)
   useEffect(() => { const s = spoken.value; if (!s) return; spoken.value = null; void send(s.text); }, [spoken.value]);

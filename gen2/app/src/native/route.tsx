@@ -24,7 +24,7 @@ import { moveRide } from '../screens/fitness/routes/weather.tsx';
 import { ShareSheet } from '../screens/library/sheets.tsx';
 import { go } from '../router.ts';
 import { older } from './bits.ts';
-import { glassy, useScene, whole } from './here.ts';
+import { asksMore, glassy, useScene, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { routePaper, type Asked, type Press } from './route-paper.ts';
@@ -32,7 +32,7 @@ import { sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
 const UP = { href: '/fitness/routes', label: 'Routes' };
 const Route: Maker = (p) => {
-  const id = p.id ?? '', { item } = useItem(id), r = useRoute('items.get', { params: { id } }), { is: home } = useFitnessHome(), gone = item === null || r.error?.code === 'not_found' && !item, mine = !!me.value && !Object.keys(p.query).length;
+  const id = p.id ?? '', { item } = useItem(id), r = useRoute('items.get', { params: { id } }), { is: home } = useFitnessHome(), gone = item === null || r.error?.code === 'not_found' && !item, mine = !!me.value && !asksMore(p.query, ['on']);
   if (mine && isRoute(item) && !item.sealed) return <Drawn key={id} {...p} item={item} read={r} />;
   // (while their Fitness is in the older InFlite, an address that isn't one of these may be one of its own)
   const paper = !mine || gone && home !== 'here' || item && !isRoute(item) ? null : gone ? lost('This route', { code: 'not_found', message: '' }, online.value, { up: UP }) : item ? { title: 'This is sealed', says: 'Only your own devices can open it, and a sealed route can’t be drawn.', look: 'plain' as const, up: UP, parts: [] } : r.error && !r.waiting ? lost('This route', r.error, online.value, { up: UP }) : undefined;

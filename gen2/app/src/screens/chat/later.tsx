@@ -37,8 +37,10 @@ export function Waiting({ all, onChange }: { all: Later[]; onChange(of: Later): 
   // (once they've all gone it's shut, and the next one doesn't open it)
   useEffect(() => { if (none) set(false); }, [none]); if (none) return null;
   return <>{held ? <Banner tone="bad" action={<Button onClick={() => set(true)}>{held === 1 ? 'Look at it' : 'Look at them'}</Button>}>{`${count(held, 'message')} to be sent later ${held === 1 ? 'needs' : 'need'} you`}</Banner> : <Line><Button kind="plain" glyph="clock" popup="dialog" onClick={() => set(true)}>{`${all.length} to be sent later`}</Button></Line>}
-    {open && <Sheet title="To be sent later" onClose={() => set(false)}><Stack>{[...all].sort((a, b) => a.due - b.due).map((l) => <One key={l.id} of={l} onWords={() => { set(false); onChange(l); }} />)}</Stack></Sheet>}</>;
+    {open && <Sheet title="To be sent later" onClose={() => set(false)}><Waits all={all} onChange={(l) => { set(false); onChange(l); }} /></Sheet>}</>;
 }
+/** Each of them, soonest first. The iPhone app has them in a sheet of its own (../../native/chat-more.tsx). */
+export const Waits = ({ all, onChange }: { all: Later[]; onChange(of: Later): void }) => <Stack>{[...all].sort((a, b) => a.due - b.due).map((l) => <One key={l.id} of={l} onWords={() => onChange(l)} />)}</Stack>;
 function One({ of, onWords }: { of: Later; onWords(): void }) {
   const c = useNow(), does = useDoing(), [sheet, open] = useState<'' | 'when' | 'drop'>(''), said = of.body ? inShort(of.body) : 'This can’t be opened on this device', why = heldBy(of), dead = of.stuck === 'ended' || of.stuck === 'people' || !of.body, busy = !!does.busy, now = async () => { if ((await does.run(() => changeLater(of.id, { due: 'now' }))).ok) say(online.value ? 'It’s on its way' : 'It’ll be sent when you’re back online'); };
   // (what's only on this device so far can't be sent by the clock)

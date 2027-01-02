@@ -1,12 +1,12 @@
 // People, for the app to draw. It asks for what the web's own page does (../screens/people.tsx) and does the same things with it.
 import { useMemo, useState } from 'preact/hooks';
-import { say as pass } from '@inflite/ui';
+import { Sheet, say as pass } from '@inflite/ui';
 import { again, answer, caughtUp, friends, live, pictureOf, requests, rows, standing } from '../chat.ts';
 import { home } from '../chat/home.ts';
 import { me, online, useRoute } from '../data.ts';
 import { AddSheet } from '../parts/add.tsx';
 import { firstOf, theirs, useBlocked } from '../parts/chats-here.tsx';
-import { NewChat, NewGroup } from '../parts/chats.tsx';
+import { ChatsAway, NewChat, NewGroup } from '../parts/chats.tsx';
 import { faceOf } from '../parts/faces.ts';
 import { lettersLeft } from '../parts/letters-left.ts';
 import { useMayMail } from '../parts/may-mail.tsx';
@@ -16,7 +16,7 @@ import { useWhose } from '../parts/whose.ts';
 import { go } from '../router.ts';
 import { facesOf } from '../screens/people.tsx';
 import { missing, older } from './bits.ts';
-import { glassy, useScene, whole } from './here.ts';
+import { asksMore, glassy, useScene, whole } from './here.ts';
 import { sure } from './keep.ts';
 import type { Does, Maker } from './made.ts';
 import { closest, keptPeople, peoplePaper } from './people-paper.ts';
@@ -29,12 +29,12 @@ const People: Maker = ({ at, query, say }) => {
   const talks = useMemo(() => conversations(rows.value ?? [], mail.data?.threads ?? [], everyone, emails, clock, blocked), [rows.value, mail.data, known.data, emails, clock.now, clock.zone, blocked]), face = facesOf(everyone, whose), scene = useScene('shore');
   const opening = !talks.length && (standing.value === 'opening' || mail.waiting) || !known.data && !known.error, asking = standing.value === 'ready' || standing.value === 'offline' || here && live.value, stands = standingSaid(standing.value, online.value, here && live.value);
   // (nobody and nothing yet is what the web's page says best: how to begin, or what's still on its way from the older InFlite)
-  const none = Object.keys(query).length > 0 || !me.value || !opening && !talks.length && !everyone.length && !known.data?.shared?.length;
+  const none = asksMore(query, ['find']) || !me.value || !opening && !talks.length && !everyone.length && !known.data?.shared?.length;
   const err = known.error && !known.data ? known.error : null, noMail = mails && mail.error && !mail.data && mail.error.code !== 'offline' ? mail.error : null;
   // (only while chats are being heard live: what was last known of somebody isn't where they are now)
   const about = online.value && live.value ? new Set(everyone.flatMap((p) => friends.value.some((f) => f.online && isWith(f, p)) ? [p.id] : [])) : undefined;
   const does: Does = {
-    'talks:more': () => show(most + 40), 'all:more': () => showAll(all + 100), 'people:again': () => known.refresh(), 'mail:again': () => mail.refresh(), 'chats:again': () => tried(again),
+    'talks:more': () => show(most + 40), 'all:more': () => showAll(all + 100), 'people:again': () => known.refresh(), 'mail:again': () => mail.refresh(), 'chats:again': () => tried(again), 'chats:open': () => sheet((shut) => <Sheet title="Your chats" onClose={shut}><ChatsAway whole /></Sheet>),
     chat: () => sheet((shut) => <NewChat onClose={shut} onGroup={() => sheet((x) => <NewGroup onClose={x} />)} />), group: () => sheet((shut) => <NewGroup onClose={shut} />), person: () => sheet((shut) => <AddSheet kind="person" onClose={shut} onDone={(id) => go(`/people/${encodeURIComponent(id)}`)} />),
   };
   if (here) for (const { chat } of talks) if (chat) {

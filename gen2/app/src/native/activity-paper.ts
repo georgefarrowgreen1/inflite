@@ -5,12 +5,13 @@ import { cap, count, dayName, daysFrom, distance, height, lengthName } from '../
 import { bestsOf, cameSaid, effortsOf, figuresOf, hrefTo, lapsOf, sendable, zonesOf } from '../screens/fitness/done.ts';
 import { FELT, feltAs, gainSaid } from '../screens/fitness/season-words.ts';
 import { wayName, type Lanes, type Way } from '../screens/fitness/stretch.ts';
-import { list, quietly, wholeOf } from './bits.ts';
+import { list, onward, quietly } from './bits.ts';
 import type { Page } from './page-bits.ts';
 import type { Act, Part, Row } from './paper.ts';
 
-export type Press = 'rename' | 'picture' | 'share' | 'send' | 'download' | 'apart' | 'same' | 'remove' | 'felt' | 'through' | 'zones' | { undo: string };
+export type Press = 'rename' | 'picture' | 'share' | 'send' | 'download' | 'apart' | 'same' | 'remove' | 'felt' | 'through' | 'zones' | 'whole' | { undo: string };
 export interface Asked {
+  /** it draws every page (`whole()`): what was the web's own page is a sheet over this one */ opens?: boolean;
   a: FitActivity; lanes: Lanes | null; way: Way | null; /** its recording couldn't be read */ lost?: string; /** which of the lanes, by its name */ lane: string; zones: 'power' | 'heart'; after: AnswerOf<'fitness.after'> | null; /** what changed was put back */ kept: boolean;
   /** it's here to be changed */ has: boolean; /** why they can't change it */ fixed: string | null; /** there's another that may be this one */ twin: boolean; /** it could be sent on to Strava */ strava: boolean; online: boolean; busy: boolean; today: string; zone: string; notes: Part[]; /** its address here */ at: string;
 }
@@ -33,7 +34,7 @@ function zones(a: Asked): Part[] {
 }
 export function activityPaper(o: Asked): { paper: Page; does: Record<string, Press> } {
   const { a, today, zone } = o, does: Record<string, Press> = {}, press = (id: string, label: string, p: Press, more: Partial<Act> = {}): Act => { does[id] = p; return { id, label, ...more }; }, need = o.online && !o.busy ? {} : { off: true }, page = a.sources.find((s) => s.source === 'strava')?.page;
-  const line: Line = a.indoor ? [] : o.way?.line ?? (a.line ? decode(a.line) : []), far = a.distance ?? a.sums.dist, up = a.climb ?? a.sums.ascent, f = figuresOf(a), items = f.first.map(([value, label]) => ({ label: cap(label), value })), went = a.session && effortsOf(a.session.review, a.sport), laps = lapsOf(a), after = o.after, gain = after && gainSaid(after); does.felt = 'felt'; does.through = 'through'; does['zones:by'] = 'zones';
+  const line: Line = a.indoor ? [] : o.way?.line ?? (a.line ? decode(a.line) : []), far = a.distance ?? a.sums.dist, up = a.climb ?? a.sums.ascent, f = figuresOf(a), items = f.first.map(([value, label]) => ({ label: cap(label), value })), went = a.session && effortsOf(a.session.review, a.sport), laps = lapsOf(a), after = o.after, gain = after && gainSaid(after); does.felt = 'felt'; if (o.opens) does.whole = 'whole'; does.through = 'through'; does['zones:by'] = 'zones';
   const menu = ([!o.fixed && press('rename', 'Change its name or sport', 'rename', { glyph: 'edit' }), press('picture', 'Share a picture', 'picture', { glyph: 'image' }), !a.alone && o.has && press('share', 'Share with a space', 'share', { glyph: 'people' }), page ? { id: 'page', label: 'View on Strava', glyph: 'link', href: page } : o.strava && sendable(a) && press('send', a.notes ? 'Send to Strava with its notes' : 'Send to Strava', 'send', { glyph: 'send', ...need }), a.recorded && press('download', 'Download', 'download', { glyph: 'down' }), a.sources.length > 1 && press('apart', 'These aren’t the same one', 'apart', { glyph: 'link' }), o.twin && press('same', 'There are two of this', 'same', { glyph: 'link' }), !o.fixed && press('remove', 'Delete', 'remove', { glyph: 'bin', kind: 'danger' })] satisfies (Act | false | '' | 0 | undefined)[]).filter((x) => !!x);
   const who: Row[] = [...a.shares.map((s) => ({ id: `in:${s.space}`, title: s.name, detail: [s.kudos && `${s.kudos} said well done`, s.words && count(s.words, 'comment')].filter(Boolean).join(', ') || 'Shared', glyph: 'people', href: `/fitness/friends/${encodeURIComponent(s.space)}` })), ...(a.sent ? [{ id: 'sent', title: 'Strava', detail: a.sent.say, glyph: 'send', ...(a.sent.state === 'failed' ? { acts: [press('send', 'Try again', 'send', need)] } : {}) }] : [])];
   return { does, paper: {
@@ -49,7 +50,7 @@ export function activityPaper(o: Asked): { paper: Page; does: Record<string, Pre
       ...list('laps', laps.slice(0, 60).map((l) => ({ id: `lap:${l.n}`, title: `Lap ${l.n}`, detail: [l.time, l.far, l.heart && `${l.heart} bpm`].filter(Boolean).join(', '), ...(l.main ? { end: l.main } : {}) })), { fold: count(laps.length, 'lap') }),
       ...list('same', [...a.same].sort((x, y) => Number(y.route) - Number(x.route)).slice(0, 5).map((x) => ({ id: `same:${x.id}`, title: x.title, detail: [dayName(x.day, today), lengthName(x.minutes), x.power && `${x.power} W`, x.heart && `${x.heart} bpm`, x.route && 'the same way'].filter(Boolean).join(', '), glyph: glyphOf(a.sport), href: hrefTo(x.id) })), { title: 'Compared with' }),
       ...list('who', who, { title: 'Who else has it' }), ...(a.notes ? [{ id: 'notes', k: 'say', text: a.notes } satisfies Part] : []),
-      ...list('whole', [{ id: 'whole', title: 'All of it', detail: 'Every figure, your notes and what you used', glyph: 'list', href: wholeOf(o.at) }]), ...quietly('alone', a.alone && 'Strava lets only you see this one.'), ...quietly('fixed', o.fixed),
+      ...list('whole', [{ id: 'whole', title: 'All of it', detail: 'Every figure, your notes and what you used', glyph: 'list', ...onward(o.at, 'whole', o.opens) }]), ...quietly('alone', a.alone && 'Strava lets only you see this one.'), ...quietly('fixed', o.fixed),
     ],
   } };
 }

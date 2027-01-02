@@ -14,7 +14,7 @@ import { NONE } from '../parts/shows.ts';
 import { dayAt } from '../parts/words.ts';
 import { addDoes } from './add-menu.tsx';
 import { older } from './bits.ts';
-import { glassy, whole } from './here.ts';
+import { asksMore, glassy, whole } from './here.ts';
 import type { Does, Maker } from './made.ts';
 import { useNeeds } from './needs.tsx';
 import { useOffered } from './offered.ts';
@@ -42,6 +42,6 @@ const Today: Maker = ({ at, query, shows, say }) => {
   };
   const does: Does = { ...adds, ...needs.does, ...offered.does, [AGAIN]: () => r.refresh(), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, run(p)])) }, err = !r.data && !r.waiting ? r.error : null;
   // (/new and the like are this page with a sheet open, which is the web's to show)
-  usePaper(say, !me.value || Object.keys(query).length ? null : err ? lost('Your day', err, online.value) : got?.paper, does); return null;
+  usePaper(say, !me.value || asksMore(query, ['day', 'title']) ? null : err ? lost('Your day', err, online.value) : got?.paper, does); return null;
 };
 export default Today;

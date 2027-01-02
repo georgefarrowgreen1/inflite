@@ -5,7 +5,7 @@ import { Avatar, Source, typedIn } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { WriteArea, overKeys, type Marks, type Tool, type Writer, type Writing } from './library.tsx';
 import { bare, heightNow, own, safe, tidy, wordsOf } from './mail-html.ts';
-import { useDark } from '../map/theme.ts'; import { farEnough, speedOf, wayOf } from './spring.ts';
+import { letterIn } from './letter-held.ts'; import { useDark } from '../map/theme.ts'; import { farEnough, speedOf, wayOf } from './spring.ts';
 
 type Kids = { children?: ComponentChildren };
 
@@ -24,8 +24,9 @@ export function LetterFrame({ html, images, label, children }: Kids & { html: st
     addEventListener('message', hear); const late = setTimeout(() => { if (!ready.current) setLost(true); }, 6000); return () => { removeEventListener('message', hear); clearTimeout(late); };
   }, [html, dark]);
   useEffect(() => { n.current = 0; if (ready.current) show(); }, [html, dark]);
+  const box = useRef<HTMLDivElement>(null); useLayoutEffect(() => { if (box.current) letterIn.set(box.current, { html, images: !!images }); }, [html, images, lost]);
   if (lost) return <>{children}</>;
-  return <div class="i-mail-frame" data-own={mine || undefined} data-ready={px > 0 || undefined}><iframe key={images ? 'all' : 'none'} ref={ref} title={label} src={`/frame/mail${images ? '?images=1' : ''}`} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" style={{ height: `${px || 160}px` }} /></div>;
+  return <div class="i-mail-frame" ref={box} data-own={mine || undefined} data-ready={px > 0 || undefined}><iframe key={images ? 'all' : 'none'} ref={ref} title={label} src={`/frame/mail${images ? '?images=1' : ''}`} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" style={{ height: `${px || 160}px` }} /></div>;
 }
 /** Words with an address in them. On a short line an address breaks after its @ or before a dot, never inside a word. */
 export const Address = ({ children }: { children: string }) => <>{children.split(/(?<=@)|(?=\.\w)/).map((x, i) => <Fragment key={i}>{i > 0 && <wbr />}{x}</Fragment>)}</>;

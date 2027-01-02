@@ -6,11 +6,12 @@ import { glyphOf, hrefOf, kindName, kindOf, type Entry, type Moment } from '../p
 import { entrySaid } from '../parts/said.ts';
 import type { Part as Booked, Stop, Trip } from '../parts/trip.ts';
 import { count, listOf, timeAt } from '../parts/words.ts';
-import { list, missing, quietly, wholeOf, type Away } from './bits.ts';
+import { list, missing, onward, quietly, type Away } from './bits.ts';
 import type { MenuOne } from './plan-paper.ts';
 import type { Act, Face, Paper, Part, Row } from './paper.ts';
 
 export interface TripIn {
+  /** it draws every page (`whole()`): what was the web's own page is a sheet over this one */ opens?: boolean;
   at: string; trip: Trip; clock: { now: number; zone: string }; today: string; lead: string; /** whoever goes with it */ people: Face[]; detail: (i: Item) => string | undefined; face: (i: Item) => Face;
   days: { from: string; to: string; stops: Stop[]; sky?: string }[]; notes: string; missing: Away[] | undefined; groups: [string, Item[]][]; costs: Item[]; cost: string; map: { places: number; routes: number };
   packing: { id: string; sealed?: boolean; title: string; checks: { id: string; text: string; done: boolean }[]; locked: boolean } | 'none' | null; changes: boolean; /** why it can't be changed here */ fixed?: string; because?: { text: string; undo: boolean }; menu: MenuOne[]; history: Entry[]; foot: string; over: Part[];
@@ -38,7 +39,7 @@ export function tripPaper(o: TripIn): Omit<Paper, 'at'> {
     // (each is drawn on the line of them down the page, by its id)
     ...(o.days.length ? o.days.flatMap((d) => [...list(`day:${d.from}`, d.stops.length ? d.stops.map((s) => stopRow(s, o)) : [{ id: `none:${d.from}`, title: 'Nothing planned.', tone: 'past' }], { title: runName(d.from, d.to, o.today) }), ...quietly(`sky:${d.from}`, d.sky)]) : quietly('undated', o.fixed ? 'It has no dates yet.' : 'It has no dates yet. Add what’s booked, or choose Change to say when it is.')),
     ...packed(o.packing, o), ...o.groups.flatMap(([name, all]) => list(`with:${name}`, all.map((x) => itemRow(x, o)), { title: name })), ...list('costs', o.costs.map((x) => itemRow(x, o)), { title: `Costs: ${o.cost}` }),
-    ...(where ? list('map', [{ id: 'map', title: 'On the map', detail: where, glyph: 'pin', href: wholeOf(o.at) }]) : []), ...quietly('whose', o.foot),
+    ...(where ? list('map', [{ id: 'map', title: 'On the map', detail: where, glyph: 'pin', ...onward(o.at, 'map', o.opens) }]) : []), ...quietly('whose', o.foot),
     ...list('history', o.history.map((e): Row => ({ id: `past:${e.id}`, title: e.say, detail: `${entrySaid(e, zone, now)}${e.undo === 'cannot' && e.reason ? ` ${e.reason}` : ''}`, ...(e.undo === 'done' ? { end: 'Undone' } : {}), ...(e.undo === 'can' ? { acts: [{ id: `undo:${e.id}`, label: 'Undo' }] } : {}) })), { fold: 'History' }),
   ], acts: [...(o.changes ? [{ id: 'add', label: 'Add to the trip', glyph: 'plus' }] : []), ...(o.menu.length ? [{ id: 'more', label: 'More', glyph: 'more', acts: o.menu.map((m, i): Act => ({ id: `menu:${i}`, label: m.label, ...(m.glyph ? { glyph: m.glyph } : {}), ...(m.href ? { href: m.href } : {}), ...(m.danger ? { kind: 'danger' } : {}) })) }] : [])] };
 }

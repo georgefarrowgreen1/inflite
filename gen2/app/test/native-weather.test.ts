@@ -1,5 +1,5 @@
 // The weather as the app has it (../src/native/weather-paper.ts): warnings first, then now, and the rest in the order they've put it in. A made-up place and forecast.
-import assert from 'node:assert/strict'; import { test } from 'node:test';
+import assert from 'node:assert/strict'; import { test } from 'node:test'; import { isPaper } from './native-good.ts';
 import { METRIC, type Fcast, type Hour } from '../src/parts/sky.ts'; import { addDays, dayAt, timeAt } from '../src/parts/words.ts';
 import { viewOf, weatherPaper, type Asked } from '../src/native/weather-paper.ts'; import type { Part, Row } from '../src/native/paper.ts';
 const ZONE = 'Europe/London', NOW = Date.parse('2026-01-19T09:20:00Z'), D = '2026-01-19', iso = (h: number) => new Date(Date.parse('2026-01-19T09:00:00Z') + h * 36e5).toISOString();
@@ -35,4 +35,7 @@ test('with the glass look: the week’s straight after the hours, each day as wi
   assert.equal((part(p, 'now') as { text: string }).text, 'Feels like 1°. Dry until 15:00, then rain.'); assert.equal(part(p, 'today'), undefined); const week = (part(p, 'days') as Extract<Part, { k: 'days' }>).items; assert.equal(week.length, 7); assert.deepEqual([week[2]!.from, week[4]!.to], [0, 1]); for (const x of week) assert.ok(x.from! >= 0 && x.from! < x.to! && x.to! <= 1);
   assert.equal(new Set(p.parts.map((x) => x.id)).size, p.parts.length); assert.equal(part(p, 'choose'), undefined); const menu = p.acts!.find((x) => x.id === 'choose')!; assert.ok(menu.acts!.length > 4); for (const x of menu.acts!) assert.ok(does[x.id], x.id); assert.equal((paper({ glass: true, page: { order: [], off: ['days'] } }).paper.parts.some((x) => x.id === 'days')), false, 'what they’ve turned off stays off');
   const flat = paper({ glass: true }, { days: base.map((x) => ({ ...x, low: 5, high: 5 })) }).paper, one = (part(flat, 'days') as Extract<Part, { k: 'days' }>).items[0]!; assert.deepEqual([one.from, one.to], [0, 1]); assert.equal(paper().paper.parts.some((x) => x.k === 'days' && x.items.some((d) => d.from !== undefined)), false, 'an older app has it as it was');
+});
+test('an app that draws every page is never sent to the web’s own: each warning is a sheet over the page, whether or not it has a name of its own', () => {
+  const one = { level: 'amber', title: 'Snow', from: iso(-2), to: iso(9) }, { paper: p, does } = paper({ glass: true, opens: true }, { warnings: [{ ...one, id: 'w1' }, { ...one, title: 'Ice' }] as Fcast['warnings'] }), json = JSON.stringify(p); isPaper({ at: '/weather', ...p }); assert.ok(!/whole=1|[?]warning=/.test(json)); const warns = Object.entries(does).filter(([, x]) => x && typeof x === 'object' && 'warn' in x); assert.deepEqual(warns.map(([, x]) => (x as { warn: { title: string } }).warn.title).sort(), ['Ice', 'Snow']); for (const [id] of warns) assert.ok(json.includes(`"${id}"`), id);
 });

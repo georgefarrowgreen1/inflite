@@ -21,7 +21,7 @@ import { STARTERS, TOURS, nameOf, passed, rideOn, soonOf, useRiding, whereOf } f
 import { laps, type PhoneSide } from '../screens/astra/phone-say.ts';
 import { ONLY_HERE, useWaiting, waitsSaid } from '../screens/astra/waits.ts';
 import { TRACE, WORLD, asHeard, frontPaper, hearing, ridePaper, wayAsked, wayId, type Door, type Front, type HeardOf, type Kit } from './astra-paper.ts';
-import { whole } from './here.ts';
+import { asksMore, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import type { Row } from './paper.ts';
 import { tried, usePaper, useShellSaid } from './wires.tsx';
@@ -98,7 +98,7 @@ const Front: Maker = ({ at, query, shows, say }) => {
   useEffect(() => { let on = true; void filesHere().then((x) => { if (on) know(x); }, () => {}); return () => { on = false; }; }, [off]); useEffect(() => { const t = setTimeout(() => soon(true), 900); return () => clearTimeout(t); }, []);
   useEffect(() => { if (shows && here?.moved && !moved) { tell(here.moved); void seenMoved().catch(() => {}); } }, [here?.moved, shows]);
   // (what they're asked before a first ride, a garage that's two, and a device that can't are the web's own pages)
-  const none = Object.keys(query).length > 0 || !me.value || !files || !canDraw() || !!here && (here.fresh && !here.paused || !!here.asks || off && ready === false && !here.paused), hold = !here || !here.paused && !late && !off && (next.waiting || fit.waiting) || off && ready === null;
+  const none = asksMore(query, ['next']) || !me.value || !files || !canDraw() || !!here && (here.fresh && !here.paused || !!here.asks || off && ready === false && !here.paused), hold = !here || !here.paused && !late && !off && (next.waiting || fit.waiting) || off && ready === null;
   usePaper(say, none ? null : hold ? undefined : frontPaper(made()), does); return null;
 
   function made(): Front {
