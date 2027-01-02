@@ -1,0 +1,8 @@
+tests/e2e/money.test.ts
+tests/e2e/money-two.test.ts
+tests/e2e/native-shelf.test.ts tests/e2e/native-pages.test.ts
+tests/e2e/native-locks.test.ts tests/e2e/native-rooms.test.ts tests/e2e/native-library-kept.test.ts
+tests/e2e/bills.test.ts tests/e2e/left.test.ts tests/e2e/amounts.test.ts tests/e2e/lists.test.ts tests/e2e/moved.test.ts
+tests/e2e/ask-money.test.ts tests/e2e/native-read.test.ts tests/e2e/repeats.test.ts tests/e2e/parts.test.ts
+app/test/*.test.ts packages/*/test/*.test.ts tools/test/*.test.ts
+services/core/test/*.test.ts
