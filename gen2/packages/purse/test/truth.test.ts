@@ -57,3 +57,6 @@ test('a payday that’s for two bills says both, and how often something goes is
 test('a month with three weeks that nobody read isn’t counted in the year, however little there is to go by', () => {
   for (const [from, n] of [['2026-09-01', 4], ['2026-08-01', 5]] as const) { const p = sum(at, [...pays(add(from, -4), '2026-12-01'), ...steady(from, '2026-10-31', 1000), ...steady('2026-11-25', '2026-12-21', 1000)]), nov = p.year?.months.find((m) => m.id === '2026-11'); if (n > 4) assert.equal(nov?.partly, true); else assert.equal(p.year, null, 'two whole months aren’t enough to say'); }
 });
+test('two things sent back and paid for in one go: nothing went on them', () => {
+  const bikes = { cat: 'Bikes' }, all = [paid('2026-12-04', 'Bike Shed', -20000, bikes), paid('2026-12-05', 'Bike Shed', -25000, bikes)], spent = (back: number) => sum(at, [...base(), ...steady('2026-09-02', '2026-12-21', 300, { title: 'Bus', cat: 'Transport' } as More), ...all, paid('2026-12-15', 'Bike Shed', back)]).sorts!.find((s) => s.label === 'Bikes')?.out ?? 0; assert.deepEqual([spent(45000), spent(30000), spent(50000)], [0, 15000, 45000], 'and more than was paid isn’t money back');
+});

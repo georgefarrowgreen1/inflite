@@ -8,11 +8,13 @@ export const middle = (all: number[]) => { const s = [...all].sort((a, b) => a -
 const OTHER = { id: 'other', label: 'Other' };
 export interface Part { id: string; label: string; out: number; /** by the end of each day */ days: number[]; its: P[] }
 export interface Spent { parts: Map<string, Part>; /** all of it */ all: number; /** what nobody's sorted */ loose: number }
-/** Money that came back: in from somebody at least as much went out to in the 90 days before. Each to the payment it's for, which is counted less by it and no other. */
+/** Money that came back: in from somebody at least as much went out to in the 90 days before. Each to the payment it's for (or the newest, where it's for several at once), which is counted less by it and no other. */
 export function backOf(f: Facts, currency: string, pay: ReadonlySet<string>): Map<P, P> {
   const out = new Map<string, { p: P; left: number }[]>(), back = new Map<P, P>();
   for (const p of f.all) { if (p.currency !== currency) continue; if (p.amount < 0) { const o = { p, left: -p.amount }, had = out.get(p.key); if (had) had.push(o); else out.set(p.key, [o]); continue; }
-    if (pay.has(p.key) || p.pays || f.pair.has(p)) continue; const its = out.get(p.key); if (!its) continue; for (let i = its.length; i--;) { const o = its[i]!; if (o.p.day < p.day - 90) break; if (o.left < p.amount) continue; o.left -= p.amount; back.set(p, o.p); break; } } return back;
+    if (pay.has(p.key) || p.pays || f.pair.has(p)) continue; const its = out.get(p.key); if (!its) continue; for (let i = its.length; i--;) { const o = its[i]!; if (o.p.day < p.day - 90) break; if (o.left < p.amount) continue; o.left -= p.amount; back.set(p, o.p); break; }
+    // (or for several of them in one, the newest first)
+    if (!back.has(p)) { const near = its.filter((o) => o.left && o.p.day >= p.day - 90).reverse(); if (near.reduce((n, o) => n + o.left, 0) >= p.amount) { back.set(p, near[0]!.p); let n = p.amount; for (const o of near) { const by = Math.min(n, o.left); o.left -= by; n -= by; } } } } return back;
 }
 export function spender(f: Facts, currency: string, back: Map<P, P>) {
   const had = new Map<Span, Spent>();
