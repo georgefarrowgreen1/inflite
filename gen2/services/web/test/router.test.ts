@@ -90,10 +90,10 @@ test('too much is refused, whether or not it says how much it is', async () => {
 });
 test('a route’s own limit holds for one person and not the next', async () => {
   const s = stage(); s.people.other = testActor({ account: 'acc_other' }); const go = (who: string) => s.go(requestFor('money.import', { headers: s.as(who) }));
-  for (let i = 0; i < 10; i++) assert.equal((await go('good')).status, 200); const r = await go('good'); assert.equal(await codeOf(r), 'slow_down'); assert.ok(Number(r.headers.get('retry-after')) > 0); assert.equal((await go('other')).status, 200);
+  for (let i = 0; i < 30; i++) assert.equal((await go('good')).status, 200); const r = await go('good'); assert.equal(await codeOf(r), 'slow_down'); assert.ok(Number(r.headers.get('retry-after')) > 0); assert.equal((await go('other')).status, 200);
 });
 test('the bindings count too, by the step that fits, and one that’s down lets people in', async () => {
-  const keys: string[] = [], no = { limit: async (o: { key: string }) => { keys.push(o.key); return { success: false }; } }, s = stage({ env: { RATE_10: no, RATE: { limit: async () => { throw new Error('down'); } } } });
+  const keys: string[] = [], no = { limit: async (o: { key: string }) => { keys.push(o.key); return { success: false }; } }, s = stage({ env: { RATE_30: no, RATE: { limit: async () => { throw new Error('down'); } } } });
   assert.equal(await codeOf(await s.go(requestFor('money.import', { headers: s.as('good') }))), 'slow_down'); assert.deepEqual(keys, ['money.import:acc_test1']); assert.equal((await s.go(requestFor('spaces.list', { headers: s.as('good') }))).status, 200);
 });
 test('what changed is told to the stream, and never sent out', async () => {
