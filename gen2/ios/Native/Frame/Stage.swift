@@ -30,6 +30,8 @@ import UIKit
   var hero = false
   /// Something of the page has gone up behind the corner’s buttons, on a page that keeps what’s at its top there. KeptScroll says so; on any other `veil` does.
   var over = false
+  /// How tall what’s at a chat’s foot is: its box, and what’s over that. ChatPage says so, for what’s said in passing to be clear of it.
+  var boxTall: CGFloat = 0
   /// The page whose own bar is where the corner’s buttons were, so they’re away: Library’s, once it’s read. Its page says so.
   var barred: String?
   /// What the page has over the menu: Library’s Search and +. PageMenu draws it, and the page says what’s in it (Frame/SidePages.swift).
@@ -57,6 +59,7 @@ import UIKit
   /// Another page: nothing the last one asked for stays.
   func clear() {
     if over { over = false }
+    if boxTall != 0 { boxTall = 0 }
     if hour != nil { hour = nil }
     if day != nil { day = nil }
     if veil != 0 { veil = 0 }

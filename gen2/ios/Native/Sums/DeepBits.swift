@@ -41,6 +41,12 @@ extension Paper {
   } }
   /// A conversation: who it’s with is in the middle of the bar from the start, and nowhere else (Pages/ChatTop.swift). Looking through one and picking several of it have the same address, and their own names as a list has.
   var isTalk: Bool { NativePaths.isChat(at) && ask == nil && long == nil && !isDeep }
+  /// How far up what’s said in passing is in a chat: clear of its box, of who’s being answered, and of what’s going with it or what’s wrong. `tall` is how tall they all are, once they’ve been laid out. Looking through one and picking several have the same address and no box, and may still have how tall the chat’s was.
+  func overBox(_ tall: Double) -> Double {
+    guard isTalk else { return 72 }
+    let isAnswering: Bool = parts.contains { if case .field(let box) = $0.what { box.re != nil } else { false } }
+    return max(isAnswering ? 128 : 72, tall + 12)
+  }
   /// A question, which is the whole of its page.
   var ask: (id: String, its: AskOnePart)? {
     for part in parts { if case .deep(.ask(let its)) = part.what { return (part.id, its) } }
