@@ -16,13 +16,9 @@ struct ShelfSortLine: View {
   @Environment(FitsHand.self) private var hand: FitsHand?
   @Environment(\.pageShows) private var shows
   @Environment(\.verticalSizeClass) private var high
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var still
 
-  private var ink: Color {
-    guard let its = sort.ink else { return ShelfInk.grey }
-    return FitsInk.of(its, scheme)
-  }
+  private var ink: Color { ShelfInk.sort(sort.ink) }
   private var last: Int { max(0, sort.days.count - 1) }
 
   var body: some View {

@@ -146,7 +146,13 @@ final class ShelfPurseTests: XCTestCase {
     let out = ShelfTrySums.drawn(sums, tall: tall, by: 0), full = ShelfTrySums.drawn(sums, tall: tall, by: 1)
     XCTAssertEqual(out.line, sums, "until then it’s the month to the letter")
     XCTAssertEqual(out.lift, 0)
-    XCTAssertEqual(full.y(now), PurseSums.top, accuracy: 0.01, "what’s left today is its top")
+    let room = tall - PurseSums.top - ShelfTrySums.foot
+    XCTAssertEqual(full.y(now), PurseSums.top + room * (1 - ShelfTrySums.share), accuracy: 0.01, "what’s left today is half way up, with the month’s fall to it over it")
+    XCTAssertGreaterThan(its.days.filter { full.y($0.part) > 0 }.count, its.days.count / 3, "a good part of the month is in the picture")
+    // the day after payday all of it’s there, and it’s drawn no smaller than it was
+    let first = ShelfTrySums.drawn(PurseSums(parts: [1, 0.98], long: 31, bills: [], last: 0.2, zero: nil, width: 401, height: 206), tall: tall, by: 1)
+    XCTAssertEqual(first.y(1), PurseSums.top, accuracy: 0.01)
+    XCTAssertEqual(first.nothing, tall - ShelfTrySums.foot, accuracy: 0.01)
     XCTAssertEqual(full.nothing, tall - ShelfTrySums.foot, accuracy: 0.01)
     XCTAssertEqual(full.y(0), full.nothing, accuracy: 0.01)
     XCTAssertEqual(full.y(-0.05), full.nothing + ShelfTrySums.under, accuracy: 0.01)
@@ -161,6 +167,11 @@ final class ShelfPurseTests: XCTestCase {
     XCTAssertEqual(poor.line.height, 166 * 8 + 40, accuracy: 0.01)
     // and on a day when more’s gone out than came in there’s no nothing to go to
     XCTAssertTrue(ShelfTrySums.drawn(PurseSums(parts: [1, 0], long: 31, bills: [], last: 0, zero: 0.3, width: 401, height: 206), tall: tall, by: 1).nothing.isFinite)
+  }
+  func testEachSortHasAColourToTellApart() {
+    XCTAssertEqual(ShelfHue.places.map(ShelfHue.at), Array(0..<6))
+    XCTAssertEqual([-1, 0, 0.1, 0.12, 0.6, 9, .nan].map(ShelfHue.at), [0, 0, 0, 1, 4, 5, 0])
+    for all in [ShelfHue.dark, ShelfHue.light] { XCTAssertEqual(Set(all).count, ShelfHue.places.count) }
   }
   func testWhatCanBeTakenHoldOfIsTheLineThatsDrawn() {
     let sums = ShelfSpots.line(parts: [1, 0.5], long: 31, bills: [], last: 0.4, zero: nil, wide: 390, isSmall: false)

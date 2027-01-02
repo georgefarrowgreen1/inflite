@@ -26,7 +26,6 @@ struct ShelfMonthBent: View, Animatable {
   /// Where its day is.
   var x: Double
   @Environment(\.fitsDrawn) private var isDrawn
-  @Environment(\.colorScheme) private var scheme
 
   var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
     get { AnimatablePair(by, AnimatablePair(end, x)) }
@@ -45,15 +44,15 @@ struct ShelfMonthBent: View, Animatable {
       ShelfMonthLine(sums: its.line, bills: bills, isSmall: false, ahead: 1 - RoomsSums.within(by)).offset(y: -up)
       if by > 0.01 { bend(its).opacity(isDrawn ? RoomsSums.within(by) : 0) }
     }
-    // (drawn in, what’s above the picture is out of it: it’d go through the words. As the month it has its dots’ own room)
-    .clipShape(ShelfWindow(over: 20 * CGFloat(1 - RoomsSums.within(by))))
+    // (drawn in, what’s above the picture is out of it: it’d go through the words. It goes by fading, as a straight edge looked like the month had been level. As the month it has its dots’ own room)
+    .mask(alignment: .top) { ShelfWindow(in: CGFloat(RoomsSums.within(by))) }
     .allowsHitTesting(false)
   }
 
   private func bend(_ its: ShelfTrySums.Drawn) -> some View {
     let all = ShelfTrySums.bent(its, end: end, x: x), was = ShelfTrySums.bent(its, end: sums.last ?? 0, x: x)
     let today = spot(all.today), cost = spot(all.cost), last = spot(all.end), dots = StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 8])
-    let ink = isShort ? FitsInk.of(0.11, scheme) : RoomInk.money
+    let ink = isShort ? RoomInk.ring : RoomInk.money
     return ZStack(alignment: .topLeading) {
       Rectangle().fill(Ink.line).frame(height: 1).offset(y: CGFloat(its.nothing))
       line(today, spot(was.end)).stroke(Ink.soft.opacity(0.5), style: dots)
@@ -71,10 +70,20 @@ struct ShelfMonthBent: View, Animatable {
   }
 }
 
-/// All there is beside it and under it, and so much over its top.
-private struct ShelfWindow: Shape {
-  var over: CGFloat
-  func path(in rect: CGRect) -> Path { Path(CGRect(x: rect.minX - 40, y: rect.minY - over, width: rect.width + 80, height: rect.height + over + 20)) }
+/// All there is beside it and under it; over its top, 20 with the month as it is (0), and nothing with it drawn in (1), which fades out to there.
+private struct ShelfWindow: View {
+  let drawn: CGFloat
+  init(in drawn: CGFloat) { self.drawn = drawn }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      LinearGradient(colors: [Color.black.opacity(1 - Double(drawn)), Color.black], startPoint: .top, endPoint: .bottom).frame(height: 44)
+      Color.black
+    }
+    .padding(.horizontal, -40)
+    .padding(.top, -20 * (1 - drawn))
+    .padding(.bottom, -20)
+  }
 }
 
 /// Less and more, either side of what it costs and the day it’s on. In the largest words they’re under it.

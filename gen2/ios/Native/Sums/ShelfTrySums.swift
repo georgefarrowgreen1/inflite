@@ -58,7 +58,7 @@ enum ShelfTrySums {
 
   // MARK: The picture
 
-  /// The month drawn in, so that what’s left today is at its top and nothing at all is a line near its foot. `line` is the same month set out taller (or less tall), and all of it’s drawn `lift` higher.
+  /// The month drawn in, so that what’s left today is half way up it and nothing at all is a line near its foot: there’s the fall of the last weeks to see it by, and room under it to spend. `line` is the same month set out taller (or less tall), and all of it’s drawn `lift` higher.
   struct Drawn: Equatable {
     var line: PurseSums
     var lift: Double
@@ -75,12 +75,15 @@ enum ShelfTrySums {
   static let foot = 34.0, under = 20.0
   /// The most it’s drawn in: with hardly anything left, every step would be out of sight.
   static let most = 8.0
+  /// How far up what’s left today is, of all there is above nothing. (At the very top, all there was of the month was a block of its colour)
+  static let share = 0.55
 
   /// `by`: 0 as the month is, 1 drawn in.
   static func drawn(_ sums: PurseSums, tall: Double, by: Double) -> Drawn {
     let none = sums.zero ?? 0, now = sums.parts.last ?? 1, was = sums.height - PurseSums.top - PurseSums.foot, by = RoomsSums.within(by)
-    let want = max(1, tall - PurseSums.top - foot), full = now - none > 0 ? min(was * most, want / (now - none)) : was
-    let high = RoomsSums.between(was, full, by), lift = RoomsSums.between(0, full * (1 - RoomsSums.within(now)), by)
+    // (never less than all of it from nothing up, so on the day after payday it’s the whole month as it is)
+    let room = max(1, tall - PurseSums.top - foot), all = room / max(0.001, 1 - none), full = now - none > 0 ? min(was * most, max(all, room * share / (now - none))) : all
+    let high = RoomsSums.between(was, full, by), lift = RoomsSums.between(0, max(0, full * (1 - none) - room), by)
     let line = PurseSums(parts: sums.parts, long: sums.long, bills: sums.bills, last: sums.last, zero: sums.zero, width: sums.width, height: high + PurseSums.top + PurseSums.foot)
     return Drawn(line: line, lift: lift, nothing: line.y(none) - lift)
   }
