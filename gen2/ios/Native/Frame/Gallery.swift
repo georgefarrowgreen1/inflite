@@ -16,7 +16,7 @@ enum Gallery {
       guard UserDefaults.standard.string(forKey: "IFGallery") == "all" else { return [] }
       let names = ["day", "week", "month", "plan", "weather", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "library-front", "library-quiet", "shelf-quiet", "note", "trip", "ask", "mail", "letter", "money", "settings", "astra", "astra-ride", "read-notices",
         "fit-plan", "workouts", "workout", "outings", "progress", "numbers", "races", "race", "gear", "friends", "planner",
-        "mail-new", "held", "company", "search", "file", "space", "bin", "rain", "chat-about", "welcome", "garage", "events", "event", "times", "second", "jobs", "job", "likes", "checked", "connections", "signing", "storage", "look"]
+        "mail-new", "held", "company", "search", "file", "space", "bin", "rain", "chat-about", "welcome", "garage", "events", "event", "times", "second", "jobs", "job", "likes", "checked", "connections", "signing", "storage", "look", "lock"]
       return names.map { read($0) }
     }()
 
@@ -31,7 +31,7 @@ enum Gallery {
 
     /// The pictures the made-up files are of (`made:lake`, `made:above`), which the web page would have sent: a lake and its hills in the evening, and by day. Drawn, so nobody’s own are in here.
     @MainActor static func pictures(_ paper: Paper) -> [(key: String, data: Data)] {
-      guard paper.shelfIds.contains(.files) else { return [] }
+      guard paper.shelfIds.contains(.files) || paper.parts.contains(where: { if case .talk(let talk) = $0.what { talk.items.contains { $0.pic?.hasPrefix("made:") == true } } else { false } }) else { return [] }
       let all: [(String, [UInt32], UInt32, UInt32)] = [("made:lake", [0x5a6fa8, 0xf2b58a, 0xf6d9a8], 0x4a4f78, 0x2f3558), ("made:above", [0x7fb4dc, 0xcfe6f2, 0xeef4ee], 0x6f9a7c, 0x3f6b52)]
       return all.compactMap { key, sky, far, near in view(sky, far, near).map { (key, $0) } }
     }

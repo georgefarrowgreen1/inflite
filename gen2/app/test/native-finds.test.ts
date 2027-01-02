@@ -22,3 +22,8 @@ test('a big library stops where the app would, and asking stops too', async () =
   const many = Array.from({ length: 4000 }, (_, i) => brief(`itm_${i}`, 'note', `Note ${i} ${'é'.repeat(60)}`)), { ask, asked } = asking({ libs: { note: many }, next: (kind, c) => kind === 'note' ? `${Number(c ?? 0) + 1}` : null }), all = await findsOf(ask, 'Europe/London', NOW);
   assert.ok(all.length <= MOST.things && all.length > 500); assert.ok(Buffer.byteLength(JSON.stringify(all)) <= MOST.bytes + 2); assert.equal(asked.filter((a) => a.startsWith('note')).length, 5);
 });
+test('a bill, a letter or a message is never given to the iPhone to find, whatever comes back, as what it knows isn’t locked with Money, Mail and Chats', async () => {
+  const asked: string[] = [], day = '2027-07-15T09:00:00Z', got = await findsOf({ library: async (kind) => { asked.push(kind); return { items: [], next: null } as never; }, people: async () => ({ people: [] }) as never,
+    events: async () => ({ items: [{ id: 'itm_1', type: 'event', title: 'Walk at Keswick', starts: day, data: {} }, { id: 'itm_2', type: 'money', title: 'Boiler cover', starts: day, data: {} }, { id: 'itm_3', type: 'message', title: 'Whitby cottage', starts: day, data: { kind: 'mail' } }], next: null }) as never }, 'Europe/London', Date.parse(day));
+  assert.deepEqual([got.map((f) => f.title), asked], [['Walk at Keswick'], ['note', 'list', 'trip', 'route']]);
+});

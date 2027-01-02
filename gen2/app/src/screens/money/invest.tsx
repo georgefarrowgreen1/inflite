@@ -80,7 +80,7 @@ function Worth({ all, open, children }: { all: Holding[]; open: (o: Open) => voi
     {children}
     {d && d.left.length > 0 && <Stack gap={2}>{undated.length > 0 && <Rows><Row wrap title={undated.length === 1 ? `Say when you bought ${undated[0]!.name}` : `Say when you bought ${undated.length} of these`} detail={`The line above can’t have ${undated.length === 1 ? 'it' : 'them'} in until you do.`} onOpen={() => { if (undated.length === 1) when(undated[0]!); else ask(true); }} /></Rows>}
       {undrawn(others).map((x) => <Text key={x} size={2} tone="mut">{x}</Text>)}</Stack>}
-    {asking && <Sheet title="When you bought them" onClose={() => ask(false)}><Rows>{undated.map((h) => <Row key={h.key} wrap title={h.name} detail={manySaid(h.units, h.symbol)} onOpen={() => when(h)} />)}</Rows></Sheet>}</>;
+    {asking && <Sheet of="money" title="When you bought them" onClose={() => ask(false)}><Rows>{undated.map((h) => <Row key={h.key} wrap title={h.name} detail={manySaid(h.units, h.symbol)} onOpen={() => when(h)} />)}</Rows></Sheet>}</>;
 }
 
 /* ---- each of them ---- */

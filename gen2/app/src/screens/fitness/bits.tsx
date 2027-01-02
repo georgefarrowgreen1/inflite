@@ -2,6 +2,7 @@
 import { Button, Line, RouteLine, Row, Shape, Text, Tile } from '@inflite/ui';
 import type { FitBrief, Session } from '@inflite/contract';
 import { me } from '../../data.ts'; import { useNow } from '../../parts/now.ts'; import { drawnOf, hardSaid, levelsFor, type Used } from '../../parts/fit/workout.ts';
+import { insides } from '../../native/here.ts';
 import { indoors, startOf, type Of } from './starts.ts'; import { useAstra } from './reads.ts'; import { briefSaid, markOf } from './week.ts';
 
 export const Small = ({ of, n }: { of: Pick<Session, 'workout'>; n: Used }) => of.workout.sport === 'strength' ? null : <Shape small label={`The shape of ${of.workout.name}`} steps={drawnOf(of.workout, n)} />;
@@ -10,7 +11,7 @@ export const Large = ({ of, n }: { of: Pick<Session, 'workout' | 'sport'>; n: Us
 /** The one lime button; `quiet` when a session that's open beside this has that. An indoor ride is ridden in Astra, once that's here for them. */
 export const Start = ({ of, quiet, kind = 'go' }: { of: Of; quiet?: boolean; /** gold, over a picture of theirs */ kind?: 'go' | 'sun' }) => indoors(of) ? <Inside of={of} quiet={quiet} kind={kind} /> : <Press {...startOf(of, false)} quiet={quiet} kind={kind} />;
 const Press = ({ label, href, quiet, kind }: { label: string; href: string; quiet?: boolean; kind: 'go' | 'sun' }) => <Button kind={quiet ? undefined : kind} href={href}>{label}</Button>;
-const Inside = ({ of, quiet, kind }: { of: Of; quiet?: boolean; kind: 'go' | 'sun' }) => <Press {...startOf(of, useAstra() === 'here')} quiet={quiet} kind={kind} />;
+const Inside = ({ of, quiet, kind }: { of: Of; quiet?: boolean; kind: 'go' | 'sun' }) => <Press {...startOf(of, useAstra() === 'here', insides())} quiet={quiet} kind={kind} />;
 /** The older Astra follows the older Fitness's plan, so it's told there which one it is. For whoever has that still. */
 export const OlderAstra = ({ of }: { of: Of }) => indoors(of) && me.value?.has.gen1 ? <InOlder name={of.workout.name.replace(/, indoors$/, '')} /> : null;
 const InOlder = ({ name }: { name: string }) => useAstra() === 'older' ? <Line spread><Text size={2}>{`Astra still uses your older plan. Choose “${name}” there.`}</Text><Button href="/astra">Open Astra</Button></Line> : null;

@@ -16,11 +16,12 @@ import { addDays, instantOn } from '../parts/words.ts';
 import { at, back, go, heed } from '../router.ts';
 import { behindOf } from './behind.ts';
 import { coverOf, sheetOf } from './cover.ts';
-import { daily, glassy, mind11, rides, fits7, rest8, shelf13, whole } from './here.ts';
+import { daily, glassy, locksHere, mind11, rides, fits7, rest8, shelf13, whole } from './here.ts';
 import { KEEPS, keeping } from './keep.ts';
+import { isShutAt, shutting, turned } from './locks.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
-import { NATIVE, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
+import { LOCKS, NATIVE, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
 import { STUDIO, WORLD } from './engine.ts';
 import { SHEET, reading, studioOpen } from './reads.ts';
 import { worn } from './skin.ts';
@@ -35,9 +36,9 @@ const quietly = (p: Promise<unknown>) => { p.catch(() => {}); }, /** (what's ope
 /** Whether the app has every page itself, so that this one's never seen: whoever's signed in to an app that was built from the ground up. Two things are still this page's, and only for as long as they're there: the world in an Astra ride, and a passkey being asked for (`watch`). */
 const never = (): boolean => whole() && hello.peek()?.native === 'on' && state.peek() === 'in' && !veiled.peek(), world = (): boolean => !!document.querySelector(WORLD);
 /** What the app's told, by the name it has for each address. */
-const name = (path: string): string => whole() ? named(path) : path, told = (paper: Paper) => ask('native.paper', { paper: { ...paper, at: name(paper.at) } }), toldNone = (path: string) => ask('native.none', { path: name(path) });
+const name = (path: string): string => whole() ? named(path) : path, /* (one that's locked is the app's own cover: nothing at all is said of it, not that it's on its way, nor that it couldn't be shown. All's said again as it opens) */ told = async (paper: Paper) => isShutAt(paper.at) ? null : ask('native.paper', { paper: { ...paper, at: name(paper.at) } }), toldNone = async (path: string) => isShutAt(path) ? null : ask('native.none', { path: name(path) });
 /** What's open over the page, as the app has it. */
-const sheet = sheetOf({ paper: (paper) => ask('native.paper', { paper }), none: (path) => ask('native.none', { path }) }, SHEET, () => watched(), never, here);
+const sheet = sheetOf({ paper: async (paper) => isShutAt(at.peek().path) ? null : ask('native.paper', { paper }), none: async (path) => isShutAt(at.peek().path) ? null : ask('native.none', { path }) }, SHEET, () => watched(), never, here);
 function over(paper: Omit<Paper, 'at'> | null, what: Does): void { if (paper) does.set(SHEET, what); else does.delete(SHEET); sheet.put(paper); }
 /** Reading this page (reads.ts), where the app draws whatever's read. */
 let reads: ReturnType<typeof reading> | undefined, blind = false;
@@ -51,7 +52,7 @@ const ready = new Set<string>(), early = earlyOf((path, id, value) => { const f 
 /** What's being done now was pressed a while ago, before this page had got to it. A browser asks for no files then: only as something's pressed. */
 let replays = false; export const isLate = (): boolean => replays;
 /** Whether this app came after that page did. */
-const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way)) && (fits7() || !SINCE7.includes(way)) && (rest8() || !SINCE8.includes(way));
+const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way)) && (fits7() || !SINCE7.includes(way)) && (rest8() || !SINCE8.includes(way)) && (locksHere() || !LOCKS.includes(way));
 /** Those of the newest pages whose maker has nothing to say of them as they are: they're read, as any other page is. */
 const left = new Set<string>(), newest = (path: string): boolean => SINCE4.includes(fits(path)?.way ?? '');
 /** Whether a maker says what's on it, and nothing's read there. */
@@ -83,13 +84,14 @@ function leave(path: string): void { const f = fits(path); if (f && read(f.way))
 /** The page they're at is on its way, for as long as nothing's said of it: that's told the app, and then that it's late, and then it's read, where there's anything to read. (Never over one that the app has to show already: as it was kept, or from when they were here before.) */
 let clock: { path: string; all: ReturnType<typeof setTimeout>[] } | undefined; const unclock = (path: string) => { if (clock?.path !== path) return; for (const t of clock.all) clearTimeout(t); clock = undefined; };
 function clocked(path: string): void {
-  if (clock) unclock(clock.path); const waits = () => never() && !ready.has(path) && !falls.has(path) && path !== held && path === here(), say = (why: 'waits' | 'late') => { if (waits() && (cover.on() ? cover.stood(path) || emptied.has(path) : !keeps(path))) stand(path, why, titles.get(path)); };
+  if (clock) unclock(clock.path); const waits = () => never() && !isShutAt(path) && !ready.has(path) && !falls.has(path) && path !== held && path === here(), say = (why: 'waits' | 'late') => { if (waits() && (cover.on() ? cover.stood(path) || emptied.has(path) : !keeps(path))) stand(path, why, titles.get(path)); };
   clock = { path, all: [setTimeout(() => say('waits'), WAITS.quiet), setTimeout(() => { if (!waits()) return; lates.add(path); trying.delete(path); miss(path, 'late'); say('late'); }, WAITS.late), setTimeout(() => { if (!waits() || !made(path)) return; slow.add(path); left.add(path); reads?.soon(); }, WAITS.long)] };
 }
 /** It says it's on its way, with nothing on it yet. If there was something, that isn't what's there any more: it's shown for a moment more, and nothing pressed on it is done to what comes after. */
 function blank(path: string, title: string, what: Does): void { titles.set(path, title); if (path === here()) { if (ready.delete(path)) { emptied.add(path); clocked(path); } else if (falls.delete(path)) clocked(path); } does.set(path, what); if (path === here() && (cover.stood(path) || !cover.on() && !keeps(path))) stand(path, lates.has(path) ? 'late' : 'waits', title); }
 const none = (path: string) => { early.drop(path); does.delete(path); cover.put(path, null); keep.put(path, null); };
-function said(path: string, paper: Omit<Paper, 'at'> | null, what: Does = {}, kept?: Omit<Paper, 'at'>) { if (!paper) return none(path); if (due?.path === path) undue(); for (const x of [falls, lates, tried, trying, emptied, titles]) x.delete(path); does.set(path, what); cover.put(path, paper); if (path === '/') keep.today(!paper.waiting); keep.put(path, made(path) && kept || null); ready.add(path); /* (one that's still on its way may not have what was pressed on it yet) */ early.here(path, (id) => !!what[id]); }
+/** (a page that's locked is the app's own cover, and nothing's said of it, not even that there's none: Chat's pages are made of what it has itself, which nothing's taken out of) */
+function said(path: string, paper: Omit<Paper, 'at'> | null, what: Does = {}, kept?: Omit<Paper, 'at'>) { if (isShutAt(path)) return; if (!paper) return none(path); if (due?.path === path) undue(); for (const x of [falls, lates, tried, trying, emptied, titles]) x.delete(path); does.set(path, what); cover.put(path, paper); if (path === '/') keep.today(!paper.waiting); keep.put(path, made(path) && kept || null); ready.add(path); /* (one that's still on its way may not have what was pressed on it yet) */ early.here(path, (id) => !!what[id]); }
 /** Small, and as a JPEG: the app only ever shows them small. */
 export const sendPic: SendPic = (key, src) => {
   if (pics.has(key)) return; pics.add(key);
@@ -102,6 +104,10 @@ const sendMade = (key: string, make: () => Promise<Blob>): void => { if (pics.ha
 /** Something said in passing, with a way to undo it: over the app's own page, where this one's can't be seen. */
 let undo: (() => unknown) | undefined;
 export function tellApp(text: string, act?: { label: string; does: () => unknown }): void { undo = act?.does; const a: Act | undefined = act && { id: 'said:undo', label: act.label }; quietly(ask('native.said', { text: text.slice(0, 500), ...(a ? { act: a } : {}) })); }
+/** Something's been locked: what the app has, or has been told to keep, was said with it in. So all of it's said again, as each page is drawn without it (usePaper), and nothing that was going to be is. The pages themselves stay as they are, with whatever's half written or half planned on them. */
+function unlearn(): void { cover.clear(); keep.anew(); ready.clear(); undo = undefined; unsay(); }
+/** Once the app knows that (it let go of all that was said before then), and as something opens: every page that's here is said again, the same or not, and so is a sheet that changed under the cover. */
+const again = (): void => { cover.clear(); keep.anew(); sheet.again(); reads?.soon(); };
 /** The app's own page covers this one just now. */
 export const covered = cover.on; under.is = cover.on;
 /** Nothing goes on moving under there, where it can't be seen, and it all goes on from where it was as this page shows (packages/ui/src/glass.css). On a TV it's this page that's looked at. */
@@ -142,7 +148,7 @@ class Safe extends Component<{ path: string; children?: ComponentChildren }> { o
 function One({ url, shows }: { url: string; shows: boolean }) {
   const path = plain(url), f = useMemo(() => fits(path), [path]), [M, set] = useState<{ is: Maker } | null>(null), query = useMemo(() => Object.fromEntries(new URL(url, location.origin).searchParams), [url]), open = f && (daily() || f.way !== '/day/:id' && f.way !== '/week/:id') && since(f.way) && PAGES[f.way], live = useRef(true);
   useEffect(() => { live.current = true; for (const x of [ready, left, slow, lates, falls, trying, emptied, titles]) x.delete(path); if (due?.path === path) undue(); if (!open) leave(path); else void load.quietly(open).then((x) => { if (live.current) set({ is: x.default }); }, () => { if (live.current) wrong(path, 'file', shows); }); return () => { live.current = false; ready.delete(path); own.delete(path); early.drop(path); }; }, [path, open]);
-  useEffect(() => { if (!shows || !never()) return; clocked(path); return () => unclock(path);}, [path, open, shows]);
+  useEffect(() => { if (!shows || isShutAt(path) || !never()) return; clocked(path); return () => unclock(path); }, [path, open, shows, turned.value]);
   if (!M) return null; const Is = M.is; return <Safe path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d, kept, only) => { if (only) { if (live.current && ready.has(path) && path !== held) does.set(path, d ?? {}); return; } if (!live.current || !p && path === held) return; if (!p && read(f!.way)) return leave(path); if (p?.waiting && !p.parts.length && !p.acts?.length && never() && path !== held) { /* (one that's read meanwhile is as it's read) */ if (!left.has(path)) blank(path, p.title, d ?? {}); return; } left.delete(path); slow.delete(path); if (p) own.set(path, [p, d, kept]); said(path, p, d, kept); }} /></Safe>;
 }
 /** The places the menu goes to, and the week and the month round today, are made ready one at a time once the page has settled: each opens as it is at once, and is put right as it's got to. They're drawn from what's here (Quiet), so they ask for nothing that is.
@@ -164,7 +170,7 @@ function All() {
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path: name(path), ...(clear && { clear }), ...(stays && { stays }) })); }, [path, on, clear, stays]);
   // (as it's drawn, not after: somebody can have gone on between the two, and this page would be put down at the next one's place, as if it had made way for it)
   useLayoutEffect(() => { behind.at(path, entry()?.n ?? 0); }, [path]); const reader = on && daily();
-  useEffect(() => { if (on && !made(path) && !daily()) none(path); cover.moved(); const why = on && never() && falls.get(path); if (why) falling(path, why); reads?.soon(); }, [path, on]);
+  useEffect(() => { if (on && !made(path) && !daily()) none(path); cover.moved(); const why = on && never() && falls.get(path); if (why) falling(path, why); reads?.soon(); }, [path, on, turned.value]);
   useEffect(() => {
     if (!reader) return; const whose = (p: unknown, path: string) => { held = p && studioOpen() ? path : undefined; };
     // (Astra's own screens have gone from over it, so it's as its maker had it)
@@ -189,4 +195,4 @@ function All() {
 /** The file that makes the page that's open now, asked for before it's to be drawn (native.ts). Which app it is isn't known yet, so nothing's said of it. */
 export const fetchPage = (): void => { const f = fits(plain(at.peek().path)), open = f && PAGES[f.way]; if (open) quietly(open()); };
 let root: HTMLElement | undefined;
-export function begin(): void { if (root) return; root = document.createElement('div'); goes.say = cover.say; watch(); render(<All />, root); }
+export function begin(): void { if (root) return; root = document.createElement('div'); goes.say = cover.say; watch(); shutting.add((shut) => { if (shut.length) unlearn(); }); turned.subscribe(again); render(<All />, root); }

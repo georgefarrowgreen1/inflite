@@ -34,18 +34,20 @@ export function heroOf(o: Pick<PlanIn, 'item' | 'people' | 'line'>): Hero {
   const i = o.item, sort = i.type === 'activity' ? 'train' : i.type, faces = o.people.slice(0, 5).map((p) => p.face), glyph = i.type === 'activity' ? i.data.sport === 'ride' ? 'bike' : i.data.sport === 'run' || i.data.sport === 'walk' ? 'shoes' : i.data.sport === 'swim' ? 'waves' : 'fitness' : i.type === 'task' ? 'check' : 'calendar';
   return { sort, ...(o.line ? { line: o.line } : faces.length ? { faces } : { glyph }) };
 }
+/** What every reminder of Money's is called (../parts/purse.ts), as ../screens/item.tsx has it: it says nothing of what it's for, as a to-do shows on a locked phone. Its page is the way there, and that's what's wanted of it first. */
+export const LOOK = 'Have a look in Money', reminds = (i: Item): boolean => i.type === 'task' && i.title === LOOK && !i.data.done;
 /** What `first` and the menu's things are pressed by. */
 export const actId = (i: number) => `act:${i}`, menuId = (i: number) => `menu:${i}`;
 const inside = (x: Action) => x.href && !x.route && x.href.startsWith('/') ? { href: x.href } : {};
 
 export function planPaper(o: PlanIn): Omit<Paper, 'at'> {
-  const { now, zone } = o.clock, v = o.votes, settles = !!v?.may && v.all.some((x) => x.yes.length && !x.past), glyphs: Partial<Record<Action['kind'], string>> = { done: 'check', undo: 'undo' };
-  const when = o.leaf ? [o.leaf.near ?? o.leaf.label, o.leaf.hours].filter(Boolean).join(', ') : o.lead, main = o.first.map((x, i): Act => ({ id: actId(i), label: x.label, ...(i === 0 && !settles ? { kind: 'go' as const } : {}), ...(glyphs[x.kind] ? { glyph: glyphs[x.kind]! } : {}), ...inside(x) }));
+  const { now, zone } = o.clock, v = o.votes, settles = !!v?.may && v.all.some((x) => x.yes.length && !x.past), looks = reminds(o.item), glyphs: Partial<Record<Action['kind'], string>> = { done: 'check', undo: 'undo' };
+  const when = o.leaf ? [o.leaf.near ?? o.leaf.label, o.leaf.hours].filter(Boolean).join(', ') : o.lead, main = o.first.map((x, i): Act => ({ id: actId(i), label: x.label, ...(i === 0 && !settles && !looks ? { kind: 'go' as const } : {}), ...(glyphs[x.kind] ? { glyph: glyphs[x.kind]! } : {}), ...inside(x) }));
   const yes = (all: string[]) => { const n = listOf([...all].sort((x, y) => Number(y === v!.me) - Number(x === v!.me)).map((id) => id === v!.me ? 'you' : v!.name(id).replace(/^Someone who/, 'someone who'))); return n ? withName(cap(n), 'can') : 'No one has said yes yet'; }, off = v?.off ? { off: true } : {};
   const most = settles ? v.all.filter((x) => x.yes.length && !x.past).sort((a, b) => b.yes.length - a.yes.length).slice(0, 2) : [], steps = o.shape?.steps ?? [], hard = Math.max(.01, ...steps.map((s) => Math.max(s.from, s.to))), told = o.asks.filter((a) => a.guests.length), open = told.some((a) => !a.off && !a.over);
   return { title: o.item.title || 'Untitled', ...(when ? { says: when } : {}), look: 'plain', hero: heroOf(o), up: o.up, parts: [
     ...o.over, ...(o.fixed ? list('fixed', [{ id: 'fixed', title: o.fixed.says, glyph: 'lock', ...(o.fixed.act ? { acts: [o.fixed.act] } : {}) }]) : []),
-    ...acts('do', [...main, o.changes && { id: 'change', label: 'Change', glyph: 'edit' }]),
+    ...acts('do', [looks && { id: 'money', label: 'Open Money', kind: 'go', glyph: 'money', href: '/money/spent' }, ...main, o.changes && { id: 'change', label: 'Change', glyph: 'edit' }]),
     ...(o.because ? list('because', [{ id: 'because', title: o.because.text, glyph: 'repeat', ...(o.because.undo ? { acts: [{ id: 'because:undo', label: 'Undo' }] } : {}) }]) : []),
     ...(o.figures.length ? [{ id: 'figures', k: 'figures', items: o.figures.map((f) => ({ label: f.name, value: [f.value, f.unit].filter(Boolean).join(' ') })) } satisfies Part] : []),
     ...(steps.length ? [{ id: 'shape', k: 'blocks', says: o.shape!.says, items: steps.map((s) => ({ wide: s.minutes, high: Math.round((s.from + s.to) / 2 / hard * 100) / 100, zone: s.level, label: s.label })) } satisfies Part] : []),

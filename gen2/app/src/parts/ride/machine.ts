@@ -25,13 +25,14 @@ export function machine({ sport, indoor, started }: { sport: RideSport; indoor: 
   // `ms` and `moved` are up to `last`, which is the last thing counted; `heard` is the last thing at all
   let on = false, ended = false, ms = 0, moved = 0, last = started, heard = started, read = -Infinity, count = 0, sensed = false;
   let fix: Step | null = null, /** the last place before the signal went */ away: Step | null = null, still = false, found = -Infinity, acc: number | null = null, high: { ele: number; close: boolean } | null = null, climb = 0, lately: { ms: number; metres: number }[] = [], lapped: Lap = { ms: 0, metres: 0 };
+  /** the time that counted by each row: what's in the file goes by the wall's, with the pauses in it */ const counted: number[] = [];
   const idle = () => still && sport !== 'walk';
 
   /** A row of the file: one a second, with all that was said in it. */
   function sample(at: number, said: Said, near = false): void {
     const sec = Math.round((at - started) / 1000), n = s.t.length - 1;
     if (n >= 0 && sec <= s.t[n]!) { for (const k of KEYS) if (num(said[k])) s[k][n] = said[k]!; s.dist[n] = live.distance; close[n] ||= near; return; }
-    s.t.push(sec); s.dist.push(live.distance); for (const k of KEYS) s[k].push(num(said[k]) ? said[k]! : null); close.push(near);
+    s.t.push(sec); s.dist.push(live.distance); for (const k of KEYS) s[k].push(num(said[k]) ? said[k]! : null); close.push(near); counted.push(ms);
   }
   /** Time goes on to here. */
   const tally = (at: number) => { const by = Math.max(0, at - last); ms += by; if (!idle()) moved += by; last = Math.max(last, at); };
@@ -79,6 +80,11 @@ export function machine({ sport, indoor, started }: { sport: RideSport; indoor: 
       for (; i >= 0 && dist[i]! >= begins; i--) if (ele[i] !== null && (!best || close[i])) highs.push([dist[i]!, ele[i]!]); highs.reverse(); const from = highs[0]?.[0] ?? 0, all = to - from; if (highs.length < 5 || all < 200) return null;
       let j = 0; const even = Array.from({ length: n }, (_, k) => { const at = from + all * k / (n - 1); while (j < highs.length - 1 && highs[j + 1]![0] <= at) j++; const [a, x] = highs[j]!, [b, y] = highs[j + 1] ?? highs[j]!; return b > a ? x + (y - x) * Math.min(1, Math.max(0, (at - a) / (b - a))) : x; });
       return { heights: even.map((_, k) => { const near = even.slice(Math.max(0, k - 2), k + 3); return Math.round(near.reduce((t, x) => t + x, 0) / near.length * 10) / 10; }), metres: all };
+    },
+    /** Watts over the first so many seconds of it, in `n` even shares, each the mean of what was heard in it: null where nothing was. It's by the time that counts, so a pause is no part of it. */
+    watts(n: number, secs: number): (number | null)[] {
+      const all = Array.from({ length: n }, () => [0, 0] as [number, number]), each = secs * 1000 / n; if (!(each > 0)) return all.map(() => null);
+      for (const [i, w] of s.pwr.entries()) { const at = all[Math.floor(Math.max(0, counted[i]! - 1) / each)]; if (w !== null && at) { at[0] += w; at[1]++; } } return all.map(([sum, k]) => k ? Math.round(sum / k) : null);
     },
     laps: laps as readonly Lap[], lost: lost as readonly Lost[], fixes: fixes as readonly Fix[],
     get on() { return on; }, /** nothing more can be put in it */ get ended() { return ended; }, get metres() { return live.distance; }, get climb() { return climb; }, get acc() { return acc; }, /** ms: the last thing it heard */ get last() { return heard; }, /** ms: the last place that was believed */ get found() { return found; }, get count() { return count; }, /** whether a sensor said anything at all */ get sensed() { return sensed; },

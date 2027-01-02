@@ -36,8 +36,8 @@ export function AddButton({ kinds, over, label, onOpen }: { kinds?: AddKind[]; o
 export interface AddProps { kind?: AddKind; /** only offer these */ kinds?: AddKind[]; over?: Partial<Draft>; /** change this one instead */ item?: Item; on?: string; /** the one this is a copy of: it’s on then too, which is no clash */ of?: Item; onClose: () => void; /** hears of what was made or changed; without it, a new note or trip opens */ onDone?: (id: string, c: Change) => void }
 export function AddSheet({ kind, kinds = ALL, item, ...rest }: AddProps) {
   const [chosen, set] = useState(item ? addKindOf(item) : kind ?? null);
-  if (item && !chosen) return <Sheet title="Change" onClose={rest.onClose}><Text>This can’t be changed here. Change it where it came from.</Text></Sheet>;
-  if (!chosen) return <Sheet title="Add" onClose={rest.onClose}><Rows>{kinds.map((k) => <Row key={k} lead={<Glyph name={KIND[k].glyph} />} title={KIND[k].name} detail={KIND[k].adds} onOpen={() => set(k)} />)}</Rows></Sheet>;
+  if (item && !chosen) return <Sheet of="" title="Change" onClose={rest.onClose}><Text>This can’t be changed here. Change it where it came from.</Text></Sheet>;
+  if (!chosen) return <Sheet of="" title="Add" onClose={rest.onClose}><Rows>{kinds.map((k) => <Row key={k} lead={<Glyph name={KIND[k].glyph} />} title={KIND[k].name} detail={KIND[k].adds} onOpen={() => set(k)} />)}</Rows></Sheet>;
   return <Form key={chosen} kind={chosen} item={item} {...rest} />;
 }
 
@@ -78,7 +78,7 @@ function Form({ kind, item, over, on, of, onClose, onDone }: Omit<AddProps, 'kin
   const notes = <Field label="Notes" rows={3} value={d.notes} onInput={(v) => set({ notes: v })} />;
   const seal = canSeal && key && <Rows><Row wrap title="Sealed" detail={key === 'lost' ? 'What seals it didn’t arrive, so this can’t be sealed yet. Check your connection, then open InFlite again.' : key === 'none' ? 'This needs an account key open on this device. You can see to that in Settings.' : 'Only your devices can open it, and search can’t find it.'} end={<Switch label="Sealed" on={d.sealed} disabled={!sealable} onChange={(v) => set({ sealed: v })} />} /></Rows>;
   const day = (label: string) => <Field label={label} type="date" value={d.day} onInput={(v) => setD(begins(d, { day: v }))} error={wrong.day} />;
-  return <Sheet title={item ? `Change ${words.name.toLowerCase()}` : `New ${words.name.toLowerCase()}`} onClose={close} footer={fixed ? undefined : leaving ? <><Button onClick={() => setLeaving(false)}>Keep going</Button><Button kind="bad" onClick={onClose}>{item ? 'Leave it as it was' : 'Throw it away'}</Button></> : <Button kind="go" disabled={busy} onClick={() => { void save(); }}>{busy ? 'Saving' : item ? 'Save' : 'Add'}</Button>}>
+  return <Sheet of={kind === 'bill' ? 'money' : ''} title={item ? `Change ${words.name.toLowerCase()}` : `New ${words.name.toLowerCase()}`} onClose={close} footer={fixed ? undefined : leaving ? <><Button onClick={() => setLeaving(false)}>Keep going</Button><Button kind="bad" onClick={onClose}>{item ? 'Leave it as it was' : 'Throw it away'}</Button></> : <Button kind="go" disabled={busy} onClick={() => { void save(); }}>{busy ? 'Saving' : item ? 'Save' : 'Add'}</Button>}>
     {item && fixed ? <LookOnly item={item} /> : <>
       {leaving && <Banner>{item ? 'You haven’t saved what you changed.' : 'You haven’t added this yet.'}</Banner>}{error && <Banner tone="bad">{error}</Banner>}
       {own && <Choice label="Which ones" value={one ? 'one' : 'all'} onChange={(v) => which(v === 'one')} options={[{ value: 'one', label: `Only ${dayName(on!, today)}` }, { value: 'all', label: 'Every one' }]} />}

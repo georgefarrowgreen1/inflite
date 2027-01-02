@@ -47,10 +47,9 @@ struct DoneHold: View {
   private var figure: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text(part.label).font(.body).foregroundStyle(Ink.soft)
-      HStack(alignment: .firstTextBaseline, spacing: 7) {
-        Text(spot?.value ?? part.value)
+      HStack(alignment: .firstTextBaseline, spacing: 3) {
+        Text.close(spot?.value ?? part.value, by: -4)
           .font(.system(size: large, weight: .heavy))
-          .tracking(-4)
           .monospacedDigit()
           .foregroundStyle(Ink.main)
           .contentTransition(still ? .identity : .numericText())

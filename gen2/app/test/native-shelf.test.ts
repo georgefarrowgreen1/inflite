@@ -218,5 +218,5 @@ test('whatever’s in them, all of it’s what a page may say, on any day and at
     let p: Paper; try { p = of(o); } catch (e) { e instanceof Error && (e.message = `${i}: ${e.message}`); throw e; } for (const x of shelves(p)) if ('got' in x && x.got) seen.set(x.k, (seen.get(x.k) ?? 0) + 1); assert.ok(new TextEncoder().encode(text(p)).length < SHELF_MOST); assert.doesNotMatch(text(p), /undefined|\[object|NaN|Invalid Date/);
   }
   assert.ok(seen.size === 7 && [...seen.values()].every((n) => n > 100), 'too few of them had anything on them');
-  for (const p of Object.values(madeShelf())) assert.ok(new TextEncoder().encode(text(p)).length < SHELF_MOST); assert.equal(SHELF_MADE.length, 11);
+  for (const p of Object.values(madeShelf())) assert.ok(new TextEncoder().encode(text(p)).length < SHELF_MOST); assert.equal(SHELF_MADE.length, 19);
 });

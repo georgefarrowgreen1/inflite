@@ -72,6 +72,18 @@ import WidgetKit
     UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
   }
 
+  /// What’s there of something that’s just been locked, and what was to be said of it again. (Those that come from now on say less: Kit/NoticeHush.swift)
+  func clear(areas: Set<LockArea>) async {
+    let center = UNUserNotificationCenter.current(), hush = NoticeHush(on: areas)
+    func isIts(_ content: UNNotificationContent) -> Bool {
+      // (one from before says nothing of its sort, and goes only by where it opens: one about somebody getting into their account is never taken away)
+      hush.said(url: content.userInfo["url"] as? String, tag: content.userInfo["tag"] as? String, chat: nil, kind: content.userInfo["k"] as? String ?? "before") != nil
+    }
+    let coming = await center.pendingNotificationRequests().filter { isIts($0.content) }, here = await center.deliveredNotifications().filter { isIts($0.request.content) }
+    center.removePendingNotificationRequests(withIdentifiers: coming.map(\.identifier))
+    center.removeDeliveredNotifications(withIdentifiers: here.map(\.request.identifier))
+  }
+
   // MARK: - What’s on them
 
   /// The buttons each kind has. What changes something needs the phone unlocked, and what only the page can do opens it.

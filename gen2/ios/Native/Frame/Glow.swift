@@ -59,7 +59,7 @@ enum Glow {
     "day": amber, "calendar": red, "clock": red, "repeat": red, "flag": red, "bell": red, "note": amber, "edit": amber, "key": amber, "home": amber, "sunrise": amber, "alert": amber,
     "list": teal, "check": teal, "waves": teal, "locate": teal, "pin": teal, "drop": blue, "folder": blue, "mail": blue, "attach": blue, "link": blue, "weather": blue, "cloud": blue,
     "people": green, "chat": green, "phone": green, "money": green, "route": green, "share": green, "trip": violet, "image": violet, "video": violet, "astra": violet, "bird": violet, "emoji": violet,
-    "fitness": warm, "bike": warm, "shoes": warm, "lap": warm, "record": warm, "play": warm, "heart": pink, "doctor": pink, "ill": pink, "plaster": pink,
+    "fitness": warm, "bike": warm, "shoes": warm, "lap": warm, "record": warm, "play": warm, "chats": warm, "heart": pink, "doctor": pink, "ill": pink, "plaster": pink,
   ]
   /// The sky behind a picture of the weather. A cloud’s white and so is a moon, so neither’s ever drawn straight on a card.
   static func sky(_ glyph: String) -> (Color, Color)? {

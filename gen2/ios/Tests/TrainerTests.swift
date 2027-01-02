@@ -102,6 +102,48 @@ final class TrainerTests: XCTestCase {
     XCTAssertEqual(steps, 20)
   }
 
+  func testASessionComesOnMoreSlowlyThanAHill() {
+    // from what they’re giving, at ten watts a second
+    var at: TrainerAim? = nil, steps = 0, was = 90.0
+    while !TrainerSums.same(at, .watts(268)), steps < 1000 {
+      at = TrainerSums.ease(from: at, to: .watts(268), watts: 90, seconds: 0.25, rise: TrainerSums.gently)
+      guard case .watts(let now)? = at else { return XCTFail("not a power") }
+      XCTAssertGreaterThanOrEqual(now, was)
+      XCTAssertLessThanOrEqual(now - was, 2.5 + 1e-9, "never all at once")
+      (was, steps) = (now, steps + 1)
+    }
+    XCTAssertEqual(Double(steps) * 0.25, 17.8, accuracy: 0.25)
+    XCTAssertEqual(TrainerSums.ease(from: .watts(268), to: .watts(120), watts: 268, seconds: 0.25, rise: TrainerSums.gently), .watts(120), "and goes at once")
+    XCTAssertEqual(TrainerSums.ease(from: .watts(100), to: .watts(268), watts: 100, seconds: 1, rise: TrainerSums.steadily), .watts(130))
+    // (one that begins at fifty refuses less, so that’s where it sets off from: and never past what’s wanted)
+    XCTAssertEqual(TrainerSums.ease(from: .free, to: .watts(150), watts: 25, seconds: 0.25, rise: TrainerSums.gently, within: 50...1500), .watts(50))
+    XCTAssertEqual(TrainerSums.ease(from: .watts(50), to: .watts(150), watts: 25, seconds: 0.25, rise: TrainerSums.gently, within: 50...1500), .watts(52.5))
+    XCTAssertEqual(TrainerSums.ease(from: nil, to: .watts(50), watts: 25, seconds: 0.25, within: 50...1500), .watts(50))
+  }
+
+  func testWhatAnAnswerMeansForARide() {
+    func after(_ answer: TrainerSums.Answer?, _ misses: Int) -> TrainerSums.Stands? { TrainerSums.stands(after: answer, misses: misses) }
+    XCTAssertNil(after(.done, 0))
+    XCTAssertEqual(after(.notOurs, 1), .taken, "something else has it, and it isn’t fought over")
+    XCTAssertEqual(after(.cannot, 1), .cannot)
+    XCTAssertEqual(after(.wrong, 1), .cannot)
+    XCTAssertEqual([after(.failed, 1), after(.failed, 2), after(.failed, 3)], [nil, nil, .away])
+    XCTAssertEqual([after(nil, 1), after(nil, 2), after(nil, 3)], [nil, nil, .away])
+  }
+
+  func testStoppedMeansNothingWithNothingHeld() {
+    XCTAssertNil(TrainerSums.stands(turned: .stopped, isHolding: false), "the wheel’s only run down")
+    XCTAssertEqual(TrainerSums.stands(turned: .stopped, isHolding: true), .taken)
+    for held in [false, true] {
+      XCTAssertEqual(TrainerSums.stands(turned: .lost, isHolding: held), .taken)
+      XCTAssertEqual(TrainerSums.stands(turned: .reset, isHolding: held), .taken)
+    }
+    XCTAssertNil(TrainerSums.turns(0, watts: 200), "it doesn’t count turns")
+    XCTAssertEqual(TrainerSums.turns(0, watts: 0), 0)
+    XCTAssertEqual(TrainerSums.turns(88, watts: 200), 88)
+    XCTAssertNil(TrainerSums.turns(nil, watts: 200))
+  }
+
   func testTheSameIsNotToldTwice() {
     XCTAssertTrue(TrainerSums.same(.watts(200), .watts(200.3)))
     XCTAssertFalse(TrainerSums.same(.watts(200), .watts(201)))

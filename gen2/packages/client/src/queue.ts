@@ -8,6 +8,7 @@ import { CallFailed, failed, newId, type Call } from './call.ts';
 import type { Db, Write } from './db.ts';
 import type { Merged } from './clash.ts';
 import type { Changes, Now } from './overlay.ts';
+import { sifted } from './sift.ts';
 
 export interface Op {
   /** its place in the queue, and its name */
@@ -75,7 +76,8 @@ function within(top: string, space: string | undefined, all: Item[]): Item[] {
 export function hashOf(s: string) { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return `${s.length.toString(36)}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`; }
 /** Whether taking this back would touch words that aren't only theirs. */
 export const touches = (p: Patch | undefined, mixed?: string[]) => !!p && !!mixed?.some((k) => k in p || k in (p.data ?? {}));
-export const nameOf = (i?: Item | null) => i?.sealed ? 'A sealed note' : i?.title ? `“${[...i.title].slice(0, 60).join('')}”` : 'Something without a title';
+/** (what's said with it can come on any page, long after it was pressed: so what's locked isn't named) */
+export const nameOf = (i?: Item | null) => i && !sifted('item', i) ? 'Something that’s locked' : i?.sealed ? 'A sealed note' : i?.title ? `“${[...i.title].slice(0, 60).join('')}”` : 'Something without a title';
 /** Everything written here for an item from this change on, as one: what was typed after it is in it too. */
 export const whole = (o: Op, all: Op[]): Item | undefined => o.from && all.reduce((i, y) => y.id === o.id && y.n >= o.n && y.did === 'change' ? patched(i, y.patch!, iso(y.at)) : i, o.from);
 /** What's only needed when two changes meet: fetched when there's a moment, so that opening InFlite doesn't wait for it. */
@@ -250,7 +252,7 @@ export function queue(d: QueueDeps) {
   const settled = (m: Merged) => nothing(m.patch) && !m.clashes.length;
   /** Sends one. Whatever it throws leaves it in the queue. Once they've signed out nothing more is sent, said or kept, whatever comes back. */
   async function one(first: Op) {
-    const mine = life; let o = first, at = o.did === 'change' || o.did === 'remove' ? await d.db.get<Item>('items', o.id) ?? await fetched(o.id) : null, told: Clash[] = [], moved = '';
+    const mine = life; let o = first, at = o.did === 'change' || o.did === 'remove' ? await d.db.get<Item>('items', o.id) ?? await fetched(o.id) : null, told: Clash[] = [], moved: (() => void) | undefined;
     /** whether an earlier try may have done it, and only its answer was lost */ const maybe = !!first.sent;
     for (let i = 0; i < 6; i++) {
       // (its answer was lost, and it's gone: the same is asked again, as only that answer has the way back)
@@ -279,8 +281,8 @@ export function queue(d: QueueDeps) {
         // (it's removed next, so there's nothing to ask unless it's put back: theirs stay as they are, and these are kept for then)
         if (clashes.length && await leaving(o, { from: o.from!, patch: { data: Object.fromEntries(clashes.map((c) => [c.field, c.mine])) } })) clashes = [];
         if (clashes.length) { await mark(o, (y) => { y.state = 'asks'; y.why = 'both'; y.clashes = clashes; y.theirs = now; }); return; }
-        if (m.moved !== undefined) moved = (await clever()).movedSaid(m.moved, nameOf(now), maybe);
-        if (nothing(m.patch)) { if (moved) d.say(moved); return finish(o, now, mine, maybe && now.version === o.from!.version + 1 ? now.version : undefined); }
+        if (m.moved !== undefined) { const c = await clever(), on = m.moved, own = maybe; moved = () => d.say(c.movedSaid(on, nameOf(now), own)); }
+        if (nothing(m.patch)) { moved?.(); return finish(o, now, mine, maybe && now.version === o.from!.version + 1 ? now.version : undefined); }
         ask = { name: 'items.change', a: { params: { id: o.id }, body: { version: now.version, ...m.patch } } };
       }
       const hash = hashOf(JSON.stringify([ask.name, ask.a])), was = o, x = await mark(o, (y) => { if (y.merged === was.merged) y.sent = { key: y.sent?.hash === hash ? y.sent.key : newId('key'), hash, ...o.did === 'remove' ? { version: now!.version } : {} }; });
@@ -288,7 +290,7 @@ export function queue(d: QueueDeps) {
       try {
         const r = await (d.call as (n: RouteName, a: unknown) => Promise<{ item?: Item | null; journal?: string; entry?: { id: string } }>)(ask.name, { ...ask.a, key: o.sent!.key }); if (mine !== life) return;
         if (told.length) d.say((await clever()).overSaid(told, nameOf(now)));
-        if (moved) d.say(moved);
+        moved?.();
         // (asked before, the answer is the one it was given then; and an item that's left this device since may be gone: either way, how it is now is asked for)
         const id = o.id || r.item?.id || '', is = r.item && id && (maybe || o.did === 'change' && !await d.db.get('items', id)) ? await fetched(id) : r.item ?? null; return finish(o, is, mine, o.did === 'make' ? 1 : r.item?.version ?? now?.version, o.did === 'undo' ? undefined : r.journal, now);
       } catch (e) {

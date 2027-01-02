@@ -6,6 +6,7 @@ import { Glyph, glyphNames } from '@inflite/ui';
 import type { Does } from './made.ts';
 import type { Paper } from './paper.ts';
 import { ENGINE, STUDIO } from './engine.ts';
+import { closeOver, coverOver } from './locks-over.tsx';
 import { inked, read as readAll, type Eyes, type Read } from './reader.ts';
 import { whole } from './here.ts';
 import { added } from './letter-add.ts';
@@ -64,7 +65,8 @@ export function reading(to: Reads): { now: () => void; soon: () => void; stop: (
   /** What's open over the page: said, and given back. */
   function openIt(): HTMLElement | null | undefined {
     const top = [...document.querySelectorAll<HTMLElement>(OPEN)].at(-1), over = top?.matches(STUDIO) ? undefined : top, menu = over ? null : [...document.querySelectorAll<HTMLElement>(MENU)].find((x) => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
-    if (over) { const all = whole(); if (!all && !over.matches(`.i-sheet, ${ENGINE}`)) to.over(false, {}); else { const r = read(over, eyes); if (all) unread(location.pathname, r.lost, true); if (!all && r.lost.length) to.over(false, {}); else if (!r.waiting || r.parts.length || all && shown(over)) to.over(added(paperOf(r, { focus: focusOf(over, r) }), over), { ...r.does, close: () => { const c = over.querySelector<HTMLElement>(':scope > header .i-round, header button[aria-label="Close"], button[aria-label="Close"]'); if (c) c.click(); else over.dispatchEvent(new Event('cancel', { cancelable: true })); } }); } }
+    const close = () => { closeOver(over!); }, under = over && coverOver(over);
+    if (under) to.over(under.paper, { ...under.does, close }); else if (over) { const all = whole(); if (!all && !over.matches(`.i-sheet, ${ENGINE}`)) to.over(false, {}); else { const r = read(over, eyes); if (all) unread(location.pathname, r.lost, true); if (!all && r.lost.length) to.over(false, {}); else if (!r.waiting || r.parts.length || all && shown(over)) to.over(added(paperOf(r, { focus: focusOf(over, r) }), over), { ...r.does, close }); } }
     else if (menu) { const r = read(menu, eyes); to.over({ ...paperOf(r, { menu: true }), title: menu.getAttribute('aria-label') ?? '' }, { ...r.does, close: () => { document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } }); } else to.over(null, {}); return over;
   }
   function under(over: boolean): void {

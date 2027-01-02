@@ -61,6 +61,10 @@ test('an hour indoors like the race’s big climb: its own slopes, their own wat
   const figs = c.blocks.find((b) => b.b === 'figures'); assert.deepEqual(figs?.b === 'figures' && figs.items.map((x) => x.label), ['long', 'on the climb', 'on the steep bit']); assert.match(figs?.b === 'figures' ? figs.items[1]!.value : '', /^\d+ W$/); assert.equal(c.keep, 'Start'); assert.match(c.go!, /^\/astra\/ride\?session=itm_/); assert.ok(c.notes!.includes('Astra can set your trainer to the slope.'));
   await keep(f); assert.equal(w.did[0]!.name, 'session.add'); const b = w.did[0]!.ask.body as { id: string; workout: { id: string; steps: never[] } }; assert.ok(c.go!.endsWith(b.id)); assert.match(b.workout.id, /-in$/); assert.ok(Math.abs(measured({ sport: 'ride', kind: 'x', steps: b.workout.steps }, { ftp: 250 }).minutes - 60) <= 1);
 });
+test('where the app records a ride indoors it begins there, and a road ride or a browser’s is as it was', async () => {
+  const of = async (inside: boolean, indoors: boolean) => { const w = world({ reads: { 'astra.home': { home: 'here' } } as never }); if (inside) w.c.inside = true; const f = await run(look('make_session'), { title: 'Steady hour', minutes: 60, how: 'steady', ...(indoors ? { indoors } : {}) }, w); fine(f); return f.change!; };
+  const here = await of(true, true), browser = await of(false, true), road = await of(true, false); assert.match(here.go!, /^\/fitness\/record\?session=itm_\w+&indoor=1$/); assert.match(browser.go!, /^\/astra\/ride\?session=itm_/); assert.ok(!/astra|indoor=1/.test(road.go!), road.go); assert.ok(!here.notes?.some((n) => /Astra/.test(n)));
+});
 test('a session that’s described is what was described, and nothing in it can’t be done', async () => {
   const f = await run(look('make_session'), { title: 'Five by three', steps: [{ minutes: 3, percent: 300, times: 5, rest_minutes: 3 }] }, world({ reads: { 'fitness.activities': { activities: [], next: null, count: 0 } } as never })); fine(f); assert.match(f.text, /5 times: 3 min at 350 W/); assert.match(f.text, /Warm-up/); assert.deepEqual(stepsOf([{ minutes: 20, percent: .7 }]), [{ kind: 'steady', secs: 1200, from: .7 }]);
 });

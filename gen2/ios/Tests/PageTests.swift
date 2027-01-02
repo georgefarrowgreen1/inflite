@@ -11,9 +11,9 @@ final class PageTests: XCTestCase {
   }
 
   func testPapersAreAllDrawn() throws {
-    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few", "shelf-kept", "astra", "astra-ride", "ride-ready", "ride-on", "ride-turn", "ride-climb", "ride-session", "ride-push", "ride-paused", "ride-free", "ride-finished",
+    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "chat-answer", "chat-held", "chat-long", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-locked", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few", "shelf-kept", "shelf-purse", "shelf-purse-plain", "shelf-purse-behind", "shelf-purse-waits", "shelf-purse-over", "shelf-purse-year", "shelf-purse-loose", "astra", "astra-ride", "ride-ready", "ride-on", "ride-turn", "ride-climb", "ride-session", "ride-push", "ride-paused", "ride-free", "ride-finished",
       "fit-plan", "workouts", "workout", "outings", "progress", "numbers", "races", "race", "gear", "shoes", "friends", "planner", "planner-through", "planner-empty", "planner-busy",
-      "mail-new", "held", "company", "search", "file", "space", "bin", "rain", "chat-about", "welcome", "garage", "events", "event", "times", "second", "jobs", "job", "likes", "checked", "connections", "signing", "storage", "look", "add", "second-ride"] {
+      "mail-new", "held", "company", "search", "file", "space", "bin", "rain", "chat-about", "welcome", "garage", "events", "event", "times", "second", "jobs", "job", "likes", "checked", "connections", "signing", "storage", "look", "lock", "add", "second-ride"] {
       let one = try paper(name)
       XCTAssertFalse(one.hasMore, name)
       XCTAssertEqual(Set(one.parts.map(\.id)).count, one.parts.count, name)
@@ -78,7 +78,7 @@ final class PageTests: XCTestCase {
   }
   /// And Library’s, the same way: six of them for a guest, and never in another order.
   func testLibraryIsSevenPages() throws {
-    for name in ["shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few", "shelf-kept"] {
+    for name in ["shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-locked", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few", "shelf-kept", "shelf-purse", "shelf-purse-plain", "shelf-purse-behind", "shelf-purse-waits", "shelf-purse-over", "shelf-purse-year", "shelf-purse-loose"] {
       let one = try paper(name), all = one.parts.compactMap { part -> ShelfMore? in if case .shelf(let p) = part.what { p } else { nil } }
       XCTAssertEqual(all.map(\.id), name == "shelf-guest" ? ShelfId.allCases.filter { $0 != .mail } : ShelfId.allCases, name)
       XCTAssertEqual(one.shelfIds, all.map(\.id), name)
@@ -347,6 +347,32 @@ final class PageTests: XCTestCase {
     XCTAssertEqual(try paper("ride-finished").ride?.felt?.words.count, 10)
   }
 
+  func testARideIndoorsIsAllThere() throws {
+    for name in ["on", "paused", "waits", "free", "clock", "taken"] {
+      let ride = try XCTUnwrap(try paper("inside-\(name)").ride, name), inside = try XCTUnwrap(ride.inside, name)
+      XCTAssertEqual(ride.state == .on, ride.act("pause") != nil, name)
+      XCTAssertEqual(ride.tv?.id, ride.state == .on ? "tv" : nil, name)
+      let lay = InsideLay(inside.bits.map(\.wide), room: 353)
+      XCTAssertEqual(inside.bits.isEmpty, name == "free", name)
+      for i in inside.bits.indices { XCTAssertGreaterThan(lay.block(i).wide, 2, name) }
+      if let line = inside.line { XCTAssertNotNil(lay.trace(line, at: inside.at, tall: 64).now, name) } else { XCTAssertEqual(name, "clock") }
+    }
+    let on = try XCTUnwrap(try paper("inside-on").ride?.inside)
+    XCTAssertEqual(on.figures.map(\.value), ["164", "92", "25:18"])
+    XCTAssertEqual(on.turns?.less.id, "easier")
+    XCTAssertEqual(on.turns?.more?.id, "harder")
+    XCTAssertEqual(on.left.map { InsideSaid.left($0) }, "1 minute 42 to go")
+    XCTAssertEqual(try paper("inside-clock").ride?.inside?.main.unit, "to go")
+    // (and what’s from before this has none of it)
+    XCTAssertNil(try paper("ride-session").ride?.inside)
+  }
+
+  func testATimeThatsLeftIsSaidAsOne() {
+    for (words, said) in [("1:42 to go", "1 minute 42 to go"), ("0:09 to go", "9 seconds to go"), ("0:01 to go", "1 second to go"), ("3:00 to go", "3 minutes to go"), ("1:02:03 to go", "1 hour 2 minutes 3 to go"), ("0:00", "0 seconds"), ("Soon", "Soon"), ("", "")] { XCTAssertEqual(InsideSaid.left(words), said, words) }
+    func side(_ now: Double?) -> String? { InsideSaid.side(OutPart.Inside.Bar(from: 0.4, to: 0.6, now: now)) }
+    XCTAssertEqual([side(0.39), side(0.4), side(0.6), side(1), side(nil), InsideSaid.side(nil)], ["a little under", nil, nil, "a little over", nil, nil])
+  }
+
   func testTheRoadAheadIsARidge() throws {
     // (ten kilometres: flat, then five hundred metres of up at ten in a hundred, then flat)
     let heights = (0...200).map { i in min(50, max(0, (Double(i) * 50 - 5000) / 10)) }
@@ -596,6 +622,10 @@ final class PageTests: XCTestCase {
     XCTAssertEqual(TalkChange.of(was, [said("a")] + was), .top)
     XCTAssertEqual(TalkChange.of(was, [said("c")]), .none, "one taken away")
     XCTAssertEqual(TalkChange.of(was, []), .none)
+    XCTAssertEqual(TalkChange.of(was, [said("b")]), .none, "the newest taken away")
+    XCTAssertEqual(TalkChange.of([said("b", me: true), said("c")], [said("b", me: true)]), .none)
+    XCTAssertEqual(TalkChange.of(was, [said("b"), said("d")]), .foot(mine: false), "and another come since")
+    XCTAssertEqual(TalkChange.of([], was), .foot(mine: false))
   }
 
   func testComingBackLaterIsAnother() {

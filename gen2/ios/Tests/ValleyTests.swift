@@ -211,14 +211,112 @@ final class ValleyTests: XCTestCase {
     XCTAssertTrue(s.week.isEmpty)
   }
 
+  /// How dark the clouds’ shadows are, how far off what throws them is, and how soft.
+  private func cast(_ change: (inout ValleyState) -> Void = { _ in }) -> SIMD4<Float> {
+    var s = ValleyState()
+    (s.t, s.up, s.down, s.top, s.cloud) = (13.2, 7, 18, 40, 0.5)
+    change(&s)
+    return SceneSums.cast(s, SceneSums.light(s))
+  }
+  func testTheCloudsShadows() {
+    let its = cast()
+    XCTAssertEqual(its.x, 0.85, accuracy: 1e-3)
+    XCTAssertEqual(its.y, -1.0935, accuracy: 1e-3)
+    XCTAssertEqual(its.z, -0.1498, accuracy: 1e-3)
+    XCTAssertEqual(its.w, 0.1521, accuracy: 1e-3)
+    // None with a clear sky, a whole lid, in fog, by night, as the sun sets, in heavy rain or snow, or over a week’s days.
+    for cloud in [0, 0.05, 0.95, 1] { XCTAssertEqual(cast { $0.cloud = cloud }.x, 0, "\(cloud)") }
+    XCTAssertEqual(cast { $0.fog = 0.82 }.x, 0)
+    XCTAssertEqual(cast { $0.t = 2 }.x, 0)
+    XCTAssertEqual(cast { $0.t = 18 }.x, 0)
+    XCTAssertEqual(cast { $0.rain = 1 }.x, 0)
+    XCTAssertEqual(cast { $0.snow = 1 }.x, 0)
+    XCTAssertEqual(cast { $0.split = 1 }.x, 0)
+    // More as the cloud comes, and less as it closes over.
+    let comes = [0.05, 0.1, 0.2, 0.3].map { (cloud: Double) in cast { $0.cloud = cloud }.x }
+    let goes = [0.72, 0.75, 0.85, 0.94, 0.95].map { (cloud: Double) in cast { $0.cloud = cloud }.x }
+    for i in 1..<comes.count { XCTAssertGreaterThan(comes[i], comes[i - 1]) }
+    for i in 1..<goes.count { XCTAssertLessThan(goes[i], goes[i - 1]) }
+    // Through a whole day, a minute at a time, they come and go without a jump, and nothing that throws one’s too far off to be there.
+    var was = cast { $0.t = 0 }
+    for minute in 1...1440 {
+      let now = cast { $0.t = Double(minute) / 60 }
+      XCTAssertLessThan(abs(now.x - was.x), 0.05, "\(minute)")
+      XCTAssertLessThan(max(abs(now.y), abs(now.z)), 13, "\(minute)")
+      was = now
+    }
+    // (and it’s what the drawing’s given, the mirrored world’s as well)
+    var s = ValleyState()
+    s.cloud = 0.5
+    let light = SceneSums.light(s)
+    for mirrored in [false, true] {
+      let given = SceneSums.uniforms(s, light, frame: SceneSums.Frame(aspect: 0.5, part: 1), across: 10, down: 20, mirrored: mirrored)
+      XCTAssertEqual(given.cast, SceneSums.cast(s, light))
+      XCTAssertGreaterThan(given.cast.x, 0.5)
+    }
+  }
+
+  /// A page says the hour to five minutes, and the sun’s there in a second or two. What’s thrown from the clouds’ height goes with the clouds all the same:
+  /// never faster than a light wind takes them, however low the sun is.
+  func testTheCloudsShadowsDontLurchAsTheHourGoesOn() {
+    func thrown(_ s: ValleyState) -> SIMD4<Float> { SceneSums.uniforms(s, SceneSums.light(s), frame: SceneSums.Frame(aspect: 0.5, part: 1), across: 10, down: 20).cast }
+    let wind = SceneSums.blown(0) * 0.02 / 0.30
+    var most = 0.0, atOnce = 0.0
+    for (up, down, top) in [(8.3, 15.9, 14.0), (7.5, 18.1, 35), (4.8, 21.4, 58)] {
+      var hour = up + 0.5
+      while hour < down - 0.5 {
+        var s = ValleyState()
+        (s.t, s.up, s.down, s.top, s.cloud) = (hour, up, down, top, 0.45)
+        var want = s
+        want.t += 1.0 / 12
+        let first = thrown(s), last = thrown(want)
+        atOnce = max(atOnce, Double(max(abs(last.y - first.y), abs(last.z - first.z))) * 2.4)
+        var was = first, going = 0
+        for _ in 0..<(20 * 180) {
+          if SceneSums.step(&s, towards: want, by: 0.05) { going += 1 }
+          let now = thrown(s)
+          most = max(most, Double(max(abs(now.y - was.y), abs(now.z - was.z))) * 2.4 / 0.05)
+          was = now
+        }
+        XCTAssertLessThan(going, 60, "that they’re behind isn’t a thing to draw faster for")
+        XCTAssertEqual(s.late, 0, "they’ve caught up well before the next")
+        XCTAssertEqual(was, last, "\(hour)")
+        hour += 0.5
+      }
+    }
+    XCTAssertGreaterThan(atOnce, 0.5, "half a kilometre of it, in a morning")
+    XCTAssertLessThan(most, wind, "km a second")
+  }
+  /// A finger on the hour, another day, or going straight there: then they’re with the sun, all but the last few minutes of a long way.
+  func testTheCloudsShadowsGoWithTheHourThatsAskedFor() {
+    var s = SceneSums.state(scene(sky(9, cloud: 0.45)))
+    let want = SceneSums.state(scene(sky(14, cloud: 0.45)))
+    for _ in 0..<60 {
+      _ = SceneSums.step(&s, towards: want, by: 1.0 / 60)
+      XCTAssertLessThanOrEqual(abs(s.late), SceneSums.latest)
+    }
+    XCTAssertGreaterThan(s.late, 0)
+    for _ in 0..<30 { _ = SceneSums.step(&s, towards: want, by: 1.0 / 60, quick: true) }
+    XCTAssertEqual(s.late, 0, accuracy: 1e-3)
+    _ = SceneSums.step(&s, towards: SceneSums.state(scene(sky(10))), by: 1.0 / 60)
+    XCTAssertLessThan(s.late, 0, "it can go back as well")
+    _ = SceneSums.step(&s, towards: want, by: 0, still: true)
+    XCTAssertEqual(s.late, 0)
+    // (on through midnight isn’t a day’s worth of it)
+    var night = SceneSums.state(scene(sky(23.95)))
+    _ = SceneSums.step(&night, towards: SceneSums.state(scene(sky(0))), by: 1.0 / 60)
+    XCTAssertEqual(night.late, 0, accuracy: 0.01)
+  }
+
   func testWhatTheDrawingsGiven() throws {
     // Valley.metal’s `ValleyIn` is this, byte for byte.
-    XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.stride, 432)
+    XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.stride, 448)
     XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.eye), 64)
     XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.air), 176)
     XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.ahead), 240)
     XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.wk0), 288)
     XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.ed0), 400)
+    XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.cast), 432)
     // Which way the sun is, how much dusk and whether the moon’s face is drawn go in what was spare.
     var dusk = SceneSums.state(scene(sky(19.6)))
     dusk.face = 0
@@ -368,6 +466,123 @@ final class ValleyTests: XCTestCase {
     XCTAssertLessThan(valley.tallied.mirrors - drawn, 12)
     live.keeps = false
     XCTAssertLessThan(off(kept, try XCTUnwrap(valley.picture(here, live))), 0.8)
+  }
+
+  /// As tools/valley/look.py draws them, to hold beside.
+  private func cloudy(_ at: Double, _ cloud: Double, see: Double = 25, from view: Scene.View = .shore, drift: Double = 25, on ground: ValleyGround) -> ValleyState {
+    var s = SceneSums.state(scene(sky(at, cloud: cloud, see: see, wind: 13), from: view))
+    (s.up, s.down, s.drift) = (7.5, 18.1, drift)
+    s.camera = SceneSums.lifted(s.camera, ground: ground.at(s.camera.at.x, s.camera.at.z), level: s.level)
+    return s
+  }
+
+  func testTheCloudsShadowsAreDrawn() throws {
+    guard MTLCreateSystemDefaultDevice() != nil else { throw XCTSkip("no Metal here") }
+    let valley = try ValleyRenderer.make(), ground = valley.ground
+    try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+    let all: [(String, ValleyState)] = [
+      ("morning", cloudy(9.2, 0.4, on: ground)),
+      ("noon", cloudy(12.4, 0.47, drift: 12, on: ground)),
+      ("broken", cloudy(10, 0.65, on: ground)),
+      ("high", cloudy(10, 0.45, from: .high, on: ground)),
+      ("sunset", cloudy(17.9, 0.4, drift: 12, on: ground)),
+      ("lid", cloudy(10, 0.95, on: ground)),
+      ("night", cloudy(1.5, 0.45, on: ground)),
+    ]
+    for (name, s) in all {
+      var shot = ValleyRenderer.Shot(across: 590, down: 1278, scale: 1.5, rays: false)
+      shot.alone = true
+      try look(try XCTUnwrap(valley.picture(s, shot), name), 590, 1278, "clouds-\(name)")
+      shot.casts = false
+      try look(try XCTUnwrap(valley.picture(s, shot), name), 590, 1278, "clouds-\(name)-before")
+    }
+  }
+
+  /// Where the clouds begin is where they stay with Reduce Motion, and in a letter’s small lake: some of the hills are in shade there, and never most of them.
+  func testTheLakeDoesntOpenInShade() throws {
+    guard MTLCreateSystemDefaultDevice() != nil else { throw XCTSkip("no Metal here") }
+    let valley = try ValleyRenderer.make(), across = 295, down = 639
+    let rows = (down * 36 / 100 * across * 4)..<(down * 66 / 100 * across * 4)
+    var all = 0.0
+    for (month, hour) in [(9.45, 10.8), (9.45, 12), (1.6, 11.3)] {
+      var s = SceneSums.state(scene(sky(hour, cloud: 0.47), month: month))
+      s.camera = SceneSums.lifted(s.camera, ground: valley.ground.at(s.camera.at.x, s.camera.at.z), level: s.level)
+      var shot = ValleyRenderer.Shot(across: across, down: down, scale: 1.5, rays: false)
+      shot.alone = true
+      let cast = try XCTUnwrap(valley.picture(s, shot))
+      shot.casts = false
+      let plain = try XCTUnwrap(valley.picture(s, shot))
+      var sum = 0
+      for i in rows { sum += Int(plain[i]) - Int(cast[i]) }
+      let dark = Double(sum) / Double(rows.count * 3 / 4)
+      XCTAssertGreaterThan(dark, 1, "there are some, \(month) \(hour)")
+      all += dark / 3
+    }
+    // (tools/valley has it at 5.7 of 255. Where they used to begin it was 11.3)
+    XCTAssertLessThan(all, 8.5)
+  }
+
+  /// That they’re where the sun and the wind put them, the right way up, in the lake as well, and that there’s nothing of them when there shouldn’t be. Each is by
+  /// itself, as the live one’s traced shadows come in over many pictures, and no two of those are the same.
+  func testTheCloudsThrowShadows() throws {
+    guard MTLCreateSystemDefaultDevice() != nil else { throw XCTSkip("no Metal here") }
+    let valley = try ValleyRenderer.make(), ground = valley.ground
+    if let traced = valley.trace() { traced() }
+    let across = 295, down = 639
+    for rays in valley.canTrace ? [false, true] : [false] {
+      func draw(_ s: ValleyState, casts: Bool = true) throws -> [UInt8] {
+        var shot = ValleyRenderer.Shot(across: across, down: down, scale: 1.5, rays: rays)
+        (shot.alone, shot.casts) = (true, casts)
+        return try XCTUnwrap(valley.picture(s, shot))
+      }
+      // How much darker `b` is than `a`, of 255, in a part of the picture: from and to, as parts of it down and across.
+      func darker(_ a: [UInt8], _ b: [UInt8], _ rows: (Double, Double), _ columns: (Double, Double) = (0, 1), size: Bool = false) -> Double {
+        var sum = 0, count = 0
+        for y in Int(Double(down) * rows.0)..<Int(Double(down) * rows.1) {
+          for x in Int(Double(across) * columns.0)..<Int(Double(across) * columns.1) {
+            let i = (y * across + x) * 4
+            for c in 0..<3 {
+              let d = Int(a[i + c]) - Int(b[i + c])
+              sum += size ? abs(d) : d
+            }
+            count += 3
+          }
+        }
+        return Double(sum) / Double(max(1, count))
+      }
+
+      let morning = cloudy(9.2, 0.4, on: ground)
+      let plain = try draw(morning, casts: false), cast = try draw(morning)
+      let edges = [0.40, 0.44, 0.49, 0.54, 0.60, 0.66]
+      var land: [[Double]] = []
+      for i in 0..<5 { land.append((0..<5).map { (k: Int) in darker(plain, cast, (edges[i], edges[i + 1]), (Double(k) / 5, Double(k + 1) / 5)) }) }
+      let said = "rays \(rays), \(land)"
+      XCTAssertGreaterThan(land[1][0], 25, said)
+      for v in land[4] { XCTAssertGreaterThan(v, 15, said) }
+      for v in land[2][1...3] { XCTAssertLessThan(v, 10, said) }
+      for row in land[0...3] { XCTAssertLessThan(row[4], 12, said) }
+      XCTAssertGreaterThan(darker(plain, cast, (0.68, 0.75)), 15, "the forest’s, in the lake")
+      let fifth = across * (down / 5) * 4
+      XCTAssertEqual(plain[..<fifth], cast[..<fifth], "the sky’s as it was")
+      var lighter = 0
+      for i in plain.indices where i % 4 != 3 { lighter = max(lighter, Int(cast[i]) - Int(plain[i])) }
+      XCTAssertLessThanOrEqual(lighter, 2)
+      // (the same moment is the same picture, which is what Reduce Motion has)
+      XCTAssertEqual(try draw(morning), cast)
+
+      // They go with the clouds, and it’s only they that do.
+      let later = cloudy(9.2, 0.4, drift: 40, on: ground)
+      XCTAssertGreaterThan(darker(cast, try draw(later), (0.42, 0.66), (0, 0.75), size: true), 8)
+      XCTAssertLessThan(darker(plain, try draw(later, casts: false), (0.42, 0.66), (0, 0.75), size: true), 1)
+
+      var week = SceneSums.state(scene(sky(), days: (0..<7).map { _ in sky(cloud: 0.5) }))
+      week.camera = morning.camera
+      let none: [(String, ValleyState)] = [
+        ("night", cloudy(1.5, 0.45, on: ground)), ("lid", cloudy(10, 0.95, on: ground)), ("clear", cloudy(10, 0.05, on: ground)),
+        ("fog", cloudy(10, 0.45, see: 0.8, on: ground)), ("week", week),
+      ]
+      for (name, s) in none { XCTAssertEqual(try draw(s), try draw(s, casts: false), name) }
+    }
   }
 
   /// Keeps a picture, and sees that there’s something on it: not black, not all one colour, and the sky’s not the ground.

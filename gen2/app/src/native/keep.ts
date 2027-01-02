@@ -13,6 +13,7 @@ export interface Keeping {
   /** What may be kept of a path now, each time it's drawn; or that there's nothing. */ put: (path: string, paper: Omit<Paper, 'at'> | null) => void;
   /** Something here isn't theirs to see any more: somebody's been taken away, they've left a space, a thing's been sealed, or something shared or read has gone; or Money's been hidden, and there may be an amount in what something's called. Every page that's kept is written over at once with one that has nothing on it, and that
    *  the app throws away the next time it opens. What each says after that is kept without the wait, so they're to be drawn again. */ again: () => void;
+  /** Something's been locked on this iPhone (./locks.ts). What the app has kept was never said with any of it open, as it takes none then, so that stays; and each is kept again as it's next said, the same as it was or not. */ anew: () => void;
   /** They've signed out: the app has let go of all of them, and nothing that's waiting is sent. `gone`: it's known to be so, and not only that nobody's here yet. */ drop: (gone?: boolean) => void;
   /** Today as the app was just given it, which it keeps by itself; or that what it was given is only what stands in for it. */ today: (is: boolean) => void;
   /** Whether the app has that page to show, from the last time it was open, before this one's said anything of it. */ has: (path: string) => boolean;
@@ -36,6 +37,7 @@ export function keeping(to: { can: () => boolean; who: () => string | undefined;
   // (an app that was slow to get to it had none that was good any more, and so has the old one still: it's told again)
   const bare = (path: string, tries = 3): void => { mark(path); const who = to.who(), till = Date.now() + BARE; void to.keep({ at: path, title: NAMES[path]!, look: 'plain', parts: [] }, new Date(till).toISOString()).catch(() => {}).then(() => { if (Date.now() >= till && tries > 1 && bared.has(path) && to.who() === who) bare(path, tries - 1); }); };
   return {
+    anew() { for (const path of KEEPS) { off(path); sent.delete(path); } },
     drop(gone) { for (const path of [...due.keys()]) off(path); sent.clear(); bared.clear(); taken.value = 0; if (gone) for (const path of Object.keys(marks())) mark(path); },
     today(is) { const who = to.who(); mark('/', is && who && to.can() ? [who, Math.min(Date.now() + LEFT, Date.parse(to.till()))] : undefined); },
     has(path) { const its = marks()[path]; return !!its && to.can() && its[0] === to.who() && its[1] > Date.now(); },

@@ -27,3 +27,14 @@ test('every light of the lake has its sky’s colour for round the page, on a ph
   const lake = readFileSync(resolve(import.meta.dirname, '../src/more/lakeside.css'), 'utf8'), lights = [...css.matchAll(/--sky-([a-z]+):/g)].map((m) => m[1]!); assert.equal(lights.length, 8);
   for (const l of lights) assert.ok(lake.includes(`[data-light="${l}"] { --sky: var(--sky-${l}); }`), l);
 });
+test('the six colours of what money went on can be told apart by everybody, and are the iPhone app’s', () => {
+  // OKLab, a hundred to one
+  const lab = (v: number[]) => { const [r, g, b] = v as [number, number, number], l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b); return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s]; };
+  const apart = (a: number[], b: number[]) => 100 * Math.hypot(...lab(a).map((x, i) => x - lab(b)[i]!));
+  const swift = readFileSync(resolve(import.meta.dirname, '../../../ios/Native/Sums/ShelfHue.swift'), 'utf8');
+  for (const t of THEMES) {
+    const six = [1, 2, 3, 4, 5, 6].map((n) => token(`sort-${n}`)[t]); assert.deepEqual([...swift.match(new RegExp(`static let ${t}: \\[UInt32\\] = \\[([^\\]]+)`))![1]!.matchAll(/0x([\da-f]{6})/g)].map((m) => `#${m[1]}`), six, `${t}: the app’s are the same`);
+    for (const [i, a] of six.entries()) for (const b of six.slice(i + 1)) assert.ok(apart(parts(a), parts(b)) >= 15, `${t}: ${a} and ${b} are ${apart(parts(a), parts(b)).toFixed(1)} apart`);
+    for (const a of six) assert.ok(contrast(a, token('surface')[t]) >= 2, `${t}: ${a} on a card, ${contrast(a, token('surface')[t]).toFixed(2)}`);
+  }
+});

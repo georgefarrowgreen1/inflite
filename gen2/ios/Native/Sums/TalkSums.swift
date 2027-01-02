@@ -31,12 +31,15 @@ struct TalkRow: Equatable, Identifiable {
   var spoken: String {
     var out: [String] = []
     if said.me { out.append("You") } else if let who = said.who { out.append(who.name) }
+    if let over = said.over { out.append(over) }
+    if let re = said.re { out += ["answering \(["You", "Someone who’s left"].contains(re.who) ? re.who.prefix(1).lowercased() + re.who.dropFirst() : re.who)", re.text].filter { !$0.isEmpty } }
     if let text = said.text, !text.isEmpty { out.append(text) }
     if said.pic != nil { out.append("Picture") }
     if let other = said.other { out.append(other.label) }
     if let plan = said.plan { out += [plan.title, plan.when, plan.detail, plan.says].compactMap { $0 } }
     if !said.time.isEmpty { out.append(said.time) }
     if let state = said.state { out.append(state) }
+    out += (said.marks ?? []).map { $0.says ?? ($0.n > 1 ? "\($0.r) \($0.n)" : $0.r) }
     return out.joined(separator: ", ")
   }
 }
@@ -69,7 +72,8 @@ enum TalkChange: Equatable {
     // (somebody who begins to type, or stops, hasn’t said anything)
     let was = was.filter { !$0.isTyping }, now = now.filter { !$0.isTyping }
     guard let last = now.last else { return .none }
-    if was.last?.id != last.id { return .foot(mine: last.me) }
+    // (and nor has anybody where the last one’s gone, hidden here or from somewhere else, and what’s last now was there already)
+    if was.last?.id != last.id, !was.contains(where: { $0.id == last.id }) { return .foot(mine: last.me) }
     return was.first?.id != now.first?.id && now.count > was.count ? .top : .none
   }
 }

@@ -21,7 +21,7 @@ import { seasonBy } from './fits-race.ts';
 import { useLooked } from './disk-first.ts';
 import { useBehind } from './front.ts';
 import { NIGHTS } from './heart-paper.ts';
-import { asksMore, fits12, front9, glassy, useScene, whole } from './here.ts';
+import { asksMore, fits12, front9, glassy, insides, useScene, whole } from './here.ts';
 import { sure } from './keep.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
@@ -45,7 +45,7 @@ function Front({ at, say, shows }: MakerProps) {
   const [telling, tells] = useState<Partial<Check> | null>(null), [later, wait] = useState(laterOn), [busy, does_] = useState(false), [kept, keep] = useState(''), sessions = w.data?.days.flatMap((x) => x.sessions) ?? [], d = f.data && asNow(f.data, sessions, changes.value, zone, today), all = sources.data?.connections, role = me.value?.role;
   const week = w.data ? linesOf(w.data, zone, today, changes.value) : null, late = lately.data ? lateOf(lately.data.activities, week ?? [], zone, Infinity) : null, /* (as they've just said they felt, till InFlite has it) */ done = seven && late ? late.map((x) => { const said = feltNow(x.id); return said ? { ...x, effort: said } : x; }) : late, t = d && todayOf(d), it = t?.is === 'done' ? done?.find((x) => x.id === t.at) : undefined, after = useAfter(it?.id ?? null).data, rest_ = useFitsMore({ seven, on, open, f: f.data, done, owner: role === 'owner', zone, today, season }), s = t?.is === 'session' ? t.session : null, plan = w.data?.plan;
   const its: Its | undefined = d && {
-    f: d, fresh: f.data!.today.day === today, today, now, zone, online: online.value, astra, week, ahead: sessions, weekLost: !!w.error && !w.waiting, done, after, kept: !!after?.changed && kept === it?.id, form: form.data?.days ?? [], waits: !!s && waits(s.id), telling, later: later === today, busy, owner: role === 'owner', guest: role === 'guest', notes: [...shell, ...older(f, online.value, clock)],
+    f: d, fresh: f.data!.today.day === today, today, now, zone, online: online.value, astra, inside: insides(), week, ahead: sessions, weekLost: !!w.error && !w.waiting, done, after, kept: !!after?.changed && kept === it?.id, form: form.data?.days ?? [], waits: !!s && waits(s.id), telling, later: later === today, busy, owner: role === 'owner', guest: role === 'guest', notes: [...shell, ...older(f, online.value, clock)],
     ...(plan ? { plan: `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` } : {}), sources: all ? trainers(offeredTo(linksOf(all, false), role)) : null, stopped: all ? stoppedOf(all) : [], coming: all ? comingSaid(all, d.count, d.waiting) : null, sendSaid: s && canSend(d, s, { zone, today }) ? sendSaid(all ?? []) : null, ...(scene ? { scene } : {}), glass, season, whole: whole(), ...(front ? { front: behind, blocks } : {}),
   };
   // (what's kept is made of today's answers alone, so where any of these is of another day, it's all worked out again without that. It's only for the moment before today's is in, or with no connection)

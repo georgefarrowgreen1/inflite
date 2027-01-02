@@ -60,7 +60,13 @@ struct RideStep: Codable, Equatable {
   let seconds: Double
   let watts: [Double]?
   let cue: String?
+  /// indoors: easy, rest, mid or hard, and how high it’s drawn, 0 to 1
+  var tone: String? = nil
+  var high: Double? = nil
 }
+
+/// It’s indoors: no place is asked for or kept, and a trainer’s held to the session. `easier`: never to more than it asks.
+struct InsideStart: Codable, Equatable { let easier: Bool }
 
 /// What the page asks for when a ride begins.
 struct RideStart: Codable, Equatable {
@@ -73,6 +79,7 @@ struct RideStart: Codable, Equatable {
   /// a lap by itself each so many metres
   let lap: Double?
   let words: [String: String]
+  var inside: InsideStart? = nil
 }
 
 struct RideRecord: Codable, Equatable {
@@ -80,6 +87,8 @@ struct RideRecord: Codable, Equatable {
   var version = 1
   let ride: RideStart
   var marks: [RideMark]
+  /// indoors: how much of what the session asks they’ve made it, by − and +. Kept, so that one begun again isn’t harder than they’d left it
+  var percent: Double? = nil
 
   var state: State {
     switch marks.last(where: { [.start, .pause, .resume, .end].contains($0.what) })?.what {
@@ -212,6 +221,12 @@ final class RideBook {
   func mark(_ what: RideMark.What, at: Double) {
     record.marks.append(RideMark(at: at, what: what))
     flush(sure: true)
+    do { try save() } catch { owesRecord = true }
+  }
+
+  /// How much of the session they’re riding it at now.
+  func turn(_ percent: Double) {
+    record.percent = percent
     do { try save() } catch { owesRecord = true }
   }
 

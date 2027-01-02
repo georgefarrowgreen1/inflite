@@ -265,4 +265,35 @@ final class WidgetTests: XCTestCase {
     asked = await end(took)
     XCTAssertEqual(asked, [], "it was never given")
   }
+
+  // MARK: A ride indoors
+
+  /// What a Live Activity is begun with (RideLock.swift, which isn’t here: it’s all ActivityKit’s).
+  private struct Begun: Codable {
+    var ride, sport: String
+    var signs: RideSigns
+    var bits: [InsideBit]?
+    var isInside: Bool?
+  }
+
+  func testTheLongestSessionIsSmallEnoughForTheLockScreen() throws {
+    // (iOS refuses one whose two halves come to more than 4 KB, and there’d be nothing on the lock screen at all)
+    let long = String(repeating: "Über die Brücke’", count: 13), keys = ["name", "time", "distance", "third", "pause", "resume", "finish", "paused", "quiet", "cut", "ended", "togo", "watts", "indoors", "pedal"]
+    let steps = (0..<500).map { RideStep(name: long, seconds: 10 + Double($0 % 7), watts: [255, 280], cue: long, tone: ["easy", "rest", "mid", "hard"][$0 % 4], high: 0.123456 + Double($0 % 4) / 7) }
+    let begun = Begun(ride: "itm_ride-1785571200000-0123456789ab", sport: "ride", signs: RideSigns(Dictionary(uniqueKeysWithValues: keys.map { ($0, long) }), shows: .speed, sport: "ride", isInside: true), bits: InsideBit.few(steps), isInside: true)
+    var now = RideShown(state: .paused, since: Date(), time: "12:34:56", distance: "123.4 km", third: nil, step: nil, stepEnds: Date())
+    (now.watts, now.hr, now.at, now.part, now.tone, now.waits) = (1234, 199, 0.123, String(long.prefix(RideSigns.short)), "hard", true)
+    XCTAssertEqual(begun.bits?.count, InsideBit.most)
+    let all = try JSONEncoder().encode(begun).count + JSONEncoder().encode(now).count
+    XCTAssertLessThan(all, 4096)
+  }
+
+  func testWhatWasBegunBeforeStillReads() throws {
+    let shown = try JSONDecoder().decode(RideShown.self, from: Data(#"{"state":"on","since":800000000,"time":"25:18","distance":"12.4 km","third":"31.0 km/h"}"#.utf8))
+    XCTAssertNil(shown.watts)
+    XCTAssertNil(shown.part)
+    let begun = try JSONDecoder().decode(Begun.self, from: Data(#"{"ride":"a","sport":"ride","signs":{"name":"Ride","time":"Time","distance":"Distance","third":"Speed","pause":"Pause","resume":"Carry on","finish":"Finish","paused":"Paused","quiet":"No signal","cut":"Cut","ended":"Done"}}"#.utf8))
+    XCTAssertNil(begun.signs.togo)
+    XCTAssertNil(begun.isInside)
+  }
 }

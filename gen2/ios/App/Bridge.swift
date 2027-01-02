@@ -17,7 +17,7 @@ import WidgetKit
     guard message.webView === Web.shared.view,
       BridgeOrigin.allows(mainFrame: from.isMainFrame, scheme: origin.protocol, host: origin.host, port: origin.port, site: Settings.host)
     else { return (nil, BridgeCode.refused.rawValue) }
-    if let name = (message.body as? [String: Any])?["do"] as? String, name.hasPrefix("native.") { return await inLine(JSONSent(body: message.body)) }
+    if let name = (message.body as? [String: Any])?["do"] as? String, PageAsk.isInLine(name) { return await inLine(JSONSent(body: message.body), isKnown: name == "locks.known") }
     return await settled(Result { try PageAsk.read(message.body) })
   }
   private func settled(_ ask: Result<PageAsk, Error>) async -> (Any?, String?) {
@@ -31,17 +31,19 @@ import WidgetKit
   }
 
   /// What the app’s own pages are made of is read away from the thread that moves the screen, as a page can be a long one and it comes just as
-  /// it’s opening. They’re answered in the order they came, whichever’s read first, and only for whoever was here when they did.
+  /// it’s opening. They’re answered in the order they came, whichever’s read first, and only for whoever was here when they did. That the page knows what’s locked waits its turn with them: it’s true of what’s said
+  /// after it, and one that was said before may have in it what’s just been shut. (It’s the page that knows, whoever’s signing in meanwhile)
   private var line: Task<Void, Never>?
-  private func inLine(_ sent: JSONSent) async -> (Any?, String?) {
-    let before = line, whose = who
+  private var pages = 0
+  private func inLine(_ sent: JSONSent, isKnown: Bool) async -> (Any?, String?) {
+    let before = line, whose = who, page = pages
     let read = Task.detached(priority: .userInitiated) { Result { try PageAsk.read(sent.body) } }
     let mine = Task { @MainActor () -> (Any?, String?) in
       let ask = await read.value
       await before?.value
-      guard who == whose else { return (nil, BridgeCode.refused.rawValue) }
-      if case .success(.nativePaper(let paper)) = ask, paper.at == "/", let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), for: whose) }
-      if case .success(.nativeKeep(let paper, let till)) = ask, let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), at: paper.at, till: till, for: whose) }
+      guard page == pages, isKnown || who == whose else { return (nil, BridgeCode.refused.rawValue) }
+      if case .success(.nativePaper(let paper)) = ask, paper.at == "/", Locks.shared.keeps("/"), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), for: whose) }
+      if case .success(.nativeKeep(let paper, let till)) = ask, Locks.shared.keeps(paper.at), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), at: paper.at, till: till, for: whose) }
       return await settled(ask)
     }
     line = Task { _ = await mine.value }
@@ -51,6 +53,7 @@ import WidgetKit
   /// The page was loaded again or ended: nobody’s waiting for what it asked. (Somebody may be talking to the orb: what they say needs nothing of
   /// the page until it’s said, and waits for the next one.)
   func pageGone() {
+    pages += 1
     AppleModel.shared.stop()
     PagePicker.shared.stop()
     Mind.shared.stop()
@@ -59,6 +62,7 @@ import WidgetKit
     Trainer.shared.pageGone()
     TVScreen.shared.comeBack()
     AstraHeat.shared.at(nil)
+    Locks.shared.pageGone()
     Native.shared.pageGone()
     Self.told = nil
     who = nil
@@ -66,8 +70,9 @@ import WidgetKit
 
   private func answer(_ ask: PageAsk) async throws -> Any {
     switch ask {
-    case .hello(let account):
+    case .hello(let account, let locks):
       Here.match(account)
+      Locks.shared.pageSaidHello(knowsLocks: locks)
       if account == nil || account != Native.shared.whose {
         Native.shared.forget(whose: account)
         forgetAsked()
@@ -164,6 +169,7 @@ import WidgetKit
     case .rideDone(let id):
       try RideRecorder.shared.done(id)
       return NSNull()
+    case .rideTurn(let id, let to): return try await RideRecorder.shared.turn(id, to).words
     case .rideSensorsFind: return try await RideSensors.shared.find(for: someone())
     case .rideSensorsNear: return RideSensors.shared.near(for: try someone())
     case .rideSensorsUse(let id): return try await RideSensors.shared.use(id, for: someone())
@@ -190,6 +196,7 @@ import WidgetKit
       Native.shared.take(picture: jpeg, key)
       return NSNull()
     case .nativeSaid(let text, let act):
+      guard Locks.shared.takes(Native.shared.path) else { return NSNull() }
       Native.shared.said = act.map { Native.Said(text: text, act: $0) } ?? Native.Said(text: text, act: nil)
       return NSNull()
     case .pace(let copy, let more): return ["says": Nimble.shared.says(copy: copy, more: more)]
@@ -198,6 +205,7 @@ import WidgetKit
       return await Self.sayHello()
     case .makePick(let pick): return try await PagePicker.shared.pick(pick).words
     case .trainerFind: return try await Trainer.shared.find(for: someone()).words
+    case .trainerNear: return Trainer.shared.near(for: try someone()).words
     case .trainerUse(let id): return try await Trainer.shared.use(id, for: someone()).words
     case .trainerForget(let id): return try Trainer.shared.forget(id, for: someone()).words
     case .trainerAim(let aim): return try await Trainer.shared.aim(aim).words
@@ -237,7 +245,7 @@ import WidgetKit
     case .settings:
       Screen.openSettings()
       return NSNull()
-    case .nativeKeep, .noticesRead, .noticesShow, .watchKeep, .watchOff: return try await newer(ask)
+    case .nativeKeep, .noticesRead, .noticesShow, .watchKeep, .watchOff, .locksKnown, .locksOpen, .locksSet, .locksAgain: return try await newer(ask)
     }
   }
 
@@ -263,6 +271,19 @@ import WidgetKit
     case .watchOff:
       await WatchPlans.off()
       return NSNull()
+    case .locksKnown(let n):
+      Locks.shared.known(n)
+      return NSNull()
+    case .locksOpen(let area):
+      _ = try someone()
+      try await Locks.shared.open([area])
+      return await Self.sayHello()
+    case .locksSet(let area, let on):
+      try await Locks.shared.set(area, on: on, account: someone())
+      return await Self.sayHello()
+    case .locksAgain(let again):
+      try await Locks.shared.set(again: again, account: someone())
+      return await Self.sayHello()
     default: throw BridgeCode.unknown
     }
   }
@@ -294,11 +315,13 @@ import WidgetKit
     return HelloAnswer(
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
       can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 13, trainer: true, pace: true, finds: Finds.can, mind: Mind.size, hears: await Hearing.known(),
-        keeps: KeptPages.can, reads: NoticesRead.can, shows: NoticeShow.can, watch: WatchPlans.can, picks: Chooser.can ? true : nil, talk: FootLine.isOn && Mind.size != nil ? true : nil, held: HeldFigure.isOn && FootLine.isOn && Mind.size != nil ? true : nil),
+        keeps: KeptPages.can, reads: NoticesRead.can, shows: NoticeShow.can, watch: WatchPlans.can, picks: Chooser.can ? true : nil, talk: FootLine.isOn && Mind.size != nil ? true : nil, held: HeldFigure.isOn && FootLine.isOn && Mind.size != nil ? true : nil,
+        marks: TalkHold.isOn ? true : nil,
+        inside: InsideRide.isOn ? true : nil, locks: Locks.isOn ? true : nil, purse: ShelfPurse.isOn ? true : nil),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,
-      native: Native.shared.isOn ? "on" : "off", training: await hasTraining() ? true : nil, refused: Sharing.refused() > 0 ? Sharing.refused() : nil)
+      native: Native.shared.isOn ? "on" : "off", training: await hasTraining() ? true : nil, refused: Sharing.refused() > 0 ? Sharing.refused() : nil, locks: Locks.isOn ? Locks.shared.said : nil)
   }
 
   /// Whether they’ve put a widget of their training on this phone. Without one the page isn’t asked for any.

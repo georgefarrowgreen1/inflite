@@ -79,6 +79,7 @@ struct ActButton: View {
   @Environment(\.paperLook) private var look
   @Environment(\.onCard) private var onCard
   @Environment(\.actsAreFlat) private var allFlat
+  @Environment(\.actDoes) private var does
 
   init(_ act: Act, flat: Bool = false) {
     self.act = act
@@ -123,6 +124,7 @@ struct ActButton: View {
 
   private func ask(_ one: Act) {
     guard one.sure != nil else {
+      if let does, does(one) { return }
       native.press(one)
       return
     }

@@ -78,5 +78,13 @@ export const Earns = ({ value, name, parts }: { value: string; name: string; par
 export const InOut = ({ title, said, parts, href }: { title: string; said: string; parts: { name: string; value: string; share: number; of: 'in' | 'out' }[]; href: string }) =>
   <div class="i-worth-month"><p><a class="i-open" href={href}>{title}</a><span>{said}</span></p>{parts.map((x) => <div key={x.of} data-of={x.of}><span>{x.name}</span><i aria-hidden="true"><i style={{ '--v': share(x.share) }} /></i><b>{x.value}</b></div>)}</div>;
 
+/* ---- what it went on ---- */
+/** Which of the six (`--sort-1` and on) a place from 0 to .7 is nearest to. */
+const PLACES = [.04, .18, .33, .46, .58, .7], sortInk = (ink: number): number => PLACES.reduce((best, x, i) => Math.abs(x - ink) < Math.abs(PLACES[best]! - ink) ? i : best, 0) + 1;
+/** One sort of spending. `ink` is its place, and the nearest of six colours is what it's drawn in, the same as in the iPhone app (ios/Native/Sums/ShelfHue.swift), so that a colour means one thing in both; null is grey. `share`: how much of the longest it is. */
+export interface SpendRow { id: string; name: string; detail?: string; value: string; share: number; ink: number | null; href: string }
+export const Spends = ({ label, rows }: { label: string; rows: SpendRow[] }) => <div class="i-worth-card i-worth-spends"><ul role="list" aria-label={label}>{rows.map((x) => <li key={x.id}><span class="i-worth-b"><a class="i-open" href={x.href}>{x.name}</a>{x.detail && <small>{x.detail}</small>}</span><span class="i-worth-end"><b>{x.value}</b></span>
+  <i aria-hidden="true"><i data-sort={x.ink === null ? 'none' : sortInk(x.ink)} style={{ '--v': share(x.share) }} /></i></li>)}</ul></div>;
+
 /* ---- what isn't here yet ---- */
 export const Adds = ({ all }: { all: { glyph: GlyphName; name: string; /** what pressing it does, said whole */ label: string; onOpen: () => void }[] }) => <div class="i-worth-adds">{all.map((x) => <button type="button" key={x.name} aria-label={x.label} onClick={x.onOpen}><Glyph name={x.glyph} />{x.name}</button>)}</div>;

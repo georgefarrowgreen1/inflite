@@ -23,7 +23,7 @@ export function EarlierKey({ quiet }: { quiet?: boolean }) {
   if (!open && !(has && e && (can || mine))) return null;
   const days = until && earlierDays(until, now, zone);
   return <>{has && days && <Card title={`Your earlier key is still here, until ${days.until}`} actions={<Button kind={quiet ? undefined : 'go'} disabled={!online.value} onClick={() => set(true)}>Use it</Button>}>{`It opens what was sealed before there was a new one, on ${days.began}.`}</Card>}
-    {open && <Sheet title="Your earlier key" onClose={() => set(false)}><EarlierSteps onClose={() => set(false)} onDone={() => { set(false); say('Everything your earlier key opens is open again'); }} /></Sheet>}</>;
+    {open && <Sheet of="" title="Your earlier key" onClose={() => set(false)}><EarlierSteps onClose={() => set(false)} onDone={() => { set(false); say('Everything your earlier key opens is open again'); }} /></Sheet>}</>;
 }
 /** Opened here, then asked whose doing it was, and what that means. `onDone`: it was theirs, and it's beside the one they have. `onEnd`: whether it's
  *  come to its last words, which have a Done of their own, so whatever else would leave it isn't wanted. */

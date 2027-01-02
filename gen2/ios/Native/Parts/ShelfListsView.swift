@@ -127,13 +127,11 @@ private struct ShelfRing: View {
   @ViewBuilder private func words(_ scale: CGFloat) -> some View {
     if of > 0 {
       VStack(spacing: -8 * scale) {
-        Text("\(of - done)")
+        Text.close("\(of - done)", by: -3)
           .font(.system(size: 80 * scale, weight: .bold))
-          .tracking(-3)
           .monospacedDigit()
           .foregroundStyle(Ink.main)
           .contentTransition(still ? .identity : .numericText(value: Double(of - done)))
-          .padding(.trailing, 3)
         Text("left").font(.system(size: 17 * max(0.8, scale), weight: .semibold)).foregroundStyle(Ink.soft)
       }
       .lineLimit(1)

@@ -10,7 +10,7 @@ using namespace metal;
 //
 // Plain on purpose: every number’s a float, and every member of what Swift gives is four of them, so there’s no padding to get wrong.
 
-// SceneSums.Uniforms, byte for byte (432).
+// SceneSums.Uniforms, byte for byte (448).
 struct ValleyIn {
   float4x4 vp;     // 0
   float4 eye;      // 64: where from; the lake’s level
@@ -29,10 +29,11 @@ struct ValleyIn {
   float4 above;    // 272: and whether the moon’s own face is drawn
   float4 wk[7];    // 288: each day’s cloud, mist, rain and snow
   float4 ed[2];    // 400: where each day ends, across
+  float4 cast;     // 432: the clouds’ shadows: how dark; how far towards the sun for each km up, east and south; how soft
 };
 
 // Every texture, wherever it’s used: 0 which way the ground faces, 1 shadow, 2 the ground’s colour, 3 heights, 4 trees, 5 the mirrored
-// picture, 6 grain, 7 traced shadow, 8 the mirrored picture of a moment before.
+// picture, 6 grain, 7 traced shadow, 8 the mirrored picture of a moment before, 9 the clouds’ shadows.
 constexpr sampler smooth_s(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear, max_anisotropy(8));
 constexpr sampler flat_s(coord::normalized, address::clamp_to_edge, filter::linear);
 constexpr sampler grain_s(coord::normalized, address::repeat, filter::linear);
@@ -123,6 +124,20 @@ static inline float3 fine(float3 c, float2 at) {
 // The mirrored picture keeps the light itself, squeezed into eight bits, for the water to use.
 static inline float3 squeezed(float3 c) { return sqrt(clamp(c * 0.22f, 0.0f, 1.0f)); }
 
+// MARK: - The low cloud
+
+// The one field, for the sky and for the shadows it throws. `p` is a place on the cloud’s own plane, in km.
+static inline float drifts(float2 p, constant ValleyIn& u, texture2d<float> grain) {
+  float2 l = float2(0.79f * p.x + 0.61f * p.y, 0.79f * p.y - 0.61f * p.x);
+  return ff(l * float2(0.52f, 0.95f) + float2(5.0f - u.air.y * 0.02f, 4.0f), 3, grain);
+}
+static inline float2 heaps(float2 p, float wa, constant ValleyIn& u) { return p * float2(0.30f, 0.46f) + float2(-u.air.y * 0.02f, 1.7f) + wa * 0.5f; }
+static inline float least(float cloud, float gr, constant ValleyIn& u) {
+  float night = u.zen.w;
+  float up = night > 0.5f ? 0.0f : u.sun.y;
+  return mix(0.60f, 0.16f, cloud) + 0.16f * (1.0f - gr) * (1.0f - ramp(0.10f, 0.40f, up) * (1.0f - night));
+}
+
 // MARK: - The sky and the air
 
 // A star or none in a small square of the sky, each somewhere of its own in it, and how bright.
@@ -192,16 +207,16 @@ static float3 sky(float3 d, float4 w, constant ValleyIn& u, texture2d<float> gra
     lit = mix(lit, grey(lit, 1.0f, u) * (1.0f - 0.42f * max(even, u.glow.w)) + u.glow.xyz * even * (0.045f + 0.16f * s3) * exp(-y * 3.0f), gr);
     // High and thin: long streaks across the wind, in drifts.
     float2 l = float2(0.79f * p.x + 0.61f * p.y, 0.79f * p.y - 0.61f * p.x);
-    float wa = ff(l * float2(0.52f, 0.95f) + float2(5.0f - drift * 0.02f, 4.0f), 3, grain);
+    float wa = drifts(p, u, grain);
     float ci = gr > 0.98f ? 0.0f : ff(l * float2(0.50f, 3.60f) + float2(wa * 1.2f - drift * 0.018f, 9.0f + wa * 2.4f), 5, grain);
     ci = ramp(0.36f, 0.72f, ci + (wa - 0.5f) * 0.35f) * ramp(0.32f, 0.60f, wa) * ramp(0.0f, 0.30f, w.x) * (1.0f - gr);
     c = mix(c, lit * 1.04f, ci * far * mix(0.86f, 0.55f, night));
     veil = ci * far * 0.5f;
     // Low and whole: heaps by day, a lid when it’s grey, and next to none in a clear night or evening.
-    float2 a = p * float2(0.30f, 0.46f) + float2(-drift * 0.02f, 1.7f) + wa * 0.5f;
+    float2 a = heaps(p, wa, u);
     float n = ff(a, 6, grain);
     float n2 = ff(a + float2(S.x, S.z) * 0.12f, 3, grain) + 0.031f;
-    float cv = mix(0.60f, 0.16f, w.x) + 0.16f * (1.0f - gr) * (1.0f - ramp(0.10f, 0.40f, up) * (1.0f - night));
+    float cv = least(w.x, gr, u);
     // (in the evening the lid’s open along the bottom, where the light comes from)
     float k = ramp(cv, cv + mix(0.10f, 0.22f, gr), n) * mix(1.0f, ramp(0.10f, 0.42f, y + (wa - 0.5f) * 0.25f), u.glow.w * 0.85f);
     float li = clamp(0.62f + (n - n2) * mix(3.4f, 5.0f, gr) + gr * (wa - 0.44f) * 1.6f, 0.0f, 1.0f);
@@ -241,10 +256,18 @@ static float3 air(float3 c, float3 p, float4 w, float3 eye, constant ValleyIn& u
   if (m > 0.0001f) m *= 0.25f + 1.5f * ff(float2(p.x, p.z) * float2(1.6f, 2.6f) + float2(u.sun.w * 0.012f, 0.0f), 4, grain);
   return mix(c, h * 0.96f + u.sunc.xyz * 0.05f, 1.0f - exp(-m));
 }
-static inline float shade(float2 p, constant ValleyIn& u, texture2d<float> shadow, texture2d<float> traced) {
+// How much of the sun gets past the clouds to a place, 1 where there’s none in its way.
+static inline float past(float2 p, constant ValleyIn& u, texture2d<float> clouds) {
+  return u.cast.x < 0.002f ? 1.0f : clouds.sample(flat_s, guv(p), level(0.0f)).r;
+}
+// And past the mountains.
+static inline float rocks(float2 p, constant ValleyIn& u, texture2d<float> shadow, texture2d<float> traced) {
   float a = shadow.sample(flat_s, guv(p), level(0.0f)).r;
   if (u.fit.z < 0.002f) return a;
   return mix(a, traced.sample(flat_s, guv(p), level(0.0f)).r, u.fit.z);
+}
+static inline float shade(float2 p, constant ValleyIn& u, texture2d<float> shadow, texture2d<float> traced, texture2d<float> clouds) {
+  return rocks(p, u, shadow, traced) * past(p, u, clouds);
 }
 
 // MARK: - The ground
@@ -281,7 +304,7 @@ vertex GroundOut valley_ground_v(uint id [[vertex_id]], constant ValleyIn& u [[b
 
 // The ground’s light at a place, seen from `eye`. `nm` and `tint` are what its two pictures say there.
 static float3 ground(float3 p, float3 eye, float4 w, float4 nm, float3 tint, constant ValleyIn& u, texture2d<float> shadow, texture2d<float> traced,
-                     texture2d<float> grain) {
+                     texture2d<float> grain, texture2d<float> clouds) {
   float3 S = u.sun.xyz;
   float lvl = u.eye.w;
   float2 xz = float2(p.x, p.z);
@@ -318,7 +341,7 @@ static float3 ground(float3 p, float3 eye, float4 w, float4 nm, float3 tint, con
   c = mix(c, float3(0.74f, 0.78f, 0.84f), wh * mix(ramp(0.56f, 0.86f, n.y + a * 0.5f - 0.25f), ramp(0.42f, 0.80f, n.y + a * 0.35f - 0.18f), ramp(0.2f, 0.6f, w.w)) * (1.0f - fo * 0.45f) * ramp(0.0f, 0.004f, p.y - lvl));
   c *= 1.0f - w.z * 0.28f;
   float gr = ramp(0.35f, 1.0f, w.x);
-  float sh = shade(xz, u, shadow, traced);
+  float sh = shade(xz, u, shadow, traced, clouds);
   float l = max(dot(n, S), 0.0f);
   float3 am = mix(grey(u.hor.xyz, gr * 0.8f, u), grey(u.zen.xyz, gr * 0.8f, u), 0.5f) * (0.62f + 0.5f * n.y) * (1.0f - 0.38f * u.glow.w * (1.0f - gr)) * mix(0.55f, 1.0f, nm.b);
   float3 k = c * (u.sunc.xyz * l * sh * (1.0f - gr * 0.93f) * 0.95f + am * (1.0f + gr * 0.35f) + u.hor.xyz * 0.03f);
@@ -327,23 +350,23 @@ static float3 ground(float3 p, float3 eye, float4 w, float4 nm, float3 tint, con
 
 fragment float4 valley_ground_f(GroundOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], texture2d<float> facing [[texture(0)]],
                                 texture2d<float> shadow [[texture(1)]], texture2d<float> colour [[texture(2)]], texture2d<float> grain [[texture(6)]],
-                                texture2d<float> traced [[texture(7)]]) {
+                                texture2d<float> traced [[texture(7)]], texture2d<float> clouds [[texture(9)]]) {
   float2 g = guv(float2(in.p.x, in.p.z));
   float4 nm = facing.sample(smooth_s, g);
   float3 tint = colour.sample(smooth_s, g).rgb;
-  float3 c = ground(in.p, u.eye.xyz, weather(in.at.x / u.size.x, u), nm, tint, u, shadow, traced, grain);
+  float3 c = ground(in.p, u.eye.xyz, weather(in.at.x / u.size.x, u), nm, tint, u, shadow, traced, grain, clouds);
   return float4(fine(tone(c, u), in.at.xy), 1.0f);
 }
 // The same, in the mirrored picture: only what stands out of the water. What it leaves in alpha is nothing, so the water can tell the trees.
 fragment float4 valley_ground_mirror_f(GroundOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], texture2d<float> facing [[texture(0)]],
                                        texture2d<float> shadow [[texture(1)]], texture2d<float> colour [[texture(2)]], texture2d<float> grain [[texture(6)]],
-                                       texture2d<float> traced [[texture(7)]]) {
+                                       texture2d<float> traced [[texture(7)]], texture2d<float> clouds [[texture(9)]]) {
   float2 g = guv(float2(in.p.x, in.p.z));
   float4 nm = facing.sample(smooth_s, g);
   float3 tint = colour.sample(smooth_s, g).rgb;
   // (and a little of the bank under it, so no sky shows between the two)
   if (in.p.y < u.eye.w - 0.0015f) discard_fragment();
-  float3 c = ground(in.p, u.eye.xyz, weather(in.at.x / u.size.x, u), nm, tint, u, shadow, traced, grain);
+  float3 c = ground(in.p, u.eye.xyz, weather(in.at.x / u.size.x, u), nm, tint, u, shadow, traced, grain, clouds);
   return float4(fine(squeezed(c), in.at.xy), 0.0f);
 }
 
@@ -362,7 +385,7 @@ struct TreeOut {
 };
 
 vertex TreeOut valley_tree_v(uint id [[vertex_id]], uint which [[instance_id]], constant ValleyIn& u [[buffer(0)]], const device float4* trees [[buffer(1)]],
-                             texture2d<float> shadow [[texture(1)]], texture2d<float> traced [[texture(7)]]) {
+                             texture2d<float> shadow [[texture(1)]], texture2d<float> traced [[texture(7)]], texture2d<float> clouds [[texture(9)]]) {
   float4 a = trees[which * 2u];
   float4 b = trees[which * 2u + 1u];
   uint i = id % 6u;
@@ -387,7 +410,7 @@ vertex TreeOut valley_tree_v(uint id [[vertex_id]], uint which [[instance_id]], 
   o.tint = float3(0.62f + 0.8f * b.z, 0.72f + 0.55f * fract(b.z * 7.3f), 0.7f + 0.5f * fract(b.z * 3.7f));
   o.nr = normalize(r * (q.x - 0.5f) * 2.2f + float3(0.0f, 0.5f, 0.0f) + v * 0.55f);
   o.ao = mix(0.38f, 1.08f, q.y);
-  o.sha = shade(float2(a.x, a.z), u, shadow, traced);
+  o.sha = shade(float2(a.x, a.z), u, shadow, traced, clouds);
   o.at = u.vp * float4(p, 1.0f);
   return o;
 }
@@ -539,13 +562,13 @@ static Lie lie(float3 p, float2 at, float4 w, constant ValleyIn& u, texture2d<fl
   o.s = s;
   return o;
 }
-// The lake’s light, given what it mirrors, and how much of it covers the ground at its edge.
-static float4 lake(float3 p, Lie l, float3 rf, float3 shone, float2 at, float4 w, constant ValleyIn& u, texture2d<float> grain) {
+// The lake’s light, given what it mirrors and how much of the sun the clouds let past to it, and how much of it covers the ground at its edge.
+static float4 lake(float3 p, Lie l, float3 rf, float3 shone, float sun, float2 at, float4 w, constant ValleyIn& u, texture2d<float> grain) {
   float flood = u.land.y;
   float f = 0.02f + 0.98f * pow(1.0f - clamp(dot(-l.v, l.n), 0.0f, 1.0f), 5.0f);
   f = clamp(f * 1.05f + 0.015f, 0.0f, 1.0f);
   float gr = ramp(0.35f, 1.0f, w.x);
-  float3 li = u.sunc.xyz * max(u.sun.y, 0.0f) * (1.0f - gr * 0.9f) + mix(u.hor.xyz, u.zen.xyz, 0.5f);
+  float3 li = u.sunc.xyz * max(u.sun.y, 0.0f) * mix(1.0f, sun, 0.6f) * (1.0f - gr * 0.9f) + mix(u.hor.xyz, u.zen.xyz, 0.5f);
   float3 shallow = float3(0.024f, 0.088f, 0.130f) * mix(float3(1.0f), float3(2.4f, 1.25f, 0.65f), flood);
   float3 middle = float3(0.006f, 0.027f, 0.050f) * mix(float3(1.0f), float3(9.0f, 1.9f, 0.65f), flood);
   float3 deep = mix(shallow, middle, ramp(0.0f, 0.022f, l.dp)) * li * 0.62f;
@@ -562,7 +585,7 @@ static inline float3 shining(float3 p, Lie l, float4 w, constant ValleyIn& u, te
   float low = ramp(0.62f, 0.12f, u.sun.y);
   if (l.glint * low < 0.004f) return float3(0.0f);
   float much = mix(0.16f, 1.15f * u.air.w, step(0.5f, u.zen.w));
-  return u.sunc.xyz * l.glint * low * much * (1.0f - 0.94f * ramp(0.35f, 1.0f, w.x)) * shade(float2(p.x, p.z), u, shadow, traced);
+  return u.sunc.xyz * l.glint * low * much * (1.0f - 0.94f * ramp(0.35f, 1.0f, w.x)) * rocks(float2(p.x, p.z), u, shadow, traced);
 }
 // (while nothing in it changes there are two of it, a moment apart, and this goes from the one to the other)
 static inline float4 mirrored(float2 s, constant ValleyIn& u, texture2d<float> mirror, texture2d<float> older) {
@@ -573,11 +596,12 @@ static inline float4 mirrored(float2 s, constant ValleyIn& u, texture2d<float> m
 }
 fragment float4 valley_water_f(WaterOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], texture2d<float> heights [[texture(3)]],
                                texture2d<float> mirror [[texture(5)]], texture2d<float> grain [[texture(6)]], texture2d<float> shadow [[texture(1)]],
-                               texture2d<float> traced [[texture(7)]], texture2d<float> older [[texture(8)]]) {
+                               texture2d<float> traced [[texture(7)]], texture2d<float> older [[texture(8)]], texture2d<float> clouds [[texture(9)]]) {
+  float sun = past(float2(in.p.x, in.p.z), u, clouds);
   float4 w = weather(in.at.x / u.size.x, u);
   Lie l = lie(in.p, in.at.xy, w, u, heights, grain);
   float3 rf = mirrored(l.s, u, mirror, older).rgb;
-  return lake(in.p, l, rf * rf / 0.22f, shining(in.p, l, w, u, shadow, traced), in.at.xy, w, u, grain);
+  return lake(in.p, l, rf * rf / 0.22f, shining(in.p, l, w, u, shadow, traced) * sun, sun, in.at.xy, w, u, grain);
 }
 
 // The same water, with a ray sent from it to see what it really mirrors: the ground and the sky, exactly, from where the water is. The ray
@@ -585,7 +609,8 @@ fragment float4 valley_water_f(WaterOut in [[stage_in]], constant ValleyIn& u [[
 fragment float4 valley_water_rays_f(WaterOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], raytracing::primitive_acceleration_structure rock [[buffer(2)]],
                                     texture2d<float> facing [[texture(0)]], texture2d<float> shadow [[texture(1)]], texture2d<float> colour [[texture(2)]],
                                     texture2d<float> heights [[texture(3)]], texture2d<float> mirror [[texture(5)]], texture2d<float> grain [[texture(6)]],
-                                    texture2d<float> traced [[texture(7)]], texture2d<float> older [[texture(8)]]) {
+                                    texture2d<float> traced [[texture(7)]], texture2d<float> older [[texture(8)]], texture2d<float> clouds [[texture(9)]]) {
+  float sun = past(float2(in.p.x, in.p.z), u, clouds);
   float4 w = weather(in.at.x / u.size.x, u);
   Lie l = lie(in.p, in.at.xy, w, u, heights, grain);
   float4 flat = mirrored(l.s, u, mirror, older);
@@ -609,11 +634,11 @@ fragment float4 valley_water_rays_f(WaterOut in [[stage_in]], constant ValleyIn&
     } else {
       float3 p = from + d * hit.distance;
       float2 g = guv(float2(p.x, p.z));
-      c = ground(p, eye, w, facing.sample(smooth_s, g, level(0.0f)), colour.sample(smooth_s, g, level(0.0f)).rgb, u, shadow, traced, grain);
+      c = ground(p, eye, w, facing.sample(smooth_s, g, level(0.0f)), colour.sample(smooth_s, g, level(0.0f)).rgb, u, shadow, traced, grain, clouds);
     }
     rf = mix(clamp(c, 0.0f, 1.0f / 0.22f), rf, trees);
   }
-  return lake(in.p, l, rf, shining(in.p, l, w, u, shadow, traced), in.at.xy, w, u, grain);
+  return lake(in.p, l, rf, shining(in.p, l, w, u, shadow, traced) * sun, sun, in.at.xy, w, u, grain);
 }
 
 // MARK: - Shadows, over the whole ground from above
@@ -634,6 +659,18 @@ fragment float4 valley_shadow_f(WholeOut in [[stage_in]], constant ValleyIn& u [
     t += 0.016f + t * 0.075f;
   }
   return float4(clamp(s, 0.0f, 1.0f));
+}
+// What the clouds let past, over the whole ground from above. Four octaves of the sky’s six, as no finer edge is thrown so far; what the
+// other two would have come to is added.
+fragment float4 valley_clouds_f(WholeOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], texture2d<float> heights [[texture(3)]],
+                                texture2d<float> grain [[texture(6)]]) {
+  float2 xz = float2(7.0f * in.q.x, 7.0f * in.q.y - 6.1f);
+  float2 p = xz + u.cast.yz * max(2.4f - max(high(heights, xz), u.eye.w), 0.35f);
+  float wa = drifts(p, u, grain);
+  float n = ff(heaps(p, wa, u), 4, grain) + 0.0234f;
+  float cloud = u.wk[0].x;
+  float from = max(least(cloud, ramp(0.35f, 1.0f, cloud), u), 0.46f);
+  return float4(1.0f - u.cast.x * ramp(from, from + u.cast.w, n));
 }
 // One ray a time to somewhere on a sun a little larger than the real one. The app adds these up while the light’s still, and changes over
 // to them once there are enough. `turn` is which time this is.

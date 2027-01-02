@@ -59,6 +59,8 @@ export interface Row {
 export interface Fig { id: string; value: string; unit: string; said: string; tone?: 'heart' | 'power'; /** how hard that is, 1 to 5 */ zone?: number }
 /** (6) A part of a session: as wide as it's long and as high as it's hard, both 0 to 1. `hard`: it's what the session's for. */
 export interface Bit { wide: number; high: number; hard?: true }
+/** A part of a ride indoors, in its own colour: a warm-up and the like, a rest between, in the middle, and hard. */
+export type Tone = 'easy' | 'rest' | 'mid' | 'hard'; export interface InsideBit { wide: number; high: number; tone: Tone }
 /** (6) What's small, in a row: the signal, a sensor. `press`: what's told when it's pressed; without one it opens what's behind the corner's button. */
 export interface Sign { id: string; glyph: string; text: string; /** there's nothing from it yet */ waits?: true; press?: string }
 /** (6) Recording a ride, a run or a walk, from before it starts until it's saved: the app's own page for it, whole (native/record-paper.ts, ios/Native/Ride). */
@@ -73,6 +75,9 @@ export interface RideShown {
   climb?: { title: string; value: string; unit: string; detail: string; heights: number[]; along: number; /** metres, foot to top */ long: number; grade: string; steep?: { at: number; text: string }; cells: Fig[] };
   session?: { title: string; left: string; says: string; /** the watts it's to be between, and what they're giving */ low?: number; high?: number; now?: number; cells: Fig[]; bits: Bit[]; /** 0 to 1 */ at: number; next: string };
   all?: { main: Fig; detail?: string; pair: Fig[]; cells: Fig[] };
+  /** it's indoors, in an app that records that itself (native/inside-paper.ts): the whole of its page. What's above is said beside it, for the app to fall back on */
+  inside?: { title: string; tone: Tone; left?: string; /** the big one */ main: Fig; aim?: string; /** 0 to 1 along the bar */ bar?: { from: number; to: number; now?: number }; figures: Fig[]; bits: InsideBit[]; /** 0 to 1 */ at: number; /** how high, 0 to 1, in so many even shares of the whole of it: null where nothing was heard */ line?: (number | null)[]; /** the line's and the parts', for whoever's listening */ says?: string; /** − and +. `says`: how hard it's been made */ turns?: { less: Act; more?: Act; says: string } };
+  /** the same ride in Astra, where there's a bigger screen */ tv?: Act;
   /** before it starts */ sports?: { on: string; items: { id: string; label: string; glyph: string }[] }; route?: { title: string; detail?: string; /** what it is, in three figures; `detail` is there instead while they aren't known */ cells?: Fig[]; press: string }; plan?: { title: string; detail: string; press: string; bits: Bit[] }; signs?: Sign[];
   /** behind the corner's button */ more?: { turns: { id: string; label: string; glyph: string; on: boolean }[]; sensors: { id: string; title: string; detail?: string; value?: string; glyph: string; tone?: 'heart' | 'power'; act?: Act }[]; add?: Act; adding?: string; looking?: true; laps: { value: string; label: string; /** 0 to 1 */ part: number; best?: true }[]; says?: string };
   /** two figures on black: the battery's to last */ dim?: true;
@@ -88,8 +93,8 @@ export type Part = { id: string } & (
   | { k: 'bars'; title?: string; rows: { name: string; value: string; /** 0 to 1 */ part: number; /** still to come */ ahead?: boolean }[]; /** side by side, standing up: the days of a week */ stand?: boolean }
   | { k: 'acts'; acts: Act[] }
   | { k: 'choose'; label: string; /** (3) over it */ title?: string; items: { id: string; label: string; /** (4) every one of them has one, or none has */ glyph?: string }[]; on: string }
-  | { k: 'field'; hint: string; send: string; /** already in it */ text?: string; busy?: boolean }
-  | { k: 'talk'; items: Said[]; /** asks for what's before */ more?: Act }
+  | { k: 'field'; hint: string; send: string; /** already in it */ text?: string; busy?: boolean; /** (only where `marked()` is, ./here.ts) what's being answered, over the box; `off` stops */ re?: { label: string; text?: string; off: Act } }
+  | { k: 'talk'; items: Said[]; /** asks for what's before */ more?: Act; /** (the same) what can be done with one that's held, in words said once: each message only has the ids of its own (`can`). `six` are the reactions offered */ hold?: { six: { r: string; name: string }[]; acts: HoldAct[] } }
   | { k: 'hours'; items: { at: number; time: string; glyph: string; says: string; temp: string; rain?: string }[] }
   | { k: 'days'; items: { day: string; short: string; name: string; says: string; count: number; href: string; glyph?: string; high?: string; low?: string; /** how cold and how warm, each 0 to 1 of all the days there are */ from?: number; to?: number; /** (4) a week's days, each a piece of its own sky: the hours of it, when the sun's up and down, and what's on it that has a time */ skies?: Sky[]; up?: number; down?: number; plans?: { at: number; glyph: string }[] }[]; on?: string }
   | { k: 'map'; /** encoded, five places */ line: string; says: string; fly?: boolean; /** metres up, evenly along it */ heights?: number[] }
@@ -178,7 +183,14 @@ export type Dial = { id: string; title: string; detail?: string; /** all of it, 
 export type Mark = 'event' | 'task' | 'train' | 'person' | 'trip' | 'other';
 /** (4) What a page about one thing begins with, up behind the clock: a colour of its own, a picture, a route's shape, a face. */
 export interface Hero { sort: Mark | 'note' | 'money' | 'mail' | 'route'; glyph?: string; face?: Face; faces?: Face[]; pic?: string; /** encoded, five places */ line?: string; /** said large on it, and under that */ big?: string; says?: string }
-export interface Said { id: string; me: boolean; who?: Face; text?: string; pic?: string; time: string; /** over it, when the day changes */ day?: string; state?: string; /** anything the app can't draw: opens this page's own */ other?: { label: string; href: string }; /** (4) an invitation, or a plan that's shared: it's answered where it is */ plan?: { title: string; when?: string; detail?: string; glyph?: string; href?: string; /** what they've said */ mine?: 'yes' | 'maybe' | 'no'; says?: string; acts?: Act[] } }
+/** A reaction to something said. `n` have given it, and `mine`: this person's among them. `says` is it for whoever's listening: "Love from you and Sam". */
+export interface SaidMark { r: string; n: number; mine?: boolean; says: string }
+/** What a message answers: which one, whose, its words, and where it is when it isn't on the page. */
+export interface SaidRe { id: string; who: string; text: string; href: string }
+/** One row of what can be done with a message that's held. Pressed, it's `<id>:<message>`. `more`: it's behind More. */
+export interface HoldAct { id: string; label: string; glyph?: string; more?: boolean; kind?: 'danger'; sure?: Act['sure'] }
+export interface Said { id: string; me: boolean; who?: Face; text?: string; pic?: string; time: string; /** over it, when the day changes */ day?: string; state?: string; /** anything the app can't draw: opens this page's own */ other?: { label: string; href: string }; /** (4) an invitation, or a plan that's shared: it's answered where it is */ plan?: { title: string; when?: string; detail?: string; glyph?: string; href?: string; /** what they've said */ mine?: 'yes' | 'maybe' | 'no'; says?: string; acts?: Act[] };
+  /** (all four only where `marked()` is, and then none of them's in `other`) what it answers */ re?: SaidRe; /** its reactions */ marks?: SaidMark[]; /** a line over its words: "Forwarded" */ over?: string; /** which of `hold.acts` can be done with it, and `mark` where it can be reacted to */ can?: string[] }
 
 export interface Paper {
   /** the path it's for, as the app asked for it */ at: string; title: string; says?: string;
@@ -195,12 +207,14 @@ export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitn
   '/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
   '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
-  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look'] as const;
+  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock'] as const;
 /** Those that came with `can.native` 4. Before that, or where its maker has nothing to say of one as it is, what's on it is read off the web's own. */
 export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
   '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
-  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look'];
+  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock'];
+/** And of those, only where the app can lock things (`can.locks`), which is a word of its own and not a number. */
+export const LOCKS: readonly string[] = ['/settings/lock'];
 /** And of those, with 6. */
 export const SINCE6: readonly string[] = ['/fitness/record'];
 /** And with 7. */

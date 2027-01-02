@@ -45,7 +45,7 @@ test('someone’s chats are copied as they open InFlite, counted, and go on bein
 });
 test('what it brings is on their screens straight away, and what’s to be told goes to their devices', async () => {
   const x = await stage(), b = await x.device(ada); await switched(x); const s = x.w.socket('acc_ada', 'ses_1'); x.w.out.length = 0; x.chat.tell.push({ account: 'acc_ada', title: 'Tom', body: 'Sent you a message', url: '/people/chat/cht_1', tag: 'cht_1', kind: 'chat', chat: 'cht_1' }); await x.w.pass(11 * MIN);
-  assert.ok(s.said.some((n) => n.t === 'changed' && n.kind === 'chat')); assert.equal(x.w.out.length, 1); assert.deepEqual(await b.read(x.w.out[0]!.init.body as Uint8Array<ArrayBuffer>), { title: 'Tom', body: 'Sent you a message', url: '/people/chat/cht_1', tag: 'cht_1', chat: 'cht_1' });
+  assert.ok(s.said.some((n) => n.t === 'changed' && n.kind === 'chat')); assert.equal(x.w.out.length, 1); assert.deepEqual(await b.read(x.w.out[0]!.init.body as Uint8Array<ArrayBuffer>), { title: 'Tom', body: 'Sent you a message', url: '/people/chat/cht_1', tag: 'cht_1', chat: 'cht_1', k: 'chat' });
 });
 test('it’s on their screens and their devices even when Chat can’t say, just after, how far it’s got', async () => {
   const x = await stage(), b = await x.device(ada); await switched(x); const s = x.w.socket('acc_ada', 'ses_1'), chat = x.w.env.CHAT!; x.w.out.length = 0; x.chat.tell.push({ account: 'acc_ada', title: 'Tom', body: 'Sent you a message', url: '/people/chat/cht_1', tag: 'cht_1', kind: 'chat', chat: 'cht_1' });

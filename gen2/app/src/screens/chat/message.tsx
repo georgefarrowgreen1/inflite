@@ -10,7 +10,7 @@ import { cap, listOf } from '../../parts/words.ts';
 import { Shared } from './cards.tsx';
 import { Files, save } from './photos.tsx';
 import { Played } from './voice.tsx';
-import { atSaid, bareLink, first, insteadSaid, isOut, itemIn, parted } from './words.ts';
+import { atSaid, bareLink, canEdit, canStop, first, insteadSaid, isOut, itemIn, keepable, parted } from './words.ts';
 
 export type Want = 'answer' | 'edit' | 'forward' | 'pick' | 'back' | 'hide' | 'details' | 'why' | 'report';
 export interface MessageProps { of: Line; chat: Chat; /** whose the one it answers is */ answers?: string; /** nothing can be written now, so nothing can be answered */ shut?: boolean; pick?: { on: boolean; onChange(id: string, on: boolean): void }; onDo(what: Want, of: Line): void; onTo(id: string): void; onFile(of: Line, file: string): void }
@@ -21,13 +21,11 @@ export const copy = (t: string) => { void navigator.clipboard.writeText(t).then(
 function react(l: Line, r: string | null) { void told(mark(l.id, { r: r ?? undefined })); }
 
 const named = new Map(REACTIONS), marksOf = (l: Line): TalkMark[] => { const all = new Map<string, TalkMark>(); for (const { mark: { r }, mine } of l.marks) if (r) { const m = all.get(r); all.set(r, { emoji: r, name: named.get(r), n: (m?.n ?? 0) + 1, mine: m?.mine || mine }); } return [...all.values()]; };
-/** Those that can be put on this device. */
-const keepable = (l: Line) => l.files.filter((f) => !f.once && !f.gone);
 
 /** Everything there is to do with one, each only when it can be. */
 function doings({ of: l, shut, onDo }: MessageProps): TalkDo[] {
   const out = isOut(l), keep = keepable(l), on = (what: Want) => () => onDo(what, l), some = (yes: unknown, d: TalkDo): TalkDo[] => yes ? [d] : [];
-  if (out) return [...some(l.body?.t, { label: 'Copy', glyph: 'file', key: 'c', onPick: () => copy(l.body!.t!) }), ...some(l.going!.state === 'waiting' || l.going!.why === 'key' || l.going!.why === 'who', { label: 'Don’t send it', glyph: 'bin', key: 'Delete', onPick: () => { void told(drop(l.id), 'It won’t be sent'); } })];
+  if (out) return [...some(l.body?.t, { label: 'Copy', glyph: 'file', key: 'c', onPick: () => copy(l.body!.t!) }), ...some(canStop(l), { label: 'Don’t send it', glyph: 'bin', key: 'Delete', onPick: () => { void told(drop(l.id), 'It won’t be sent'); } })];
   return [
     ...some(l.can.mark && !shut, { label: 'Answer', glyph: 'reply', key: 'r', onPick: on('answer') }), ...some(l.body?.t, { label: 'Copy', glyph: 'file', key: 'c', onPick: () => copy(l.body!.t!) }), ...some(l.can.forward, { label: 'Forward', glyph: 'forward', key: 'f', onPick: on('forward') }),
     ...some(canEdit(l) && !shut, { label: 'Edit', glyph: 'edit', key: 'e', onPick: on('edit') }), ...some(keep.length, { label: keep.length > 1 ? `Save all ${keep.length}` : 'Save', glyph: LOOKS.save, onPick: () => { void (async () => { for (const f of keep) if (!await save(l.id, f.id)) return; })(); } }),
@@ -35,8 +33,6 @@ function doings({ of: l, shut, onDo }: MessageProps): TalkDo[] {
     ...some(l.can.back, { label: 'Take back', glyph: 'undo', key: 'Delete', onPick: on('back') }), { label: 'Delete for me', glyph: 'bin', ...(l.can.back ? {} : { key: 'Delete' }), onPick: on('hide') },
   ];
 }
-/** Whether there are words in it to change, or a picture to put some to. */
-export const canEdit = (l: Line) => l.can.edit && !l.body?.card && (!!l.body?.t || l.files.every((f) => f.kind === 'photo' || f.kind === 'video') && !l.files.some((f) => f.once));
 
 export function Message(p: MessageProps) {
   const { of: l, chat, answers, shut, pick, onDo, onTo, onFile } = p, { body: b, going: g } = l, t = b?.t, out = isOut(l), voice = l.files.filter((f) => f.kind === 'voice'), files = l.files.length > voice.length, link = t && !b.at && !b.re ? bareLink(t, location.origin) : null, item = itemIn(link?.path);

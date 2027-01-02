@@ -2,7 +2,7 @@
 // through it. Each is a sheet of the web's, made of the same pieces as the web's own page (../screens/chat), which the app shows as one of its own. Fetched once one of them is wanted.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Banner, Button, Field, Line as Side, Linkify, Option, Options, Row, Rows, Sheet, Stack, TalkCard, Text, say as pass } from '@inflite/ui';
+import { Banner, Button, Check, Field, Line as Side, Linkify, Option, Options, Row, Rows, Sheet, Stack, TalkCard, Text, say as pass } from '@inflite/ui';
 import { askFiles } from '@inflite/ui/more/ask-files.ts';
 import { changeLater, drop, edit, forward, hide, later, draft as keep, mark, mine, redraft, retry, say as send, search, takeBack, useTalk, type Card, type Chat, type Draft, type Found, type Later, type Line, type Put } from '../chat/index.ts';
 import { failed, useItem } from '../data.ts';
@@ -16,7 +16,7 @@ import { count } from '../parts/words.ts';
 import { MakeCard, Shared } from '../screens/chat/cards.tsx';
 import { PickWhen, Waits } from '../screens/chat/later.tsx';
 import { FromLibrary } from '../screens/chat/library.tsx';
-import { Details, canEdit, copy, told } from '../screens/chat/message.tsx';
+import { Details, copy, told } from '../screens/chat/message.tsx';
 import { Files, Going, Large, UNREAD, UNREAD_ONCE, putsOf, save } from '../screens/chat/photos.tsx';
 import { ChatPick } from '../screens/chat/pick.tsx';
 import { Block, Report } from '../screens/chat/report.tsx';
@@ -24,21 +24,24 @@ import { Safety } from '../screens/chat/safety.tsx';
 import { Sure } from '../screens/chat/sure.tsx';
 import { Played, Recording } from '../screens/chat/voice.tsx';
 import { Everyone } from '../screens/chat/who.tsx';
-import { LETTERS, atSaid, bareLink, first, insteadSaid, isOut, itemIn, lineSaid } from '../screens/chat/words.ts';
+import { LETTERS, atSaid, bareLink, canEdit, copied, first, insteadSaid, isOut, itemIn, lineSaid } from '../screens/chat/words.ts';
 import { ChatsAway } from '../parts/chats.tsx';
 
-/** Which of them: a message, by its id; what else to send, with what's in the app's box and what it answers; what's to be sent later; looking through it; or what's wrong here, and who. */
-export type Wanted = { is: 'one'; line: string } | { is: 'send'; re?: string } | { is: 'later' | 'find' | 'who' | 'away' } | { is: 'safety' | 'block' | 'report'; account: string };
-export interface MoreProps { chat: Chat; want: Wanted; /** goes to a message in the thread */ onAt: (line: string) => void; onClose: () => void }
+/** Which of them: a message, by its id, changing what it says, or picking several from it; what else to send, with what's in the app's box and what it answers; what's to be sent later; looking through it; or what's wrong here, and who. */
+export type Wanted = { is: 'one' | 'edit' | 'several'; line: string } | { is: 'send'; re?: string } | { is: 'later' | 'find' | 'who' | 'away' } | { is: 'safety' | 'block' | 'report'; account: string };
+export interface MoreProps { chat: Chat; want: Wanted; /** goes to a message in the thread */ onAt: (line: string) => void; /** these have gone from their own devices, so nothing's being answered in them any more */ onHid?: (lines: string[]) => void; onClose: () => void }
 /** (the most there are in one, as the web's box has it) */
 const MOST = 10;
 
 /** Chats can't be reached at all: why, and what puts it right. */
 export const Away = ({ onClose }: { onClose: () => void }) => <Sheet title="Your chats" onClose={onClose}><ChatsAway whole /></Sheet>;
-export function ChatMore({ chat, want, onAt, onClose }: MoreProps) {
-  const [now, set] = useState(want), talk = useTalk(chat.id, now.is === 'one' ? now.line : undefined);
+export function ChatMore({ chat, want, onAt, onHid = () => {}, onClose }: MoreProps) {
+  const hides = async (ids: string[]) => { await hide(ids); onHid(ids); };
+  const [now, set] = useState(want), talk = useTalk(chat.id, now.is === 'one' || now.is === 'edit' || now.is === 'several' ? now.line : undefined);
   switch (now.is) {
-    case 'one': { const l = talk.lines.find((x) => x.id === now.line || x.was === now.line); return l ? <One of={l} chat={chat} shut={!!chat.over || talk.who.state === 'wrong' || chat.people.some((p) => p.keyChanged)} onAnswer={() => set({ is: 'send', re: l.id })} onAt={onAt} onClose={onClose} /> : talk.chat === undefined || talk.older?.waiting ? <Sheet title="This message" onClose={onClose}><Text live>Opening it</Text></Sheet> : <Sheet title="This message" onClose={onClose}><Text>That message isn’t here any more.</Text></Sheet>; }
+    case 'one': { const l = talk.lines.find((x) => x.id === now.line || x.was === now.line); return l ? <One of={l} chat={chat} shut={!!chat.over || talk.who.state === 'wrong' || chat.people.some((p) => p.keyChanged)} onAnswer={() => set({ is: 'send', re: l.id })} onAt={onAt} onHide={hides} onClose={onClose} /> : talk.chat === undefined || talk.older?.waiting ? <Sheet title="This message" onClose={onClose}><Text live>Opening it</Text></Sheet> : <Sheet title="This message" onClose={onClose}><Text>That message isn’t here any more.</Text></Sheet>; }
+    case 'edit': { const l = talk.lines.find((x) => x.id === now.line || x.was === now.line); return l ? <Words title="Edit it" t={l.body?.t ?? ''} yes="Save" onYes={(t) => edit(l.id, { t })} onClose={onClose} /> : <Sheet title="Edit it" onClose={onClose}><Text live>{talk.chat === undefined || talk.older?.waiting ? 'Opening it' : 'That message isn’t here any more.'}</Text></Sheet>; }
+    case 'several': return <Several chat={chat} lines={talk.lines} from={now.line} onHide={hides} onClose={onClose} />;
     case 'send': return <Say chat={chat} re={now.re} draft={talk.draft} lines={talk.lines} onOne={(line) => set({ is: 'one', line })} onClose={onClose} />;
     case 'later': return <AllLater all={talk.later} onClose={onClose} />; case 'find': return <Find chat={chat} onAt={onAt} onClose={onClose} />; case 'who': return <Everyone chat={chat} who={talk.who} onClose={onClose} />;
     case 'away': return <Away onClose={onClose} />; case 'safety': return <Safety account={now.account} onClose={onClose} />; case 'block': return <Block account={now.account} name={chat.name} onClose={onClose} />; case 'report': return <Report account={now.account} chat={chat.id} onClose={onClose} />;
@@ -48,7 +51,7 @@ export function ChatMore({ chat, want, onAt, onClose }: MoreProps) {
 /* ---- one message ---- */
 type Doing = { is: 'large'; file: string } | { is: 'forward' | 'edit' | 'back' | 'hide' | 'details' | 'report' } | null;
 /** All of it, and everything there is to do with it. */
-function One({ of: l, chat, shut, onAnswer, onAt, onClose }: { of: Line; chat: Chat; shut: boolean; onAnswer: () => void; onAt: (line: string) => void; onClose: () => void }) {
+function One({ of: l, chat, shut, onAnswer, onAt, onHide, onClose }: { onHide: (ids: string[]) => Promise<void>; of: Line; chat: Chat; shut: boolean; onAnswer: () => void; onAt: (line: string) => void; onClose: () => void }) {
   const clock = useNow(), [doing, set] = useState<Doing>(null), off = () => set(null), group = chat.kind === 'group', called = first(chat.name), b = l.body, t = b?.t, out = isOut(l), g = l.going, once = l.files.filter((f) => f.once), plain = { ...l, files: l.files.filter((f) => !f.once && f.kind !== 'voice') }, voice = l.files.filter((f) => f.kind === 'voice' && !f.once), keeps = l.files.filter((f) => !f.once && !f.gone), link = t && !b?.at && !b?.re ? bareLink(t, location.origin) : null, item = itemIn(link?.path), its = l.marks.find((m) => m.mine)?.mark.r;
   const row = (title: string, glyph: Parameters<typeof Option>[0]['glyph'], onOpen: () => void) => <Option key={title} title={title} glyph={glyph} onOpen={onOpen} />;
   return <><Sheet title={l.mine ? 'Your message' : `${first(l.name)}’s message`} onClose={onClose}><Stack>
@@ -66,7 +69,16 @@ function One({ of: l, chat, shut, onAnswer, onAt, onClose }: { of: Line; chat: C
     {doing?.is === 'large' && <Large chat={chat.id} line={l.id} file={doing.file} onForward={() => set({ is: 'forward' })} onClose={off} />}{doing?.is === 'forward' && <ChatPick title="Forward" onSend={async (to, words) => { await forward([l.id], to, words || undefined); }} onClose={off} />}{doing?.is === 'details' && <Details of={l} chat={chat} onClose={off} />}{doing?.is === 'report' && <Report account={l.by} chat={chat.id} line={l} onClose={off} />}
     {doing?.is === 'edit' && <Words title="Edit it" t={t ?? ''} yes="Save" onYes={(v) => edit(l.id, { t: v })} onClose={off} />}
     {doing?.is === 'back' && <Sure here title="Take this back?" yes="Take it back" keep="Keep it" onYes={() => takeBack(l.id)} onDone={onClose} onClose={off}>It goes from everyone’s chat. They may have seen it already.</Sure>}
-    {doing?.is === 'hide' && <Sure here title="Delete this for you?" yes="Delete it" keep="Keep it" onYes={() => hide([l.id])} onDone={onClose} onClose={off}>{`It goes from your devices, and can’t be brought back. ${group ? 'Everyone else' : called} still has it.`}</Sure>}</>;
+    {doing?.is === 'hide' && <Sure here title="Delete this for you?" yes="Delete it" keep="Keep it" onYes={() => onHide([l.id])} onDone={onClose} onClose={off}>{`It goes from your devices, and can’t be brought back. ${group ? 'Everyone else' : called} still has it.`}</Sure>}</>;
+}
+/** Several at once, as the web's page has them in its own thread: the newest first, from the one that was held. */
+function Several({ chat, lines, from, onHide, onClose }: { onHide: (ids: string[]) => Promise<void>; chat: Chat; lines: Line[]; from: string; onClose: () => void }) {
+  const clock = useNow(), [on, set] = useState<ReadonlySet<string>>(new Set([from])), [doing, go] = useState<'forward' | 'hide' | null>(null), off = () => go(null), all = lines.filter((l) => !l.happened && !isOut(l)), many = all.filter((l) => on.has(l.id)), n = many.length, words = copied(many, clock), one = n === 1;
+  const turn = (id: string) => (yes: boolean) => set((was) => { const next = new Set(was); if (yes) next.add(id); else next.delete(id); return next; });
+  return <><Sheet title={`${n} chosen`} onClose={onClose} footer={<><Button disabled={!n} onClick={() => go('hide')}>Delete for me</Button><Button disabled={!words} onClick={() => { copy(words); onClose(); }}>Copy</Button><Button disabled={!n || many.some((l) => !l.can.forward)} onClick={() => go('forward')}>Forward</Button></>}>
+      <Rows>{all.slice(-200).reverse().map((l) => { const says = lineSaid(l, mine.value?.account); return <Row key={l.id} lead={<Check label={says} on={on.has(l.id)} onChange={turn(l.id)} />} title={says} detail={`${l.mine ? 'You' : l.name}, ${atSaid(l.at, clock)}`} onOpen={() => turn(l.id)(!on.has(l.id))} />; })}</Rows></Sheet>
+    {doing === 'forward' && <ChatPick title={one ? 'Forward' : `Forward ${n} messages`} onSend={async (to, more) => { await forward(many.map((l) => l.id), to, more || undefined); onClose(); }} onClose={off} />}
+    {doing === 'hide' && <Sure here title={one ? 'Delete this for you?' : `Delete these ${n} for you?`} yes={one ? 'Delete it' : 'Delete them'} keep={one ? 'Keep it' : 'Keep them'} onYes={() => onHide(many.map((l) => l.id))} onDone={onClose} onClose={off}>{`${one ? 'It goes' : 'They go'} from your devices, and can’t be brought back. ${chat.kind === 'group' ? 'Everyone else' : first(chat.name)} still has ${one ? 'it' : 'them'}.`}</Sure>}</>;
 }
 /** Something in InFlite, as that thing when they can open it. */
 function Thing({ id, href }: { id: string; href: string }) { const { item, waiting } = useItem(id), { zone, now } = useNow(); return item ? <TalkCard glyph={glyphOf(item)} title={item.title || 'Untitled'} detail={detailOf(item, zone, now)} href={hrefOf(item)} /> : <TalkCard glyph="link" title="Something in InFlite" detail={waiting ? 'Opening it' : 'You can’t open it, or it isn’t there any more'} href={href} />; }

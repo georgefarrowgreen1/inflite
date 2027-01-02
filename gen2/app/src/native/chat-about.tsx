@@ -1,16 +1,15 @@
 // About a chat, for the app to draw. It's read from what's open on this device, as the web's page is (../screens/chat/about.tsx), changes the same things and opens its sheets. A chat that's over, one with somebody who's blocked or whose key has changed, or a group whose list doesn't match, is the web's, which says what's wrong.
-import type { ComponentChildren } from 'preact'; import { useEffect, useRef, useState } from 'preact/hooks'; import { Sheet, say as pass } from '@inflite/ui';
+import { useEffect, useRef, useState } from 'preact/hooks'; import { Sheet, say as pass } from '@inflite/ui';
 import { allOf, chats, fade, forward, keywarn, lookingBack, mine, say as send, setChat, standing, useTalk, usePhoto, type Card, type Chat as Of } from '../chat/index.ts'; import { home } from '../chat/home.ts'; import { failed, online } from '../data.ts';
 import { AddToGroup } from '../parts/chats.tsx'; import { useBlocked } from '../parts/chats-here.tsx'; import { nowHere, useNow } from '../parts/now.ts'; import { chatHref, lookingBackSaid, quietFor, standingSaid } from '../parts/talk.ts'; import { dateName, dayAt } from '../parts/words.ts'; import { go } from '../router.ts';
 import { Had, Picture, Rename } from '../screens/chat/about.tsx'; import { MakeCard } from '../screens/chat/cards.tsx'; import { Large } from '../screens/chat/photos.tsx'; import { ChatPick } from '../screens/chat/pick.tsx'; import { Block, Report } from '../screens/chat/report.tsx'; import { Safety } from '../screens/chat/safety.tsx'; import { Leaving } from '../screens/chat/sure.tsx'; import { Everyone, Member, aboutThem, useHue } from '../screens/chat/who.tsx'; import { whoSaid } from '../screens/chat/words.ts';
-import { quietly } from './bits.ts'; import { FADE, HERE, PICS, QUIET, chatAboutPaper, type SharedOne } from './chat-about-paper.ts'; import { whole } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { sendPic } from './run.tsx'; import { Till } from './till.tsx'; import { Not, picOf, sheet as open, tried, usePaper, useShellSaid } from './wires.tsx';
+import { quietly } from './bits.ts'; import { FADE, HERE, PICS, QUIET, chatAboutPaper, type SharedOne } from './chat-about-paper.ts'; import { whole } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { sendPic } from './run.tsx'; import { Till } from './till.tsx'; import { sheet } from './till.tsx'; import { Not, picOf, tried, usePaper, useShellSaid } from './wires.tsx';
 
 const Page: Maker = (p) => {
   const all = home.value === 'here' ? chats.value : null, c = all?.find((x) => x.id === p.id), odd = !whole() && Object.keys(p.query).length > 0, soon = home.value === null || home.value === 'here' && !all && (standing.value === 'opening' || standing.value === 'ready');
   return c && !odd && c.kind === (p.at.startsWith('/people/group/') ? 'group' : 'friend') ? <About key={c.id} {...p} chat={c} /> : <Not say={p.say} wait={soon && !odd} />;
 };
 export default Page;
-const sheet = (made: (shut: () => void) => ComponentChildren) => open((shut) => <Till shut={shut}>{made(shut)}</Till>);
 type One = Awaited<ReturnType<typeof allOf>>[number];
 /** Gives the app one photo, once it's been opened here. It stays between this page and the app, by the name the chat's own page has for it. */
 function Pic({ line, file, on }: { line: string; file: string; on: (file: string) => void }) { const src = usePhoto(line, file); useEffect(() => { if (src) { sendPic(`chat:${file}`, src); on(file); } }, [src]); return null; }

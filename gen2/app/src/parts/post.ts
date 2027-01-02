@@ -3,7 +3,7 @@
 // its own queue (packages/client); mail isn't an item, so what it does waits here.
 import { computed, signal } from '@preact/signals';
 import type { AnswerOf, BodyOf } from '@inflite/contract';
-import { CallFailed, caller } from '@inflite/client';
+import { CallFailed, caller, sifted } from '@inflite/client';
 import { say } from '@inflite/ui';
 import { call, failed, kept, me, newId, online, refresh, same, writing } from '../data.ts';
 import { begin as finding, early, found } from '../left/find.ts';
@@ -118,7 +118,8 @@ async function readThem({ key, body, had = [], asks = 0 }: Job & { do: 'read' })
 }
 /** What a job had done by the time it stopped. */
 const partOf = (j: Job | undefined): string[] | null => j?.do === 'read' && j.had?.length ? j.had : null;
-const titled = (d: Draft) => d.subject.trim() ? `“${plain(d.subject).slice(0, 60)}”` : 'Your message';
+/** (said on whatever page they're on by then, and Mail may be locked on this iPhone) */
+const titled = (d: Draft) => sifted('mail', true) && d.subject.trim() ? `“${plain(d.subject).slice(0, 60)}”` : 'Your message';
 async function add(jobs: Job[]): Promise<void> { await edit((all) => [...all, ...jobs]); void flush(); }
 
 /** Does this to some conversations, says so, and gives the way back. `when` is how a time is said. */

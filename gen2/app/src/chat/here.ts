@@ -109,6 +109,11 @@ export function chatHere(d: HereDeps) {
     // (it's said by now, whether or not what was being written can be put away: told that it wasn't, they'd say it again)
     async say(chat: string, what: Draft) { if (await send.say(chat, what) !== null) await wrote(chat, what).catch(() => {}); },
     /** Done once it's shown. */ async mark(id: string, m: MarkTo | null) { await send.mark(id, m); await show.line(id); },
+    /** What's being written in answer to one of them isn't any more: there'd be nothing of it to quote, and the box would go on saying that it is. */
+    async hide(ids: string[]) {
+      const chat = (await Promise.all(ids.map((id) => db.said(id)))).find((s) => s)?.chat; await send.hide(ids); if (!chat) return;
+      await kept.written(chat).catch(() => {}); const had = await kept.draft(chat).catch(() => null); if (!had?.re || !ids.includes(had.re)) return; const { re: _, ...rest } = had; await kept.write(chat, rest).catch(() => {}); show.redraft(chat);
+    },
     async later(chat: string, what: Draft, due: number) { await send.later(chat, what, due); await wrote(chat, what).catch(() => {}); },
     async forward(ids: string[], chats: string[], words?: string) {
       // (everything's had and opened before any of it goes)

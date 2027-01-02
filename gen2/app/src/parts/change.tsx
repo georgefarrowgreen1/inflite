@@ -18,8 +18,8 @@ export function ChangeSheet({ item, onClose }: { item: Doc | Session; onClose: (
     if (typeof patch === 'string') return setError(patch); if (!patch) return onClose();
     try { const c = items.change(item.id, patch); onClose(); did(`“${t}” is changed`, c); } catch (e) { setError(failed(e).message); }
   };
-  return <Sheet title={item.type === 'activity' ? 'Change session' : file ? 'Change file' : 'Change route'} onClose={onClose} footer={<Button kind="go" onClick={save}>Save</Button>}>
+  return <Sheet of="" title={item.type === 'activity' ? 'Change session' : file ? 'Change file' : 'Change route'} onClose={onClose} footer={<Button kind="go" onClick={save}>Save</Button>}>
     <Field label="Name" value={title} onInput={name} onEnter={save} maxLength={500} autoFocus error={error || undefined} />
     {item.type === 'activity' && <><Field label="Day" type="date" value={s.day} onInput={(day) => put({ day })} /><Grid min="small"><Field label="Starts" type="time" value={s.from} onInput={(from) => put({ from })} hint={s.from ? undefined : 'Any time that day'} /><Field label="Minutes" inputMode="numeric" value={s.minutes} onInput={(minutes) => put({ minutes })} /></Grid><Field label="Notes" rows={3} value={s.notes} onInput={(notes) => put({ notes })} /></>}
-    {file && <><Field label="Expires, if it does" type="date" value={expires} onInput={setExpires} /><Text size={2} tone="mut">For a passport, a warranty or a ticket. It’s said beside its name.</Text></>}</Sheet>;
+    {file && <><Field label="Runs out, if it does" type="date" value={expires} onInput={setExpires} /><Text size={2} tone="mut">For a passport, a warranty or a ticket. It’s said beside its name.</Text></>}</Sheet>;
 }

@@ -43,13 +43,16 @@ ios/
     Shelf.swift                 A  small files in the App Group
     AppLink.swift               A  which addresses open in InFlite
     Here.swift                  A  signing this iPhone in and out
+    LockRule.swift              A  what’s locked with Face ID, which paths are whose, and when they’re shut again (pure, tested)
     Look.swift                  A  colours and spaces, written by tools/ios-look.mjs
     NoticeKind.swift            B  which buttons a notification has (pure, tested)
     NoticeShow.swift            B  whether a chat’s notice says who it’s from (pure, tested)
+    NoticeHush.swift            B  what a notice says instead, while what it’s about is locked (pure, tested)
     TrainingGiven.swift         B  the week’s training, as the page gives it (pure, tested)
   App/                          the app only
     InFliteApp.swift            A  the app, its delegate, links and wake-ups
     WebScreen.swift             A  the web view
+    Locks.swift                 A  Money, Mail and Chats behind Face ID: what’s open now, and asking for a face
     WebRules.swift              A  where each navigation goes (pure, tested)
     Bridge.swift                A  hears the page and answers it
     BridgeWords.swift           A  the messages (pure, tested)
@@ -73,6 +76,7 @@ ios/
     RideSums.swift              A  what it comes to (pure, tested)
     RideFollow.swift            A  whether they’re still on their route (pure, tested)
     RideBeats.swift             A  what sensors say, read (pure, tested)
+    RideInside.swift            A  indoors: what the trainer’s told at each press and each second (pure, tested)
     Assets.xcassets/            A  the icon (1024, no transparency) and launch colour
     PrivacyInfo.xcprivacy       A
   Native/                       the app only: the pages it draws itself, the valley, the trainer and the TV. NATIVE.md there is their contract
@@ -105,6 +109,8 @@ ios/
     RideActivity.swift          A  a ride on the lock screen and round the camera
     RideLock.swift              A  what it’s about, and its buttons (in the app too)
     RideShown.swift             A  its words and figures (in the app too; pure, tested)
+    InsideLock.swift            A  one indoors there: the part, the watts and the session as blocks. It knows nothing of a Live Activity, so it can be drawn for a picture
+    InsideBlocks.swift, InsideLay.swift   A  the blocks, and where each thing stands along them (the page draws them too; the second is pure, tested)
   Share/                        the share extension
     ShareController.swift       B
     ShareSheet.swift            B
@@ -116,14 +122,16 @@ ios/
     BridgeTests.swift  MindTests.swift  WebRulesTests.swift  KitTests.swift  RideTests.swift    A
     HealthTests.swift  SharingTests.swift  WidgetTests.swift  LakeTests.swift  NoticeTests.swift  NoticeKindTests.swift  B
     WidgetPictures.swift        B  every widget as a picture, which Send/look.sh collects
-  Touches/                      the app’s own pages used by hand, on made-up ones (`-IFGallery all`), and with a pretend web page (`PretendTests`). Run by the quick look, on `test/native…`
-    EaseTests.swift                whether every page can be read, pressed and heard. It has a Mac to itself (`Send/look.sh ease`), or a branch with `-ease` in its name
+  Touches/                      the app’s own pages used by hand, on made-up ones (`-IFGallery all`), and with a pretend web page (`PretendTests`). Run by the quick look, on `test/native…`; a branch with `few` in its name has only those in `Send/few.txt`
+    EaseTests.swift                whether every page can be read, pressed and heard. It has a Mac to itself (`Send/look.sh ease`), or a branch with `-ease` in its name. The rest of Touches/ goes on two (`touch-1`, `touch-2`; a branch with `touch` in its name has only those)
     EaseList.swift                 what’s known to be all right, and why: `Fixtures/ease-known.txt` (pure)
 ```
 
-`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `App/MindShapes.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `Health/WatchWords.swift`, `App/NoticeActs.swift`, `App/NoticesRead.swift`, everything in `Widgets` but the bundle, the controls and the ride, `Widgets/RideShown.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
+`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `App/MindShapes.swift`, the six pure `App/Ride….swift`, `Native/Trainer/Trainer.swift` (the app’s own file, with `Tests/PretendTrainer.swift` in place of Bluetooth and the rest of the app), `Health/HealthDays.swift`, `Health/WatchWords.swift`, `App/NoticeActs.swift`, `App/NoticesRead.swift`, everything in `Widgets` but the bundle, the controls and a ride’s own two that are ActivityKit’s (`RideActivity.swift`, `RideLock.swift`) and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
 
 `tools/ios-look.mjs` is A’s too. It writes `Kit/Look.swift` from `packages/ui/src/tokens.css`; with `--check` it only says whether the file is up to date.
+
+`tools/valley` draws the lake with no Mac, from the app’s own shader (`Native/NATIVE.md`, Seeing it). `tools/test/valley.test.ts` holds what the Swift gives that shader to what it takes.
 
 ## 3. Settings
 
@@ -294,18 +302,25 @@ export interface Hello {
     /** they can talk to it, and it’s turned into words on the phone */ hears?: boolean;
     /** no, or left out, in an app that doesn’t: `native.keep`, `notices.read`, `notices.show` and `watch.keep` */ keeps?: boolean; reads?: boolean; shows?: boolean; watch?: boolean;
     /** a file that’s asked for is chosen in the app, from where they pressed. Left out before iOS 18.4 */ picks?: boolean;
-           /** Ask’s pages have a line at the foot to say more in, and figures in their words that can be held to see where they’re from (Native/NATIVE.md) */ talk?: boolean; held?: boolean };
+           /** Ask’s pages have a line at the foot to say more in, and figures in their words that can be held to see where they’re from (Native/NATIVE.md) */ talk?: boolean; held?: boolean;
+           /** a message in a chat can be held there to react to it or answer it (Native/NATIVE.md) */ marks?: boolean;
+           /** it records a ride indoors, and holds a trainer to its session: `ride.start` with `inside` */ inside?: boolean;
+    /** Money, Mail and Chats can be locked with Face ID here: `locks.set` */ locks?: boolean };
   /** whose pass is held, and until when; never the pass */
   pass: { account: string; id: string; expires: string } | null;
   health: 'on' | 'off'; notices: NoticeState;
   /** shared things not sent yet */ waiting: number; /** those InFlite wouldn’t take, left out when there are none */ refused?: number;
   /** there’s a widget of their training on the phone, so it wants the week. Left out when there isn’t */ training?: true;
+  /** what’s locked here, and what’s shut now. Left out in an app that can’t, and with nobody signed in */ locks?: LocksNow;
 }
+/** `n`: which turn this is, one more each time any of it changes. `again`: when what’s on shuts itself. `how`: what the phone asks for */
+export interface LocksNow { n: number; on: Area[]; shut: Area[]; again: 'now' | 'minute' | 'quarter' | 'closed'; how: 'face' | 'touch' | 'code' }
+export type Area = 'money' | 'mail' | 'chats';
 /** Something shared as words or a link, for the page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
 export interface NoticePlace { endpoint: string; keys: { p256dh: string; auth: string } }
 export interface Asks {
-  'hello': [{ account: string | null }, Hello];
+  'hello': [{ account: string | null; /** this page knows what to do when something’s locked */ locks?: 1 }, Hello];
   'token.set': [{ account: string; id: string; token: string; expires: string }, Hello];
   'out': [{}, null];
   'health.ask': [{}, null];
@@ -332,14 +347,18 @@ export interface Asks {
   'files.take': [{}, { files: { id: string; n: number; name: string; size: number }[] }];
   'files.read': [{ id: string; n: number; from: number }, { bytes: string; next: number; whole: boolean }];
   'files.done': [{ ids: string[] }, null];
-  'ride.start': [{ id: string; account: string; sport: string; steps?: RideStep[]; line?: string; lap?: number; words: Record<string, string> }, RideNow];
+  'ride.start': [{ id: string; account: string; sport: string; steps?: RideStep[]; line?: string; lap?: number; inside?: { easier: boolean }; words: Record<string, string> }, RideNow];
   'ride.look': [{}, RideNow | null];
   'ride.mark': [{ id: string; is: 'pause' | 'resume' | 'lap' | 'end' }, RideNow];
+  'ride.turn': [{ id: string; to: 'easier' | 'harder' | 'take' }, RideNow];
   'ride.rows': [{ id: string; from: number }, { rows: string; next: number; whole: boolean; marks?: Mark[]; sha256?: string }];
   'ride.done': [{ id: string }, null];
   'ride.sensors': [{ how: 'find' | 'near' | 'use' | 'forget'; id?: string }, { sensors: RideSensor[]; bluetooth?: 'on' | 'off' | 'ask' | 'blocked'; looking?: boolean }];
+  'locks.known': [{ n: number }, null];
+  'locks.open': [{ area: Area }, Hello];
+  'locks.set': [{ area: Area; on: boolean } | { again: LocksNow['again'] }, Hello];
 }
-export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
+export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string; /** indoors: how hard, and how high it’s drawn, 0 to 1 */ tone?: 'easy' | 'rest' | 'mid' | 'hard'; high?: number }
 export interface RideNow {
   id: string; account: string; sport: string; state: 'on' | 'paused' | 'finished';
   /** milliseconds less pauses, and of those moving */ ms: number; moving: number;
@@ -350,6 +369,8 @@ export interface RideNow {
   /** readings there’s no room for: held, and tried again */ unkept?: number;
   /** paused, and nothing’s listened for until it’s carried on: it has been hours, or the app has been closed since */ rests?: true;
   /** ms the phone had stopped the app for, once the ride’s carried on by itself */ missed?: number;
+  /** it’s indoors. `percent`: of what the session asks. `aim`: the watts to hold. `waits`: paused because they stopped pedalling */
+  inside?: { percent: number; trainer: 'none' | 'on' | 'away' | 'taken' | 'cannot'; aim?: number; waits?: true };
 }
 export interface Mark { at: number; is: 'start' | 'pause' | 'resume' | 'lap' | 'gap' | 'low' | 'end' }
 export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away' }
@@ -389,9 +410,10 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `out` | Also deletes that person’s rides the page hasn’t taken. The page says how many first. `hello` with nobody, or with someone else, never does: a sign-in may only have run out |
 | `files.take` | Training files shared to Fitness, oldest first, ten things at most and always every file of each. They stay until `files.done` |
 | `files.read` | 700,000 bytes at a time, as base64. Then ask from `next` |
-| `ride.start` | `id` is `itm_ride-<ms>-<12 hex digits>`, and the same one again answers with how it is. `account` must be whoever `hello` last named, or `refused`. iOS asks about location here. `blocked`: they said no, or only roughly where they are. `busy`: that person has one on. Anyone else’s is finished first, and kept for them. `steps` at most 500, each with a name; `line` an encoded polyline of at most 200,000 characters; `lap` 100 to 100,000 metres; `words` as below |
+| `ride.start` | `id` is `itm_ride-<ms>-<12 hex digits>`, and the same one again answers with how it is. `account` must be whoever `hello` last named, or `refused`. iOS asks about location here. `blocked`: they said no, or only roughly where they are. `busy`: that person has one on. Anyone else’s is finished first, and kept for them. `steps` at most 500, each with a name; `line` an encoded polyline of at most 200,000 characters; `lap` 100 to 100,000 metres; `words` as below. With `inside` (only where `can.inside` says so, and only a `ride`) it’s indoors: no location is asked for or used, so it’s never `blocked`, and a `line` or a `lap` with it is `wrong`. `easier`: never more than the session asks. Its steps have `tone` and `high` too |
 | `ride.look` | The one that’s on, or else the oldest that’s finished and not taken. Null for none, or only somebody else’s |
 | `ride.mark` | Something that can’t follow, such as pausing twice, changes nothing and answers with how it is. `resume` after the phone stopped the app asks about location again if it has to. Ending one that was cut off ends it when it was |
+| `ride.turn` | One indoors. `easier` and `harder` are 3% of the session at a time, from 70% to 110%, for everything after; at either end nothing’s changed, nor by `harder` past 100% for one begun with `easier: true`. `take` holds the trainer again, once another app has had it or it was stopped by hand: it’s never taken again by itself. `off`: it isn’t indoors, or it’s over |
 | `ride.rows` | 8,000 readings at a time from the `from`th, 88 bytes each, as base64: eleven little-endian 64-bit numbers, `ms lat lon acc ele eleAcc spd head hr pwr cad`, NaN for what isn’t there. The last piece has the marks and, once it’s finished, the SHA-256 of every byte |
 | `ride.done` | Only once the page has it all and the sum agrees. `busy` while it’s still on. Said again, nothing |
 | `ride.sensors` | `find` answers when there’s something new or after four seconds, and looks for twenty: ask again while the list is open. `near` is for the ride page (`can.native` 6), each second it’s open: it answers at once, looks for and joins what they’ve used before with nothing pressed, looks again for one that’s dropped out, and never brings up iOS’s question (`bluetooth: 'ask'`). What’s near and isn’t theirs is only offered. `use` joins one and remembers it, `forget` doesn’t. iOS asks about Bluetooth the first time. `blocked`: they said no. `off`: Bluetooth’s off |
@@ -399,6 +421,9 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `finds.keep` | `{ account, finds: [{ path, kind, title, says? }] }`: what the iPhone’s own search can find (`app/src/native/finds.ts`), in place of all it had. `account` as above. `kind` is `note`, `list`, `plan`, `trip`, `route` or `person`; `path` one of InFlite’s own pages; 1,500 at most. **Names only: nothing sealed, nothing of money or mail, and never what’s written in a thing.** Only when `can.finds` says so, a few seconds after the page opens or is come back to, every ten minutes at most, and again once something has been removed |
 | `watch.keep` | Only when `can.watch` says so. `{ account, plans }`: the next seven days’ sessions for Apple’s Workout app on their Watch, in place of all InFlite had put there; none is fine. `account` as above. 15 at most, rides and runs only. Each part has `secs` or `metres`, or neither to go on until they say, and `watts` or `speed` or neither; its name, at most 100 characters, says them too. No repeat in a repeat. `blocked`: they’ve told iOS not to |
 | `watch.off` | They’ve turned it off, so all of them go. Said again, nothing. So they do when they sign out, or somebody else signs in |
+| `locks.known` | The page has heard of turn `n`, and nothing it says from here on has anything in it that was shut then. Until it’s said so, the app draws nothing it says (Locked with Face ID, in section 7). It waits its turn behind every `native.…` said before it, as one of those may have been made before anything was shut. An `n` from before, or one that hasn’t been, changes nothing |
+| `locks.open` | The phone asks for their face, a finger or the passcode. `stopped` when they thought better of it, and `failed` when it wasn’t them: nothing’s opened. The answer is a new `hello` |
+| `locks.set` | One lock on or off, or when what’s on shuts again: one of the two. Turning one on or off asks for their face first, and `stopped` or `failed` leaves it as it was. `off` with no passcode on the phone, as for opening |
 | `acts.take` | `{ acts: [{ id, is: 'read' \| 'yes' \| 'no', of, at }] }`: what was pressed on a notification that only the page can do. `of` is the chat, or the account that asked. They stay until `acts.done` |
 | `acts.done` | `{ ids }`, one to twenty: done, or no longer there to do |
 
@@ -415,6 +440,7 @@ The `words` of a ride are all the page’s, so that they’re written in one pla
 | `step` | aloud, as each part of a workout begins. `{name}`, `{target}`. With no target the comma before it goes too | silence |
 | `off`, `on` | aloud, leaving the route and coming back to it. `{far}` | silence |
 | `lost`, `low` | aloud, no signal, and a battery at a fifth | silence |
+| `togo`, `watts`, `indoors`, `pedal` | the lock screen, indoors: after the time a part has left, after the watts, in place of a part where there’s no session, and why it’s paused | to go; watts; Indoors; Pedal to carry on |
 
 At most 40, of 200 characters each.
 
@@ -433,6 +459,7 @@ export type FromApp =
   | { t: 'wrote'; id: string; text: string }   // all it’s written so far, eight times a second at most
   | { t: 'asked'; text: string; on: string }   // they held the orb and said this, on the page at `on`
   | { t: 'heat'; level: 0 | 1 | 2 | 3; low: boolean };  // how warm the phone is, as iOS has it, and whether it’s saving power
+  | { t: 'locks'; locks: LocksNow };  // something was opened, shut, or turned on or off
 ```
 
 What the pages it draws itself say and hear (`native.…`, `make.pick`, `trainer`, `tv`, and `press`, `back`, `trainer` and `tv` the other way) is in `Native/NATIVE.md`, section 1, with `native.keep`, `pace` and `heat`. The rules here hold for those too.
@@ -537,12 +564,28 @@ Fitness’s recorder is a screen of the page’s, and works in any browser with 
 - **The lock screen** is a Live Activity: time (which counts by itself), distance, one more, the part of a workout that’s on, and Pause. Carry on and Finish show once it’s paused, so that it’s never finished by one touch in a pocket, and a late one after they’ve carried on does nothing. If nothing’s been heard for two and a half minutes it says that recording stopped. iOS ends one after eight hours; the ride goes on, and it’s shown again when the app is next opened.
 - **Aloud** the app says what the page gave it words for, over whatever’s playing, which is quieter meanwhile. The page doesn’t speak as well.
 - **Following a route**: the page’s own rules, in `RideFollow`, held to `Fixtures/follow.json`. Only leaving it and coming back are said: turns are the page’s.
-- **Sensors**: heart rate, power and cadence, chosen once and joined whenever a ride begins. Only ever listened to. A reading more than five seconds old isn’t used. They’re kept by whose they are, so nobody sees or rides with someone else’s, and signing out on purpose forgets them. A ride indoors is recorded by the page and not the app, which asks `near` each second for what they say (`parts/ride/app-sensors.ts`).
+- **Sensors**: heart rate, power and cadence, chosen once and joined whenever a ride begins. Only ever listened to. A reading more than five seconds old isn’t used. They’re kept by whose they are, so nobody sees or rides with someone else’s, and signing out on purpose forgets them. A run or a walk indoors is recorded by the page and not the app, and so is a ride where `can.inside` isn’t said: it asks `near` each second for what they say (`parts/ride/app-sensors.ts`).
+
+### A ride indoors
+
+The same recorder with no place in it (`ride.start` with `inside`), and one thing more that decides what a trainer’s told. `InsideRide.isOn` (`Native/Sums/InsideSums.swift`) turns the whole of it off: the page then isn’t told of it (`can.inside`) and asks for nothing new.
+
+- **No location.** None’s asked for and none’s used: none of what keeps a ride outdoors going (`CLServiceSession` and the rest) is made, and there’s no blue mark. Time goes on without a place, there’s never a `gap`, and a row is kept each second there’s a sensor and each five with none.
+- **It goes on with the phone locked** for as long as something’s joined by Bluetooth. iOS promises no timer then, so each reading moves the ride on too. With only the clock the phone has to stay open, and the page says so.
+- **The trainer’s held to the middle of what the part asks**, or along its slope where it goes up or down, times what − and + have made it. `InsideBrain` has every rule of it. **Nothing’s held unless their legs are turning, and that’s been heard.** Five seconds without and the ride’s paused by itself (`waits`), and carried on when they pedal. One they paused themselves only carries on by being pressed. Slower than 35 turns a minute for three seconds and the trainer’s let go of until they’re over 50, as one that holds watts gets heavier the slower they turn.
+- **It comes on slowly**: 10 watts a second from what they’re giving, the first time and after each time it’s been let go of, and 30 after that. Less is at once.
+- **Whose it is.** Astra’s or the ride’s, never both (`Trainer.Owner`). While a ride has it, the page’s own `aim`, `use` and `forget` are `busy`, and leaving the page, locking the phone and a page that iOS has put away do nothing to it. It’s made loose as it’s joined, and let go of on a pause, at the end, after the last part, signed out, and when it’s lost.
+- **Something else has it, or it was stopped by hand**: `taken`, and it’s only taken again when they press for it. Gone quiet: looked for again, twice, and the ride goes on with whatever else there is. Past that it isn’t trusted to hold anything, but it’s still asked each second to let go until it says that it has. Finished with while it’s out of reach, it’s tried for a minute more.
+- **Left for somebody else**: after ten minutes paused it’s let go of and left, and the page’s asking doesn’t join it again until they carry on. Nor is it kept for a ride outdoors, or once the page before a start has stopped asking for it.
+- **A power meter of theirs wins** over what the trainer says of their watts and turns, in the figures and in what’s kept.
+- **The lock screen and the camera’s surround** say the part, how long it has left, the watts and heart, and the session as blocks (`InsideLock.swift`). What’s said at the start and as it goes may only be 4 KB between them, so a session’s forty blocks at the most (`InsideBit.few`) and its words are cut. With only the clock nobody’s awake to change any of it, so it’s only the time, which counts by itself.
+- **If iOS ends the app** it’s asked to start it again for a sensor or a trainer that’s still sending (`inflite.sensors`, `inflite.trainer`), and a trainer nobody’s riding is made loose and left. It isn’t promised: one swiped away by hand isn’t started again. So as the app’s ended the trainer’s told to let go with no wait for an answer, and that it was holding something is kept (`trainer.left`) until it’s said that it isn’t: the next time the app’s opened it’s joined, made loose and left, whatever becomes of the ride.
+- **Nobody’s asked where they are.** A session opened with no `indoor=1` may still be one for indoors, so the page before a start doesn’t look for them, or let them start, until it knows (or has waited four seconds, as with no connection it may never); and the web’s page under the app’s leaves that to the app’s.
 
 ### An indoor trainer, and a TV
 
-- **The trainer** is one that speaks the Bluetooth standard for them (FTMS). `Native/Trainer/Trainer.swift` finds it, listens, and tells it a power or a slope, only while a ride’s on in Astra and only within what the trainer says it can do. Astra’s own rules decide what it’s told.
-- **It’s let go of** when the ride ends, and when Astra’s left, the page goes, they sign out or the app closes: nobody’s left pedalling against a hill that isn’t there.
+- **The trainer** is one that speaks the Bluetooth standard for them (FTMS). `Native/Trainer/Trainer.swift` finds it, listens, and tells it a power or a slope, only while a ride’s on in Astra or one’s being recorded indoors (above), and only within what the trainer says it can do. In Astra, its own rules decide what it’s told. `near` is for the page a ride indoors starts from, each second it’s open: it answers at once, joins the last one of theirs, and never brings up iOS’s question.
+- **Astra’s is let go of** when the ride ends, and when Astra’s left, the page goes, they sign out or the app closes: nobody’s left pedalling against a hill that isn’t there.
 - **The TV**: over AirPlay or a cable, the page itself moves to the other screen and the phone keeps the ride’s controls. When the TV goes, or the page does, it comes back to the phone. Nothing’s recorded or sent anywhere else.
 
 ### Apple’s model
@@ -570,8 +613,23 @@ Whenever it can’t answer, Ask does what it does without one. Nothing in InFlit
 - **How it chooses its words.** The likeliest each time, so the same question has the same answer. `loose` is freer, for writing something new.
 - **A picture** goes to the model where it can see one (iOS 27, on the phones whose model does). Anywhere else the words that were read from it, which the page puts in `text`, are all there is. It’s the same where it won’t take the picture: too long with it, or it won’t look at what’s in it. It’s asked again without, and what it had looked up by then isn’t looked up twice.
 - **`can.mind`** is the model on this phone. `large` is iOS 27’s advanced one; anything else is `small`. `room` is in tokens, for the instructions, the look-ups, what they found, the question and the answer together, and is 4,096 where iOS doesn’t say.
+- **`can.marks`** is the chats’ own: a message there can be held, reacted to and answered in the app’s box, so the page tells it of each (`marks`, `re`, `over` and `can` on a message, `hold` beside them: `Native/NATIVE.md`, under A chat). `TalkHold.isOn` is its switch.
+- **`can.purse`** is Money’s own: a colour, a cost and the year can be gone into there, and Files says how much room they take, so the page tells it of each (`more` and `space`: `Native/NATIVE.md`, under Library’s seven). `ShelfPurse.isOn` is its switch.
 - **Woken early.** As a page under `/ask` opens, and as the orb’s touched, the model’s fetched with the last run’s instructions and look-ups, so it’s quickest when those stay the same from one question to the next. Before there’s been one, `mind.ready` says what most will be told and given.
 - **One conversation.** With `talk` the app keeps the session after it answers (`held`). The next question goes on in it (`on`) where the page says `more`, it’s the same conversation, and it’s told and given exactly the same: what’s been looked up needn’t be read again. The page is the one that says whether it still holds: the same day, nothing changed, nothing about their body in it, and room left (`going-on.ts`). If the app hasn’t got it any more, or it turns out too long, it begins afresh with `text`, which says what was said. Only one is kept, for ten minutes at most, and it goes with the page and on signing out.
+
+### Locked with Face ID
+
+Money, Mail and Chats, each with its own switch in Settings, and off until somebody turns it on. It’s this iPhone’s, and nothing of it goes to InFlite. There are two doors, and each holds by itself:
+
+- **The page** takes what’s shut out of everything it reads, for every page at once (`app/src/native/locks.ts`, by the one hook in `packages/client/src/sift.ts`): a bill isn’t in Today, a letter isn’t in search, a chat isn’t in People. What’s on disk, what’s waiting to be sent and what arrives are left whole, so an email half written is there when it’s opened again. A sheet that’s open as something’s shut, and has it in, is covered where it stands, over whatever page it is (`app/src/native/locks-over.tsx`): it’s as it was left once that’s open, and can be closed without. Ask says that something’s locked, or where it didn’t look, by what’s asked and not by what it found (`screens/ask/mind/locked.ts`).
+- **The app** (`App/Locks.swift`) draws nothing of a path that’s shut but `LockFace`, and nothing at all that the page says until it has said `locks.known` for the last turn in which something shut: a paper made a moment before may have it in. Those that come sooner are let go of with null, and not refused, or the page would show itself instead. Until then there’s the lake over the web view.
+
+In doubt, it’s shut: the keychain can’t be read, the page hasn’t said. What’s kept is `LockSet` in the keychain (`Vault`, `lock`), and it goes when they sign out or somebody else signs in. Everything that’s on is shut as the app starts. What’s opened stays open while they’re in the app, and for as long after as they’ve said (`LockRule.away`). Which paths are whose is in `LockArea.of` and in `areasOf`, both tested on `Fixtures/lock-paths.json`.
+
+A page from before this (its `hello` has no `locks`) can’t be believed, so with anything on, the whole app is under one cover that opens all three. With any of it open, or a sheet over a page, a shield goes over everything as they leave (`LockShield`, in `Native/Frame/LockFace.swift`), which is what the app switcher has its picture of. It isn’t put up for the phone’s own question, but for going home from that it is. Where a sheet’s open over a page that’s been shut, it stays as the cover of both, so that what was being written isn’t lost; its way back puts the sheet away and goes to Today, with no face asked for.
+
+`-IFLocks money,chats` in a Debug build has those on and shut with nothing kept, `-IFFace yes`, `no`, `cancel` or `code` (there’s no passcode) is what comes of asking, and `-IFAgain now` is when they shut again. What only a phone can show: the app switcher’s picture with Money open, straight after Face ID, and on swiping home while it’s asking; a passkey after the shield’s been up; five wrong faces; Control Centre pulled down.
 
 ### Talking to it
 
@@ -599,8 +657,9 @@ Web notifications don’t work in an app’s web view, so without this the app w
 - The app asks iOS for permission and an address, and makes a P-256 key and a 16-byte secret of its own.
 - The page calls `push.on` with `{ endpoint: "https://api.push.apple.com/3/device/<token>", keys, device: "iPhone, InFlite app" }` (`api.sandbox.push.apple.com` for a Debug build). It ends with the session, as any device’s does.
 - For those two hosts the live service signs with the owner’s Apple key instead of its own, and sends `{ "aps": { "alert": { "title": "InFlite", "body": "Something new for you" }, "sound": "default", "mutable-content": 1 }, "box": "<base64url>" }`. `box` is what a browser would have been sent, locked the same way (RFC 8291, `aes128gcm`).
-- `InFliteNotices` opens the box: `{ title, body?, url?, tag?, chat?, place? }`. If it can’t, the general words stay. A to-do that’s due and when to leave come through a Focus (`timeSensitive`).
+- `InFliteNotices` opens the box: `{ title, body?, url?, tag?, chat?, place?, k? }`, `k` being which sort it is. If it can’t, the general words stay. A to-do that’s due and when to leave come through a Focus (`timeSensitive`).
 - **Who it’s from.** With `notices.show` as `none`, a chat’s says “InFlite” and that there’s something new, as the web’s does (`NoticeShow`). The choice is in the keychain with the notices’ keys, so it outlasts the pass and goes at sign-out.
+- **While it’s locked** (`NoticeHush`): with Money, Mail or Chats behind Face ID, open or not, one about it says “InFlite” and that there’s something new there, with no buttons, and the morning’s says only that the day is ready while Money is. Pressing it still opens the right page, at its cover. `k` says what it’s about; one without it, from an older service, says only that there’s something new. What’s said of their account is never hushed.
 - **What’s over goes** as the app comes to the front and is left: a to-do that’s been done, and what’s been said of a plan that’s gone, moved or past (`NoticesRead`). Anything the day can’t be sure of stays.
 - **Buttons.** `InFliteNotices` says which a notification has, from its `url` and `tag` (`NoticeKind`), so Apple isn’t told what it’s about. What changes something needs the phone unlocked.
 
@@ -632,7 +691,7 @@ enum Settings {
 }
 
 // Kit/Vault.swift
-enum VaultName: String, CaseIterable { case pass, health, notices, show }
+enum VaultName: String, CaseIterable { case pass, health, notices, show, lock }
 protocol Vault {
   func read(_ name: VaultName) -> Data?
   @discardableResult func write(_ name: VaultName, _ data: Data) -> Bool

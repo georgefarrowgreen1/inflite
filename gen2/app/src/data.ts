@@ -47,7 +47,7 @@
 import { createContext } from 'preact'; import { useContext, useEffect, useMemo, useRef } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { AnswerOf, Item, RouteName } from '@inflite/contract';
-import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, store, type Args, type Ask, type Change, type Extra, type RouteOptions, type Store, type TabNote } from '@inflite/client';
+import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, sifted, store, type Args, type Ask, type Change, type Extra, type RouteOptions, type Store, type TabNote } from '@inflite/client';
 import { say, typedHere, unsay } from '@inflite/ui'; import type {} from '@inflite/ui/opening.ts';
 import { ALONE } from './alone.ts';
 import { load, loadWith, look } from './load.ts';
@@ -62,13 +62,15 @@ export const lock = <T>(name: string, go: () => Promise<T>): Promise<T> => {
 };
 const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel('inflite2') : null;
 let shop: Store, date: string | null = null;
-export const call = caller({ fetch: (u, i) => fetch(u, i).then((r) => { date = r.headers.get('date'); return r; }), reached: (yes) => shop.reached(yes), who: () => shop.me.peek()?.account });
+/** (the store has all of an answer, and everybody else what isn't shut on this iPhone: packages/client/src/sift.ts) */
+const whole = caller({ fetch: (u, i) => fetch(u, i).then((r) => { date = r.headers.get('date'); return r; }), reached: (yes) => shop.reached(yes), who: () => shop.me.peek()?.account });
+export const call: typeof whole = async (name, ...a) => sifted('>' + name, await whole(name, ...a));
 /** 'opening' until this device's own copy has been read. 'out': nobody is signed in here. 'shut': somebody is, and InFlite hasn't said for 30 days that it's still them, so nothing that's kept is shown until it has (screens/connect.tsx). */
 export const state = signal<'opening' | 'in' | 'out' | 'shut'>('opening');
 /** The whole of what's kept here, whoever's it is: for what somebody left (parts/left-unsent-here.ts), and nothing else. */
 export const disk = await openDb();
 shop = store({
-  db: disk, call, lock, say, real: () => Date.parse(date!), reseal: async (sealed, from, to) => (await load.quietly(() => import('./session.ts'))).reseal(sealed, from, to), part: load, reachable: () => navigator.onLine !== false, alive: () => stream.alive(), seen: () => document.visibilityState === 'visible',
+  db: disk, call: whole, lock, say, real: () => Date.parse(date!), reseal: async (sealed, from, to) => (await load.quietly(() => import('./session.ts'))).reseal(sealed, from, to), part: load, reachable: () => navigator.onLine !== false, alive: () => stream.alive(), seen: () => document.visibilityState === 'visible',
   tabs: { post: (m) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<TabNote>) => f(e.data)) },
   left() { try { filed.set('left', true); } catch { /* storage is off: it stays as it is, and is shown to nobody */ } },
   out(whose, how) { state.value = 'out'; stream.stop(); emptied(); if (whose && how) void filesLeft(whose, how); },
@@ -137,7 +139,7 @@ export const written = () => new Promise<void>((ok) => { let stop = () => {}; st
 
 /* ---- the parts of the app ---- */
 /** Everything that would lose something says so as it does to the browser itself: by stopping `beforeunload`. */
-export const inHand = () => !dispatchEvent(new Event('beforeunload', { cancelable: true })) ? 'Something here isn’t finished yet. When it is, open InFlite again.' : typedHere() ? 'What you’ve typed here isn’t saved, and would go. Finish it, or copy it and close it, then open InFlite again.' : null;
+export const inHand = () => !dispatchEvent(new Event('beforeunload', { cancelable: true })) ? 'Something here isn’t finished yet. Finish it, then open InFlite again.' : typedHere() ? 'What you’ve typed here isn’t saved. Finish it, or copy it, then open InFlite again.' : null;
 export { afresh, load } from './load.ts';
 const first = () => fetch('/', { cache: 'no-store', signal: AbortSignal.timeout(10e3) });
 loadWith({
@@ -193,14 +195,14 @@ export function useRoute<N extends RouteName>(name: N, ask: Ask<N> | null, o: Ro
   const key = ask && keyOf(name, ask), at = useMemo(() => ask && shop.route(name, ask as Ask<N> & Extra, o), [key, me.value?.account]), last = useRef<AnswerOf<N> | undefined>(undefined);
   const quiet = useContext(Quiet); useEffect(() => at?.use(quiet), [at, quiet]);
   const data = at?.data.value; if (data !== undefined) last.current = data;
-  const held = data === undefined && o.hold ? last.current : data;
+  const held = data ?? (o.hold ? sifted(name, last.current) : data);
   return { data: held, error: at?.error.value ?? null, waiting: !!at && held === undefined && at.waiting.value, stale: at ? at.stale.value || held !== data : false, at: at?.at.value ?? 0, refresh: at ? at.refresh : async () => {} };
 }
 /** What this device has of an answer, however it came by it. It's never asked for by this. */
 export function useHad<N extends RouteName>(name: N, ask: Ask<N> | null): { data: AnswerOf<N> | undefined; at: number } { const key = ask && keyOf(name, ask), had = useMemo(() => ask && shop.route(name, ask as Ask<N> & Extra), [key]); return { data: had?.data.value, at: had?.at.value ?? 0 }; }
 /** One answer now, for something that isn't drawing it: checked with InFlite, or this device's own copy when there's no connection. */
 export async function answer<N extends RouteName>(name: N, ask: Ask<N>): Promise<{ data: AnswerOf<N>; old: boolean }> {
-  const at = shop.route(name, ask as Ask<N> & Extra); await at.refresh(); const data = at.data.peek(); if (data === undefined) throw at.error.peek() ?? new CallFailed('broken'); return { data, old: at.stale.peek() };
+  const at = shop.route(name, ask as Ask<N> & Extra); await at.refresh(); const data = sifted('>' + name, at.data.peek()); if (data === undefined) throw at.error.peek() ?? new CallFailed('broken'); return { data, old: at.stale.peek() };
 }
 /** One item as it is on this device now: undefined while it's being looked for, null when it isn't there. */
 export function useItem(id: string | null): { item: Item | null | undefined; waiting: boolean } {

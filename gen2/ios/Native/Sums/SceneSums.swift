@@ -68,9 +68,12 @@ struct ValleyState: Equatable {
   var week: [SIMD4<Double>] = []
   var edges: [Double] = []
   var split = 0.0
-  /// What only ever goes on: the water’s clock, and how far the clouds have blown.
+  /// What only ever goes on: the water’s clock, and how far the clouds have blown. They begin where there’s blue among them and about a third of the hills are
+  /// in their shade, in every season and at every hour: with Reduce Motion, or in a letter, that’s where they stay.
   var clock = 4.0
-  var drift = 3.0
+  var drift = 992.0
+  /// How far the clouds’ shadows are behind the sun, in hours: `SceneSums.late`.
+  var late = 0.0
 }
 
 enum SceneSums {
@@ -315,6 +318,22 @@ enum SceneSums {
     return l
   }
 
+  private static func ramp(_ a: Double, _ b: Double, _ x: Double) -> Double {
+    let t = clamp((x - a) / (b - a))
+    return t * t * (3 - 2 * t)
+  }
+  /// The clouds’ shadows, for the drawing: how dark they are, how far off the cloud over a place is towards the sun for each km it’s up, east and
+  /// south, and how soft. None with a clear sky or a whole lid, in fog, with the sun down, or over a week’s days side by side.
+  static func cast(_ s: ValleyState, _ l: ValleyLight) -> SIMD4<Float> {
+    let broken: Double = ramp(0.06, 0.28, s.cloud) * (1 - ramp(0.72, 0.95, s.cloud))
+    let sun: Double = ramp(0.03, 0.16, l.towards.y) * (1 - clamp(l.night * 4))
+    let air: Double = (1 - ramp(0.25, 0.7, s.fog)) * (1 - clamp(s.rain + s.snow)) * (1 - clamp(s.split))
+    // (the 0.07 is the sky’s own, which bends its cloud down to meet the horizon: with it the cloud that’s drawn over the sun shades who’s looking)
+    let by: Double = 1 / (max(0, l.towards.y) + 0.07)
+    let far: Double = (l.towards.x * l.towards.x + l.towards.z * l.towards.z).squareRoot() * by
+    return SIMD4<Float>(Float(0.85 * broken * sun * air), Float(l.towards.x * by), Float(l.towards.z * by), Float(0.13 + 0.02 * min(4, far)))
+  }
+
   // MARK: - From one scene to the next
 
   /// Takes the shorter way round the clock, so evening goes on into night and not back through the day.
@@ -341,6 +360,17 @@ enum SceneSums {
   /// How fast cloud goes over, for a wind (0 to 1): what `drift` gains in a second.
   static func blown(_ wind: Double) -> Double { 0.4 + wind * 5 }
 
+  /// How far behind the sun the clouds’ shadows can be, in hours.
+  static let latest = 0.1
+  /// And how far they are a moment on, when the sun’s gone on by `more`. A page says the hour to five minutes, and the sun’s there in a second or two. With
+  /// the sun low, what’s thrown from two kilometres up would go hundreds of metres in that second, and the clouds overhead not at all. So they make up those
+  /// few minutes over the next minute or two, far slower than any wind takes them. What’s more than that they do with the sun, as the mountains’ do.
+  static func late(_ had: Double, more: Double, by dt: Double) -> Double {
+    let all: Double = clamp(had + more, -latest, latest)
+    let less: Double = latest * dt / 120
+    return all > 0 ? max(0, all - less) : min(0, all + less)
+  }
+
   /// A moment on, towards `want`: the light and the weather, then where it’s seen from, a little sooner. `quick` while they’re dragging the hour;
   /// `still` goes straight there. True while there’s any way left to go.
   static func step(_ s: inout ValleyState, towards want: ValleyState, by dt: Double, quick: Bool = false, still: Bool = false) -> Bool {
@@ -348,7 +378,10 @@ enum SceneSums {
     let b = still ? 1 : 1 - exp(-dt * (quick ? 14 : 3.1))
     var moving = false
     s.t = turned(s.t, towards: want.t)
+    let was = s.t
     ease(&s.t, want.t, a, &moving)
+    // (it isn’t `moving`: that would have all of it drawn at its fastest until they’d caught up. Under a finger they’re with the sun)
+    s.late = still ? 0 : quick ? s.late * (1 - a) : late(s.late, more: s.t - was, by: dt)
     ease(&s.up, want.up, a, &moving)
     ease(&s.down, want.down, a, &moving)
     ease(&s.top, want.top, a, &moving)
@@ -412,7 +445,7 @@ enum SceneSums {
     var part = 1.0
   }
 
-  /// One picture’s sums: the same bytes as `ValleyIn` in Valley.metal. Every member’s four floats, so neither side pads it: 432 bytes.
+  /// One picture’s sums: the same bytes as `ValleyIn` in Valley.metal. Every member’s four floats, so neither side pads it: 448 bytes.
   struct Uniforms {
     typealias F4 = SIMD4<Float>
     var vp0 = F4(), vp1 = F4(), vp2 = F4(), vp3 = F4()
@@ -444,6 +477,8 @@ enum SceneSums {
     var ahead = F4(), right = F4(), above = F4()
     var wk0 = F4(), wk1 = F4(), wk2 = F4(), wk3 = F4(), wk4 = F4(), wk5 = F4(), wk6 = F4()
     var ed0 = F4(), ed1 = F4()
+    /// The clouds’ shadows: how dark, how far towards the sun for each km up (east, south), how soft.
+    var cast = F4()
   }
 
   static func four(_ v: V3, _ w: Double) -> SIMD4<Float> { SIMD4<Float>(Float(v.x), Float(v.y), Float(v.z), Float(w)) }
@@ -499,6 +534,9 @@ enum SceneSums {
     let end = { (i: Int) -> Float in i < s.edges.count ? Float(s.edges[i]) : 1 }
     o.ed0 = SIMD4<Float>(end(0), end(1), end(2), end(3))
     o.ed1 = SIMD4<Float>(end(4), end(5), end(6), 1)
+    var then = s
+    then.t -= s.late
+    o.cast = cast(s, s.late == 0 ? l : light(then))
     return o
   }
 

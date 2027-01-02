@@ -1,6 +1,7 @@
 {
   "good": [
     {"say": "someone is signed in", "message": {"v": 1, "do": "hello", "account": "acc_ada"}},
+    {"say": "someone is signed in, on a page that knows what to do when something’s locked", "message": {"v": 1, "do": "hello", "account": "acc_ada", "locks": 1}},
     {"say": "nobody is signed in", "message": {"v": 1, "do": "hello", "account": null}},
     {"say": "a field the app doesn’t know is ignored", "message": {"v": 1, "do": "hello", "account": "acc_ada", "later": true}},
     {"say": "a pass", "message": {"v": 1, "do": "token.set", "account": "acc_ada", "id": "tok_1", "token": "if2_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "expires": "2027-12-21T09:00:00.000Z"}},
@@ -36,6 +37,11 @@
     {"say": "what it has from the beginning", "message": {"v": 1, "do": "ride.rows", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "from": 0}},
     {"say": "and after that", "message": {"v": 1, "do": "ride.rows", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "from": 8000}},
     {"say": "the page has it all", "message": {"v": 1, "do": "ride.done", "id": "itm_ride-1782860400000-0a1b2c3d4e5f"}},
+    {"say": "a ride indoors, with its session", "message": {"v": 1, "do": "ride.start", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "inside": {"easier": false}, "steps": [{"name": "Warm up", "seconds": 600, "watts": [125, 188], "cue": "Zone 2, endurance", "tone": "easy", "high": 0.3}, {"name": "Hard, 1 of 5", "seconds": 180, "watts": [255, 280], "tone": "hard", "high": 1}], "words": {"name": "Ride", "time": "Time", "pause": "Pause", "resume": "Carry on", "finish": "Finish", "togo": "to go", "watts": "watts", "indoors": "Indoors", "pedal": "Pedal to carry on", "step": "{name}, {target}"}}},
+    {"say": "and one with none, for somebody who’s ill", "message": {"v": 1, "do": "ride.start", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "inside": {"easier": true}, "words": {"name": "Ride"}}},
+    {"say": "a little easier", "message": {"v": 1, "do": "ride.turn", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "to": "easier"}},
+    {"say": "a little harder", "message": {"v": 1, "do": "ride.turn", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "to": "harder"}},
+    {"say": "the trainer, back from another app", "message": {"v": 1, "do": "ride.turn", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "to": "take"}},
     {"say": "sensors that are near", "message": {"v": 1, "do": "ride.sensors", "how": "find"}},
     {"say": "and with nothing pressed, for the ride page", "message": {"v": 1, "do": "ride.sensors", "how": "near"}},
     {"say": "one that was chosen", "message": {"v": 1, "do": "ride.sensors", "how": "use", "id": "0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6a"}},
@@ -52,6 +58,7 @@
     {"say": "the app’s own pages, off", "message": {"v": 1, "do": "native.use", "on": false}},
     {"say": "what to make a page of", "message": {"v": 1, "do": "make.pick", "id": "m1", "question": "Am I ready for Saturday?", "parts": [{"id": "fitness", "what": "Fitness over six weeks, as a line"}, {"id": "rest", "what": "Two ways to spend Friday"}], "views": [{"id": "ridge", "what": "A mountain with a way up it"}]}},
     {"say": "a trainer: find", "message": {"v": 1, "do": "trainer", "how": "find"}},
+    {"say": "a trainer: near, for the ride page", "message": {"v": 1, "do": "trainer", "how": "near"}},
     {"say": "a trainer: use", "message": {"v": 1, "do": "trainer", "how": "use", "id": "6f1c1f0e-3a54-4c55-9f1c-0d4b8a1f2c33"}},
     {"say": "a trainer: forget", "message": {"v": 1, "do": "trainer", "how": "forget", "id": "6f1c1f0e-3a54-4c55-9f1c-0d4b8a1f2c33"}},
     {"say": "a trainer: aim", "message": {"v": 1, "do": "trainer", "how": "aim", "grade": 4.5}},
@@ -80,7 +87,12 @@
     {"say": "the week’s sessions, for the Watch", "message": {"v": 1, "do": "watch.keep", "account": "acc_ada", "plans": [{"id": "itm_s", "starts": "2026-12-22T08:00:00.000Z", "title": "Four hard ones", "sport": "ride", "steps": [{"kind": "warmup", "name": "Warm up, 100 to 140 W", "secs": 600, "watts": [100, 140]}, {"repeat": 4, "steps": [{"kind": "work", "name": "4 min, 250 W", "secs": 240, "watts": [245, 255]}, {"kind": "rest", "name": "3 min easy", "secs": 180}]}, {"kind": "free", "name": "Home"}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_u", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}], "day": "2026-12-24"}]}},
     {"say": "none this week", "message": {"v": 1, "do": "watch.keep", "account": "acc_ada", "plans": []}},
     {"say": "no sessions on the Watch any more", "message": {"v": 1, "do": "watch.off"}},
-    {"say": "how fast it is here, copied with what the page knows", "message": {"v": 1, "do": "pace", "copy": true, "more": "Astra: canvas 1920 x 1080, world 1600 x 900"}}
+    {"say": "how fast it is here, copied with what the page knows", "message": {"v": 1, "do": "pace", "copy": true, "more": "Astra: canvas 1920 x 1080, world 1600 x 900"}},
+    {"say": "what’s said from here on is without what’s locked", "message": {"v": 1, "do": "locks.known", "n": 5}},
+    {"say": "open Money", "message": {"v": 1, "do": "locks.open", "area": "money"}},
+    {"say": "lock Mail", "message": {"v": 1, "do": "locks.set", "area": "mail", "on": true}},
+    {"say": "stop locking Chats", "message": {"v": 1, "do": "locks.set", "area": "chats", "on": false}},
+    {"say": "when they lock again", "message": {"v": 1, "do": "locks.set", "again": "quarter"}}
   ],
   "bad": [
     {"say": "doesn’t say who", "message": {"v": 1, "do": "hello"}, "code": "wrong"},
@@ -146,6 +158,15 @@
     {"say": "half a reading", "message": {"v": 1, "do": "ride.rows", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "from": 0.5}, "code": "wrong"},
     {"say": "not where from", "message": {"v": 1, "do": "ride.rows", "id": "itm_ride-1782860400000-0a1b2c3d4e5f"}, "code": "wrong"},
     {"say": "not which ride", "message": {"v": 1, "do": "ride.done"}, "code": "wrong"},
+    {"say": "indoors, and not how", "message": {"v": 1, "do": "ride.start", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "inside": {}, "words": {"name": "Ride"}}, "code": "wrong"},
+    {"say": "indoors, and only yes", "message": {"v": 1, "do": "ride.start", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "inside": true, "words": {"name": "Ride"}}, "code": "wrong"},
+    {"say": "a run indoors, which is the page’s own", "message": {"v": 1, "do": "ride.start", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "run", "inside": {"easier": false}, "words": {"name": "Ride"}}, "code": "wrong"},
+    {"say": "indoors, with a route", "message": {"v": 1, "do": "ride.start", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "inside": {"easier": false}, "line": "__owH~bmA?krD", "words": {"name": "Ride"}}, "code": "wrong"},
+    {"say": "indoors, with laps", "message": {"v": 1, "do": "ride.start", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "inside": {"easier": false}, "lap": 5000, "words": {"name": "Ride"}}, "code": "wrong"},
+    {"say": "a part higher than the top", "message": {"v": 1, "do": "ride.start", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "inside": {"easier": false}, "words": {"name": "Ride"}, "steps": [{"name": "Hard", "seconds": 60, "tone": "hard", "high": 7}]}, "code": "wrong"},
+    {"say": "a part as hard as a number", "message": {"v": 1, "do": "ride.start", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "inside": {"easier": false}, "words": {"name": "Ride"}, "steps": [{"name": "Hard", "seconds": 60, "tone": 3, "high": 1}]}, "code": "wrong"},
+    {"say": "turned some other way", "message": {"v": 1, "do": "ride.turn", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "to": "faster"}, "code": "wrong"},
+    {"say": "turned, and not which ride", "message": {"v": 1, "do": "ride.turn", "to": "easier"}, "code": "wrong"},
     {"say": "sensors, and not what about them", "message": {"v": 1, "do": "ride.sensors"}, "code": "wrong"},
     {"say": "something to do that there isn’t", "message": {"v": 1, "do": "ride.sensors", "how": "rename", "id": "0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6a"}, "code": "wrong"},
     {"say": "not which sensor", "message": {"v": 1, "do": "ride.sensors", "how": "use"}, "code": "wrong"},
@@ -208,10 +229,20 @@
     {"say": "a repeat in a repeat", "message": {"v": 1, "do": "watch.keep", "account": "acc_ada", "plans": [{"id": "itm_s", "starts": "2026-12-22T08:00:00.000Z", "title": "Four hard ones", "sport": "ride", "steps": [{"repeat": 2, "steps": [{"repeat": 2, "steps": [{"kind": "work", "name": "4 min, 250 W", "secs": 240, "watts": [245, 255]}]}]}]}]}, "code": "wrong"},
     {"say": "more sessions than a Watch takes", "message": {"v": 1, "do": "watch.keep", "account": "acc_ada", "plans": [{"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}, {"id": "itm_t", "starts": "2026-12-23T17:30:00.000Z", "title": "Easy run", "sport": "run", "steps": [{"kind": "steady", "name": "5 km, 5:30 to 6:00", "metres": 5000, "speed": [2.78, 3.03]}]}]}, "code": "wrong"},
     {"say": "no sessions on the Watch, in another version", "message": {"v": 2, "do": "watch.off"}, "code": "wrong"},
+    {"say": "known, but not which", "message": {"v": 1, "do": "locks.known"}, "code": "wrong"},
+    {"say": "known, with a turn that isn’t a whole number", "message": {"v": 1, "do": "locks.known", "n": 1.5}, "code": "wrong"},
+    {"say": "known, before there was one", "message": {"v": 1, "do": "locks.known", "n": -1}, "code": "wrong"},
+    {"say": "open something that isn’t locked by anything", "message": {"v": 1, "do": "locks.open", "area": "library"}, "code": "wrong"},
+    {"say": "open, but not what", "message": {"v": 1, "do": "locks.open"}, "code": "wrong"},
+    {"say": "lock Money, or not: it doesn’t say", "message": {"v": 1, "do": "locks.set", "area": "money"}, "code": "wrong"},
+    {"say": "lock Money with a number", "message": {"v": 1, "do": "locks.set", "area": "money", "on": 1}, "code": "wrong"},
+    {"say": "lock again at no time there is", "message": {"v": 1, "do": "locks.set", "again": "never"}, "code": "wrong"},
+    {"say": "two things at once", "message": {"v": 1, "do": "locks.set", "area": "money", "on": false, "again": "closed"}, "code": "wrong"},
+    {"say": "neither of them", "message": {"v": 1, "do": "locks.set"}, "code": "wrong"},
     {"say": "copied with nothing", "message": {"v": 1, "do": "pace", "copy": true, "more": ""}, "code": "wrong"},
     {"say": "copied with a figure and not words", "message": {"v": 1, "do": "pace", "copy": true, "more": 1080}, "code": "wrong"}
   ],
-  "hello": {"v": 1, "app": {"version": "2.0.1", "build": "1"}, "ios": "26.1", "can": {"health": true, "model": "ready", "ride": true, "mind": {"size": "large", "room": 8192, "name": "Core Advanced"}, "hears": true, "keeps": true, "reads": true, "shows": true, "watch": true, "picks": true, "talk": true, "held": true}, "pass": {"account": "acc_ada", "id": "tok_1", "expires": "2027-12-21T09:00:00Z"}, "health": "on", "notices": "ask", "waiting": 2, "icon": "porcelain", "training": true},
+  "hello": {"v": 1, "app": {"version": "2.0.1", "build": "1"}, "ios": "26.1", "can": {"health": true, "model": "ready", "ride": true, "mind": {"size": "large", "room": 8192, "name": "Core Advanced"}, "hears": true, "keeps": true, "reads": true, "shows": true, "watch": true, "picks": true, "talk": true, "held": true, "marks": true, "inside": true, "locks": true, "purse": true}, "locks": {"n": 4, "on": ["money", "chats"], "shut": ["money"], "again": "minute", "how": "face"}, "pass": {"account": "acc_ada", "id": "tok_1", "expires": "2027-12-21T09:00:00Z"}, "health": "on", "notices": "ask", "waiting": 2, "icon": "porcelain", "training": true},
   "toSeal": {"id": "0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6a", "at": "2026-12-21T09:30:00Z", "title": "Soup for Sunday", "text": "Leeks, potatoes and cream.", "link": "https://recipes.example/soup"},
   "events": [
     {"t": "go", "url": "/item/itm_1?from=notice"},
@@ -219,6 +250,8 @@
     {"t": "state", "hello": {"v": 1, "app": {"version": "2.0.1", "build": "1"}, "ios": "18.0", "can": {"health": true, "model": "cannot"}, "pass": null, "health": "off", "notices": "off", "waiting": 0}},
     {"t": "ride", "now": {"id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "state": "on", "ms": 61000, "moving": 60000, "metres": 412.5, "climb": 3, "spd": 7.2, "acc": 5, "hr": 141, "pwr": 212, "cad": 88, "battery": 0.8, "step": 1, "rows": 61, "missed": 240000}},
     {"t": "ride", "now": {"id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "state": "paused", "ms": 61000, "moving": 60000, "metres": 412.5, "climb": 3, "spd": null, "acc": null, "battery": null, "rows": 61, "cut": 1782860461000, "unkept": 2}},
+    {"t": "ride", "now": {"id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "state": "on", "ms": 1518000, "moving": 1518000, "metres": 0, "climb": 0, "spd": null, "acc": null, "hr": 164, "pwr": 268, "cad": 92, "battery": 0.8, "step": 5, "rows": 1518, "inside": {"percent": 97, "trainer": "on", "aim": 259.5}}},
+    {"t": "ride", "now": {"id": "itm_ride-1782860400000-0a1b2c3d4e5f", "account": "acc_ada", "sport": "ride", "state": "paused", "ms": 1518000, "moving": 1518000, "metres": 0, "climb": 0, "spd": null, "acc": null, "battery": null, "rows": 1518, "inside": {"percent": 100, "trainer": "taken", "waits": true}}},
     {"t": "press", "at": "/", "id": "tick:itm_1"},
     {"t": "press", "at": "/ask", "id": "ask", "value": "Am I ready?"},
     {"t": "back"},
@@ -230,6 +263,7 @@
     {"t": "wrote", "id": "q1", "text": "{\"title\":\"Yes, if you\"}"},
     {"t": "asked", "text": "Can I still ride on Saturday?", "on": "/week"},
     {"t": "heat", "level": 2, "low": false},
-    {"t": "heat", "level": 0, "low": true}
+    {"t": "heat", "level": 0, "low": true},
+    {"t": "locks", "locks": {"n": 5, "on": ["money", "chats"], "shut": ["money", "chats"], "again": "minute", "how": "face"}}
   ]
 }

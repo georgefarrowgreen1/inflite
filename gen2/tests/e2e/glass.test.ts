@@ -51,7 +51,8 @@ test('nothing in it is lime, too faint, too small to press or off the side', { t
   } finally { await x.shut(); }
 });
 test('somebody added is taken back from their own page, which says they’ve gone', { timeout: 60_000 }, async () => {
-  const x = await phone(); try { await x.go(`/item/${c.ids.tomPerson}`); await x.p.getByRole('button', { name: /Undo/ }).first().click(); await x.p.getByRole('link', { name: 'Go to People' }).waitFor(); assert.equal(await x.p.getByText('This screen stopped working').count(), 0); } finally { await x.shut(); }
+  // (theirs is the page that's open. The day under it may have an Undo too, for a session InFlite has moved out of the rain, at the hours when that's what's next)
+  const x = await phone(); try { await x.go(`/item/${c.ids.tomPerson}`); await x.p.locator('#pane').getByRole('button', { name: /^Undo/ }).click(); await x.p.getByRole('link', { name: 'Go to People' }).waitFor(); assert.equal(await x.p.getByText('This screen stopped working').count(), 0); } finally { await x.shut(); }
 });
 /** What an iPhone does: a passkey's only asked for in the very moment something's pressed. Any other time it's refused at once, with nothing shown. `lost`: how many are cancelled first, by hand. */
 const strictly = (lost: number) => {

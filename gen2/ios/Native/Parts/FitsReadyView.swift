@@ -77,17 +77,14 @@ private struct FitsScore: View {
     ZStack {
       // (with Reduce Motion one fades to the other)
       if still { ZStack { arc(items, centre, scale).id(isApart).transition(.opacity) } } else { arc(items, centre, scale) }
-      Text(score.value)
+      Text.close(score.value, by: -6 * CGFloat(scale))
         .font(.system(size: 98 * CGFloat(scale), weight: .semibold))
-        .tracking(-6 * CGFloat(scale))
         .monospacedDigit()
         .foregroundStyle(Ink.main)
         .lineLimit(1)
         .minimumScaleFactor(0.4)
         .contentTransition(still ? .identity : .numericText())
         .frame(width: 194 * CGFloat(scale))
-        // (what’s set close is set close after the last one as well)
-        .offset(x: -3 * CGFloat(scale))
         .position(x: centre.x, y: 153 * scale)
         .allowsHitTesting(false)
     }

@@ -16,8 +16,10 @@
 //   unread.value      how many messages nobody has looked at
 //   searchChats(q)    messages on this device
 //   again()           has another go, after `away` or `none`
+//   chatsShut()       they're locked on this iPhone (native/locks.ts). To everybody here it's as if they had none, and Chat itself goes on as it was
 //   ask(method, …)    anything else the first generation's client can do, while chats are there. Throws CallFailed, ready to show
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
+import { sifted } from '@inflite/client';
 import * as gen1 from './chat-gen1.ts';
 import { home } from './chat/home.ts';
 import { CallFailed, kept, load, me } from './data.ts';
@@ -32,18 +34,20 @@ effect(() => { if (home.value === 'here' && !here.peek()) void fetchIt(); });
 const wentBack = computed(() => home.value === 'gen1' ? me.value?.account ?? null : null); effect(() => { if (wentBack.value && !here.peek()) void kept.get('chat.been').then((been) => { if (been && wentBack.peek() && !here.peek()) return fetchIt(); }).catch(() => {}); });
 addEventListener('online', () => { if (lost.peek() && home.peek() === 'here') void fetchIt(); });
 
+/** Whoever takes something from chat/index.ts itself, for a page that isn't a chat, asks this first (test/native-locks.test.ts has who may). Follows it. */
+export const chatsShut = (): boolean => !sifted('chats', true);
 /** What it is on whichever side is theirs; `none` until that's here. (Only the side that's theirs is ever at work: the other is empty.) */
-const either = <T>(there: ReadonlySignal<T>, now: (c: Here) => T, none: T) => computed<T>(() => home.value !== 'here' ? there.value : here.value ? now(here.value) : none);
-export const standing = computed(() => home.value !== 'here' ? gen1.standing.value : here.value ? here.value.standing.value : lost.value ? 'away' : 'opening');
+const either = <T>(there: ReadonlySignal<T>, now: (c: Here) => T, none: T) => computed<T>(() => chatsShut() ? none : home.value !== 'here' ? there.value : here.value ? now(here.value) : none);
+export const standing = computed(() => chatsShut() ? 'none' : home.value !== 'here' ? gen1.standing.value : here.value ? here.value.standing.value : lost.value ? 'away' : 'opening');
 export const live = either(gen1.live, (c) => c.live.value, false), rows = either(gen1.rows, (c) => c.chats.value, null), friends = either(gen1.friends, (c) => c.friends.value, []), requests = either(gen1.requests, (c) => c.asks.value, []);
 export const unread = either(gen1.unread, (c) => c.unread.value, 0), mine = either(gen1.mine, (c) => c.mine.value, null), outgoing = either<Outgoing[]>(gen1.outgoing, (c) => c.outgoing.value, []), keywarn = either<KeyWarn>(gen1.keywarn, (c) => c.keywarn.value, { mine: false, friends: [] });
 export const groups = either<Group[]>(gen1.groups, (c) => (c.chats.value ?? []).flatMap((x) => x.kind === 'group' && !x.over ? [{ id: x.id, name: x.name, members: x.people.map((p) => ({ id: p.account, name: p.name })), muted: x.quiet === 'always' }] : []), []);
 
 /** The side that's theirs. */
 async function side<T>(there: () => T | Promise<T>, now: (c: Here) => T | Promise<T>): Promise<T> {
-  if (home.peek() !== 'here') return there(); if (!here.peek()) await fetchIt(); const c = here.peek(); if (!c) throw new CallFailed('source_down', 'Chats can’t be reached just now. Try again in a minute.'); return now(c);
+  if (chatsShut()) throw new CallFailed('cannot', 'Chats are locked.'); if (home.peek() !== 'here') return there(); if (!here.peek()) await fetchIt(); const c = here.peek(); if (!c) throw new CallFailed('source_down', 'Chats can’t be reached just now. Try again in a minute.'); return now(c);
 }
-export const ask = <T = unknown>(method: string, ...a: unknown[]): Promise<T> => home.peek() !== 'here' ? gen1.ask<T>(method, ...a) : Promise.reject(new CallFailed('cannot', 'That can’t be done from here now that chats have moved. Open the chat itself.'));
+export const ask = <T = unknown>(method: string, ...a: unknown[]): Promise<T> => chatsShut() ? Promise.reject(new CallFailed('cannot', 'Chats are locked.')) : home.peek() !== 'here' ? gen1.ask<T>(method, ...a) : Promise.reject(new CallFailed('cannot', 'That can’t be done from here now that chats have moved. Open the chat itself.'));
 export const caughtUp = () => side<void>(gen1.caughtUp, (c) => c.caughtUp());
 export const again = () => side<void>(gen1.again, (c) => c.again());
 /** Older conversations, opened with the password they were locked with. */

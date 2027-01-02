@@ -12,14 +12,16 @@ struct WebScreen: View {
   var isClear = false
   /// It’s been covered for a moment.
   @State private var isUnder = false
+  /// Something’s locked, and this page hasn’t said that it knows, or it’s on a page that is. (What says there’s no connection is over this)
+  private var isGrounded: Bool { Locks.shared.hidesPage || Locks.shared.isShut(Native.shared.path) }
 
   var body: some View {
     ZStack {
       if !isClear { Look.ground.ignoresSafeArea() }
-      WebHold(web: web)
+      WebHold(web: web, isQuiet: web.state != .up || isCovered || isGrounded, isShut: isGrounded)
         .ignoresSafeArea()
-        .allowsHitTesting(!isCovered)
-        .accessibilityHidden(web.state != .up || isCovered)
+        .allowsHitTesting(!isCovered && !isGrounded)
+        .accessibilityHidden(true, isEnabled: web.state != .up || isCovered || isGrounded)
         // (it goes on running. Once what covers it has come up, there’s no need for the phone to put it together underneath as well. This is
         // where it lives and not the page itself, which may be on a TV)
         .opacity(isCovered && isUnder ? 0.01 : 1)
@@ -29,6 +31,7 @@ struct WebScreen: View {
           try? await Task.sleep(nanoseconds: 700_000_000)
           if !Task.isCancelled { isUnder = true }
         }
+      if isGrounded { LockGround().ignoresSafeArea().transition(.identity) }
       switch web.state {
       case .opening: if !isCovered { ProgressView().accessibilityLabel("Opening InFlite") }
       case .trouble(let why): OfflineScreen(why: why, isSeen: !isCovered) { web.again() }
@@ -40,13 +43,20 @@ struct WebScreen: View {
 
 private struct WebHold: UIViewRepresentable {
   let web: Web
+  /// Nothing of it’s read out.
+  let isQuiet: Bool
+  /// It’s under what’s locked.
+  let isShut: Bool
 
   /// Where the web view lives. While a ride’s on the TV it’s over there, and this says so (Native/Trainer/TVScreen.swift).
   func makeUIView(context: Context) -> WebHome {
     web.begin()
     return WebHome()
   }
-  func updateUIView(_ view: WebHome, context: Context) {}
+  func updateUIView(_ view: WebHome, context: Context) {
+    if view.accessibilityElementsHidden != isQuiet { view.accessibilityElementsHidden = isQuiet }
+    web.hushes(isShut)
+  }
 }
 
 /// The web view, and what it may do. There’s one for as long as the app runs.
@@ -80,6 +90,7 @@ private struct WebHold: UIViewRepresentable {
   private var wasCut = false
   private var tries = 0
   private var nextTry: Task<Void, Never>?
+  private var wherever: NSKeyValueObservation?
 
   // MARK: - Who chooses a file
 
@@ -115,6 +126,16 @@ private struct WebHold: UIViewRepresentable {
   /// Where they were when they left, to open there (Native/Frame/KeptPages.swift).
   func start(at path: String) { if canStart { next = AppLink.page(for: AppLink.url(path)) } }
 
+  /// What’s on the page belongs to another process, and was found to be readable however the view it’s in was hidden. So while something’s locked over it the page itself is told that nothing of it is there
+  /// to be read or reached, whichever page it is: an older one knows nothing of locks. (Only then: under a page of the app’s it has to be able to put the keyboard somewhere)
+  private var isHushed = false
+  func hushes(_ now: Bool) {
+    guard now != isHushed else { return }
+    isHushed = now
+    hush()
+  }
+  /// (an open sheet isn’t quiet because the page round it is, so each is told for itself)
+  private func hush() { view.evaluateJavaScript("for (const x of [document.documentElement, ...document.querySelectorAll('dialog[open]')]) if (x) x.inert = \(isHushed); 0") }
   func again() { load(next ?? view.url.flatMap(AppLink.page(for:)) ?? Settings.site) }
 
   /// A link, a widget or a notification. Anything that isn’t a page of InFlite’s is ignored.
@@ -289,6 +310,10 @@ private struct WebHold: UIViewRepresentable {
     v.backgroundColor = ground
     v.scrollView.backgroundColor = ground
     v.underPageBackgroundColor = ground
+    // (the page’s own way of going somewhere is seen here too, for what’s locked when the app’s own pages are off)
+    wherever = v.observe(\.url, options: [.initial, .new]) { its, _ in
+      MainActor.assumeIsolated { Locks.shared.web(at: its.url.flatMap { $0.path(percentEncoded: true) } ?? "/") }
+    }
     #if DEBUG
       checkHeard()
     #endif
@@ -359,6 +384,7 @@ extension Web: WKNavigationDelegate {
   func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { downloads.take(download) }
 
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    if isHushed { hush() }
     listening = false
     gone = false
     next = nil
@@ -497,6 +523,25 @@ extension Web: WKUIDelegate {
     return at
   }
 
+  /// Something’s up over the page: a sheet, a photo, a file.
+  static var isOver: Bool { window?.rootViewController?.presentedViewController.map { !$0.isBeingDismissed } ?? false }
+  /// What’s of iOS’s own goes at once, as something’s locked: nothing’s written in those, and what they’re of can’t be told. SwiftUI’s stay, as somebody may be writing in one: the shield’s over them.
+  static func dropOthers() {
+    let waits = asked
+    asked = []
+    var at = window?.rootViewController
+    while let over = at?.presentedViewController {
+      if !NSStringFromClass(type(of: over)).contains("SwiftUI") {
+        at?.dismiss(animated: false)
+        break
+      }
+      at = over
+    }
+    waits.forEach { $0.give(.success(nil)) }
+  }
+  /// Whoever’s waiting for an answer to an alert gets one, whatever becomes of it.
+  private static var asked: [Once<String?>] = []
+
   @discardableResult static func show(_ what: UIViewController) -> Bool {
     guard let top else { return false }
     top.present(what, animated: true)
@@ -525,13 +570,14 @@ extension Web: WKUIDelegate {
 
   /// Nil if they said no. With a field, what was typed; without one, nothing much.
   static func ask(_ message: String, cancel: Bool, field: String? = nil) async -> String? {
-    await withCheckedContinuation { next in
-      let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+    try? await withCheckedThrowingContinuation { (next: CheckedContinuation<String?, Error>) in
+      let one = Once(next), a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
       if let field { a.addTextField { $0.text = field } }
-      if cancel { a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in next.resume(returning: nil) }) }
-      a.addAction(UIAlertAction(title: "OK", style: .default) { [weak a] _ in next.resume(returning: a?.textFields?.first?.text ?? "") })
+      if cancel { a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in one.give(.success(nil)) }) }
+      a.addAction(UIAlertAction(title: "OK", style: .default) { [weak a] _ in one.give(.success(a?.textFields?.first?.text ?? "")) })
       // (the page waits for an answer, so it always gets one)
-      if !show(a) { next.resume(returning: nil) }
+      asked = [one]
+      if !show(a) { one.give(.success(nil)) }
     }
   }
 }
@@ -557,7 +603,7 @@ extension Look {
 
   /// `-IFPretend 1`: Fixtures/pretend.html in the page’s place, at InFlite’s own address and with no connection used, for Touches/PretendTests.swift to see what
   /// the app does when a page is slow, ends or never speaks. `-IFPretendHow late` has it speak once the test says to, `mute` never, and `after` at once the first
-  /// time and late from then on. `-IFPretendOffline 1` begins with no connection, and `-IFPretendNew 1` with nothing kept from another time. The test says when the page has
+  /// time and late from then on. `lock`, `older` and `unsaid` are for Touches/LockTouches.swift. `-IFPretendOffline 1` begins with no connection, and `-IFPretendNew 1` with nothing kept from another time. The test says when the page has
   /// ended and the app doesn’t know it, when it does, when it speaks, when a link’s followed and when the connection’s back, as nothing on the screen could. A Debug build only.
   enum Pretend {
     static let isOn = UserDefaults.standard.bool(forKey: "IFPretend")

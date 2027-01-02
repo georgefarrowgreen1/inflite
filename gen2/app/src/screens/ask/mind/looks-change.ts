@@ -31,7 +31,7 @@ import { leftAlone } from '../next/how-out.ts';
 import { closed, lately, ofTheBody, opened, shared, titled_ } from './tell.ts';
 import type { Args, Change, Ctx, Found, Look } from './types.ts';
 import { calledAll } from './whose.ts';
-import { heeded } from './words.ts';
+import { heeded } from './words.ts'; import { isShut } from '../../../native/locks.ts';
 
 /* ---- what they're asked with ---- */
 export const text = (a: Args, k: string, most = 300): string => { const v = a[k]; return (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '').replace(/[^\S\n]+/g, ' ').trim().slice(0, most); };
@@ -166,6 +166,8 @@ export async function wordsFor(c: Ctx, o: { names: string[]; say: string; way?: 
   for (const n of o.names.slice(0, 12)) { const got = await someone(c, await meant(c, n), o.way); if ('no' in got) return { no: refused(got.no, c) }; if (!to.some((x) => x.id === got.id)) to.push(got); }
   if (to.some((p) => p.via === 'mail') && !await mailIsTheirs(c)) for (const p of to) if (p.via === 'mail') { if (!p.chat) return { no: cannot('Mail isn’t yours to use here, so there’s nowhere to send it from.', p.account ? 'They could be written to in Chat.' : '') }; p.via = 'chat'; }
   if (o.way) for (const p of to) if (p.via !== o.way) notes.push(o.way === 'chat' ? `You haven’t got a chat with ${firstName(p.name)} here, so this goes by mail.` : `${firstName(p.name)}’s email address isn’t in People, so this goes in Chat.`);
+  // (and when the way it'd have gone may be one that's locked, which it can't look at, it says so: it isn't for a lock to change it unseen)
+  if (!o.way && (isShut('chats') || isShut('mail'))) { const things = await c.r.things(); for (const p of to) if (p.via === 'mail' && p.account && isShut('chats')) notes.push('Chats are locked, so this goes by mail.'); else if (p.via === 'chat' && isShut('mail') && recordOf({ kind: 'person', id: p.id, name: p.name, ...(p.account ? { account: p.account } : {}) }, things)?.data.emails[0]) notes.push('Mail is locked, so this goes in Chat.'); }
   // (a time, a place or a name that they never said and that isn't in the diary isn't put in anybody's message)
  /* (which of it they'd have said, by a model that's given only what they typed: nothing of what's kept back goes any further) */
   let nobody = false; const pts = WHOLE.on && o.typed && c.small && !ofMaking(c) && !LONG_ONE.test(c.asked) ? await sortedOf(c, o.say, to, () => { nobody = true; }) : null, isLeft = hasLeft([...pts?.left ?? [], ...pts?.out ?? []], pts?.say ?? []), named = (s?: string): string => pts && s && ![...wordsOf(s, true)].every((w) => wordsOf(pts.say.join(' '), true).has(w)) ? '' : s ?? '', plan_ = o.plan && !isLeft(o.plan.title) ? o.plan.title : undefined;

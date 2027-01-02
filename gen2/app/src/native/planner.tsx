@@ -68,6 +68,6 @@ function Drawn({ say, it }: MakerProps & { it: Planning }) {
 }
 /** The planner as it is now, for a sheet that's open over it while it changes. */
 const now = (): Planning | null => { const it = planning.value; return it && it !== 'else' ? it : null; };
-function Weather({ onClose }: { onClose: () => void }) { const it = now(), w = it?.found?.ways[it.found.pick]; return <Sheet title="Weather along it" onClose={onClose}>{it?.kept && w && <RideWeather way={it.kept} minutes={it.minutes(w)} ride={it.ride?.id} />}</Sheet>; }
+function Weather({ onClose }: { onClose: () => void }) { const it = now(), w = it?.found?.ways[it.found.pick]; return <Sheet of="" title="Weather along it" onClose={onClose}>{it?.kept && w && <RideWeather way={it.kept} minutes={it.minutes(w)} ride={it.ride?.id} />}</Sheet>; }
 /** (gone through, or put on the route, it's the map that shows it, so the sheet's out of the way) */
-function Beside({ onClose }: { onClose: () => void }) { const it = now(); return <Sheet title="Places to stop" onClose={onClose}>{it?.kept && <Stops way={it.kept} onFound={it.does.found} onThrough={(s) => { onClose(); it.does.stop(s); }} onStops={(all, text) => { const had = it.draft.stops ?? []; it.does.stopped(all); pass(text, () => now()?.does.stopped(had)); }} />}</Sheet>; }
+function Beside({ onClose }: { onClose: () => void }) { const it = now(); return <Sheet of="" title="Places to stop" onClose={onClose}>{it?.kept && <Stops way={it.kept} onFound={it.does.found} onThrough={(s) => { onClose(); it.does.stop(s); }} onStops={(all, text) => { const had = it.draft.stops ?? []; it.does.stopped(all); pass(text, () => now()?.does.stopped(had)); }} />}</Sheet>; }

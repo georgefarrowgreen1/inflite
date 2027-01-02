@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'; import { test } from 'node:test'; import { readFileSync, writeFileSync } from 'node:fs';
 import type { Item } from '@inflite/contract';
 import { actionsFor, factsOf, figuresOf, leafOf, leadOf, votesOf } from '../src/parts/facts.ts'; import { instantOn } from '../src/parts/words.ts'; import type { Entry } from '../src/parts/kinds.ts';
-import { heroOf, planPaper, type Plan, type PlanIn } from '../src/native/plan-paper.ts'; import type { Paper, Part, Row } from '../src/native/paper.ts'; import { isPaper } from './native-good.ts';
+import { LOOK, heroOf, planPaper, reminds, type Plan, type PlanIn } from '../src/native/plan-paper.ts'; import type { Paper, Part, Row } from '../src/native/paper.ts'; import { isPaper } from './native-good.ts';
 const ZONE = 'Europe/London', D = '2026-10-15', NOW = Date.parse(instantOn(ZONE, D, '10:10')), a = { now: NOW, zone: ZONE }, at = (t: string) => instantOn(ZONE, D, t);
 const item = (o: object) => ({ id: 'itm_1', version: 3, space: 'me', owner: 'acc_me', source: 'inflite', links: [], created: at('08:00'), changed: at('08:00'), ...o }) as unknown as Plan;
 const lunch = item({ type: 'event', title: 'Lunch with Priya', starts: at('13:00'), ends: at('14:30'), data: { zone: ZONE, location: 'The Bridge, Mill Lane', leave: at('12:40'), people: ['per_priya'], alerts: [30], notes: 'Bring the photos from the Lakes.' } });
@@ -28,4 +28,8 @@ test('who’s coming, what’s happened to it and everything else that can be do
   const p = page(lunch, { people: [priya], asks: [{ id: 'k', guests }] as unknown as PlanIn['asks'], history, others: [{ id: 'n1', type: 'document', kind: 'note', title: 'Ideas for the Lakes' }] as unknown as PlanIn['others'], menu: [{ label: 'Who can see it', glyph: 'people' }, { label: 'Link something', glyph: 'link' }, { label: 'Share', glyph: 'share' }, { label: 'Remove', glyph: 'bin', danger: true }], weather: '14° and partly cloudy, wind 12 km/h' });
   assert.deepEqual(rows(p, 'guests').map((r) => [r.title, r.end]), [['Priya Shah', 'Coming'], ['Tom Bright', 'Hasn’t said'], ['Amir', 'Can’t make it']]); assert.equal(rows(p, 'history')[0]!.acts![0]!.id, 'undo:j1'); assert.deepEqual(p.acts![0]!.acts!.map((x) => [x.id, x.kind]), [['menu:0', undefined], ['menu:1', undefined], ['menu:2', undefined], ['menu:3', 'danger']]);
   const file = new URL('../../ios/Fixtures/papers/paper-plan.json', import.meta.url), text = `${JSON.stringify(p, null, 1)}\n`; isPaper(p); if (process.env.WRITE) writeFileSync(file, text); assert.equal(readFileSync(file, 'utf8'), text);
+});
+test('a reminder of Money’s has the way there first, says nothing of why, and only that one stands out', () => {
+  const made = (o: object = {}) => page(item({ type: 'task', title: LOOK, links: ['itm_bikes'], data: { due: D, ...o } })), p = made(); isPaper(p); assert.equal(LOOK, 'Have a look in Money'); assert.deepEqual(buttons(p).map((b) => [b.label, b.kind, b.href]), [['Open Money', 'go', '/money/spent'], ['Done', undefined, undefined], ['Change', undefined, undefined]]); assert.doesNotMatch(JSON.stringify(p), /£|insurance/i);
+  assert.deepEqual(buttons(made({ done: at('09:30') })).filter((b) => b.label === 'Open Money'), []); assert.deepEqual(buttons(page(item({ type: 'task', title: 'Have a look in the shed', data: { due: D } }))).map((b) => b.label), ['Done', 'Change']); assert.equal(reminds(item({ type: 'event', title: LOOK, data: {} }) as Item), false);
 });

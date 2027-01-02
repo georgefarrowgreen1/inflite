@@ -8,7 +8,9 @@ import { CallFailed } from '@inflite/client';
 import { call, failed, items, me, newId, online, refresh, state, type Change, type Patch } from '../../data.ts';
 import { approve, binDrafts, keepDrafts, undoPlan } from '../../parts/acts.tsx';
 import { hrefOf } from '../../parts/kinds.ts';
-import { NO_MAIL, mayMail } from '../../parts/mail-access.ts';
+import { isShut, shutting } from '../../native/locks.ts';
+import { mayMail } from '../../parts/mail-access.ts';
+import { NO_MAIL } from '../../parts/no-mail.ts';
 import { nowHere } from '../../parts/now.ts';
 import { go } from '../../router.ts';
 import { answer, find } from './answers.ts';
@@ -37,6 +39,8 @@ const fresh = (): Talk => ({ id: crypto.randomUUID(), created: Date.now(), turns
 export const talk = signal<Talk>(fresh());
 let last: Intent | undefined, stopping: AbortController | null = null;
 effect(() => { if (state.value === 'out') { stopping?.abort(); talk.value = fresh(); last = undefined; past.value = null; } });
+/** What's been answered from records goes as anything's locked on this iPhone: their own words stay, as they would from an earlier day. What the mind has put forward is its own to keep (mind/store.ts). */
+shutting.add(() => { stopping?.abort(); last = undefined; const t = talk.peek(); if (t.turns.some((x) => x.answer || x.offer || x.busy)) talk.value = { ...t, turns: t.turns.map(({ id, asked, at, before, offer }): Turn => ({ id, asked, at, before: true, ...(before && offer ? { offer } : {}) })) }; });
 export const startAfresh = () => { stopping?.abort(); talk.value = fresh(); last = undefined; };
 export const patch = (id: string, p: Partial<Turn>) => { const t = talk.peek(); if (t.turns.some((x) => x.id === id)) talk.value = { ...t, turns: t.turns.map((x) => x.id === id ? { ...x, ...p } : x) }; };
 export const patchOffer = (id: string, p: Partial<Offer>) => { const o = talk.peek().turns.find((x) => x.id === id)?.offer; if (o) patch(id, { offer: { ...o, ...p } }); };
@@ -97,7 +101,7 @@ async function byRules(id: string, asked: string, before: Turn[], as?: Intent, h
   /** Nothing answers it, so what's nearest is offered beside saying so. */
   const nearest = async (a: Answer, anyway = true): Promise<Partial<Turn>> => { if (heard || a.used.length || a.choices) return answered(a); const choices = await near(asked, r, { hive: hived, anyway }); return answered(choices ? { ...a, choices, detail: a.detail ?? 'These are the nearest things Ask can do.' } : a); };
   // (Mail isn't there to open, or to be asked about, for whoever hasn't got it)
-  if ((i.kind === 'go' && /^\/mail(?:\/|$)/.test(i.href) || i.kind === 'ask' && (i.about === 'mail' || i.about === 'write')) && !await mayMail()) return say(me.peek()?.role === 'guest' ? 'Mail is for members, so there’s none here to open.' : NO_MAIL);
+  if ((i.kind === 'go' && /^\/mail(?:\/|$)/.test(i.href) || i.kind === 'ask' && (i.about === 'mail' || i.about === 'write')) && !await mayMail()) { if (me.peek()?.role !== 'guest' && isShut('mail')) throw new CallFailed('cannot', 'Mail is locked.'); return say(me.peek()?.role === 'guest' ? 'Mail is for members, so there’s none here to open.' : NO_MAIL); }
   switch (i.kind) {
     case 'go': go(i.href); return { ...say(i.say ?? `${i.label} is open.`), go: { label: `Open ${i.label}`, href: i.href } };
     case 'open': { const all = (await r.things()).filter((x) => x.title), hits = best(i.q, all, (x) => x.title), top = hits[0], sure = top && (hits.length === 1 || fits(i.q, top.title) - fits(i.q, hits[1]!.title) > .1); if (top && sure) { go(hrefOf(top)); return { answer: { say: `${top.title} is open.`, used: [usedOf(top, r.clock)] } }; } return hits.length ? answered({ say: `Which “${i.q}”?`, used: hits.slice(0, 6).map((x) => usedOf(x, r.clock)) }) : answered(await find(i.q, r)); }
@@ -112,7 +116,7 @@ async function byRules(id: string, asked: string, before: Turn[], as?: Intent, h
     case 'ask': { const a = await answer(i, r, { typed: asked, facts: await facts() }); return a.none ? nearest(a) : answered(a); }
     case 'plan': {
       if (open?.offer && i.parts.length === 1) { const now = revised(open.offer, i.parts[0]!, r.clock); if (now) { if (now.steps.length === now.off.length) { await drop(open.id); return say('That was all of it, so the plan’s been thrown away.'); } const next = await offer({ ...open.offer, ...await without(open.offer, now.steps), off: now.off }); patchOffer(open.id, { state: 'gone' }); if (!open.offer.here) void call('plans.dismiss', { params: { id: open.offer.id } }).catch(() => {}); return { offer: next }; } }
-      const p = await propose(i, r, { typed: asked, facts: await facts(), id: newId, ...(await mayMail() ? {} : { noMail: me.peek()?.role === 'guest' ? 'guest' as const : 'off' as const }) }); if ('no' in p) return p.no.none ? nearest(p.no) : answered(p.no); const about = new Set(p.plan.steps.map((s) => s.target)); return { offer: await offer({ title: p.plan.title, steps: p.plan.steps, notes: p.plan.notes, on: p.plan.day, asked, from: (await r.things()).filter((x) => about.has(x.id)) }), foot: footOf(r) };
+      const p = await propose(i, r, { typed: asked, facts: await facts(), id: newId, ...(await mayMail() ? {} : { noMail: me.peek()?.role === 'guest' ? 'guest' as const : isShut('mail') ? 'locked' as const : 'off' as const }) }); if ('no' in p) return p.no.none ? nearest(p.no) : answered(p.no); const about = new Set(p.plan.steps.map((s) => s.target)); return { offer: await offer({ title: p.plan.title, steps: p.plan.steps, notes: p.plan.notes, on: p.plan.day, asked, from: (await r.things()).filter((x) => about.has(x.id)) }), foot: footOf(r) };
     }
     case 'find': {
       const all = await find(i.q, r); if (!i.question) return nearest(all, false); const about = keywords(i.q), a = { ...all, used: all.used.filter((u) => { const has = flat(`${u.title} ${u.detail ?? ''}`); return about.some((w) => w.length > 3 && has.includes(flat(w))); }).slice(0, 4), next: undefined }; const e = engine.peek() ?? await look();

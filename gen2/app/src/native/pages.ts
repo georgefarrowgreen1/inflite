@@ -67,5 +67,6 @@ export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ defa
   '/settings/connections': () => load.quietly(() => import('./connections.tsx')),
   '/settings/recovery': () => load.quietly(() => import('./signing.tsx')),
   '/settings/storage': () => load.quietly(() => import('./storage.tsx')),
+  '/settings/lock': () => load.quietly(() => import('./lock.tsx')),
   '/settings/look': () => load.quietly(() => import('./look.tsx')),
 };

@@ -12,10 +12,12 @@ struct Notice: Codable, Equatable {
   var chat: String?
   /// where to, and only on when to leave
   var place: String?
+  /// what the service calls its sort: mail, chat, money, account… One from before doesn’t say
+  var k: String?
 }
 
 extension Notice {
-  /// (either of the last two that isn’t words is left out, rather than losing the whole of it)
+  /// (any of the last three that isn’t words is left out, rather than losing the whole of it)
   init(from decoder: Decoder) throws {
     let box = try decoder.container(keyedBy: CodingKeys.self)
     title = try box.decode(String.self, forKey: .title)
@@ -24,6 +26,7 @@ extension Notice {
     tag = try box.decodeIfPresent(String.self, forKey: .tag)
     chat = try? box.decodeIfPresent(String.self, forKey: .chat)
     place = try? box.decodeIfPresent(String.self, forKey: .place)
+    k = try? box.decodeIfPresent(String.self, forKey: .k)
   }
 }
 

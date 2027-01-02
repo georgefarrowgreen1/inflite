@@ -108,6 +108,8 @@ targets:
       - path: Sharing
       - path: Widgets/RideShown.swift
       - path: Widgets/RideLock.swift
+      - path: Widgets/InsideLay.swift
+      - path: Widgets/InsideBlocks.swift
       # (what’s pressed on a notification or a control is done here)
       - path: Widgets/WidgetAnswers.swift
       - path: Widgets/WidgetWords.swift
@@ -184,6 +186,7 @@ targets:
         # (Apple asks for this of any app that can use Health. InFlite never writes to it, so iOS never shows it.)
         NSHealthUpdateUsageDescription: InFlite only reads from Health. It never adds or changes anything there.
         NSCameraUsageDescription: To take a picture or a video, or scan a page, that you’re adding, sending or showing to Ask.
+        NSFaceIDUsageDescription: To open what you’ve locked in InFlite.
         NSMicrophoneUsageDescription: To hear what you ask when you hold the orb and talk, or to record something you’re sending.
         NSSpeechRecognitionUsageDescription: To turn what you say to Ask into words, on this iPhone.
         NSLocationWhenInUseUsageDescription: To show the weather where you are, and to record your rides, runs and walks when you ask.
@@ -286,6 +289,9 @@ targets:
       - path: App/RideFollow.swift
       - path: App/RideGoing.swift
       - path: App/RideBeats.swift
+      - path: App/RideInside.swift
+      # (with Tests/PretendTrainer.swift in place of Bluetooth and the rest of the app)
+      - path: Native/Trainer/Trainer.swift
       - path: Widgets/RideShown.swift
       - path: Health/HealthDays.swift
       - path: Health/WatchWords.swift
@@ -308,6 +314,9 @@ targets:
       - path: Widgets/TodoWidget.swift
       - path: Widgets/TrainingWidget.swift
       - path: Widgets/AskWidget.swift
+      - path: Widgets/InsideLay.swift
+      - path: Widgets/InsideBlocks.swift
+      - path: Widgets/InsideLock.swift
       - path: Notices/OpenNotice.swift
       - path: Native/Sums
       - path: Native/Valley/ValleyGround.swift

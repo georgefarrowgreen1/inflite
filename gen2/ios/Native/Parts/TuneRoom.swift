@@ -26,9 +26,8 @@ struct TuneRoom: View {
   }
 
   @ViewBuilder private var figure: some View {
-    Text(part.value)
+    Text.close(part.value, by: -2.5)
       .font(.system(size: min(large, 104), weight: .bold))
-      .tracking(-2.5)
       .monospacedDigit()
       .lineLimit(1)
       .minimumScaleFactor(0.5)

@@ -14,10 +14,11 @@ for k in sorted(at, key=lambda k:(at[k],-len(k)), reverse=True):
 [ -n "$phone" ] || { echo "::error::There’s no iPhone with iOS 26 or 27 on this Mac."; xcrun simctl list devices available | head -30; exit 1; }
 xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b > /dev/null
 bad=0
-tests() { # NAME WHICH [ALL BUT]
+tests() { # NAME "WHICH…" ["ALL BUT…"]
+  local which=() one; for one in $2; do which+=(-only-testing:"$one"); done; for one in ${3:-}; do which+=(-skip-testing:"$one"); done
   TEST_RUNNER_VALLEY_OUT="$out/valley" xcodebuild test-without-building -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "platform=iOS Simulator,id=$phone" \
-    -derivedDataPath "$made" -only-testing:"$2" ${3:+-skip-testing:"$3"} CODE_SIGNING_ALLOWED=NO > "$out/$1.log" 2>&1; local was=$?
-  grep -E "Test Case .*(passed|failed)|Executed .* tests|^WARM |^STEP " "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-2000 | head -40; return $was
+    -derivedDataPath "$made" "${which[@]}" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/$1.log" | { if [ "$1" = touches ]; then grep --line-buffered -E "Test Case .*(passed|failed)|error:" | sed -l "s/^/AS IT GOES /" | cut -c1-300; else cat > /dev/null; fi; }; local was=${PIPESTATUS[0]}
+  grep -E "Test Case .*(passed|failed)|Executed .* tests|^WARM |^STEP " "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-9000 | head -40; return $was
 }
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
 presser() {
@@ -41,15 +42,15 @@ if [ "${1:-}" = ease ]; then
 fi
 # (a branch with `quick` in its name: what's worked out, and the pages in Send/new.txt only, light and dark. For a first look at new ones; a release has all of it)
 quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
-# (one with `touch` in it: only what presses the app)
-[[ "${GITHUB_REF_NAME:-}" == *strain* ]] || {
-[[ "${GITHUB_REF_NAME:-}" == *touch* ]] || tests tests InFliteTests || bad=1
-[ -n "$quick" ] || {
-# (and with `pretend` in it too: only those with a pretend page, for a fault in one of them)
-only=InFliteTouches; [[ "${GITHUB_REF_NAME:-}" == *pretend* ]] && only=InFliteTouches/PretendTests
-presser; pressed touches $only InFliteTouches/EaseTests || bad=1
-}
-}
+# look.sh touch-1, touch-2: what presses the app, in two halves of about as long, each on a Mac of its own: one Mac runs out of time. The second has whatever isn't named here, so a new one's never left out.
+# (`pretend` in the branch's name: only those with a pretend page, for a fault in one of them)
+# (`few`: only those named in Send/few.txt, to be sure of a mend before all of them)
+first="InFliteTouches/TouchTests InFliteTouches/PretendTests InFliteTouches/ChatTouches InFliteTouches/LockTouches"; touch=""
+case "${1:-}" in
+  touch-1) touch=1; presser; if [[ "${GITHUB_REF_NAME:-}" == *few* ]]; then pressed touches "$(grep -v '^#' Send/few.txt | tr '\n' ' ')"; elif [[ "${GITHUB_REF_NAME:-}" == *pretend* ]]; then pressed touches InFliteTouches/PretendTests; else pressed touches "$first"; fi || bad=1;;
+  touch-2) touch=1; presser; pressed touches InFliteTouches "$first InFliteTouches/EaseTests" || bad=1;;
+  *) [[ "${GITHUB_REF_NAME:-}" == *strain* ]] || tests tests InFliteTests || bad=1;;
+esac
 # Why the app stopped, whenever it did. (One that kept iOS waiting for too long is ended by it, and says so in what it was ended for)
 crashes() {
 sleep 3; for f in ~/Library/Logs/DiagnosticReports/InFlite*.ips; do [ -f "$f" ] && cp "$f" "$out/" && python3 - "$f" <<'P'
@@ -61,7 +62,7 @@ P
 done
 }
 small() { sips -s format jpeg -s formatOptions 60 --resampleWidth "$3" "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1 && base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n' | fold -w 4000 | sed "s/^/PIC $2 /"; echo; }
-[[ "${GITHUB_REF_NAME:-}" == *touch* ]] && { for f in "$out"/valley/touch-*.png; do [ -f "$f" ] && small "$f" "$(basename "$f" .png).jpg" 700; done; [ $bad = 0 ] || crashes; exit $bad; }
+[ -n "$touch" ] && { for f in "$out"/valley/touch-*.png; do [ -f "$f" ] && small "$f" "$(basename "$f" .png).jpg" 700; done; [ $bad = 0 ] || crashes; exit $bad; }
 app="$made/Build/Products/LiveDebug-iphonesimulator/InFlite.app"; id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
 [ -n "$quick" ] || {
@@ -81,7 +82,7 @@ for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
     [ -n "$quick" ] && ! grep -qx "$name" Send/new.txt && continue
-    [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*|fits.*|shelf.*)$" <<< "$name" && continue
+    [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat.*|settings|lock|mail|ride-.*|fits.*|shelf.*)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
     case $name in today*|sign-in*|weather*|fitness|fits*|shelf*|route|ask*|mind-*|talk-*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
     # (a picture of nothing: a slow Mac hadn't drawn it yet. One that's still nothing a good while later has something wrong with it)
@@ -106,13 +107,25 @@ for theme in light dark; do
   # (and Library’s, each as it opens and read to its foot; and the ones that are laid out in another way with something not there, `kept` as it’s opened on before the web page has started. A page that’s been read down has Search and + in the menu’s room)
   for one in mail money files notes lists trips; do near "shelf-$one" shelf $theme -IFOpen $one; near "shelf-$one-foot" shelf $theme -IFOpen $one -IFDown 9000; done
   near shelf-down shelf $theme -IFDown 230; near shelf-foot shelf $theme -IFDown 9000
-  for one in "quiet mail" "first mail" "first money" "first files" "first notes" "first lists" "first trips" "guest files" "hidden money" "sealed notes" "sealed files" "sealed lists" "done lists" "away trips" "half mail" "half trips" "plain money" "few files" "few trips" "kept money" "kept files" "kept notes" "kept lists"; do set -- $one; near "shelf-$1-$2" "shelf-$1" $theme -IFOpen "$2"; done
+  for one in "quiet mail" "first mail" "first money" "first files" "first notes" "first lists" "first trips" "guest files" "hidden money" "sealed notes" "sealed files" "sealed lists" "done lists" "away trips" "half mail" "half trips" "purse money" "purse files" "purse-plain money" "purse-behind money" "purse-waits money" "purse-over money" "purse-loose money" "plain money" "few files" "few trips" "kept money" "kept files" "kept notes" "kept lists"; do set -- $one; near "shelf-$1-$2" "shelf-$1" $theme -IFOpen "$2"; done
 done
+# What’s locked: each of the three under its cover, a face that isn’t theirs, and a phone with no passcode
+for theme in light dark; do
+  xcrun simctl ui "$phone" appearance $theme
+  for one in "money money" "mail mail" "chats chat"; do set -- $one; near "lock-$1" "$2" $theme -IFLocks "$1"; done
+done
+near lock-failed money dark -IFLocks money -IFFace no; near lock-code money dark -IFLocks money -IFFace code
 near fits-half fits dark -IFOpen week -IFSwipe half
 # (and each picture that’s held, as it is with a finger on it)
 for one in ready shape power ride; do near "fits-$one-held" fits dark -IFOpen $one -IFHold 1; done
 near shelf-half shelf dark -IFOpen money -IFSwipe half; near shelf-whole shelf dark -IFOpen money -IFSwipe whole
 for one in money files; do near "shelf-$one-held" shelf dark -IFOpen $one -IFHold 1; done
+# (what Money’s gone into: a colour, a cost and the year, each as it opens and read to its foot; and a year with a month that wasn’t seen)
+for theme in light dark; do
+  xcrun simctl ui "$phone" appearance $theme
+  for one in sort:food try year; do near "purse-${one%%:*}" shelf-purse $theme -IFOpen money -IFShow $one; near "purse-${one%%:*}-foot" shelf-purse $theme -IFOpen money -IFShow $one -IFDown 9000; done
+done
+near purse-year-gap shelf-purse-year dark -IFOpen money -IFShow year; near purse-year-held shelf-purse dark -IFOpen money -IFShow year -IFHold 1
 near room-half library-front dark -IFOpen money -IFSwipe half
 near room-whole library-front dark -IFOpen money -IFSwipe whole
 near room-first library-front dark -IFSwipe whole
@@ -121,6 +134,8 @@ xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
 near room-top library-front large; for one in money files notes; do near "room-$one" library-front large -IFOpen $one; done
 for one in all ready week shape power race ride; do near "fits-$one" fits large -IFOpen $one; done
 for one in all mail money files notes lists trips; do near "shelf-$one" shelf large -IFOpen $one; done
+near purse-money shelf-purse large -IFOpen money; for one in sort:food try year; do near "purse-${one%%:*}" shelf-purse large -IFOpen money -IFShow $one; done
+near lock-money money large -IFLocks money; near lock-code money large -IFLocks money -IFFace code
 xcrun simctl ui "$phone" content_size large
 [ -n "$quick" ] || {
 # The weather further down, and what its tiles open
@@ -130,7 +145,7 @@ for one in "tiles weather -IFDown 640" "more weather -IFDown 1350" "places weath
 done
 # The largest words an iPhone has, on the pages with the most on them
 xcrun simctl ui "$phone" appearance light; xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
-for name in today people chat money astra astra-ride weather sign-in ride-on ride-ready; do
+for name in today people chat money astra astra-ride weather sign-in ride-on ride-ready inside-on; do
   xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null; sleep 5; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-large.jpg" > /dev/null 2>&1
   # (one that’s still busy by then may never come: what it’s busy with)
   sleep 4; pid=$(pgrep -nx InFlite); busy=$(ps -o %cpu= -p "${pid:-0}" | cut -d. -f1 | tr -d ' ')

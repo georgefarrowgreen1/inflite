@@ -50,7 +50,8 @@ function cursorAt(): HTMLElement[] {
   // (a list that's lost what was pressed says for itself where the cursor goes next: main and pane are only for a chat, which has nothing better)
   const msg = at.closest<HTMLElement>('[role="article"]'), pane = msg?.closest<HTMLElement>('#pane, #main'); if (!msg || !pane) return [at]; const all = [...pane.querySelectorAll<HTMLElement>('[role="article"]')], n = all.indexOf(msg); return [at, ...all.slice(n), ...all.slice(0, n).reverse(), pane];
 }
-export function Sheet({ title, onClose, children, footer, open = true }: Kids & { title: string; onClose: () => void; footer?: ComponentChildren; open?: boolean }) {
+/** `of`: what in it may be locked on an iPhone, and nothing where that's ''. One that doesn't say is shut with whatever is (app/src/native/locks-over.tsx). */
+export function Sheet({ title, onClose, children, footer, open = true, of }: Kids & { title: string; onClose: () => void; footer?: ComponentChildren; open?: boolean; of?: 'money' | 'mail' | 'chats' | '' }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId(), tidy = useRef<() => void>(undefined);
   const ask = useRef(onClose), from = useRef<HTMLElement[] | undefined>(undefined); ask.current = onClose; if (!open) from.current = undefined; else from.current ??= cursorAt();
   useEffect(() => {
@@ -64,7 +65,7 @@ export function Sheet({ title, onClose, children, footer, open = true }: Kids & 
   // (as it goes, not after: an effect's own tidying waits for the next paint, and a key pressed before then would be nobody's)
   useLayoutEffect(() => () => { tidy.current?.(); tidy.current = undefined; }, [open]);
   if (!open) return null;
-  return <dialog class="i-sheet" ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+  return <dialog class="i-sheet" data-of={of} ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <header><h2 id={id}>{title}</h2><RoundButton glyph="close" label="Close" onClick={onClose} /></header><div tabIndex={-1}>{children}</div>{footer && <footer>{footer}</footer>}<Toasts sheet /></dialog>;
 }
 
@@ -152,7 +153,7 @@ export function partsOf(all: MenuItem[]): { pills: MenuItem[]; rest: MenuItem[] 
  *  screen with no parts gives none, and puts a Menu of its own in `end`. */
 export function Title({ title, detail, part, end, sections, row, back, slim: said }: { title: string; /** what it's in, when that isn't one of the four places */ back?: { label: string; href: string }; detail?: ComponentChildren; /** which of its parts is open, where `detail` has nothing to say: only for a phone, as the row of them says it anywhere else */ part?: string; end?: ComponentChildren; sections?: MenuItem[]; row?: boolean; /** what the slim bar says, when it isn't the title: the day being read */ slim?: string }) {
   const mark = useRef<HTMLElement>(null), [slim, set] = useState(false), narrow = useNarrow(), { pills, rest } = partsOf(sections ?? []), rowed = narrow && !!row && pills.length > 0, inner = rowed ? rest : sections ?? [], inside = narrow && inner.length > 0, more = !narrow && rest.length > 0, under = detail || (narrow && part);
-  useEffect(() => { if (!mark.current || !('IntersectionObserver' in globalThis)) return; const o = new IntersectionObserver(([e]) => set(!e!.isIntersecting)); o.observe(mark.current); return () => o.disconnect(); }, []);
+  useEffect(() => { if (!mark.current || !('IntersectionObserver' in globalThis)) return; /* (it may be told at once that the title has gone and that it's back, and how it is now is the last of them) */ const o = new IntersectionObserver((all) => set(!all.at(-1)!.isIntersecting)); o.observe(mark.current); return () => o.disconnect(); }, []);
   return <><div class="i-slim" data-on={slim || undefined} aria-hidden="true"><div>{said ?? title}</div></div><header class="i-title" ref={mark}>{back && <RoundButton glyph="back" label={back.label} href={back.href} kind="plain" />}<div class="i-title-is">{inside ? <Menu label="Sections" title={title} items={inner} /> : <h1>{title}</h1>}{under && <p>{under}</p>}</div>{(more || end) && <div class="i-title-end">{more && <Menu label={`More for ${title}`} items={rest} />}{end}</div>}</header>
     {(!narrow || rowed) && pills.length > 0 && <nav class="i-parts" aria-label={title} data-row={rowed || undefined}>{pills.map((m) => <a key={m.label} href={m.href} aria-current={m.on ? 'page' : undefined}>{m.label}</a>)}</nav>}</>;
 }

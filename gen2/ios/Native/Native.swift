@@ -60,6 +60,8 @@ import UIKit
   /// Whose papers these are.
   private(set) var whose: String?
   private var without: Set<String> = []
+  /// Said before something was locked, so what’s on it may be of that: it’s covered until the page says it again. It isn’t let go of, or what’s half written on it would be too.
+  private(set) var stale: Set<String> = []
   /// Where the web page is, and where it’s been asked to go and hasn’t yet: this goes there at once, and is told if it couldn’t.
   @ObservationIgnored private var web = "/"
   @ObservationIgnored private var heading: [String] = []
@@ -94,6 +96,8 @@ import UIKit
     }
     NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
       MainActor.assumeIsolated {
+        // (first of all: what’s been open for too long is shut before anything’s drawn)
+        Locks.shared.back()
         self?.freshen()
         self?.wake()
       }
@@ -245,7 +249,50 @@ import UIKit
     guard isOn, whose != nil, NativePaths.has(path), path != self.path else { return }
     self.path = path
   }
+  // MARK: - What’s locked (App/Locks.swift)
+
+  /// Something’s just been shut. What was said before then is covered, and the page says all of it again without. A ride that’s being recorded, Fitness, Astra and the weather have nothing of it on them, but for what
+  /// couldn’t be saved, which any page may say first: they stay as they are. Ask’s answer goes, whatever it was of, and so does all that its model held.
+  func shutAway() {
+    let plain = ["/fitness", "/astra", "/weather"]
+    func isPlain(_ path: String, _ paper: Paper) -> Bool { plain.contains { path == $0 || path.hasPrefix($0 + "/") } && !paper.parts.contains { $0.id == "problems" } }
+    var now = Set<String>()
+    for (path, its) in boxes { if let paper = its.paper, !isPlain(path, paper) { now.insert(path) } }
+    if over != nil { now.insert(NativePaths.over) }
+    stale = now
+    put(nil, at: "/ask")
+    stale.remove("/ask")
+    if said != nil { said = nil }
+    Stage.shared.from = nil
+    Stage.shared.spots = [:]
+    Mind.shared.forget()
+    MindHolds.shared.shut()
+    MindSoFar.shared.isOpen = false
+    // (or the keyboard stays up, over what covers it)
+    Screen.window?.endEditing(true)
+    // (Today’s there at once as it was kept, which was always with everything shut. The others come from the page in a moment)
+    if let today = KeptPages.clean() {
+      put(today, at: "/")
+      stale.remove("/")
+    }
+  }
+  /// Something’s been opened: what was on its own pages is theirs to see again, as they left it. With nothing shut, so is everything.
+  func opened() {
+    guard !stale.isEmpty else { return }
+    let locks = Locks.shared
+    if locks.state.shut.isEmpty { stale = [] } else { stale = stale.filter { LockArea.of(path: $0 == NativePaths.over ? path : $0).isEmpty || locks.isShut($0 == NativePaths.over ? path : $0) } }
+  }
+  /// A sheet that the page hasn’t said again in all this time.
+  func dropStaleOver() {
+    guard stale.contains(NativePaths.over) else { return }
+    stale.remove(NativePaths.over)
+    over = nil
+  }
+
   func take(_ paper: Paper) {
+    guard Locks.shared.takes(paper.at) else { return }
+    if stale.contains(paper.at) { stale.remove(paper.at) }
+    defer { LockShield.shared.settle() }
     if paper.at == NativePaths.wayIn {
       if let scene = paper.scene { lakeIn = scene }
       if wayIn != paper { wayIn = paper }
@@ -259,6 +306,9 @@ import UIKit
     put(paper, at: paper.at)
   }
   func none(_ path: String) {
+    guard Locks.shared.takes(path) else { return }
+    if stale.contains(path) { stale.remove(path) }
+    defer { LockShield.shared.settle() }
     if path == NativePaths.wayIn {
       if wayIn != nil { wayIn = nil }
       return
@@ -372,6 +422,7 @@ import UIKit
   func forget(whose now: String? = nil) {
     // (emptied and not let go of: what shows is still watching them)
     for path in boxes.keys { put(nil, at: path) }
+    stale = []
     for its in pics.values { its.image = nil }
     pics = [:]
     packed = []
@@ -383,6 +434,7 @@ import UIKit
     Stage.shared.from = nil
     Stage.shared.spots = [:]
     Drafts.shared.clear()
+    TalkHolds.shared.clear()
     KeptPages.match(now)
     said = nil
     over = nil

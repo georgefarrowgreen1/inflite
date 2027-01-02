@@ -4,7 +4,8 @@ import Metal
 import QuartzCore
 
 /// Draws the valley with Metal. One for the whole app, made off the main thread and used on it. A picture is: the ground’s shadows (only when
-/// the light’s moved), the world the other way up for the lake to show, the world itself, larger than the screen, and that brought down to it.
+/// the light’s moved), the clouds’ on it, the world the other way up for the lake to show, the world itself, larger than the screen, and that
+/// brought down to it.
 ///
 /// Nothing’s made while it draws: what a frame needs is there already, three times over, so one can be written while two are being drawn.
 final class ValleyRenderer {
@@ -27,6 +28,8 @@ final class ValleyRenderer {
     var keeps = false
     /// How much of the rain or the snow in front of it all shows.
     var fall = 1.0
+    /// Whether the clouds throw shadows. Only tests and before-and-after pictures turn it off.
+    var casts = true
   }
 
   let device: MTLDevice
@@ -57,6 +60,7 @@ final class ValleyRenderer {
   private let fallShader: MTLRenderPipelineState
   private let shadowShader: MTLRenderPipelineState
   private let showShader: MTLRenderPipelineState
+  private let cloudShader: MTLRenderPipelineState
   private let solid: MTLDepthStencilState
   private let over: MTLDepthStencilState
   private let always: MTLDepthStencilState
@@ -84,6 +88,9 @@ final class ValleyRenderer {
   private let shadow: MTLTexture
   private let traced: MTLTexture
   private static let shadowSide = 1024
+  /// The clouds’ shadows, drawn with each picture, so there’s one for each that may be on its way.
+  private let clouds: [MTLTexture]
+  private static let cloudSide = 256
 
   // What each frame says
   private static let slot = 512
@@ -111,6 +118,7 @@ final class ValleyRenderer {
   private let shadowPass = MTLRenderPassDescriptor()
   private let alonePass = MTLRenderPassDescriptor()
   private let tracedPass = MTLRenderPassDescriptor()
+  private let cloudPass = MTLRenderPassDescriptor()
   private let showPass = MTLRenderPassDescriptor()
 
   // The shadows there are
@@ -233,10 +241,14 @@ final class ValleyRenderer {
     fallShader = built[8]
     shadowShader = built[9]
     showShader = built[10]
+    cloudShader = built[11]
 
     guard let shadow = Self.shade(device), let traced = Self.shade(device) else { throw Wrong.none("shadow") }
     self.shadow = shadow
     self.traced = traced
+    let clouds = (0..<3).compactMap { _ in Self.shade(device, Self.cloudSide) }
+    guard clouds.count == 3 else { throw Wrong.none("clouds") }
+    self.clouds = clouds
     guard let said = device.makeBuffer(length: Self.slot * Self.slots * 3, options: [.storageModeShared, .cpuCacheModeWriteCombined]) else { throw Wrong.none("said") }
     self.said = said
     order = Array(ground.squares.indices)
@@ -247,6 +259,8 @@ final class ValleyRenderer {
     alonePass.colorAttachments[0].storeAction = .store
     tracedPass.colorAttachments[0].texture = traced
     tracedPass.colorAttachments[0].storeAction = .store
+    cloudPass.colorAttachments[0].loadAction = .dontCare
+    cloudPass.colorAttachments[0].storeAction = .store
     showPass.colorAttachments[0].loadAction = .dontCare
     showPass.colorAttachments[0].storeAction = .store
 
@@ -259,8 +273,8 @@ final class ValleyRenderer {
     self.ground.sent()
   }
 
-  private static func shade(_ device: MTLDevice) -> MTLTexture? {
-    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Float, width: shadowSide, height: shadowSide, mipmapped: false)
+  private static func shade(_ device: MTLDevice, _ side: Int = shadowSide) -> MTLTexture? {
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Float, width: side, height: side, mipmapped: false)
     d.storageMode = .private
     d.usage = [.renderTarget, .shaderRead]
     return device.makeTexture(descriptor: d)
@@ -290,6 +304,7 @@ final class ValleyRenderer {
     Plan(vertex: "valley_whole_v", fragment: "valley_fall_f", blend: .added),
     Plan(vertex: "valley_whole_v", fragment: "valley_shadow_f", onto: .r16Float),
     Plan(vertex: "valley_whole_v", fragment: "valley_show_f", onto: colourFormat),
+    Plan(vertex: "valley_whole_v", fragment: "valley_clouds_f", onto: .r16Float),
   ]
   /// And where rays can be traced.
   private static let rayPlans: [Plan] = [
@@ -622,6 +637,7 @@ final class ValleyRenderer {
     let fit = SIMD4<Float>(Float(across) / Float(m.across), Float(down) / Float(m.down), shot.alone ? 0 : Float(tracedShown), 0)
     one.fit = fit
     two.fit = fit
+    if !shot.casts { (one.cast.x, two.cast.x) = (0, 0) }
 
     // The mirrored world: the one there is, if there’s nothing new in it.
     var turned = MirrorKept.Turn()
@@ -645,6 +661,7 @@ final class ValleyRenderer {
     three.size.x = Float(Self.shadowSide)
     three.size.y = Float(Self.shadowSide)
     turn = (turn + 1) % 3
+    let clouds = self.clouds[turn]
     let base = turn * Self.slots * Self.slot
     said.contents().storeBytes(of: one, toByteOffset: base, as: SceneSums.Uniforms.self)
     said.contents().storeBytes(of: two, toByteOffset: base + Self.slot, as: SceneSums.Uniforms.self)
@@ -684,6 +701,21 @@ final class ValleyRenderer {
       }
     }
 
+    // What the clouds keep off it, which goes with them: each time, but for when they throw none.
+    if one.cast.x >= 0.002 {
+      cloudPass.colorAttachments[0].texture = clouds
+      clock?.marks(.clouds, on: cloudPass)
+      if let e = buffer.makeRenderCommandEncoder(descriptor: cloudPass) {
+        e.label = "Clouds' shadows"
+        e.setRenderPipelineState(cloudShader)
+        e.setFragmentBuffer(said, offset: base, index: 0)
+        e.setFragmentTexture(heights, index: 3)
+        e.setFragmentTexture(grain, index: 6)
+        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        e.endEncoding()
+      }
+    }
+
     // (only as much of each is cleared and kept as is drawn on, however large it is, and none of the mirrored world that no water looks at)
     mirrorPass.renderTargetWidth = across
     mirrorPass.renderTargetHeight = down
@@ -695,7 +727,7 @@ final class ValleyRenderer {
     if turned.draws, top < down, let e = buffer.makeRenderCommandEncoder(descriptor: mirrorPass) {
       e.label = "Mirrored"
       see(e, across, down, from: top)
-      scene(e, two, base + Self.slot, shadows, eye: SIMD3<Float>(two.eye.x, two.eye.y, two.eye.z), mirrored: true)
+      scene(e, two, base + Self.slot, shadows, clouds, eye: SIMD3<Float>(two.eye.x, two.eye.y, two.eye.z), mirrored: true)
       e.endEncoding()
       hasMirror = true
       tell { $0.mirrors += 1 }
@@ -703,7 +735,7 @@ final class ValleyRenderer {
     if let e = buffer.makeRenderCommandEncoder(descriptor: worldPass) {
       e.label = "The valley"
       see(e, wide, tall)
-      scene(e, one, base, shadows, eye: SIMD3<Float>(one.eye.x, one.eye.y, one.eye.z), mirrored: false)
+      scene(e, one, base, shadows, clouds, eye: SIMD3<Float>(one.eye.x, one.eye.y, one.eye.z), mirrored: false)
 
       e.setDepthStencilState(over)
       e.setFragmentTexture(m.flat, index: 5)
@@ -745,12 +777,13 @@ final class ValleyRenderer {
   }
 
   /// The ground, its trees, then the sky behind them.
-  private func scene(_ e: MTLRenderCommandEncoder, _ u: SceneSums.Uniforms, _ offset: Int, _ shadow: MTLTexture, eye: SIMD3<Float>, mirrored: Bool) {
+  private func scene(_ e: MTLRenderCommandEncoder, _ u: SceneSums.Uniforms, _ offset: Int, _ shadow: MTLTexture, _ clouds: MTLTexture, eye: SIMD3<Float>, mirrored: Bool) {
     e.setVertexBuffer(said, offset: offset, index: 0)
     e.setFragmentBuffer(said, offset: offset, index: 0)
     e.setVertexTexture(heights, index: 3)
     e.setVertexTexture(shadow, index: 1)
     e.setVertexTexture(traced, index: 7)
+    e.setVertexTexture(clouds, index: 9)
     e.setFragmentTexture(facing, index: 0)
     e.setFragmentTexture(shadow, index: 1)
     e.setFragmentTexture(tint, index: 2)
@@ -758,6 +791,7 @@ final class ValleyRenderer {
     e.setFragmentTexture(atlas, index: 4)
     e.setFragmentTexture(grain, index: 6)
     e.setFragmentTexture(traced, index: 7)
+    e.setFragmentTexture(clouds, index: 9)
     e.setDepthStencilState(solid)
 
     // The four sides of what’s seen, as how far inside each a place is.

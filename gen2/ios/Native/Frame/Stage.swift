@@ -10,7 +10,7 @@ import UIKit
   var hour: Double?
   /// Which of the scene’s days is widest.
   var day: Int?
-  /// They asked for all of this page, or it was too long coming: the web page shows until they go somewhere else.
+  /// They asked for all of this page: the web page shows until they go somewhere else.
   var whole: String?
   /// How far the page has been scrolled over the valley, 0 to 1: it’s dimmed as words come up over it.
   var veil: Double = 0
@@ -91,6 +91,8 @@ extension EnvironmentValues {
   @Entry var actsAreFlat: Bool = false
   /// Whether the picture this is in has drawn itself in. Anywhere but on the page Fitness or Library has just opened on it has (`.fitsDraws`).
   @Entry var fitsDrawn: Bool = true
+  /// What’s pressed here is answered here first: true, and nothing else is told of it. (Never mind, on Money’s cost, is the app’s own)
+  @Entry var actDoes: ((Act) -> Bool)? = nil
 }
 
 /// The colour of words and lines, by whether what’s behind them is light or dark. (`colorScheme` is the page’s own: over the

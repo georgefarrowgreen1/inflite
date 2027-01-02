@@ -2,8 +2,10 @@
 // has the likely ones, from what was asked and where; the rest are a step away, by asking for the group they're in (`look_in`). Each
 // group's file is fetched the first time something in it is wanted.
 import { load } from '../../../load.ts';
+import { isShut } from '../../../native/locks.ts';
 import { onlyAsks } from './asked-for.ts';
 import { lookTokens } from './brain.ts';
+import { notLooked } from './locked.ts';
 import { asksDone, goesOn } from './period.ts';
 import { WHOLE } from '../next/whole.ts';
 import type { Change, Ctx, Found, Look } from './types.ts';
@@ -53,11 +55,17 @@ export type Groups = Record<Group, readonly Look[]>;
 /** Those that couldn't be fetched just now aren't offered: the rest still work. */
 const some = async <T>(from: Promise<T>, of: (m: T) => readonly Look[]): Promise<readonly Look[]> => { try { return of(await from) ?? []; } catch { return []; } };
 let had: Groups | null = null;
+/** Those that there's something to look in for: what's locked on this iPhone is as if there were none. (`work_out` only adds up) What looks everywhere says where it couldn't, or nothing found would be taken for there being nothing. */
+const WHOLE_OF = new Set(['search_everything', 'read_thing']);
+const unlocked = (all: Groups): Groups => {
+  const shut = (['money', 'mail'] as const).filter(isShut); if (!shut.length) return all; const say = notLooked(shut), told = (l: Look): Look => WHOLE_OF.has(l.name) ? { ...l, run: async (a, c) => { const f = await l.run(a, c); return { ...f, text: `${f.text}\n${say}`, facts: [...f.facts, say] }; } } : l;
+  return { ...all, finding: all.finding.map(told), ...(shut.includes('mail') ? { letters: [] } : {}), ...(shut.includes('money') ? { money: all.money.filter((l) => l.name === 'work_out') } : {}) };
+};
 export async function everyLook(): Promise<Groups> {
-  if (had) return had; const named = (all: readonly Look[], ...names: string[]) => names.flatMap((x) => all.filter((l) => l.name === x));
+  if (had) return unlocked(had); const named = (all: readonly Look[], ...names: string[]) => names.flatMap((x) => all.filter((l) => l.name === x));
   const [read, own, changes, trips, seen, coach] = await Promise.all([some(load.quietly(() => import('./looks-read.ts')), (m) => m.READS), some(load.quietly(() => import('./looks-own.ts')), (m) => m.OWN), some(load.quietly(() => import('./looks-change.ts')), (m) => m.CHANGES), some(load.quietly(() => import('./looks-trip.ts')), (m) => m.TRIPS), some(load.quietly(() => import('./looks-seen.ts')), (m) => m.SEEN), some(load.quietly(() => import('./looks-coach.ts')), (m) => m.COACH)]);
   const all: Groups = { days: named(read, 'read_day', 'find_time', 'weather', 'what_they_did'), changes, finding: named(read, 'search_everything', 'read_thing', 'people'), letters: named(own, 'read_mail'), money: named(own, 'money', 'work_out'), training: coach, trips, picture: seen, memory: named(own, 'remember', 'forget') };
-  if (read.length && own.length && changes.length && trips.length && seen.length && coach.length) had = all; return all;
+  if (read.length && own.length && changes.length && trips.length && seen.length && coach.length) had = all; return unlocked(all);
 }
 /** Those that put something forward, which are only for somebody who's asked for something to be done. What a picture's of may well be for the diary, and so it's never kept from that. */
 const PUTS = new Set<Group>(['changes', 'trips', 'memory']), READS_ONLY = new Set(['read_training', 'read_season', 'read_activity']);

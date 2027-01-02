@@ -11,7 +11,7 @@ type Spot = { lat: number; lon: number };
 const TEN = 10 * 60e3, to2 = (n: number) => Math.round(n * 100) / 100, /** a tenth of a degree or so: what's round a place is made again only once it's another place */ about = (s: Spot) => `${s.lat.toFixed(1)},${s.lon.toFixed(1)}`, /** more than this from where the pictures are of, and there'd be an edge to them */ away = (a: Spot, b: Spot) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180)) > .55;
 /** Another place, on the map and not in the forecast it came from. */
 function Elsewhere({ all, here, onClose }: { all: Kept[]; here?: Spot; onClose: () => void }) {
-  const open = (to: string) => { onClose(); go(to.replace(/^\/weather(?=$|\?)/, '/weather/map')); }; return <Sheet title="Places" onClose={onClose}><Stack gap={5}><Find onFound={open} />{all.length > 0 && <div><Label>Your places</Label><Places all={all} here={here} onOpen={open} /></div>}</Stack></Sheet>;
+  const open = (to: string) => { onClose(); go(to.replace(/^\/weather(?=$|\?)/, '/weather/map')); }; return <Sheet of="" title="Places" onClose={onClose}><Stack gap={5}><Find onFound={open} />{all.length > 0 && <div><Label>Your places</Label><Places all={all} here={here} onOpen={open} /></div>}</Stack></Sheet>;
 }
 /** The app has two sets of these: the one that shows, and the one that's being made. This is the one that shows, so one that's given up part way is never made over it. */
 let bank = 0;

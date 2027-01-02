@@ -28,7 +28,7 @@ struct FitsWeekView: View {
             .padding(.horizontal, FitsRoom.side)
             .opacity(opens ? 1 : 0)
             .allowsHitTesting(opens)
-            .accessibilityHidden(!opens)
+            .accessibilityHidden(true, isEnabled: !opens)
         }
       }
       FitsUnder(page.now)

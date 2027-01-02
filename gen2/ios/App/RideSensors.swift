@@ -20,6 +20,8 @@ import Foundation
   /// And how long it looks round as the ride page opens, and after one’s dropped out. Past that, iOS goes on waiting for each of theirs by itself, which costs next to nothing.
   private static let opens = 60.0, lost = 45.0
   private static let most = 20
+  /// What iOS knows it by, to give back what was joined if it ends the app and starts it again.
+  private static let name = "inflite.sensors"
 
   private var central: CBCentralManager?
   /// By whose they are. Two people may use this phone, and neither sees or rides with the other’s.
@@ -39,6 +41,10 @@ import Foundation
   private var ends: Task<Void, Never>?
   private var changes = 0
   private var isResting = false
+  /// iOS gave these back, and nobody wants them any more
+  private var spares: [CBPeripheral] = []
+  /// Called at each thing they say: with the phone locked iOS promises no timer, and wakes the app for these.
+  var heard: (() -> Void)?
   private let start = ContinuousClock.now
 
   private override init() { super.init() }
@@ -73,7 +79,7 @@ import Foundation
     until = now + .seconds(Self.looks)
     if isNew { seeking = now + .seconds(Self.opens) }
     // (and iOS says nothing about Bluetooth being off, as nobody has asked for it: the page does)
-    if central == nil { central = CBCentralManager(delegate: self, queue: nil, options: [CBCentralManagerOptionShowPowerAlertKey: false]) }
+    if central == nil { central = made(asks: false) }
     look()
     join()
     rest(after: Self.looks)
@@ -128,7 +134,7 @@ import Foundation
   func begin(_ account: String) {
     riding = account
     guard !wanted.isEmpty else { return }
-    if central == nil { central = CBCentralManager(delegate: self, queue: nil) } else { join() }
+    if central == nil { central = made(asks: true) } else { join() }
   }
 
   func stop() {
@@ -157,13 +163,27 @@ import Foundation
   // MARK: How
 
   private func ready() async throws {
-    if central == nil { central = CBCentralManager(delegate: self, queue: nil) }
+    if central == nil { central = made(asks: true) }
     // (as long as it takes them to answer iOS’s question)
     while CBCentralManager.authorization == .notDetermined { try? await Task.sleep(for: .milliseconds(200)) }
     guard CBCentralManager.authorization == .allowedAlways else { throw BridgeCode.blocked }
     for _ in 0..<25 where central?.state == .unknown || central?.state == .resetting { try? await Task.sleep(for: .milliseconds(200)) }
     guard central?.state == .poweredOn else { throw BridgeCode.off }
   }
+
+  /// `asks`: iOS may say that Bluetooth’s off. Where nobody pressed for it, the page does.
+  private func made(asks: Bool) -> CBCentralManager {
+    CBCentralManager(delegate: self, queue: nil, options: [CBCentralManagerOptionRestoreIdentifierKey: Self.name, CBCentralManagerOptionShowPowerAlertKey: asks])
+  }
+
+  /// iOS has started the app again in the middle of a ride indoors, and gives back what was joined to whoever asks by the same name.
+  func wake() {
+    guard central == nil, CBCentralManager.authorization == .allowedAlways else { return }
+    central = made(asks: false)
+  }
+
+  /// One of them’s connected, so what it says wakes the app.
+  var isJoined: Bool { held.values.contains { $0.state == .connected } }
 
   /// The sensors of whoever’s ride is on, and of whoever has their list open.
   private var wanted: [UUID] { Set([riding, asking].compactMap { $0 }).flatMap { known[$0] ?? [] }.map(\.id) }
@@ -267,12 +287,25 @@ extension RideSensors: CBCentralManagerDelegate, CBPeripheralDelegate {
     MainActor.assumeIsolated {
       changes += 1
       if central.state == .poweredOn {
+        for one in spares { central.cancelPeripheralConnection(one) }
+        spares = []
+        // (one that iOS has given back is often connected already, and then it never says that it has)
+        for one in held.values where one.state == .connected { one.discoverServices(RideService.allCases.map { CBUUID(string: $0.rawValue) }) }
         look()
         return join()
       }
       said = [:]
       // (anything but switched off, and iOS has forgotten every one it gave: they’re asked for again)
       if central.state != .poweredOff { held = [:] }
+    }
+  }
+
+  /// Before anything else, when iOS has ended the app with some joined and started it again.
+  nonisolated func centralManager(_ central: CBCentralManager, willRestoreState state: [String: Any]) {
+    let all = state[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+    MainActor.assumeIsolated {
+      let those = Set(wanted)
+      for one in all { if those.contains(one.identifier) { hold(one) } else { spares.append(one) } }
     }
   }
 
@@ -343,6 +376,7 @@ extension RideSensors: CBCentralManagerDelegate, CBPeripheralDelegate {
     MainActor.assumeIsolated {
       let id = one.identifier, at = ContinuousClock.now
       guard held[id] != nil else { return }
+      defer { heard?() }
       if let hr = beat.hr { said[id, default: [:]]["hr"] = Said(value: hr, at: at) }
       if let pwr = beat.pwr { said[id, default: [:]]["pwr"] = Said(value: pwr, at: at) }
       guard beat.turns != nil else { return }

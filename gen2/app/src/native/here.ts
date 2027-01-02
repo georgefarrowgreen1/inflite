@@ -22,6 +22,8 @@ export const asksMore = (query: Record<string, string>, knows: readonly string[]
 export const skied = (): boolean => (hello.value?.can.native ?? 0) >= 5;
 /** Whether recording a ride is its own page, and it looks for their sensors as that opens. */
 export const rides = (): boolean => (hello.value?.can.native ?? 0) >= 6;
+/** Whether it records a ride indoors, and holds a trainer to the session. A word of its own, as Ask's are, and only with the app's own pages on: the web's has no − and +. */
+export const insides = (): boolean => rides() && hello.value?.native === 'on' && !!hello.value.can.inside;
 /** Whether the rest of Fitness has pages of its own: the plan, workouts, what's been done, races, bikes and friends, and planning a route. */
 export const fits7 = (): boolean => (hello.value?.can.native ?? 0) >= 7;
 /** Whether writing an email, adding something, investments, Library’s inner pages, the rain map, about a chat and the first time have pages of their own. */
@@ -36,10 +38,16 @@ export const mind11 = (): boolean => (hello.value?.can.native ?? 0) >= 11 && !!h
 export const talks = (): boolean => mind11() && !!hello.value?.can.talk;
 /** Whether a figure on Ask's pages can be held there to see where it's from, and so they're told of it. It's a word of its own, as the line is, and goes with that (ios: `HeldFigure.isOn`). */
 export const holds = (): boolean => talks() && !!hello.value?.can.held;
+/** Whether a message can be held there to react to it, and answered in its box. It's a word of its own, as it's no new sort of page (ios: `TalkHold.isOn`). */
+export const marked = (): boolean => whole() && !!hello.value?.can.marks;
 /** Whether Fitness is seven pages side by side, in one paper. */
 export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
 /** Whether Library is seven pages side by side, in one paper, with Search and + over the menu. Before that (10 to 12) it's ./rooms.tsx's. */
 export const shelf13 = (): boolean => (hello.value?.can.native ?? 0) >= 13;
+/** Whether Money there can be gone into: a colour, a cost tried, the year, and what Files take up. So it's told of them. It's a word of its own, as Library is still the seven pages it was (ios: `ShelfPurse.isOn`). */
+export const purses = (): boolean => shelf13() && !!hello.value?.can.purse;
+/** Whether Money, Mail and Chats can be put behind Face ID there. An app from before has no such thing, and nothing's said of it. */
+export const locksHere = (): boolean => hello.value?.can.locks === true;
 /** (the week is what Today asks for as well, so it's one question between them) */
 export function useScene(view: View, more?: Pick<Scene, 'climb'>): Scene | undefined {
   const { now, today } = useNow(), from = mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), d = r.data?.days.find((x) => x.date === today), who = me.value;

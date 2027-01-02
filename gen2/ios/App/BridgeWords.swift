@@ -24,7 +24,8 @@ enum HomeIcon: String, CaseIterable {
 /// Everything the page may ask. Anything that isn’t exactly one of these is refused before the app does anything.
 /// app/src/native.ts says the same, and Fixtures/bridge.json holds both to it.
 enum PageAsk: Equatable {
-  case hello(account: String?)
+  /// `locks`: this page knows what to do about what’s locked here. One from before doesn’t say, and nothing it shows is believed while anything is.
+  case hello(account: String?, locks: Bool = false)
   case tokenSet(Pass)
   case out
   case healthAsk
@@ -38,6 +39,11 @@ enum PageAsk: Equatable {
   /// chats read on another of their devices, and when that was known; and what this phone’s notices say of who they’re from
   case noticesRead(chats: [String], at: Date)
   case noticesShow(NoticeShow)
+  /// what’s locked here (App/Locks.swift): the page knows of this change; open one, which Face ID is asked for; lock one or stop locking it; and when they lock again
+  case locksKnown(Int)
+  case locksOpen(LockArea)
+  case locksSet(LockArea, on: Bool)
+  case locksAgain(LockAgain)
   case sharesTake
   case sharesDone([UUID])
   case connectOpen(url: URL, back: String)
@@ -53,6 +59,8 @@ enum PageAsk: Equatable {
   case rideMark(id: String, RideMark.What)
   case rideRows(id: String, from: Int)
   case rideDone(id: String)
+  /// one indoors, made easier or harder, or the trainer held again
+  case rideTurn(id: String, InsideTurn)
   case rideSensorsFind
   case rideSensorsNear
   case rideSensorsUse(UUID)
@@ -79,6 +87,7 @@ enum PageAsk: Equatable {
   /// a picture they take or choose, and the words on it
   case eyeTake(EyeFrom)
   case trainerFind
+  case trainerNear
   case trainerUse(UUID)
   case trainerForget(UUID)
   case trainerAim(TrainerAim)
@@ -98,6 +107,9 @@ enum PageAsk: Equatable {
   static let mostToStart = 256 * 1024
   private static let big: Set<String> = ["ride.start", "native.paper", "native.keep", "native.pic", "finds.keep", "watch.keep"]
 
+  /// What’s done in the order it was said, as each of them is about what the page had just said: its own pages, and that it knows what’s locked.
+  static func isInLine(_ name: String) -> Bool { name.hasPrefix("native.") || name == "locks.known" }
+
   /// Throws a BridgeCode, and nothing else.
   static func read(_ body: Any) throws -> PageAsk {
     guard let m = body as? [String: Any], JSONSerialization.isValidJSONObject(m),
@@ -108,8 +120,9 @@ enum PageAsk: Equatable {
 
     switch what {
     case "hello":
-      if m["account"] is NSNull { return .hello(account: nil) }
-      return .hello(account: try text(m, "account", id))
+      let locks = number(m["locks"]) == 1
+      if m["account"] is NSNull { return .hello(account: nil, locks: locks) }
+      return .hello(account: try text(m, "account", id), locks: locks)
     case "token.set":
       guard let expires = Date(inflite: try text(m, "expires", ".{1,40}")) else { throw BridgeCode.wrong }
       return .tokenSet(
@@ -196,6 +209,7 @@ enum PageAsk: Equatable {
     case "trainer":
       switch m["how"] as? String {
       case "find": return .trainerFind
+      case "near": return .trainerNear
       case "use": return .trainerUse(try one(m))
       case "forget": return .trainerForget(try one(m))
       case "aim":
@@ -235,10 +249,19 @@ enum PageAsk: Equatable {
     case "notices.show":
       guard let show = NoticeShow(rawValue: try words(m, "show", 10)) else { throw BridgeCode.wrong }
       return .noticesShow(show)
+    case "locks.known": return .locksKnown(try whole(m, "n"))
+    case "locks.open": return .locksOpen(try area(m))
+    case "locks.set":
+      if m["again"] == nil { return .locksSet(try area(m), on: try yes(m, "on")) }
+      guard m["area"] == nil, m["on"] == nil, let again = LockAgain(rawValue: try words(m, "again", 10)) else { throw BridgeCode.wrong }
+      return .locksAgain(again)
     case "watch.keep":
       guard let given = m["plans"], let plans = WatchGiven.read(given) else { throw BridgeCode.wrong }
       return .watchKeep(account: try text(m, "account", id), plans)
     case "watch.off": return .watchOff
+    case "ride.turn":
+      guard let to = InsideTurn(rawValue: try words(m, "to", 10)) else { throw BridgeCode.wrong }
+      return .rideTurn(id: try text(m, "id", ride), to)
     default: throw BridgeCode.unknown
     }
   }
@@ -247,6 +270,10 @@ enum PageAsk: Equatable {
   /// Somewhere in InFlite: a path, with nothing after it.
   private static let place = "/(?!/)[^?#\\\\\\s]{0,300}"
 
+  private static func area(_ m: [String: Any]) throws -> LockArea {
+    guard let area = LockArea(rawValue: try words(m, "area", 10)) else { throw BridgeCode.wrong }
+    return area
+  }
   private static func yes(_ m: [String: Any], _ name: String) throws -> Bool {
     guard let n = m[name] as? NSNumber, n === kCFBooleanTrue || n === kCFBooleanFalse else { throw BridgeCode.wrong }
     return n.boolValue
@@ -267,7 +294,13 @@ enum PageAsk: Equatable {
           guard let two = (given as? [Any])?.compactMap(number), two.count == 2, (given as? [Any])?.count == 2, two.allSatisfy({ (0...4000).contains($0) }) else { throw BridgeCode.wrong }
           return two
         }
-        return RideStep(name: try words(one, "name", 200), seconds: seconds, watts: watts, cue: one["cue"] as? String == "" ? nil : try one["cue"].map { _ in try words(one, "cue", 500) })
+        let high = try one["high"].map { given -> Double in
+          guard let high = number(given), (0...1).contains(high) else { throw BridgeCode.wrong }
+          return high
+        }
+        let cue: String? = one["cue"] as? String == "" ? nil : try one["cue"].map { _ in try words(one, "cue", 500) }
+        let tone: String? = try one["tone"].map { _ in try words(one, "tone", 10) }
+        return RideStep(name: try words(one, "name", 200), seconds: seconds, watts: watts, cue: cue, tone: tone, high: high)
       }
     }
     let line = try m["line"].map { _ in try words(m, "line", 200_000) }
@@ -277,8 +310,14 @@ enum PageAsk: Equatable {
       return far
     }
     guard let said = m["words"] as? [String: String], said.count <= 40, said.allSatisfy({ $0.key.utf16.count <= 20 && $0.value.utf16.count <= 200 }) else { throw BridgeCode.wrong }
+    let sport = try text(m, "sport", "[a-z]{1,20}")
+    // (a run or a walk indoors is the page’s own to record, and one with no place in it has no route or laps)
+    let inside = try m["inside"].map { given -> InsideStart in
+      guard let given = given as? [String: Any], sport == "ride", line == nil, lap == nil else { throw BridgeCode.wrong }
+      return InsideStart(easier: try yes(given, "easier"))
+    }
     return RideStart(
-      id: try text(m, "id", ride), account: try text(m, "account", id), sport: try text(m, "sport", "[a-z]{1,20}"), steps: steps ?? [], line: line, lap: lap, words: said)
+      id: try text(m, "id", ride), account: try text(m, "account", id), sport: sport, steps: steps ?? [], line: line, lap: lap, words: said, inside: inside)
   }
 
   /// (true counts as 1 to Swift, and isn’t)
@@ -313,6 +352,27 @@ enum PageAsk: Equatable {
     return s
   }
 }
+
+/// What’s locked here, as the page hears it: never how it went when Face ID was asked.
+struct LocksSaid: Codable, Equatable {
+  /// It goes up with every change, and the page says it back (`locks.known`) once what’s shut is out of all it shows.
+  let n: Int
+  let on: [LockArea]
+  let shut: [LockArea]
+  let again: LockAgain
+  let how: LockHow
+
+  init(_ state: LockState, how: LockHow) {
+    n = state.turn
+    on = state.on.sorted()
+    shut = state.shut.sorted()
+    again = state.again
+    self.how = how
+  }
+  var words: [String: Any] { ["n": n, "on": on.map(\.rawValue), "shut": shut.map(\.rawValue), "again": again.rawValue, "how": how.rawValue] }
+}
+/// What opens them on this phone: Touch ID where that’s what it has, and the passcode where neither’s been set up.
+enum LockHow: String, Codable { case face, touch, code }
 
 /// What this iPhone can do and what’s on. It says whose pass is held, and never what the pass is.
 struct HelloAnswer: Codable, Equatable {
@@ -352,6 +412,14 @@ struct HelloAnswer: Codable, Equatable {
     var talk: Bool?
     /// A figure on those pages can be held to see where it’s from, so the page tells it of each (Native/Sums/MindHeldSums.swift). Only where there’s the line, and left out in an app from before.
     var held: Bool?
+    /// A message in a chat can be held, reacted to and answered where it is, so the page tells it of each (Native/Sums/TalkHoldSums.swift). Left out in an app from before.
+    var marks: Bool?
+    /// It records a ride indoors and holds a trainer to the session (`ride.start` with `inside`, Native/Sums/InsideSums.swift). Left out where that’s off, and in an app from before.
+    var inside: Bool?
+    /// Money, Mail and Chats can each be locked with Face ID. Left out in an app from before.
+    var locks: Bool?
+    /// Library’s Money can be gone into: a colour, a cost to try and the year, so the page tells it of each (Native/Sums/ShelfBits.swift). Left out where that’s off, and in an app from before.
+    var purse: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String
@@ -377,8 +445,10 @@ struct HelloAnswer: Codable, Equatable {
   var training: Bool?
   /// How many shared things InFlite wouldn’t take. They aren’t among those `waiting`. Left out when there are none.
   var refused: Int?
+  /// What’s locked here. Left out in an app from before.
+  var locks: LocksSaid?
 
-  init(app: Version, ios: String, can: Can, pass: Holds?, health: String, notices: String, waiting: Int, icon: String? = nil, native: String? = nil, training: Bool? = nil, refused: Int? = nil) {
+  init(app: Version, ios: String, can: Can, pass: Holds?, health: String, notices: String, waiting: Int, icon: String? = nil, native: String? = nil, training: Bool? = nil, refused: Int? = nil, locks: LocksSaid? = nil) {
     v = 1
     self.app = app
     self.ios = ios
@@ -391,9 +461,10 @@ struct HelloAnswer: Codable, Equatable {
     self.native = native
     self.training = training
     self.refused = refused
+    self.locks = locks
   }
 
-  enum CodingKeys: String, CodingKey { case v, app, ios, can, pass, health, notices, waiting, icon, native, training, refused }
+  enum CodingKeys: String, CodingKey { case v, app, ios, can, pass, health, notices, waiting, icon, native, training, refused, locks }
 
   /// (written out, so that no pass is said as null and not left out)
   func encode(to encoder: Encoder) throws {
@@ -410,6 +481,7 @@ struct HelloAnswer: Codable, Equatable {
     try c.encodeIfPresent(native, forKey: .native)
     try c.encodeIfPresent(training, forKey: .training)
     try c.encodeIfPresent(refused, forKey: .refused)
+    try c.encodeIfPresent(locks, forKey: .locks)
   }
 
   /// As the web view hands it to the page.
@@ -465,6 +537,8 @@ enum FromApp {
   case wrote(id: String, text: String)
   /// They held the orb and said this, on the page at `on`.
   case asked(text: String, on: String)
+  /// Something’s been locked, opened, or shut by itself. It’s said at once, and not as `state`, which waits for other things first.
+  case locks(LocksSaid)
 
   var words: [String: Any] {
     switch self {
@@ -484,6 +558,7 @@ enum FromApp {
     case .look(let id, let call, let name, let args): return ["t": "look", "id": id, "call": call, "name": name, "args": args]
     case .wrote(let id, let text): return ["t": "wrote", "id": id, "text": text]
     case .asked(let text, let on): return ["t": "asked", "text": text, "on": on]
+    case .locks(let now): return ["t": "locks", "locks": now.words]
     }
   }
 }

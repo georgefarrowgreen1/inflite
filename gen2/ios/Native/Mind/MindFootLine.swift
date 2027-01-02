@@ -197,7 +197,7 @@ struct MindLineInside: View {
       .padding(.trailing, 6)
       .opacity(isTalking ? 0 : 1)
       .allowsHitTesting(!isTalking)
-      .accessibilityHidden(isTalking)
+      .accessibilityHidden(true, isEnabled: isTalking)
       .accessibilityLabel(saying.words)
       .accessibilitySortPriority(2)
   }

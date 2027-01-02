@@ -40,10 +40,10 @@ function useDoing(item: Cash | undefined, now: number | null, quoted: string, sy
   const sheet = !doing ? null : doing.is === 'own' ? <HoldingSheet item={item} pick={item ? undefined : { symbol: symbolIs, name }} now={now} sells={sells} onClose={shut} onDone={(id) => { if (!item) go(pathOf({ item: { id }, symbol: symbolIs }), { replace: true, still: true }); }} /> : !item ? null
     : doing.is === 'buy' || doing.is === 'sell' ? <TradeSheet item={item} sale={doing.is === 'sell'} now={each} quoted={own} onClose={shut} /> : doing.is === 'trade' ? trade ? <TradeSheet key={trade.id} item={item} was={trade} now={each} quoted={own} onClose={shut} /> : null
     : doing.is === 'change' ? symbol ? <HoldingSheet item={item} now={now} sells={sells} onClose={shut} /> : <FormSheet form="holding" item={item} onClose={shut} /> : doing.is === 'alert' ? <AlertSheet item={item} now={now} quoted={quoted} sells={sells} onClose={shut} /> : doing.is === 'share' ? <MoveSheet item={item} onClose={shut} /> : doing.is === 'history' ? <Past item={item} onClose={shut} />
-    : <Sheet title={asks!.title} onClose={shut} footer={<><Button onClick={shut}>Keep it</Button><Button kind="bad" onClick={remove}>{asks!.label}</Button></>}><Text>{asks!.detail}</Text></Sheet>;
+    : <Sheet of="money" title={asks!.title} onClose={shut} footer={<><Button onClick={shut}>Keep it</Button><Button kind="bad" onClick={remove}>{asks!.label}</Button></>}><Text>{asks!.detail}</Text></Sheet>;
   return { set, fixed, older, more, sheet };
 }
-export function Past({ item, onClose }: { item: Cash; onClose: () => void }) { const of = useRoute('items.get', { params: { id: item.id } }); return <Sheet title="Its history" onClose={onClose}><Ready of={of} what="Its history" empty={(d) => !d.history.length} none={<Text>Nothing has changed since it was added.</Text>}>{(d) => <History entries={d.history} label={null} few={20} onUndone={() => { void of.refresh(); }} />}</Ready></Sheet>; }
+export function Past({ item, onClose }: { item: Cash; onClose: () => void }) { const of = useRoute('items.get', { params: { id: item.id } }); return <Sheet of="money" title="Its history" onClose={onClose}><Ready of={of} what="Its history" empty={(d) => !d.history.length} none={<Text>Nothing has changed since it was added.</Text>}>{(d) => <History entries={d.history} label={null} few={20} onUndone={() => { void of.refresh(); }} />}</Ready></Sheet>; }
 
 /* ---- one with a price ---- */
 function Priced({ m, item, of, all, symbol }: { m: Answer; item?: Cash; of?: Holding; all: Holding[]; symbol: string }) {

@@ -75,6 +75,29 @@ final class LakeSumsTests: XCTestCase {
     XCTAssertEqual(next(), MirrorKept.Turn())
   }
 
+  /// The clouds’ shadows go with the clouds, and how far those have blown is left out when two mirrored worlds are held side by side. So is what they do by
+  /// themselves, going after the sun for a minute or two: were it not, the whole of it would be drawn for every picture of those.
+  func testTheCloudsShadowsLeaveTheMirrorKept() {
+    var s = state(.shore)
+    let was = mirrored(s).cast, blown = s.drift
+    XCTAssertGreaterThan(was.x, 0.5, "there are some")
+    for _ in 0..<600 { _ = SceneSums.step(&s, towards: s, by: 1.0 / 30) }
+    XCTAssertGreaterThan(s.drift, blown + 10, "they’ve gone on")
+    XCTAssertEqual(mirrored(s).cast, was)
+
+    var want = s, kept = MirrorKept(), drawn = 0
+    want.t += 1.0 / 12
+    for _ in 0..<150 { _ = SceneSums.step(&s, towards: want, by: 1.0 / 30) }
+    let then = mirrored(s).cast
+    _ = kept.turn(mirrored(s), clock: s.clock, wind: s.wind)
+    for _ in 0..<300 {
+      _ = SceneSums.step(&s, towards: want, by: 1.0 / 30)
+      if kept.turn(mirrored(s), clock: s.clock, wind: s.wind).draws { drawn += 1 }
+    }
+    XCTAssertNotEqual(mirrored(s).cast, then, "they’re on their way")
+    XCTAssertLessThan(drawn, 60, "ten seconds of it")
+  }
+
   func testHowLongItsKept() {
     XCTAssertEqual(MirrorKept.lasts(0), 0.25, accuracy: 1e-9)
     XCTAssertEqual(MirrorKept.lasts(1), 0.1, accuracy: 1e-9)
@@ -212,8 +235,9 @@ final class LakeSumsTests: XCTestCase {
     its.timed(.world, LakeSums.Spent(shapes: 0.001, colours: 0.004))
     its.timed(.world, LakeSums.Spent(shapes: 0.002, colours: 0.002))
     its.timed(.shadows, LakeSums.Spent(shapes: 0, colours: 0.0005))
+    its.timed(.clouds, LakeSums.Spent(shapes: 0, colours: 0.0001))
     XCTAssertEqual(its.says.count, 5)
-    XCTAssertEqual(its.says[4], "Lake parts, ms for shapes + colours: shadows 0.00 + 0.50 (1), world 1.50 + 3.00 (2)")
+    XCTAssertEqual(its.says[4], "Lake parts, ms for shapes + colours: shadows 0.00 + 0.50 (1), clouds 0.00 + 0.10 (1), world 1.50 + 3.00 (2)")
 
     its.first = LakeFirst(all: 0.9, ground: 0.2, facing: 0.1, planting: 0.15, upload: 0.05, shaders: 0.6, waited: 0.1, picture: 0.0301)
     XCTAssertEqual(its.says.count, 6)

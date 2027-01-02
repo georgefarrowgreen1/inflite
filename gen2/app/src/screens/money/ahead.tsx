@@ -44,5 +44,5 @@ function Goal({ onSet }: { onSet: (n: number) => void }) {
 }
 function GoalSheet({ goal, onSave, onClose }: { goal: number; onSave: (n: number | null) => void; onClose: () => void }) {
   const [v, set] = useState<Amount>(goal), [tried, attempt] = useState(false), save = () => { if (typeof v === 'number' && !wrongGoal(v)) onSave(v); else attempt(true); };
-  return <Sheet title="Your goal" onClose={onClose} footer={<><Button glyph="bin" onClick={() => onSave(null)}>Remove it</Button><Button kind="go" onClick={save}>Save</Button></>}><Stack><AmountField label="What would you like dividends to come to?" hint="A month." value={v} onChange={set} currency="GBP" error={tried ? wrongGoal(v) : undefined} onEnter={save} autoFocus /></Stack></Sheet>;
+  return <Sheet of="money" title="Your goal" onClose={onClose} footer={<><Button glyph="bin" onClick={() => onSave(null)}>Remove it</Button><Button kind="go" onClick={save}>Save</Button></>}><Stack><AmountField label="What would you like dividends to come to?" hint="A month." value={v} onChange={set} currency="GBP" error={tried ? wrongGoal(v) : undefined} onEnter={save} autoFocus /></Stack></Sheet>;
 }

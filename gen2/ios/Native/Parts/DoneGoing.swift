@@ -41,10 +41,9 @@ struct DoneYears: View {
   private func said(_ spot: YearsBit.Spot) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       if held != nil { Text(spot.label).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main) }
-      HStack(alignment: .firstTextBaseline, spacing: 6) {
-        Text(spot.value.isEmpty ? " " : spot.value)
+      HStack(alignment: .firstTextBaseline, spacing: 4) {
+        Text.close(spot.value.isEmpty ? " " : spot.value, by: -2)
           .font(.system(size: large, weight: .heavy))
-          .tracking(-2)
           .monospacedDigit()
           .foregroundStyle(Glow.words)
           .contentTransition(still ? .identity : .numericText())

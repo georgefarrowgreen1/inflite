@@ -38,7 +38,7 @@ struct Glyph: View {
     "link": "link", "archive": "archivebox", "reply": "arrowshape.turn.up.left", "forward": "arrowshape.turn.up.right", "spam": "exclamationmark.octagon",
     "print": "printer", "bold": "bold", "italic": "italic", "quote": "text.quote", "gear": "slider.horizontal.3", "file": "doc", "note": "note.text",
     "folder": "folder", "trip": "suitcase", "route": "point.topleft.down.to.point.bottomright.curvepath", "list": "list.bullet", "bird": "bird",
-    "mail": "envelope", "chat": "bubble.left", "calendar": "calendar", "image": "photo", "attach": "paperclip", "weather": "cloud",
+    "mail": "envelope", "chat": "bubble.left", "chats": "bubble.left.fill", "calendar": "calendar", "image": "photo", "attach": "paperclip", "weather": "cloud",
     "fitness": "waveform.path.ecg", "money": "sterlingsign.circle", "astra": "sparkles", "status": "waveform.path.ecg", "sun": "sun.max", "cloud": "cloud",
     "rain": "cloud.rain", "snow": "cloud.snow", "frost": "snowflake", "storm": "cloud.bolt.rain", "fog": "cloud.fog", "wind": "wind", "moon": "moon.stars", "home": "house",
     "play": "play.fill", "pause": "pause.fill", "part": "cloud.sun", "alert": "exclamationmark.triangle", "eye": "eye", "waves": "water.waves",
@@ -48,6 +48,6 @@ struct Glyph: View {
     "bolt": "bolt.fill", "mountain": "mountain.2", "battery": "battery.50percent", "sound": "speaker.wave.2", "walk": "figure.walk", "run": "figure.run",
     "turn:left": "arrow.turn.up.left", "turn:right": "arrow.turn.up.right", "turn:slight-left": "arrow.up.left", "turn:slight-right": "arrow.up.right",
     "turn:sharp-left": "arrow.turn.left.down", "turn:sharp-right": "arrow.turn.right.down", "turn:back": "arrow.uturn.down", "turn:roundabout": "arrow.triangle.2.circlepath",
-    "ill": "medical.thermometer", "plaster": "bandage",
+    "ill": "medical.thermometer", "plaster": "bandage", "copy": "doc.on.doc", "select": "text.cursor", "tv": "tv",
   ]
 }

@@ -67,6 +67,40 @@ import XCTest
     }
   }
 
+  /// A ride indoors on the lock screen, as it is in each state. iOS gives it 160 points at the most.
+  func testARideIndoorsIsDrawn() throws {
+    let signs = RideSigns([:], shows: .speed, sport: "ride", isInside: true), now = Date(timeIntervalSinceNow: -1518)
+    let bits = InsideBit.few([RideStep(name: "", seconds: 600, watts: nil, cue: nil, tone: "easy", high: 0.5)] + (0..<5).flatMap { _ in [RideStep(name: "", seconds: 180, watts: nil, cue: nil, tone: "hard", high: 1), RideStep(name: "", seconds: 240, watts: nil, cue: nil, tone: "rest", high: 0.3)] })
+    func shown(_ state: RideShown.State, _ change: (inout RideShown) -> Void = { _ in }) -> RideShown {
+      var all = RideShown(state: state, since: now, time: "25:18", distance: "0.0 km", third: nil, step: nil, stepEnds: state == .on ? Date(timeIntervalSinceNow: 102) : nil)
+      (all.watts, all.hr, all.at, all.part, all.tone) = (268, 164, 0.538, "Hard, 3 of 5", "hard")
+      change(&all)
+      return all
+    }
+    let states: [(String, RideShown, [InsideBit])] = [
+      ("on", shown(.on), bits), ("paused", shown(.paused), bits), ("waits", shown(.paused) { $0.waits = true }, bits), ("nowatts", shown(.on) { $0.watts = nil }, bits),
+      ("free", shown(.on) { ($0.part, $0.tone, $0.at, $0.stepEnds) = (nil, nil, nil, nil) }, []), ("cut", shown(.cut), bits),
+    ]
+    // (two buttons and a heart rate don’t fit beside the watts: it came out as “1…” and “Fi…”)
+    XCTAssertEqual(InsideWords.beats(shown(.on)), 164)
+    XCTAssertNil(InsideWords.beats(shown(.paused)))
+    for (name, its, bits) in states {
+      for type in [DynamicTypeSize.large, .xLarge] {
+        let card = InsideOnLock(now: its, signs: signs, bits: bits) { _, key in key }.padding(.horizontal, Look.space4).padding(.vertical, Look.space3).frame(width: 364).background(Color(red: 0.055, green: 0.086, blue: 0.22))
+        let drawing = ImageRenderer(content: card.environment(\.dynamicTypeSize, type).environment(\.colorScheme, .dark))
+        drawing.scale = 3
+        let picture = try XCTUnwrap(drawing.uiImage, name)
+        XCTAssertLessThanOrEqual(picture.size.height, 160, name)
+        guard type == .large, let folder = ProcessInfo.processInfo.environment["VALLEY_OUT"] else { continue }
+        let place = URL(fileURLWithPath: folder, isDirectory: true)
+        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+        try picture.pngData()?.write(to: place.appendingPathComponent("widget-inside-\(name).png"))
+      }
+    }
+    // (one that an iPhone hasn’t got would draw nothing)
+    for name in [InsideMark.bike, "pause.fill", "play.fill", "heart", "tv", "minus", "plus"] { XCTAssertNotNil(UIImage(systemName: name), name) }
+  }
+
   /// Every kind of weather there is, as it’d be about noon.
   func testEveryWeatherIsDrawn() throws {
     let noon = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(timeZone: TimeZone(identifier: "Europe/London"), year: 2026, month: 12, day: 30, hour: 11)))

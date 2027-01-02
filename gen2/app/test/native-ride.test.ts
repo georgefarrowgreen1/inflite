@@ -21,6 +21,6 @@ test('each thing asked goes as it’s written down', async () => {
   await assert.rejects(native.plainly(native.ask('ride.start', { id: 'x', account: 'acc_ada', sport: 'ride', words: {} })), /Settings on this iPhone/);
 });
 test('it’s still theirs while nothing that’s kept is shown, until InFlite says it’s still them; and the app’s told so, not that nobody’s here', async () => {
-  await fresh(); app.says({ t: 'ride', now: now() }); at.shut = 'acc_ada'; state.value = 'shut'; await settle(); assert.equal(shown()?.id, 'itm_ride-1-abc'); app.heard = []; await native.latest(); assert.deepEqual(app.asked('hello'), [{ v: 1, do: 'hello', account: 'acc_ada' }]);
+  await fresh(); app.says({ t: 'ride', now: now() }); at.shut = 'acc_ada'; state.value = 'shut'; await settle(); assert.equal(shown()?.id, 'itm_ride-1-abc'); app.heard = []; await native.latest(); assert.deepEqual(app.asked('hello'), [{ v: 1, do: 'hello', account: 'acc_ada', locks: 1 }]);
   await fresh(); at.shut = 'acc_tom'; state.value = 'shut'; await settle(); assert.equal(shown(), null, 'Tom doesn’t see Ada’s'); await fresh(); app.heard = []; await native.latest(); assert.deepEqual(app.asked('hello'), [], 'nor is anybody named before that’s known');
 });

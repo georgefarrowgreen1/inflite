@@ -1,14 +1,15 @@
 // How much room there is, what takes it, and what's kept on this device.
 import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Banner, Button, Card, Label, Meter, Row, Rows, Sheet, Stack, Text, Thing, Waiting, say } from '@inflite/ui';
+import { Banner, Button, Card, Label, Meter, Mix, Row, Rows, Sheet, Stack, Text, Thing, Waiting, say } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
-import { call, load, me, online, refresh, useRoute, type Read } from '../../data.ts';
+import { call, items, load, me, online, refresh, useRoute, type Read } from '../../data.ts';
 import { NO_KEEPING, canKeep, onDevice, takeAllOff, takeOff } from '../../parts/kept-files.ts';
 import { DRIVE, roomSaid, standsOf } from '../../parts/drive.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { glyphOf, hrefOf } from '../../parts/kinds.ts';
 import { useNow } from '../../parts/now.ts';
+import { keptFile, roomParts, type RoomPart } from '../../parts/room-parts.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
 import { count, dateName, dayAt, listOf, sizeName } from '../../parts/words.ts';
 import { at, go } from '../../router.ts';
@@ -23,7 +24,7 @@ export const Storage: Section = ({ query }) => {
   const room = useRoute('files.room', {}), guest = me.value?.role === 'guest', links = useRoute('connections.list', guest ? null : {}), [came, set] = useState<Record<string, string> | null>(null), [asked, ask] = useState(false), c = links.data?.connections.find((x) => x.id === DRIVE) ?? (links.data ? null : undefined);
   // (what came of signing in to Google. Said once: the address is put back. And only once it's known how things stand since, not as they were before)
   useEffect(() => { if (query.on !== DRIVE && query.not !== DRIVE) return; ask(true); go(at.peek().path.split('?')[0]!, { replace: true }); void again().then(() => set(query), () => set(query)).finally(() => ask(false)); }, [query.on, query.not]);
-  return <Stack><Ready of={room} what="What your files take" lines={4}>{(r) => { const is = standsOf(c, r.drive, me.value); return <>{asked ? <Waiting lines={4} label="Seeing how that went" /> : <><Places r={r} is={is} /><Drive r={r} is={is} came={came} onSeen={() => set(null)} /></>}<InAll r={r} of={room} />{!r.drive?.count && <Largest all={r.largest} />}</>; }}</Ready><OnThisDevice /><Maps />{!guest && <FromOlder />}</Stack>;
+  return <Stack><Ready of={room} what="What your files take" lines={4}>{(r) => { const is = standsOf(c, r.drive, me.value); return <>{asked ? <Waiting lines={4} label="Seeing how that went" /> : <><Places r={r} is={is} /><Drive r={r} is={is} came={came} onSeen={() => set(null)} /></>}<InAll r={r} of={room} />{!guest && !r.drive?.count && <Parts used={r.used} count={r.count} />}{!r.drive?.count && <Largest all={r.largest} />}</>; }}</Ready><OnThisDevice /><Maps />{!guest && <FromOlder />}</Stack>;
 };
 
 /** What there is to clear, as words that begin a sentence: "The Bin has 200 MB". */
@@ -49,6 +50,11 @@ function InAll({ r, of }: { r: Room; of: Read<Room> }) {
     {near && <Banner tone="bad">{near}</Banner>}
     {r.bin > 0 && <Button wide href="/bin">Open the Bin</Button>}{r.versions > 0 && <Button wide disabled={!online.value} onClick={() => ask(true)}>Clear earlier versions</Button>}{r.versions > 0 && <NeedsConnection>Clearing earlier versions needs a connection.</NeedsConnection>}</Stack></Card>
     {asking && <ClearEarlier r={r} of={of} onClose={() => ask(false)} />}</>;
+}
+/** What it's made of, by sort: nothing where some of them are in their Drive, as nothing here says which. */
+function Parts({ used, count: n }: { used: number; count: number }) {
+  const [is, set] = useState<RoomPart[] | null>(null), mine = me.value?.account ?? ''; useEffect(() => { let on = true; void items.all((i) => i.type === 'document' && i.data.kind === 'file').then((all) => { if (on) set(roomParts(all.flatMap((i) => i.type === 'document' ? [keptFile(i, mine)] : []), used, n)); }, () => {}); return () => { on = false; }; }, [used, n, mine]);
+  return is && <div><Label>What they are</Label><Card><Mix label="What they are" rows={is.map((p) => ({ name: p.label, share: p.bytes / used, said: sizeName(p.bytes) }))} /></Card></div>;
 }
 function Largest({ all }: { all: Room['largest'] }) {
   const { zone, today } = useNow(); if (!all.length) return null;

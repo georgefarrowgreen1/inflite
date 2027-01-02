@@ -37,7 +37,7 @@ struct OutRidgeView: View {
     .overlay(alignment: .topLeading) { if let ridge, let word, let top = ridge.top { label(word, top) } }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(word.map { "The road ahead: a climb, \($0)" } ?? "")
-    .accessibilityHidden(word == nil)
+    .accessibilityHidden(true, isEnabled: word == nil)
   }
 
   private func label(_ word: String, _ top: OutRidge.Place) -> some View {

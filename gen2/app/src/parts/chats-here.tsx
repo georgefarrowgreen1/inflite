@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Avatar, Banner, Button, Card, CopyBox, Field, Glyph, Hidden, Label, Line, Menu, Person, QrCode, Row, Rows, Sheet, Stack, Text, Thing, Waiting, say, type GlyphName } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
-import { friends, live, mine, pictureOf, requests } from '../chat.ts';
+import { chatsShut, friends, live, mine, pictureOf, requests } from '../chat.ts';
 import { home } from '../chat/home.ts';
-import { call, failed, load, me, online, onLive, refresh, useRoute } from '../data.ts';
+import { CallFailed, call, failed, load, me, online, onLive, refresh, useRoute } from '../data.ts';
 import { at, go } from '../router.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { until } from './getting-in.ts';
@@ -18,7 +18,7 @@ import { CHAT_DOES, LOOKS, chatHref, doesFor, isWith, quietFor, quietSaid, type 
 import { useSpaces } from './where.tsx';
 
 /** Chat's own client. It's at work already when there's anything to ask it. */
-export const theirs = () => load(() => import('../chat/index.ts'));
+export const theirs = () => chatsShut() ? Promise.reject(new CallFailed('cannot', 'Chats are locked.')) : load(() => import('../chat/index.ts'));
 export const firstOf = (name: string) => name.trim().split(/\s+/)[0] || 'They';
 /* ---- those they've blocked ---- */
 const blocksAgain = () => refresh((n) => n === 'chat.blocks'), SELDOM = 5e3; let asked = 0, soon = false;
@@ -48,9 +48,9 @@ export function ChatMenu({ of, onClose }: { of: Conversation; onClose: () => voi
     void run((c) => w === 'read' ? chat.unread ? c.read(chat.id, chat.at) : c.setChat(chat.id, { again: false }) : c.setChat(chat.id, w === 'unread' ? { again: true } : { pinned: w === 'pin' }));
   };
   if (open === 'over') return <Leaving chat={{ ...chat, name: of.name }} onClose={onClose} />;
-  if (open === 'quieten') return <Sheet title={`Quieten ${of.name}`} onClose={onClose} footer={doing.error && <Trouble of={doing.error} />}><Stack gap={3}><Text size={2} tone="mut">{`${quietSaid(chat, clock)} You won’t be told of what’s said, and it isn’t counted. It’s all still here.`.trim()}</Text>
+  if (open === 'quieten') return <Sheet of="chats" title={`Quieten ${of.name}`} onClose={onClose} footer={doing.error && <Trouble of={doing.error} />}><Stack gap={3}><Text size={2} tone="mut">{`${quietSaid(chat, clock)} You won’t be told of what’s said, and it isn’t counted. It’s all still here.`.trim()}</Text>
     <Rows>{quietFor(chat, clock).map((q) => <Row key={q.is} title={q.label} end={q.on ? <Glyph name="check" label="As it is now" /> : undefined} onOpen={() => { void run((c) => c.setChat(chat.id, q.to), q.is === 'off' ? `You’ll be told about ${of.name} again` : ''); }} />)}</Rows></Stack></Sheet>;
-  return <Sheet title={of.name} onClose={onClose} footer={doing.error && <Trouble of={doing.error} />}><Rows>{doesFor(of).map((w) => <Row key={w} lead={<Glyph name={GLYPHS[w]} />} title={CHAT_DOES[w]} onOpen={() => does(w)} />)}</Rows></Sheet>;
+  return <Sheet of="chats" title={of.name} onClose={onClose} footer={doing.error && <Trouble of={doing.error} />}><Rows>{doesFor(of).map((w) => <Row key={w} lead={<Glyph name={GLYPHS[w]} />} title={CHAT_DOES[w]} onOpen={() => does(w)} />)}</Rows></Sheet>;
 }
 
 /* ---- who wants to, and who's been asked ---- */
@@ -81,7 +81,7 @@ export function StartChat({ onClose, onGroup }: { onClose: () => void; onGroup?:
   const look = async () => { const r = await doing.run(() => call('chat.find', { body: { handle } }), 'name'); if (r.ok) found({ q: handle, who: r.got }); };
   const lift = (account: string, name: string) => { void doing.run(() => unblock(account, name), account); }, Lift = ({ account, name }: { account: string; name: string }) => <Button disabled={!!doing.busy || away} label={`Unblock ${name}`} onClick={() => lift(account, name)}>Unblock</Button>;
   if (open === 'link') return <ShareLink onClose={onClose} />; if (open === 'invite') return <Invite spaces={spaces} friend onClose={onClose} />;
-  return <Sheet title="Start a chat" onClose={onClose} footer={doing.error && <Trouble of={doing.error} />}><Field label="Who with?" type="search" value={q} onInput={(v) => { set(v); doing.clear(); }} placeholder="A name" autoComplete="off" onEnter={() => { if (s.length > 1 && !pals.length && !others.length && !hit && !away) void look(); }} hint={mine.value?.handle ? `You’re @${mine.value.handle} in Chat, for people who don’t know you here.` : undefined} />
+  return <Sheet of="chats" title="Start a chat" onClose={onClose} footer={doing.error && <Trouble of={doing.error} />}><Field label="Who with?" type="search" value={q} onInput={(v) => { set(v); doing.clear(); }} placeholder="A name" autoComplete="off" onEnter={() => { if (s.length > 1 && !pals.length && !others.length && !hit && !away) void look(); }} hint={mine.value?.handle ? `You’re @${mine.value.handle} in Chat, for people who don’t know you here.` : undefined} />
     {pals.length > 0 && <Rows>{pals.slice(0, s ? 20 : 8).map((f) => { const name = f.known?.name ?? f.name, no = !!f.account && blocked.has(f.account); return no ? <Row key={f.id} lead={<Avatar id={f.known?.id ?? f.account!} name={name} />} title={name} detail="You’ve blocked them" end={<Lift account={f.account!} name={name} />} /> : <Person key={f.id} id={f.known?.id ?? f.account ?? f.id} name={name} src={pictureOf(f.avatar)} detail={f.handle ? `@${f.handle}` : undefined} href={chatHref(f.id)} />; })}</Rows>}
     {others.length > 0 && <div><Label>Ask them to chat</Label><Rows>{others.slice(0, s ? 20 : 8).map((p) => <Row key={p.id} lead={<Avatar id={p.id} name={p.name} />} title={p.name} detail={blocked.has(p.account!) ? 'You’ve blocked them' : p.goesBy ? `Goes by ${p.goesBy}` : p.detail} end={blocked.has(p.account!) ? <Lift account={p.account!} name={p.name} /> : asked.has(p.account!) ? 'Asked' : <Button disabled={!!doing.busy || away} label={`Ask ${p.name} to chat`} onClick={() => { void ask({ account: p.account! }, firstOf(p.name)); }}>Ask</Button>} />)}</Rows></div>}
     {s.length > 1 && !pals.some((f) => f.handle === handle) && <div><Label>By their name in Chat</Label><Rows>{one ? <Row lead={<Avatar id={one.account} name={one.name} />} title={own ? `${one.name} (you)` : one.name} detail={`@${one.handle}`} end={own ? undefined : blocked.has(one.account) ? <Lift account={one.account} name={one.name} /> : asked.has(one.account) ? 'Asked' : <Button kind="go" disabled={!!doing.busy || away} label={`Ask ${one.name} to chat`} onClick={() => { void ask({ account: one.account }, theirName); }}>Ask</Button>} />
@@ -99,7 +99,7 @@ function Pals({ value, onChange, had = [], onLink }: { value: string[]; onChange
 /** A sheet that picks people, and gives way to the link for someone who isn't there to be picked. */
 function Picking({ title, yes, ready, had, value, onChange, doing, onYes, onClose, children }: { title: string; yes: string; ready: boolean; had?: string[]; value: string[]; onChange: (a: string[]) => void; doing: ReturnType<typeof useDoing>; onYes: () => void; onClose: () => void; children?: ComponentChildren }) {
   const [link, share] = useState(false); if (link) return <ShareLink onClose={() => share(false)} />;
-  return <Sheet title={title} onClose={onClose} footer={<>{doing.error?.field !== 'name' && <Trouble of={doing.error} />}<NeedsConnection /><Button kind="go" disabled={!ready || !!doing.busy || !online.value} onClick={onYes}>{yes}</Button></>}><Stack>{children}<Pals value={value} onChange={onChange} had={had} onLink={() => share(true)} /></Stack></Sheet>;
+  return <Sheet of="chats" title={title} onClose={onClose} footer={<>{doing.error?.field !== 'name' && <Trouble of={doing.error} />}<NeedsConnection /><Button kind="go" disabled={!ready || !!doing.busy || !online.value} onClick={onYes}>{yes}</Button></>}><Stack>{children}<Pals value={value} onChange={onChange} had={had} onLink={() => share(true)} /></Stack></Sheet>;
 }
 export function StartGroup({ onClose }: { onClose: () => void }) {
   const [name, set] = useState(''), [who, pick] = useState<string[]>([]), doing = useDoing();
@@ -122,7 +122,7 @@ export function ShareLink({ onClose }: { onClose: () => void }) {
     const r = await doing.run(async () => { const c = await theirs(), had = unsent, account = me.peek()!.account; if (had?.account === account && had.until > Date.now()) try { if ((await c.linkFrom(had.url.split('#')[1]!)).own) return had; } catch (e) { /* (it's been used) */ if (failed(e).code !== 'not_found') throw e; } const l = await c.link(); unsent = { ...l, account }; return l; }); if (r.ok) set(r.got);
   };
   useEffect(() => { if (on && ready && !link) void make(); }, [on, ready]);
-  return <Sheet title="Share your link" onClose={onClose} footer={link && <>{shares && <Button onClick={onClose}>Done</Button>}<Button kind="go" glyph={shares ? 'share' : undefined} onClick={() => { if (!shares) return onClose(); void shareIt(link.url).then(sent, () => {}); }}>{shares ? 'Share it' : 'Done'}</Button></>}>
+  return <Sheet of="chats" title="Share your link" onClose={onClose} footer={link && <>{shares && <Button onClick={onClose}>Done</Button>}<Button kind="go" glyph={shares ? 'share' : undefined} onClick={() => { if (!shares) return onClose(); void shareIt(link.url).then(sent, () => {}); }}>{shares ? 'Share it' : 'Done'}</Button></>}>
     <Text>It works once, for a week. Whoever opens it can chat with you straight away, so send it only to them.</Text>
     {link ? <><div onClick={sent}><CopyBox label="Your link" value={link.url} hint={`${until(new Date(link.until).toISOString(), now, zone)}.`} /></div><QrCode value={link.url} label="Your link, for a camera" /></> : doing.error ? <Banner tone="bad" action={doing.error.code === 'cannot' ? undefined : <Button onClick={() => { void make(); }}>Try again</Button>}>{doing.error.message}</Banner> : !on ? <Text tone="mut">This needs a connection.</Text> : <Waiting lines={1} label="Making your link" />}</Sheet>;
 }

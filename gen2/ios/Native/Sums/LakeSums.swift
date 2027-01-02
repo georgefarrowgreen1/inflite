@@ -93,6 +93,8 @@ struct MirrorKept: Equatable {
     var its = u
     its.sun.w = 0
     its.air.y = 0
+    // (the clouds’ shadows go on a little by themselves, as slowly as that. All else that changes them, the sun and the weather, is in here already)
+    its.cast = SIMD4<Float>()
     guard let was, LakeSums.alike(was, its), clock >= old, clock < new + 1 else {
       self.was = its
       old = clock
@@ -178,7 +180,7 @@ struct LakePace: Equatable {
 }
 
 /// The parts of a picture that the graphics chip does one after another. The world has the water, the sky and what falls in it.
-enum LakePart: Int, CaseIterable { case shadows, traced, mirror, world, show }
+enum LakePart: Int, CaseIterable { case shadows, traced, clouds, mirror, world, show }
 
 /// What the first picture waited for, in seconds. The shaders are built while the ground’s read, so what’s waited for is only what was left of them.
 struct LakeFirst: Equatable {

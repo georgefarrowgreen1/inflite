@@ -51,11 +51,13 @@ private struct OutGoing: View {
   private var half: CGFloat { max(260, (wide - edge * 2 - side) * 0.52) }
   private var isDark: Bool { ride.dim == true || isLocked && ride.state != .ready }
   /// With a way or a session to follow they go on looking at it for hours and touch nothing, so the phone’s to leave the screen on. With neither it goes off as it would, and it’s all recorded just the same.
-  private var isWatched: Bool { isOn && shows && (isLocked || ride.land?.way != nil || ride.session != nil) }
+  private var isWatched: Bool { isOn && shows && (isLocked || ride.land?.way != nil || ride.session != nil || ride.inside != nil) }
 
   var body: some View {
     ZStack {
-      if isDark { OutDark(ride: ride, isLocked: $isLocked).transition(.opacity) } else { page.transition(.opacity) }
+      if isDark { OutDark(ride: ride, isLocked: $isLocked).transition(.opacity) } else if let inside = ride.inside, ride.state != .ready {
+        InsidePage(ride: ride, inside: inside, more: { isMore = true }).transition(.opacity)
+      } else { page.transition(.opacity) }
     }
     .animation(still ? nil : .easeInOut(duration: 0.3), value: isDark)
     // (there’s nothing to unlock once it isn’t going)
@@ -92,6 +94,8 @@ private struct OutGoing: View {
     .overlay(alignment: .top) {
       VStack(spacing: 10) {
         OutBar(ride: ride, face: faces.on, more: { isMore = true })
+        // (over the corner’s own, which has no room for it beside the three there are to choose from)
+        if let tv = ride.tv, ride.state == .ready { InsideTV(act: tv).padding(.horizontal, 14).frame(maxWidth: .infinity, alignment: .trailing) }
         if let note = ride.note { OutNote(note: note).frame(maxWidth: isSideways ? 460 : .infinity).padding(.horizontal, 14).transition(still ? .opacity : .move(edge: .top).combined(with: .opacity)) }
       }
       .frame(maxWidth: isSideways ? .infinity : Room.widest)
@@ -121,7 +125,7 @@ private struct OutGoing: View {
         one(face)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .offset(x: (CGFloat(i) - on) * wide + pull)
-          .accessibilityHidden(face != faces.on)
+          .accessibilityHidden(true, isEnabled: face != faces.on)
           .allowsHitTesting(face == faces.on)
       }
     }

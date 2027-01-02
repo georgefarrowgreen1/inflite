@@ -45,12 +45,12 @@ test('five held come as one, and each can be read', async () => {
   const x = await ready('2026-12-21T22:30:00Z', { quiet: '22:00-07:00' }); for (const [i, k] of (['chat', 'mail', 'chat', 'money', 'chat'] as const).entries()) { await x.say(k, `${k} ${i}`, { tag: `t${i}`, body: 'Words of someone’s' }); await x.w.pass(10 * MIN); }
   assert.deepEqual([x.heard.length, await x.waits(), await x.missed()], [0, 5, []]); assert.doesNotMatch(JSON.stringify((await x.w.env.DB.prepare('SELECT * FROM missed').all()).results), /someone|chat/, 'locked while it waits');
   await x.w.pass(at('2026-12-22T06:59:00Z') - x.w.now()); assert.equal(x.heard.length, 0); await x.w.pass(2 * MIN);
-  assert.deepEqual(x.heard, [{ at: '2026-12-22T07:00', note: { title: '5 notifications while it was quiet', body: '3 messages, 1 email, 1 about money', url: '/settings/notifications', tag: 'held' } }]);
+  assert.deepEqual(x.heard, [{ at: '2026-12-22T07:00', note: { title: '5 notifications while it was quiet', body: '3 messages, 1 email, 1 about money', url: '/settings/notifications', tag: 'held', k: 'account' } }]);
   assert.deepEqual((await x.missed()).map((m) => [m.title, m.why]), [['chat 4', 'quiet'], ['money 3', 'quiet'], ['chat 2', 'quiet'], ['mail 1', 'quiet'], ['chat 0', 'quiet']]); assert.equal(await x.waits(), 0);
   await x.seen(); assert.deepEqual(await x.missed(), []); await x.w.pass(2 * DAY); assert.equal(x.heard.length, 1, 'and it’s said once');
 });
 test('one held comes as it was', async () => {
-  const x = await ready(NIGHT, { quiet: '22:00-07:00' }); await x.say('mail', 'Tom', { body: 'Saturday?', tag: 't1', url: '/people/t1' }); await x.w.pass(DAY / 2); assert.deepEqual(x.heard, [{ at: '2026-12-22T07:00', note: { title: 'Tom', body: 'Saturday?', tag: 't1', url: '/people/t1' } }]);
+  const x = await ready(NIGHT, { quiet: '22:00-07:00' }); await x.say('mail', 'Tom', { body: 'Saturday?', tag: 't1', url: '/people/t1' }); await x.w.pass(DAY / 2); assert.deepEqual(x.heard, [{ at: '2026-12-22T07:00', note: { title: 'Tom', body: 'Saturday?', tag: 't1', url: '/people/t1', k: 'mail' } }]);
 });
 test('a newer one with the same tag takes the place of one waiting', async () => {
   const x = await ready(NIGHT, { quiet: '22:00-07:00' }); for (const n of [1, 2, 3]) await x.say('mail', `Tom ${n}`, { tag: 'thread' }); await x.w.pass(1000); await x.say('mail', 'Tom 4', { tag: 'thread' }); await x.w.pass(DAY / 2); assert.equal(x.heard.length, 1); assert.equal(x.titles()[0], 'Tom 4');
@@ -80,7 +80,7 @@ test('one waiting that can’t be opened any more goes after a week, and no cloc
 /* ---- out on a ride ---- */
 test('out on a ride: what comes waits, and home early it comes within ten minutes', async () => {
   const x = await ready(NOON); x.o.riding = '2026-12-21T15:00:00Z'; await x.say('chat', 'Maya'); await x.say('mail', 'Tom'); await x.say('reminder', 'Tablets'); await x.w.pass(35 * MIN); assert.deepEqual(x.titles(), ['Tablets']); x.o.riding = null; await x.w.pass(10 * MIN);
-  assert.deepEqual(x.heard.slice(1).map((h) => h.note), [{ title: '2 notifications while you were out', body: '1 message, 1 email', url: '/settings/notifications', tag: 'held' }]); assert.deepEqual((await x.missed()).map((m) => m.why), ['ride', 'ride']);
+  assert.deepEqual(x.heard.slice(1).map((h) => h.note), [{ title: '2 notifications while you were out', body: '1 message, 1 email', url: '/settings/notifications', tag: 'held', k: 'account' }]); assert.deepEqual((await x.missed()).map((m) => m.why), ['ride', 'ride']);
 });
 test('a ride that nobody says has ended holds for no longer than it could take', async () => { const x = await ready(NOON); x.o.riding = '2026-12-21T14:00:00Z'; await x.say('mail', 'Tom'); await x.w.pass(3 * HOUR); assert.deepEqual(x.heard.map((h) => h.at), ['2026-12-21T14:00']); });
 test('home after quiet hours have begun, it goes on waiting', async () => { const x = await ready('2026-12-21T21:00:00Z', { quiet: '22:00-07:00' }); x.o.riding = '2026-12-21T22:30:00Z'; await x.say('mail', 'Tom'); await x.w.pass(DAY / 2); assert.deepEqual(x.heard.map((h) => [h.at, h.note.title]), [['2026-12-22T07:00', 'Tom']]); });

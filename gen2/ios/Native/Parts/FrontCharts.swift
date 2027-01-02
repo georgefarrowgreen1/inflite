@@ -65,8 +65,8 @@ struct FrontBalanceView: View {
   }
 
   private func figure(_ one: FrontBalance.Figure, was at: Int) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: 5) {
-      Text(on.flatMap { FrontSums.numbers(part.days[$0].value, at) } ?? one.value).font(.system(size: large, weight: .bold)).tracking(-1).monospacedDigit().contentTransition(still ? .identity : .numericText())
+    HStack(alignment: .firstTextBaseline, spacing: 4) {
+      Text.close(on.flatMap { FrontSums.numbers(part.days[$0].value, at) } ?? one.value, by: -1).font(.system(size: large, weight: .bold)).monospacedDigit().contentTransition(still ? .identity : .numericText())
       Text(one.label).font(.body.weight(.semibold))
     }
     .lineLimit(1)
