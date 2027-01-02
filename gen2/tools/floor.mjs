@@ -31,6 +31,7 @@ export const FLOORS = [
   { version: '2.4.1', why: 'Someone’s training is part of the way here, or back, and an older version would leave it like that, with some rides missing or there twice. It’s soon over: they open Fitness again, and it finishes.', when: { db: 'core', sql: "SELECT count(*) AS n FROM crossings WHERE area = 'fitness' AND state <> 'back' AND json_extract(kept, '$.step') IS NOT NULL" } },
   { version: '2.5.1', why: 'Someone has an earlier key put aside, or what others locked to it, and an older version wouldn’t know of either. This ends by itself the night after the last one’s time is up.', when: { db: 'identity', sql: 'SELECT count(*) AS n FROM (SELECT 1 FROM old_keys UNION ALL SELECT 1 FROM wraps WHERE shut IS NOT NULL)' } },
   { version: '2.8.1', why: 'Somebody has Weather’s notifications on at its own address, and an older version would send that device everything InFlite tells them of. This ends by itself once they’re all turned off.', when: { db: 'live', sql: 'SELECT count(*) AS n FROM devices WHERE only IS NOT NULL' } },
+  { version: '3.87.1', why: 'Somebody has said what a payment was for, or which one is their pay, and an older version would lose that the next time anything about it was changed.', when: { db: 'core', sql: "SELECT count(*) AS n FROM items WHERE type = 'money' AND (json_extract(data, '$.sort') IS NOT NULL OR json_extract(data, '$.payday') IS NOT NULL)" } },
   ...ROOMS ? [roomsFloor(ROOMS)] : [],
 ];
 
