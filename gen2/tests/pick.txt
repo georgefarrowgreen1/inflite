@@ -1,0 +1,2 @@
+tests/e2e/native-shelf.test.ts
+tests/e2e/money-two.test.ts
