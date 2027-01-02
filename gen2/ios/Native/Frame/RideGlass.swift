@@ -368,7 +368,7 @@ private struct RideGlassWho: View {
 
   var body: some View {
     List {
-      if let who { inside(who) } else if waited { Text("Nobody’s near you just now.").foregroundStyle(.secondary) } else { ProgressView().frame(maxWidth: .infinity, minHeight: 80).accessibilityLabel("Finding who’s near") }
+      if let who { inside(who) } else if waited { Text("Can’t see who’s near just now.").foregroundStyle(.secondary) } else { ProgressView().frame(maxWidth: .infinity, minHeight: 80).accessibilityLabel("Finding who’s near") }
     }
     .navigationTitle(title)
     .navigationBarTitleDisplayMode(.inline)

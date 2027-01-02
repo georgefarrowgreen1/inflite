@@ -97,7 +97,7 @@ enum RideOverSums {
   static let at = "/~glass"
   /// What opens who’s on the road, and is told as that’s shut.
   static let who = "who"
-  /// How long that page waits for the first word of them before it says there’s nobody.
+  /// How long that page waits for the first word of them before it says it can’t see who’s near.
   static let waits: TimeInterval = 3
   /// How long what’s over a ride stays with nothing more said of it. Then it goes, and the engine’s own is what’s there: it’s back by then, as the page trusts the app’s word for less.
   static let good: TimeInterval = 4
