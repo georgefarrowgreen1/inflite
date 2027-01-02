@@ -203,7 +203,8 @@ test('the year says “kept” only where nothing in it may have been moved', ()
 test('putting by says how far it’s got, and there’s one thing to offer with what each of its buttons does', () => {
   const b = MADE.PUTTING.by!; assert.equal(S.bySaid(MADE.EXAMPLE.by!, 'GBP'), 'Put £115 by from each of the next three paydays and Bike insurance would be covered.'); assert.equal(S.bySaid({ ...MADE.EXAMPLE.by!, each: 34000, on: ['2026-12-31'] }, 'GBP'), 'Put £340 by from the next payday and Bike insurance would be covered.');
   assert.deepEqual([0, 1, 3].map((done) => S.bySaid({ ...b, done }, 'GBP')), ['None done, three to go.', 'One done, two to go.', 'All three done.'].map((x) => `£115 from each payday for Bike insurance. ${x}`));
-  for (const o of OFFERS) { const x = S.offerSaid(MADE.EXAMPLE, o, '2026-12-22', 2752); assert.ok(x?.text && x.yes, o.is); assert.doesNotMatch(JSON.stringify(x), /undefined|NaN|!/); } assert.equal(S.offerSaid(MADE.EXAMPLE, OFFERS[0]!, '2026-12-22', 2752)!.then, 'You thought about £120. It would leave about £28 a day.');
+  for (const o of OFFERS) { const x = S.offerSaid(MADE.EXAMPLE, o, '2026-12-22', 2752); assert.ok(x?.text && x.yes, o.is); assert.doesNotMatch(JSON.stringify(x), /undefined|NaN|!/); } assert.equal(S.offerSaid(MADE.EXAMPLE, OFFERS[0]!, '2026-12-22', 2752)!.then, 'You thought about £120. It would leave about £24 a day.');
+  assert.equal(S.offerSaid(MADE.EXAMPLE, { key: 'x', is: 'today', cost: 12000, day: 2710, tasks: ['itm_t'] }, '2026-12-22')!.text, 'You thought about £120. It would leave about £27 a day.'); assert.equal(S.offerSaid(MADE.EXAMPLE, { key: 'x', is: 'today', cost: 12000, tasks: ['itm_t'] }, '2026-12-22')!.text, 'You thought about £120.');
   assert.equal(S.offerSaid(MADE.EXAMPLE, { key: 'x', is: 'yearly', payment: 'itm_1', title: 'Bike insurance', on: '2026-03-14' }, '2026-12-22', null, -34000)!.text, 'Bike insurance was £340 on 14 March. Is that once a year?');
 });
 

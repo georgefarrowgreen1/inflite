@@ -91,7 +91,7 @@ export interface OfferSaid { text: string; then?: string; /** what the gold butt
 export function offerSaid(p: Purse, o: Offer, today: string, /** what a day comes to after the cost they thought of */ after: number | null = null, amount?: number): OfferSaid | null {
   const of = (n: number) => money(n, p.currency);
   switch (o.is) {
-    case 'today': { const cost = o.cost !== undefined ? `You thought about ${of(o.cost)}.${after !== null && after > 0 ? ` It would leave about ${aDay(after, p.currency)} a day.` : ''}` : '', by = o.by ? `Put ${of(o.by.each)} by today for ${o.by.title}.` : ''; return by || cost ? { text: by || cost, then: by && cost || undefined, yes: 'Done' } : null; }
+    case 'today': { const day = o.day ?? after, cost = o.cost !== undefined ? `You thought about ${of(o.cost)}.${day !== null && day > 0 ? ` It would leave about ${aDay(day, p.currency)} a day.` : ''}` : '', by = o.by ? `Put ${of(o.by.each)} by today for ${o.by.title}.` : ''; return by || cost ? { text: by || cost, then: by && cost || undefined, yes: 'Done' } : null; }
     case 'statement': return { text: `Your ${o.account} statement goes up to ${dateName(o.to, today)}. A newer one would bring this up to date.`, yes: 'Read a statement', no: 'Not now' };
     case 'came': return { text: `Has your pay come from ${o.income.title}?`, yes: 'It came', no: 'Not now' };
     case 'payday': return { text: o.found.length > 1 ? 'Which of these is your pay?' : 'When are you paid?', then: o.found.length > 1 ? `${listOf(o.found.slice(0, 4).map((x) => x.title), 'and')} each come round.` : 'It’s how InFlite knows what’s left a day.', yes: 'Tell InFlite', no: 'Not now' };

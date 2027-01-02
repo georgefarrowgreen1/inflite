@@ -4,7 +4,7 @@ import { Button, Choice, Field, ReachPick, Sheet, Stack, Text } from '@inflite/u
 import { items, me, useItem } from '../../data.ts'; import { asks } from '../../router.ts';
 import { AddSheet } from '../../parts/add.tsx'; import { useNow } from '../../parts/now.ts'; import { addDays, cap, dateName, money, unitsOf } from '../../parts/words.ts';
 import { didToday, notNow, payIs, putBy, sortAs, usePurse2, type Income, type Offer, type Purse } from '../../parts/purse.ts';
-import { nextPay, payersOf, wrongDay, type Payer } from './payers.ts'; import { ruleSaid } from './said.ts'; import { FormSheet, statementSheet } from './sheets.tsx'; import { sortSheet } from './sort.tsx'; import { isCash, type Cash } from './sums.ts';
+import { nextPay, payersOf, wrongDay, type Payer } from './payers.ts'; import { ruleSaid } from './said.ts'; import { FormSheet, statementSheet } from './sheets.tsx'; import { isCash, type Cash } from './sums.ts';
 
 const shut = () => { asks.value = null; }, typed = (minor: number, currency: string) => { const n = Math.abs(minor) / unitsOf(currency); return Number.isInteger(n) ? String(n) : n.toFixed(2); };
 export const paydaySheet = (): void => { asks.value = <PaydaySheet onClose={shut} />; };
@@ -23,8 +23,7 @@ export function offerDoes(p: Purse, o: Offer, today: string): { yes: () => void;
   const no = () => notNow(o); switch (o.is) {
     case 'today': return { yes: () => didToday(p), no }; case 'statement': return { yes: () => statementSheet(o.account), no }; case 'came': return { yes: () => cameSheet(o.income, p.currency, today), no };
     case 'payday': return { yes: paydaySheet, no }; case 'by': return { yes: () => putBy(p), no }; case 'yearly': return { yes: () => yearlySheet(o.payment), no };
-    // (what it was spent on is theirs to say, as until it's sorted there's no knowing what was kept)
-    case 'moved': return { yes: () => sortAs(o.payment, 'moved', true), no: () => sortSheet(o.payment) };
+    case 'moved': return { yes: () => sortAs(o.payment, 'moved', true), no: () => sortAs(o.payment, 'other', true) };
   }
 }
 

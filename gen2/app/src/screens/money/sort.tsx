@@ -5,7 +5,7 @@ import { items, me, useItem } from '../../data.ts'; import { asks } from '../../
 import { useNow } from '../../parts/now.ts'; import { TickRow } from '../../parts/pick.tsx'; import { useWhyNot } from '../../parts/where.tsx';
 import { cap, dayShort, money } from '../../parts/words.ts';
 import { SORTS, rulesOf, sortAs, sortOf, unsort, usePurse2 } from '../../parts/purse.ts';
-import { paidOn } from './payers.ts'; import { isCash, type Cash } from './sums.ts';
+import { keyOf } from '@inflite/purse/sorts.ts'; import { paidOn } from './payers.ts'; import { isCash, type Cash } from './sums.ts';
 
 /** Opens it over whatever's here. */
 export const sortSheet = (id: string): void => { const shut = () => { asks.value = null; }; asks.value = <SortSheet id={id} onClose={shut} />; };
@@ -18,8 +18,8 @@ export interface Is { id: string; label: string; by: keyof typeof FROM }
 export function useSort(item: Cash | null): { is: Is | null | undefined; own: { id: string; label: string }[] } {
   const [all, set] = useState<Cash[] | null>(null), id = item?.id, mine = me.value?.account ?? ''; useEffect(() => { if (!id) return; let on = true; void items.all(isCash).then((x) => { if (on) set(x as Cash[]); }, () => {}); return () => { on = false; }; }, [id]);
   return useMemo(() => {
-    if (!item || !all) return { is: undefined, own: [] }; const now = all.map((i) => i.id === item.id ? item : i), rules = rulesOf(now, mine), of = (i: Cash): Is | null => { const s = sortOf(i, rules); return s && { label: sortName(s.id), ...s }; }, own = new Map<string, string>();
-    for (const i of now) if (i.data.sort || i.data.category) { const s = of(i); if (s && s.id !== 'moved' && !SORTS.some((x) => x.id === s.id)) own.set(s.id, s.label); }
+    if (!item || !all) return { is: undefined, own: [] }; const now = all.map((i) => i.id === item.id ? item : i), rules = rulesOf(now, mine), /* (one they've said is none of them is theirs to take back too) */ of = (i: Cash): Is | null => sortOf(i, rules) ?? (i.data.sort || rules.said.has(keyOf(i.data.payee || i.title)) ? { id: 'other', label: 'Other', by: 'you' } : null), own = new Map<string, string>();
+    for (const i of now) if (i.data.sort || i.data.category) { const s = of(i); if (s && s.id !== 'moved' && s.id !== 'other' && !SORTS.some((x) => x.id === s.id)) own.set(s.id, s.label); }
     return { is: of(item), own: [...own].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label)).slice(0, 8) };
   }, [item, all, mine]);
 }

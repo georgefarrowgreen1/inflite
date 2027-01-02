@@ -37,9 +37,9 @@ function Raised({ item }: { item: Cash }) {
   return <Rows><Row wrap title={`It was ${now} last time`} end={<Button onClick={() => { try { did(`“${item.title}” is ${now} from now on`, items.change(item.id, { data: { amount: n } })); } catch (e) { say(failed(e).message); } }}>{`Use ${now} from now on`}</Button>} /></Rows>;
 }
 /** How far putting by has got, with its Stop, or the offer of it. */
-export function PutBy({ p }: { p: Purse }) { const b = p.by; return b && <Card><Stack gap={3}><Text>{bySaid(b, p.currency)}</Text><Line gap={2}>{putting(b) ? <Button onClick={() => stopBy(p)}>Stop</Button> : <Button onClick={() => putBy(p)}>Do that</Button>}</Line></Stack></Card>; }
+export function PutBy({ p, b = p.by }: { p: Purse; b?: Purse['by'] }) { return b && <Card><Stack gap={3}><Text>{bySaid(b, p.currency)}</Text><Line gap={2}>{putting(b) ? <Button onClick={() => stopBy(p, b.id)}>Stop</Button> : <Button onClick={() => putBy(p, b.id)}>Do that</Button>}</Line></Stack></Card>; }
 /** Putting by for it: how far that's got, or the offer of it. */
-function ByFor({ id }: { id: string }) { const { purse } = usePurse2(true); return purse?.by?.id === id ? <PutBy p={purse} /> : null; }
+function ByFor({ id }: { id: string }) { const { purse } = usePurse2(true); if (!purse) return null; if (purse.by?.id === id) return <PutBy p={purse} />; const a = purse.ahead.find((x) => x.id === id); return a?.by ? <PutBy p={purse} b={{ id, title: a.title, ...a.by, tasks: [], done: 0 }} /> : null; }
 /** One of Money's lines over whatever's here, by its id alone. */
 export const lineSheet = (id: string): void => { asks.value = <LineOf id={id} />; };
 const shut = () => { asks.value = null; };

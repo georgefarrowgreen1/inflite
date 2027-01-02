@@ -43,7 +43,7 @@ function Pays({ all, currency, few }: { all: Pay[]; currency: string; few?: bool
 
 /* ---- the one thing there is to offer, or to ask ---- */
 function Offered({ p, gold }: { p: Purse; gold: boolean }) {
-  const { today } = useNow(), o = p.offer, { item } = useItem(o?.is === 'yearly' || o?.is === 'moved' ? o.payment : null), fixed = useWhyNot(item), cost = o?.is === 'today' ? o.cost : undefined, x = o && offerSaid(p, o, today, cost !== undefined && p.rate ? tried(p, cost)?.day ?? null : null, item && isCash(item) ? item.data.amount : undefined); if (!o || !x || o.is === 'statement' && !reads() || o.is === 'moved' && fixed) return null; const does = offerDoes(p, o, today);
+  const { today } = useNow(), o = p.offer, { item } = useItem(o?.is === 'yearly' || o?.is === 'moved' ? o.payment : null), fixed = useWhyNot(item), x = o && offerSaid(p, o, today, null, item && isCash(item) ? item.data.amount : undefined); if (!o || !x || o.is === 'statement' && !reads() || o.is === 'moved' && fixed) return null; const does = offerDoes(p, o, today);
   return <Card><Stack gap={3}><div><Text><strong>{x.text}</strong></Text>{x.then && <Text>{x.then}</Text>}</div><Line gap={2}><Button kind={gold ? 'go' : undefined} onClick={does.yes}>{x.yes}</Button>{x.no && <Button onClick={does.no}>{x.no}</Button>}</Line></Stack></Card>;
 }
 
