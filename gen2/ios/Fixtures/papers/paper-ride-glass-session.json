@@ -1,0 +1,196 @@
+{
+ "at": "/astra/ride",
+ "title": "Keswick hills",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "Keswick hills"
+  }
+ ],
+ "glass": {
+  "is": "ride",
+  "place": "Keswick hills",
+  "main": {
+   "id": "power",
+   "value": "214",
+   "unit": "watts",
+   "said": "214 watts",
+   "zone": 3
+  },
+  "figs": [
+   {
+    "id": "speed",
+    "value": "28.4",
+    "unit": "km/h",
+    "said": "28.4 kilometres an hour"
+   },
+   {
+    "id": "heart",
+    "value": "142",
+    "unit": "heart rate",
+    "said": "142 beats a minute",
+    "heart": true
+   },
+   {
+    "id": "cadence",
+    "value": "88",
+    "unit": "cadence",
+    "said": "Cadence 88"
+   },
+   {
+    "id": "time",
+    "value": "48:12",
+    "unit": "time",
+    "said": "48 minutes 12 seconds"
+   },
+   {
+    "id": "far",
+    "value": "21.6",
+    "unit": "km",
+    "said": "21.6 kilometres"
+   },
+   {
+    "id": "slope",
+    "value": "4.2%",
+    "unit": "slope",
+    "said": "4.2% up"
+   }
+  ],
+  "ahead": {
+   "points": [
+    0.1,
+    3.3,
+    6.4,
+    8.9,
+    10.9,
+    12.3,
+    13.1,
+    13.5,
+    13.8,
+    14.2,
+    14.9,
+    16.1,
+    17.9,
+    20.2,
+    22.9,
+    25.9,
+    29.1,
+    32.2,
+    35,
+    37.4,
+    39.3,
+    40.7,
+    41.5,
+    42,
+    42.1,
+    42.1,
+    42.2,
+    42.3,
+    42.4,
+    42.5,
+    42.4,
+    41.9,
+    40.9,
+    39.3,
+    37.3,
+    34.9,
+    32.3,
+    29.9,
+    27.8,
+    26.4,
+    25.6
+   ],
+   "value": "42 m up",
+   "detail": "next 1 km",
+   "said": "The road ahead: 42 m up in the next 1 km"
+  },
+  "step": {
+   "title": "Hold 225 W",
+   "left": "4:12 left",
+   "next": "Then 4 min easy, 120 W"
+  },
+  "dial": {
+   "label": "How hard it is",
+   "value": "100%",
+   "less": {
+    "id": "do:Decrease Intensity",
+    "label": "Less"
+   },
+   "more": {
+    "id": "do:Increase Intensity",
+    "label": "More"
+   }
+  },
+  "acts": [
+   {
+    "id": "lap",
+    "label": "Lap",
+    "glyph": "lap"
+   },
+   {
+    "id": "pause",
+    "label": "Pause",
+    "glyph": "pause",
+    "kind": "go"
+   }
+  ],
+  "more": [
+   {
+    "id": "map",
+    "label": "Map",
+    "glyph": "route"
+   },
+   {
+    "id": "do:Release trainer control",
+    "label": "Let the trainer go"
+   },
+   {
+    "id": "do:U-turn",
+    "label": "Turn round"
+   },
+   {
+    "id": "do:Brake",
+    "label": "Brake"
+   },
+   {
+    "id": "do:Weather and sound",
+    "label": "Weather and sound"
+   },
+   {
+    "id": "plain",
+    "label": "Show Astra’s own controls"
+   }
+  ],
+  "choose": [
+   {
+    "id": "volume",
+    "label": "How loud it is",
+    "on": "50",
+    "items": [
+     {
+      "id": "0",
+      "label": "Off"
+     },
+     {
+      "id": "25",
+      "label": "25%"
+     },
+     {
+      "id": "50",
+      "label": "50%"
+     },
+     {
+      "id": "75",
+      "label": "75%"
+     },
+     {
+      "id": "100",
+      "label": "100%"
+     }
+    ]
+   }
+  ]
+ }
+}

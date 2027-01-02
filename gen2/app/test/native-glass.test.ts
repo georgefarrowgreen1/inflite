@@ -1,6 +1,7 @@
-// What's over a ride in Astra, as the iPhone app is told it (../src/native/glass-paper.ts).
+// What's over a ride in Astra, as the iPhone app is told it (../src/native/glass-paper.ts). `node --test` with WRITE=1 writes the made-up ones the app's gallery draws over a road of its own (ios/Fixtures/papers/paper-ride-glass*.json). Nobody in them is real.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Frame } from '@inflite/astra/rules/pair.js'; import type { PhoneSide } from '../src/screens/astra/phone-say.ts';
+import { fixture } from './native-fit-made.ts'; import type { Paper } from '../src/native/paper.ts'; import type { Glass } from '../src/native/parts-astra.ts';
 import { knobOf, lookGlass, rideGlass, whoCalled, type Knob } from '../src/native/glass-paper.ts';
 
 const F = (more: Partial<Frame> = {}) => ({ edge: 3, dir: 1, pick: 0, seconds: 754, metres: 6200, speed: 8.72, climb: 84, remaining: 240, grade: 4.2, turns: true, social: false, sim: false, ahead: [[0, 0, 10], [0, 25, 12], [0, 50, 15]], pwr: 214, hr: 142, cad: 88, ...more }) as Frame;
@@ -32,4 +33,36 @@ test('made-up watts are the number they’re set at, and how loud it is can be c
 test('a road looked along, and a ride seen again', () => {
   const g = lookGlass({ is: 'look', place: 'Keswick hills', says: '2.4 km, 120 m', slide: { value: 200, to: 38000, said: '200 m' }, plays: { name: 'Pause preview', on: true }, knobs: [], choose: [] }); assert.deepEqual(g.acts.map((a) => [a.id, a.label]), [['do:Pause preview', 'Pause'], ['done', 'Done']]); assert.equal(g.slide?.to, 38000); assert.equal(g.choose, undefined);
   const w = lookGlass({ is: 'watch', place: 'Your ride', plays: { name: 'Play replay', on: false }, knobs: [{ name: 'Save video', of: 'more' }], choose: [{ label: 'Spectator camera', on: 'chase', items: [{ id: 'chase', label: 'Chase' }] }] }); assert.equal(w.acts[0]!.label, 'Play'); assert.equal(w.choose?.[0]?.id, 'pick:0'); assert.equal(w.more.length, 1); const live = lookGlass({ is: 'watch', place: 'Ben Nolan, River loop', knobs: [{ name: 'Go live', of: 'more' }], told: 'Seen again', choose: [{ id: 'who', label: 'Who to follow', on: 'a', items: [{ id: 'a', label: 'Ben Nolan' }, { id: 'b', label: 'Ada Lind' }] }] }); assert.equal(live.choose?.[0]?.id, 'who'); assert.equal(live.told, 'Seen again'); assert.equal(live.more[0]!.label, 'Back to now');
+});
+test('riding with somebody says so beside the road’s name, and alone it says nothing of it', () => {
+  const with_ = (more: object) => rideGlass({ frame: F({ pack: { mode: 'friends', count: 2, wheels: [{ gap: 12, speed: 8.7 }, { gap: -30, speed: 8.1 }], ...more } }), roads: roads(), knobs: [] }).says; assert.equal(with_({}), 'Lap 1 of 2, 2 with you'); assert.equal(with_({ place: 3 }), 'Lap 1 of 2, 3rd of 3'); assert.equal(with_({ count: 0, wheels: [], left: 900 }), 'Lap 1 of 2');
+});
+
+/* ---- the made-up ones ---- */
+const HILL = Array.from({ length: 41 }, (_, i) => Math.round((18 * Math.sin(i / 9) + 46 / (1 + Math.exp((20 - i) / 3)) + 3 * Math.sin(i / 2.3)) * 10) / 10);
+const HEIGHTS = HILL.map((height, i) => ({ at: i * 25, height })), ROAD = HILL.map((h, i) => [0, i * 25, h] as [number, number, number]);
+const way = (pick: number, name: string, hint: string, metres: number, climb: number, steepest: number) => ({ pick, name, angle: null, hint, metres, climb, steepest });
+const THREE = { kind: 'turn' as const, key: 'k', distance: 240, pick: 0, open: true, ways: [way(0, 'Fell Hundred', 'Left', 2400, 120, 7), way(1, 'River loop', 'Straight', 5200, 2, 0), way(2, 'The long way round by the tarn', 'Right', 11800, 340, 9)] };
+const made = (j: boolean, lap = true) => ({ roadName: () => 'Keswick hills', junction: () => j ? THREE : null, heights: () => HEIGHTS, lapOf: () => lap ? { lap: 1, laps: 2, left: 400 } : null }) as unknown as PhoneSide;
+const FREE: Knob[] = [{ name: 'U-turn', of: 'more' }, { name: 'Brake', of: 'more' }, { name: 'Weather and sound', of: 'more' }], ERG: Knob[] = [{ name: 'Decrease Intensity', of: 'dial' }, { name: 'Increase Intensity', of: 'dial' }, { name: 'Release trainer control', of: 'dial' }, ...FREE];
+const ON = F({ ahead: ROAD, seconds: 2892, metres: 21_640, speed: 7.89, grade: 4.2 }), CUE = { kind: 'work' as const, secs: 720, target: 225, step: 4, total: 8, unit: 'W' as const, scale: 100, left: 252, cad: [85, 95] as [number, number], next: { kind: 'rest' as const, secs: 240, target: 120 } };
+const PACK = { mode: 'friends', count: 2, wheels: [{ gap: 12, speed: 8.1 }, { gap: -38, speed: 7.6 }] }, WHO = { title: 'Who’s on the road', lines: ['You’re 12 m behind Ada Lind'], riders: [{ id: 'ada', label: 'Ada Lind', says: '12 m ahead', end: '29.2 km/h', ink: '#e0763a' }, { id: 'you', label: 'You', says: '214 W', end: '28.4 km/h', you: true as const, ink: '#3f7fd6' }, { id: 'ben', label: 'Ben Nolan', says: '38 m behind', end: '27.4 km/h', ink: '#4aa86b' }], acts: [{ id: 'do:Ride together', label: 'Ride together', on: true as const }, { id: 'do:Wave', label: 'Wave' }] };
+const MADE: Record<string, Glass> = {
+  'ride-glass': rideGlass({ frame: ON, roads: made(false), ftp: 240, knobs: FREE, volume: 50 }),
+  'ride-glass-session': rideGlass({ frame: { ...ON, cue: CUE }, roads: made(false, false), ftp: 240, knobs: ERG, volume: 50 }),
+  'ride-glass-ways': rideGlass({ frame: ON, roads: made(true), ftp: 240, knobs: FREE }),
+  'ride-glass-full': rideGlass({ frame: { ...ON, seconds: 11_892, metres: 102_640, pwr: 1214, hr: 188, cue: CUE, pack: PACK }, roads: made(true), ftp: 240, knobs: ERG, told: 'Your best up Fell Hundred, by 12 seconds', riders: 'Riders' }),
+  'ride-glass-more': rideGlass({ frame: { ...ON, cue: CUE, pack: PACK }, roads: made(false, false), ftp: 240, knobs: ERG, riders: 'Riders', volume: 50 }),
+  'ride-glass-with': rideGlass({ frame: { ...ON, pack: PACK }, roads: made(false, false), ftp: 240, knobs: FREE, riders: 'Riders' }),
+  'ride-glass-who': rideGlass({ frame: { ...ON, pack: PACK }, roads: made(false, false), ftp: 240, knobs: FREE, riders: 'Riders', who: WHO }),
+  'ride-glass-joining': rideGlass({ frame: ON, roads: made(false), ftp: 240, knobs: FREE, joins: { left: '4', who: 'Joining Ben Nolan' } }),
+  'ride-glass-lost': rideGlass({ frame: (({ pwr: _, cad: __, ...f }) => f)(ON) as Frame, roads: made(false), ftp: 240, knobs: FREE, told: 'Trainer dropped, riding on. Joining it again' }),
+  'ride-glass-look': lookGlass({ is: 'look', place: 'Keswick hills', says: '9.4 km, 120 m', slide: { value: 9400, to: 38_000, said: '9.4 km along' }, plays: { name: 'Pause preview', on: true }, knobs: [], choose: [] }),
+};
+test('the made-up ones are what’s said', () => {
+  for (const [name, glass] of Object.entries(MADE)) {
+    assert.ok(glass.acts.some((a) => a.id === (glass.is === 'ride' ? 'pause' : 'done')), name);
+    // (a paper as well, as all of those are: what’s over the ride is beside it, and nothing but the gallery reads that)
+    fixture(name, { at: '/astra/ride', title: glass.place, look: 'plain', parts: [{ id: 'world', k: 'world', title: glass.place }], glass } as unknown as Paper);
+  }
 });

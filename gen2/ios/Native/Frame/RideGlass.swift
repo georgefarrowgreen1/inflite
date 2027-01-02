@@ -25,126 +25,226 @@ import UIKit
   }
 }
 
-/// The app’s own figures and buttons over the 3D world, which is all that the page draws under them. What’s between them isn’t touched here: a finger there turns the engine’s own picture, as ever.
+/// The app’s own figures and buttons over the 3D world, which is all that the page draws under them. They’re where the app’s own ride page has them (Ride/OutPage.swift): the figures on a dark panel with the road ahead as its top edge, lap, pause and the map
+/// at the foot of it, and everything else in the top right corner. What’s between them isn’t touched here: a finger there turns the engine’s own picture, as ever.
 struct RideGlass: View {
   let over: RideOver
   let press: (String, String?) -> Void
   @State private var opens = false
   @State private var at: Double?
+  @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
   @Environment(\.accessibilityReduceMotion) private var still
-  @Environment(\.dynamicTypeSize) private var type
+  @Environment(\.verticalSizeClass) private var tall
 
   /// How much of it there’s room for: on a small phone, on its side, or with large words, the figures give way before anything that’s pressed does.
-  private enum Amount { case all, some, few }
+  private enum Amount { case all, some, few, least }
+  /// The world’s out of doors and may be snow or noon, and it’s the phone that’s on the bars in a dark room: so it’s night on here, whatever the phone is.
+  private static let night = Glow.hex(RideOverSums.night)
+
+  private var foot: RideFoot { RideFoot(over) }
+  private var isSideways: Bool { tall == .compact }
 
   var body: some View {
+    Group { if isSideways { halves } else { upright } }
+      // (larger than this, and there’d be no road to be seen: each says itself too)
+      .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+      .background(alignment: .top) { if !isSideways { dusk } }
+      .environment(\.colorScheme, .dark)
+      .foregroundStyle(Ink.main)
+      .animation(still ? nil : .smooth(duration: 0.25), value: over.told)
+      .animation(still ? nil : .smooth(duration: 0.25), value: over.ways == nil)
+      .onChange(of: over.told, initial: true) { _, now in if let now { AccessibilityNotification.Announcement(now).post() } }
+      .onAppear {
+        RideGlassState.shared.isSeen = true
+        StatusWords.shared.use(white: true, by: "ride")
+        #if DEBUG
+          // (`…-more`, `…-who`: with that open, for its picture)
+          let name: String = UserDefaults.standard.string(forKey: "IFGallery") ?? ""
+          if name.hasPrefix("ride-glass"), name.hasSuffix("-more") || name.hasSuffix("-who") { opens = true }
+        #endif
+      }
+      .onDisappear {
+        RideGlassState.shared.isSeen = false
+        StatusWords.shared.use(white: false, by: "ride")
+      }
+      .sheet(isPresented: $opens) { RideGlassMore(over: RideGlassState.shared.over ?? over, press: press).presentationDetents([.medium, .large]) }
+  }
+
+  /// Under iOS’s own words, which are white on any sky.
+  private var dusk: some View {
+    let dark = Self.night.opacity(RideOverSums.plate), clear = Self.night.opacity(0)
+    return LinearGradient(stops: [Gradient.Stop(color: dark, location: 0), Gradient.Stop(color: dark, location: 0.5), Gradient.Stop(color: clear, location: 1)], startPoint: .top, endPoint: .bottom)
+      .frame(height: 50)
+      .ignoresSafeArea(edges: .top)
+      .allowsHitTesting(false)
+  }
+
+  // MARK: - Upright
+
+  private var upright: some View {
     ViewThatFits(in: .vertical) {
-      laid(.all)
-      laid(.some)
-      laid(.few)
+      column(.all)
+      column(.some)
+      column(.few)
+      column(.least)
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 8)
     // (with no room even for the least of it, it’s the top that goes: what stops the ride is at the foot)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-    // (larger than this, and there’d be no road to be seen: each says itself too)
-    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-    .environment(\.colorScheme, .dark)
-    .foregroundStyle(.white)
-    .animation(still ? nil : .smooth(duration: 0.25), value: over.told)
-    .animation(still ? nil : .smooth(duration: 0.25), value: over.ways == nil)
-    .onChange(of: over.told, initial: true) { _, now in if let now { AccessibilityNotification.Announcement(now).post() } }
-    .onAppear { RideGlassState.shared.isSeen = true }
-    .onDisappear { RideGlassState.shared.isSeen = false }
-    .sheet(isPresented: $opens) { RideGlassMore(over: RideGlassState.shared.over ?? over, press: press).presentationDetents([.medium, .large]) }
   }
-
-  private func laid(_ amount: Amount) -> some View {
+  private func column(_ amount: Amount) -> some View {
+    VStack(spacing: 0) {
+      world(amount)
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
+        .frame(maxWidth: Room.widest)
+      panel(amount)
+    }
+  }
+  /// What’s over the world itself.
+  private func world(_ amount: Amount) -> some View {
     VStack(spacing: 10) {
-      top(amount)
+      HStack(alignment: .top, spacing: 10) {
+        name
+        Spacer(minLength: 0)
+        corner
+      }
       if let told = over.told { note(told).transition(.opacity) }
-      if amount != .few, let step = over.step { part(step) }
+      if amount != .least, let step = over.step { part(step) }
       Spacer(minLength: 0)
-      if let ways = over.ways { junction(ways, isShort: amount == .few) }
-      foot(amount)
+      if let ways = over.ways { junction(ways, isShort: !isFull(amount)) }
     }
   }
-
-  // MARK: - At the top
-
-  private func top(_ amount: Amount) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(alignment: .firstTextBaseline) {
-        Text(over.place).font(.headline).lineLimit(2)
-        Spacer(minLength: 8)
-        if let says = over.says { Text(says).font(.subheadline).monospacedDigit().foregroundStyle(.white.opacity(0.85)) }
+  private func panel(_ amount: Amount) -> some View {
+    let hills: OutRidge? = amount == .all ? ridge : nil, corner: CGFloat = hills == nil ? 28 : 0
+    return VStack(spacing: 0) {
+      if let hills { OutRidgeView(ridge: hills, tall: 44) } else { Color.clear.frame(height: 10) }
+      VStack(alignment: .leading, spacing: 12) {
+        figures(amount)
+        if let dial = over.dial { turn(dial) }
+        if let slide = over.slide { along(slide) }
+        pressed(64, 92).frame(maxWidth: .infinity)
       }
-      .accessibilityElement(children: .combine)
-      .accessibilityAddTraits(.isHeader)
-      if amount != .few, let ahead = over.ahead { road(ahead) }
+      .padding(.horizontal, 22)
+      .padding(.top, hills == nil ? 18 : 0)
+      .padding(.bottom, 10)
+      .frame(maxWidth: Room.widest)
+      .frame(maxWidth: .infinity)
+      .background(UnevenRoundedRectangle(topLeadingRadius: corner, topTrailingRadius: corner, style: .continuous).fill(Self.night).ignoresSafeArea(edges: .bottom))
     }
-    .padding(.horizontal, 16)
+  }
+  private var ridge: OutRidge? { over.ahead.flatMap { OutRidge(RideOverSums.hills($0.points)) } }
+
+  // MARK: - On its side
+
+  /// The figures down the left and what’s pressed down the right, as on the app’s own ride page, and the world between them.
+  private var halves: some View {
+    HStack(spacing: 0) {
+      if over.main != nil || over.slide != nil || over.dial != nil {
+        ViewThatFits(in: .vertical) {
+          left(.all)
+          left(.some)
+          left(.few)
+          ScrollView { left(.few) }.scrollIndicators(.hidden)
+        }
+        .frame(width: 272)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .background(Self.night.ignoresSafeArea(edges: [.leading, .vertical]))
+      }
+      VStack(spacing: 10) {
+        name.frame(maxWidth: .infinity, alignment: .leading)
+        if let told = over.told { note(told).transition(.opacity) }
+        if let step = over.step { part(step) }
+        Spacer(minLength: 0)
+        if let ways = over.ways { junction(ways, isShort: true) }
+      }
+      .padding(.horizontal, 12)
+      .padding(.vertical, 8)
+      .frame(maxWidth: .infinity)
+      VStack(spacing: 14) {
+        corner
+        Spacer(minLength: 0)
+        pressed(54, 76)
+        Spacer(minLength: 0)
+      }
+      .padding(.vertical, 8)
+      .frame(width: foot.wides.isEmpty ? 112 : 176)
+      .background(Self.night.opacity(0.9).ignoresSafeArea(edges: [.trailing, .vertical]))
+    }
+  }
+  private func left(_ amount: Amount) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      figures(amount)
+      if let dial = over.dial { turn(dial) }
+      if let slide = over.slide { along(slide) }
+    }
+    .padding(.horizontal, 18)
     .padding(.vertical, 12)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .glass(22)
   }
 
-  private func road(_ ahead: RideOver.Ahead) -> some View {
-    HStack(spacing: 12) {
-      RideGlassHills(heights: RideOverSums.heights(ahead.points)).frame(height: 34)
-      VStack(alignment: .trailing, spacing: 1) {
-        Text(ahead.value).font(.subheadline.weight(.semibold))
-        Text(ahead.detail).font(.footnote).foregroundStyle(.white.opacity(0.85))
-      }
-      .fixedSize(horizontal: type < .accessibility1, vertical: true)
+  // MARK: - Over the world
+
+  private var name: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Text(over.place).font(.body.weight(.semibold)).lineLimit(1)
+      if let says = over.says { Text(says).font(.subheadline).monospacedDigit().foregroundStyle(Ink.soft).lineLimit(1).layoutPriority(1) }
     }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(ahead.said)
+    .minimumScaleFactor(0.8)
+    .padding(.horizontal, 18)
+    .frame(minHeight: 46)
+    .modifier(RidePlate(corner: 23))
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.isHeader)
+  }
+  @ViewBuilder private var corner: some View {
+    if !foot.more.isEmpty || over.choose != nil {
+      Button { opens = true } label: { Glyph("gear", size: 20).frame(width: 46, height: 46).modifier(RidePlate(corner: 23, live: true)).contentShape(Circle()) }
+        .buttonStyle(Pressing())
+        .accessibilityLabel("More")
+    }
   }
 
   private func note(_ told: String) -> some View {
     Text(told).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
       .padding(.horizontal, 16)
-      .padding(.vertical, 10)
-      .glass(20)
+      .padding(.vertical, 12)
+      .modifier(RidePlate(corner: 22))
   }
 
   private func part(_ step: RideOver.Step) -> some View {
     VStack(alignment: .leading, spacing: 2) {
       HStack(alignment: .firstTextBaseline) {
-        Text(step.title).font(.headline)
+        Text(step.title)
         Spacer(minLength: 8)
-        Text(step.left).font(.headline).monospacedDigit()
+        Text(step.left).monospacedDigit().layoutPriority(1)
       }
-      if let next = step.next { Text(next).font(.footnote).foregroundStyle(.white.opacity(0.85)) }
+      .font(.headline)
+      if let next = step.next { Text(next).font(.footnote).foregroundStyle(Ink.soft) }
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 10)
-    .glass(20)
+    .padding(.horizontal, 18)
+    .padding(.vertical, 12)
+    .modifier(RidePlate(corner: 22))
     .accessibilityElement(children: .combine)
   }
 
-  // MARK: - At its foot
-
   private func junction(_ ways: RideOver.Ways, isShort: Bool) -> some View {
     VStack(spacing: 8) {
-      Text(ways.title).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 6).glass(16)
+      Text(ways.title).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 6).modifier(RidePlate(corner: 16)).accessibilityAddTraits(.isHeader)
       ForEach(ways.items) { way in
         Button { press(way.id, nil) } label: {
           HStack(spacing: 12) {
             Image(systemName: way.turn == "left" ? "arrow.turn.up.left" : way.turn == "right" ? "arrow.turn.up.right" : "arrow.up").font(.title3.weight(.semibold)).frame(width: 30).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-              Text(way.label).font(.headline)
-              if !isShort, !way.says.isEmpty { Text(way.says).font(.footnote).foregroundStyle(.white.opacity(0.85)) }
+              Text(way.label).font(.headline).lineLimit(2)
+              if !isShort, !way.says.isEmpty { Text(way.says).font(.footnote).foregroundStyle(Ink.soft).lineLimit(2) }
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            if way.on == true { Image(systemName: "checkmark").font(.headline).foregroundStyle(Glow.gold).accessibilityHidden(true) }
+            if way.on == true { Image(systemName: "checkmark").font(.headline).foregroundStyle(Glow.accent).accessibilityHidden(true) }
           }
-          .padding(.horizontal, 14)
-          .frame(minHeight: 56)
-          .frame(maxWidth: .infinity)
-          .glass(20, live: true)
-          .contentShape(Rectangle())
+          .padding(.horizontal, 16)
+          .padding(.vertical, 8)
+          .frame(maxWidth: .infinity, minHeight: isShort ? 48 : 56)
+          .modifier(RidePlate(corner: 22, live: true))
         }
         .buttonStyle(Pressing())
         .accessibilityAddTraits(way.on == true ? .isSelected : [])
@@ -152,81 +252,87 @@ struct RideGlass: View {
     }
   }
 
-  private func foot(_ amount: Amount) -> some View {
-    VStack(spacing: 12) {
-      if let main = over.main { figures(main, amount) }
-      if let dial = over.dial { turn(dial) }
-      if let slide = over.slide { along(slide) }
-      HStack(spacing: 10) {
-        ForEach(over.acts) { act in
-          Button { press(act.id, nil) } label: { StudioActFace(label: act.label, glyph: act.glyph, isGo: act.kind == .go, isRound: false) }
-            .buttonStyle(Pressing())
-            .disabled(act.off == true)
-        }
-        if !over.more.isEmpty || over.choose != nil {
-          Button { opens = true } label: { StudioActFace(label: "More", glyph: "more", isGo: false, isRound: true) }.buttonStyle(Pressing()).accessibilityLabel("More")
-        }
-      }
-    }
-    .padding(14)
-    .glass(28)
-  }
+  // MARK: - On the panel
 
-  private func figures(_ main: RideOver.Figure, _ amount: Amount) -> some View {
-    VStack(spacing: amount == .all ? 10 : 6) {
-      VStack(spacing: 0) {
-        Text(main.value).font(.system(size: large(amount), weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(still ? .identity : .numericText())
-        HStack(spacing: 6) {
+  @ViewBuilder private func figures(_ amount: Amount) -> some View {
+    let all = RideFigures(over)
+    if let main = over.main {
+      if isFull(amount), all.slope != nil || over.ahead != nil { road(all.slope) }
+      HStack(alignment: .lastTextBaseline, spacing: 8) {
+        HStack(alignment: .lastTextBaseline, spacing: 7) {
+          OutNumber(value: main.value, size: large(amount), least: 0.4)
           if let zone = main.zone { Circle().fill(FitsInk.zone(zone)).frame(width: 9, height: 9) }
-          Text(main.unit).font(.subheadline).foregroundStyle(.white.opacity(0.85))
+          // (a dash isn’t so many watts)
+          Text(all.isLost ? main.said : main.unit).font(.body).foregroundStyle(Ink.soft).lineLimit(1).minimumScaleFactor(0.7)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(main.said)
+        Spacer(minLength: 4)
+        VStack(alignment: .trailing, spacing: 2) { ForEach(all.side) { beside($0) } }
+          .fixedSize()
+          .alignmentGuide(.lastTextBaseline) { $0[.bottom] - 6 }
       }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(main.said)
-      if amount != .few {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: across), spacing: 10) {
-          ForEach(shown(amount)) { fig in cell(fig) }
-        }
-      }
+      if isFull(amount), !all.cells.isEmpty { HStack(alignment: .top, spacing: 12) { ForEach(all.cells) { cell($0) } } }
     }
   }
-  private var across: Int { type >= .accessibility1 ? 2 : 3 }
-  private func shown(_ amount: Amount) -> [RideOver.Figure] { amount == .all ? over.figs : Array(over.figs.prefix(across)) }
+  /// Whether it’s more than the one large figure and what’s pressed.
+  private func isFull(_ amount: Amount) -> Bool { amount == .all || amount == .some }
   private func large(_ amount: Amount) -> CGFloat {
     switch amount {
-    case .all: 64
-    case .some: 44
-    case .few: 34
+    case .all: min(88, 76 * scale)
+    case .some: min(68, 58 * scale)
+    case .few, .least: min(52, 46 * scale)
     }
   }
-  private func cell(_ fig: RideOver.Figure) -> some View {
-    VStack(spacing: 0) {
-      Text(fig.value).font(.title2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(fig.heart == true ? Glow.hex(0xff9db0) : .white)
-      Text(fig.unit).font(.footnote).foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.7)
+  private func road(_ slope: RideOver.Figure?) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      if let ahead = over.ahead {
+        Text("\(ahead.value), \(ahead.detail)").foregroundStyle(Ink.soft).lineLimit(2)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .accessibilityLabel(ahead.said)
+      }
+      if let slope { Text(slope.value).fontWeight(.semibold).monospacedDigit().lineLimit(1).layoutPriority(1).accessibilityLabel(slope.said) }
     }
+    .font(.subheadline)
+  }
+  private func beside(_ fig: RideOver.Figure) -> some View {
+    HStack(alignment: .lastTextBaseline, spacing: 5) {
+      OutNumber(value: fig.value, size: min(30, 26 * scale))
+      // (so many minutes needs no word to say so)
+      if fig.id != "time" { Text(fig.unit).font(.footnote).foregroundStyle(Ink.soft).lineLimit(1) }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(fig.said)
+  }
+  private func cell(_ fig: RideOver.Figure) -> some View {
+    VStack(alignment: .leading, spacing: 1) {
+      OutNumber(value: fig.value, size: min(32, 27 * scale)).foregroundStyle(fig.heart == true ? AnyShapeStyle(OutInk.heart) : AnyShapeStyle(Ink.main))
+      Text(fig.unit).font(.footnote).foregroundStyle(Ink.soft).lineLimit(1).minimumScaleFactor(0.7)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(fig.said)
   }
 
   private func turn(_ dial: RideOver.Dial) -> some View {
-    HStack {
+    HStack(spacing: 8) {
       nudge(dial.less, "minus", dial.label)
-      Spacer(minLength: 4)
       VStack(spacing: 0) {
         if !dial.value.isEmpty { Text(dial.value).font(.headline).monospacedDigit() }
-        Text(dial.label).font(.footnote).foregroundStyle(.white.opacity(0.85))
+        Text(dial.label).font(.footnote).foregroundStyle(Ink.soft).multilineTextAlignment(.center)
       }
+      .frame(maxWidth: .infinity)
       .accessibilityElement(children: .combine)
-      Spacer(minLength: 4)
       nudge(dial.more, "plus", dial.label)
     }
   }
   private func nudge(_ act: Act, _ sign: String, _ what: String) -> some View {
     Button { press(act.id, nil) } label: {
-      Image(systemName: sign).font(.title3.weight(.semibold)).frame(width: 56, height: 48).background(.white.opacity(0.14), in: Capsule()).contentShape(Capsule())
+      Image(systemName: sign).font(.title3.weight(.semibold)).frame(width: 64, height: 46).background(Ink.fill, in: Capsule()).contentShape(Capsule())
     }
     .buttonStyle(Pressing())
     .disabled(act.off == true)
+    .opacity(act.off == true ? 0.5 : 1)
     .accessibilityLabel("\(act.label): \(what)")
   }
 
@@ -238,32 +344,80 @@ struct RideGlass: View {
         press(slide.id, String(now))
       }), in: 0...max(1, slide.to)
     ) { Text(slide.label) } onEditingChanged: { held in if !held { at = nil } }
-    .tint(Glow.gold)
+    .tint(Glow.accent)
     .frame(minHeight: 44)
     .accessibilityValue(slide.said)
   }
+
+  // MARK: - What’s pressed
+
+  /// Three round ones that never change places, or one or two wide ones with their words.
+  @ViewBuilder private func pressed(_ small: CGFloat, _ large: CGFloat) -> some View {
+    let foot: RideFoot = self.foot
+    if let middle = foot.middle {
+      let gap: CGFloat = isSideways ? 14 : 30
+      let line = isSideways ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
+      line {
+        round(foot.left, small)
+        Button { press(middle.id, nil) } label: {
+          Image(systemName: Glyph.symbol(middle.glyph ?? "pause"))
+            .font(.system(size: large * 0.37, weight: .bold))
+            .foregroundStyle(Glow.onAccent)
+            .frame(width: large, height: large)
+            .background(Glow.go, in: Circle())
+            .shadow(color: Glow.hex(0xffad55).opacity(0.34), radius: 18, y: 5)
+            .contentShape(Circle())
+        }
+        .buttonStyle(Pressing())
+        .disabled(middle.off == true)
+        .accessibilityLabel(middle.label)
+        round(foot.right, small)
+      }
+    } else {
+      let line = isSideways ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+      line { ForEach(foot.wides) { wide($0) } }
+        .padding(.horizontal, isSideways ? 12 : 0)
+    }
+  }
+  @ViewBuilder private func round(_ act: Act?, _ size: CGFloat) -> some View {
+    if let act {
+      Button { press(act.id, nil) } label: {
+        Image(systemName: Glyph.symbol(act.glyph ?? "more")).font(.system(size: 23, weight: .medium)).frame(width: size, height: size).background(Ink.fill, in: Circle()).contentShape(Circle())
+      }
+      .buttonStyle(Pressing())
+      .disabled(act.off == true)
+      .opacity(act.off == true ? 0.5 : 1)
+      .accessibilityLabel(act.label)
+    } else { Color.clear.frame(width: size, height: size).accessibilityHidden(true) }
+  }
+  private func wide(_ act: Act) -> some View {
+    let isGo = act.kind == .go
+    return Button { press(act.id, nil) } label: {
+      HStack(spacing: 10) {
+        if let glyph = act.glyph { Glyph(glyph, size: 20) }
+        Text(act.label).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+      }
+      .foregroundStyle(isGo ? AnyShapeStyle(Glow.onAccent) : AnyShapeStyle(Ink.main))
+      .padding(.horizontal, 18)
+      .frame(maxWidth: .infinity, minHeight: 64)
+      .background(isGo ? AnyShapeStyle(Glow.go) : AnyShapeStyle(Ink.fill), in: Capsule())
+      .contentShape(Capsule())
+    }
+    .buttonStyle(Pressing())
+    .disabled(act.off == true)
+    .opacity(act.off == true ? 0.6 : 1)
+  }
 }
 
-/// The road ahead, as high as it is.
-private struct RideGlassHills: View {
-  let heights: [Double]
+/// Glass with enough of the night in it for its words to be read over noon and snow (RideOverSums.plate).
+private struct RidePlate: ViewModifier {
+  let corner: CGFloat
+  var live = false
 
-  var body: some View {
-    Canvas { context, size in
-      guard heights.count > 1 else { return }
-      var line = Path()
-      for (i, high) in heights.enumerated() {
-        let along: CGFloat = CGFloat(i) / CGFloat(heights.count - 1)
-        let point = CGPoint(x: size.width * along, y: size.height * CGFloat(1 - high))
-        if i == 0 { line.move(to: point) } else { line.addLine(to: point) }
-      }
-      var under = line
-      under.addLine(to: CGPoint(x: size.width, y: size.height))
-      under.addLine(to: CGPoint(x: 0, y: size.height))
-      under.closeSubpath()
-      context.fill(under, with: .color(.white.opacity(0.18)))
-      context.stroke(line, with: .color(.white), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-    }
+  func body(content: Content) -> some View {
+    content
+      .background(Glow.hex(RideOverSums.night).opacity(RideOverSums.plate), in: RoundedRectangle(cornerRadius: corner, style: .continuous))
+      .glass(corner, live: live)
   }
 }
 
@@ -271,14 +425,14 @@ private struct RideGlassHills: View {
 private struct RideGlassMore: View {
   let over: RideOver
   let press: (String, String?) -> Void
-  @State private var isWho = false
+  @State private var isWho = Self.startsAtWho
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     NavigationStack {
       List {
         ForEach(over.choose ?? []) { RideGlassPick(one: $0, press: press) }
-        ForEach(over.more) { act in
+        ForEach(RideFoot(over).more) { act in
           Button { pressed(act) } label: { RideGlassRow(act: act, opens: act.id == RideOverSums.who) }
             .foregroundStyle(.primary)
             .disabled(act.off == true)
@@ -294,6 +448,13 @@ private struct RideGlassMore: View {
     .preferredColorScheme(.dark)
   }
 
+  private static var startsAtWho: Bool {
+    #if DEBUG
+      return UserDefaults.standard.string(forKey: "IFGallery")?.hasSuffix("-who") == true
+    #else
+      return false
+    #endif
+  }
   private var whoTitle: String { over.more.first { $0.id == RideOverSums.who }?.label ?? "Who’s on the road" }
   private func pressed(_ act: Act) {
     if act.id == RideOverSums.who {

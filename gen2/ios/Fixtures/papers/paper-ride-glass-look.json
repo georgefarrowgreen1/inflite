@@ -1,0 +1,39 @@
+{
+ "at": "/astra/ride",
+ "title": "Keswick hills",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "Keswick hills"
+  }
+ ],
+ "glass": {
+  "is": "look",
+  "place": "Keswick hills",
+  "says": "9.4 km, 120 m",
+  "figs": [],
+  "slide": {
+   "id": "slide",
+   "label": "Along the road",
+   "value": 9400,
+   "to": 38000,
+   "said": "9.4 km along"
+  },
+  "acts": [
+   {
+    "id": "do:Pause preview",
+    "label": "Pause",
+    "glyph": "pause"
+   },
+   {
+    "id": "done",
+    "label": "Done",
+    "glyph": "close",
+    "kind": "go"
+   }
+  ],
+  "more": []
+ }
+}
