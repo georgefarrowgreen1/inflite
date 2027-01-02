@@ -1,0 +1,4 @@
+--test-name-pattern=two.changes.made tests/e2e/device.test.ts tests/e2e/device.test.ts
+--test-name-pattern=two.changes.made tests/e2e/device.test.ts tests/e2e/device.test.ts 
+--test-name-pattern=two.changes.made  tests/e2e/device.test.ts tests/e2e/device.test.ts
+tests/e2e/device.test.ts services/web/test/router.test.ts
