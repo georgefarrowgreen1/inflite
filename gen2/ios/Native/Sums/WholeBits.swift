@@ -32,14 +32,20 @@ extension Paper {
     return nil
   }
   /// It’s seen once, or it opens something: covered as the app’s left, and in no picture that iOS takes.
+  var isOnce: Bool { parts.contains(where: \.isOnce) }
+}
+
+extension Part {
+  /// It, or anything folded away or on a card in it.
   var isOnce: Bool {
-    parts.contains { part in
-      guard case .whole(let its) = part.what else { return false }
-      switch its {
-      case .view(let v): return v.once == true
-      case .secret: return true
-      default: return false
-      }
+    switch what {
+    case .whole(.view(let v)): return v.once == true
+    case .whole(.secret): return true
+    case .fold(let p): return p.parts.contains(where: \.isOnce)
+    case .card(let p): return p.parts.contains(where: \.isOnce)
+    case .kit(.garage(let p)): return p.bikes.contains { $0.parts.contains(where: \.isOnce) }
+    case .fits(let p): return (p.now + p.parts).contains(where: \.isOnce)
+    default: return false
     }
   }
 }
@@ -128,6 +134,13 @@ enum WholeSums {
   static func size(_ pulled: Double, high: Double) -> Double { 1 - 0.35 * gone(pulled, high: high) }
   /// Let go of there, and as fast as that: it’s put away.
   static func shuts(_ pulled: Double, speed: Double) -> Bool { pulled > 110 || pulled > 24 && speed > 700 }
+
+  /// Which to let go of for room, by when each was last wanted: never the one they’re at, and then those wanted longest ago.
+  static func spare(_ wanted: [String: Int], at: String?, most: Int) -> [String] {
+    let kept = at.map { wanted[$0] != nil } == true ? 1 : 0
+    let rest = wanted.filter { $0.key != at }.sorted { $0.value > $1.value }.map(\.key)
+    return Array(rest.dropFirst(max(0, most - kept)))
+  }
 
   /// The stop nearest a finger, in points on the screen, or nil where it’s nowhere near the line. Where a line comes back over itself it’s the one nearest along it to where the finger was.
   static func stop(at finger: (x: Double, y: Double), in places: [(x: Double, y: Double)], was: Int?, reach: Double) -> Int? {
@@ -241,10 +254,14 @@ enum LetterRules {
   }
 
   static let tallest = 24_000.0
-  /// As tall as what’s in it now. One that grows as its frame does would grow for ever: it’s left as it is after 60 times.
+  /// It’s put in again that often if it brings its page down. One that always does isn’t tried for ever.
+  static let falls = 2
+  /// How much larger its words are than it says, by the size they’ve chosen. One with a look of its own was made to one width, and comes apart if they’re much larger.
+  static func larger(_ size: Double, own: Bool) -> Int { Int((min(own ? 4 : 1.6, max(0.8, size / 17)) * 100).rounded()) }
+  /// As tall as what’s in it now. (A long letter can have a hundred pictures, each of which makes it taller as it comes) One that still grows after all that is growing by its own frame: it’s left as it is.
   static func tall(was: Double, now: Double, times: Int) -> Double {
     guard now.isFinite, now > 0 else { return was }
-    if times > 60, now > was { return was }
+    if times > 400, now > was { return was }
     return min(tallest, max(24, now.rounded(.up)))
   }
 
@@ -252,12 +269,12 @@ enum LetterRules {
   static func document(_ body: String, own: Bool, pictures: Bool, size: Double, label: String) -> String {
     let scheme = own ? "light dark" : "light"
     let css = """
-      :root{color-scheme:\(scheme)}html{background:\(own ? "transparent" : "#fff");-webkit-text-size-adjust:none;overflow-x:hidden}
-      body{margin:0;padding:\(own ? "0" : "16px");box-sizing:border-box;color:\(own ? "CanvasText" : "#1b1d28");font:\(Int(size.rounded()))px/1.5 -apple-system,system-ui,sans-serif;overflow-wrap:break-word;word-break:break-word}
-      #m{position:relative;overflow:hidden;contain:paint}#m>:first-child{margin-top:0}#m>:last-child{margin-bottom:0}img{max-width:100%;height:auto}pre{white-space:pre-wrap}a{color:\(own ? "LinkText" : "#0b57d0")}
+      :root{color-scheme:\(scheme)}html{background:\(own ? "transparent" : "#fff");-webkit-text-size-adjust:\(larger(size, own: own))%;overflow-x:hidden}
+      body{margin:0;padding:\(own ? "0" : "16px");box-sizing:border-box;color:\(own ? "CanvasText" : "#1b1d28");font:17px/1.5 -apple-system,system-ui,sans-serif;overflow-wrap:break-word;word-break:break-word}
+      #m{position:relative;overflow-x:auto;overflow-y:hidden;contain:paint}#m>:first-child{margin-top:0}#m>:last-child{margin-bottom:0}img{max-width:100%;height:auto}pre{white-space:pre-wrap}a,img{-webkit-touch-callout:none!important}a{color:\(own ? "LinkText" : "#0b57d0")}
       @media (prefers-color-scheme:dark){#m{--own:CanvasText}}
       blockquote{margin:0 0 0 4px;padding-left:12px;border-left:2px solid color-mix(in srgb,currentColor 25%,transparent)}
-      .ifl-f .ifl-w{width:auto!important;min-width:0!important;max-width:100%!important}.ifl-f table{max-width:100%!important}.ifl-f td,.ifl-f th{min-width:0!important}
+      .ifl-f .ifl-w{width:auto!important;min-width:0!important;max-width:100%!important}.ifl-f table{max-width:100%!important}.ifl-f table.ifl-w{width:100%!important;table-layout:auto!important}.ifl-f :is(td,th,col):not([width$="%"],[style*="%"]){width:auto!important}.ifl-f td,.ifl-f th{min-width:0!important}.ifl-f [nowrap]{white-space:normal!important}
       .ifl-p{display:inline-block;padding:2px 8px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:8px;opacity:.8}
       .ifl-q{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:default}
       """

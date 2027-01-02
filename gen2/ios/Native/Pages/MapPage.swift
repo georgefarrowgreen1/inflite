@@ -65,7 +65,7 @@ struct MapPage: View {
   private func ink(_ level: Int) -> Color { level == 0 ? Glow.coral : FitsInk.zone(level) }
   private func find(_ at: CGPoint, _ proxy: MapProxy, reach: Double, was: Int?) -> Int? {
     let spots: [(x: Double, y: Double)] = places.map { place in
-      guard let its = proxy.convert(place, to: .local) else { return (x: .infinity, y: .infinity) }
+      guard let its = proxy.convert(place, to: .global) else { return (x: .infinity, y: .infinity) }
       return (x: Double(its.x), y: Double(its.y))
     }
     return WholeSums.stop(at: (x: Double(at.x), y: Double(at.y)), in: spots, was: was, reach: reach)
@@ -128,7 +128,7 @@ struct MapPage: View {
   }
 }
 
-/// A finger on the line itself, and nowhere else: anywhere else moves the map.
+/// A finger on the line itself, and nowhere else: anywhere else moves the map. Where it is is where on the whole screen, as SwiftUI may put this on a view that’s larger than the map.
 private struct LineHand: UIGestureRecognizerRepresentable {
   let isOn: Bool
   let near: (CGPoint) -> Bool
@@ -137,8 +137,7 @@ private struct LineHand: UIGestureRecognizerRepresentable {
   final class Coordinator: NSObject, UIGestureRecognizerDelegate {
     var near: ((CGPoint) -> Bool)?
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-      guard let view = gesture.view else { return false }
-      return near?(touch.location(in: view)) == true
+      near?(touch.location(in: nil)) == true
     }
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { true }
   }
@@ -159,7 +158,7 @@ private struct LineHand: UIGestureRecognizerRepresentable {
   }
   func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
     switch recognizer.state {
-    case .began, .changed: if let view = recognizer.view { moved(recognizer.location(in: view)) }
+    case .began, .changed: moved(recognizer.location(in: nil))
     default: break
     }
   }

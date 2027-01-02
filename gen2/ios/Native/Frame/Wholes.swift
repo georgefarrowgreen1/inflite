@@ -24,6 +24,8 @@ import UIKit
   /// They were here, and were let go of.
   @ObservationIgnored private var gone: Set<String> = []
   @ObservationIgnored private var wants = 0
+  /// The one that’s in front of them, which never goes for room.
+  @ObservationIgnored private var at: String?
   /// A few pictures are as much as anyone’s looking at.
   private static let pictures = 5
   private static let folder = FileManager.default.temporaryDirectory.appendingPathComponent("wholes", isDirectory: true)
@@ -40,10 +42,12 @@ import UIKit
     all[key] = its
     return its
   }
-  /// It’s being looked at, so it’s the last to go. True if it was let go of, and is to be asked for.
-  func look(_ key: String) -> Bool {
+  /// It’s being looked at, so it’s the last to go; or it’s beside what is (`isOn` false). True if it was let go of, and is to be asked for now.
+  func look(_ key: String, isOn: Bool = true) -> Bool {
     wants += 1
     one(key).wanted = wants
+    guard isOn else { return false }
+    at = key
     return gone.remove(key) != nil
   }
 
@@ -84,8 +88,10 @@ import UIKit
       guard all[key] === its else { return }
       guard let image else { return lose(its) }
       its.image = image
-      wants += 1
-      its.wanted = max(its.wanted, wants)
+      if its.wanted == 0 {
+        wants += 1
+        its.wanted = wants
+      }
       trim(Self.pictures)
     }
   }
@@ -113,8 +119,7 @@ import UIKit
 
   /// The ones looked at longest ago go first, and letters stay: what’s being read is never taken from under them.
   private func trim(_ most: Int) {
-    let pictures = all.filter { $0.value.image != nil }.sorted { $0.value.wanted > $1.value.wanted }
-    for (key, _) in pictures.dropFirst(most) { drop([key]) }
+    drop(WholeSums.spare(all.filter { $0.value.image != nil }.mapValues(\.wanted), at: at, most: most))
   }
   /// They’ve been shut. What was to be seen once can’t be had again: there’s nothing on the page to ask for it.
   func drop(_ keys: [String]) {
@@ -139,6 +144,7 @@ import UIKit
     for its in all.values { clear(its) }
     all = [:]
     gone = []
+    at = nil
     try? FileManager.default.removeItem(at: Self.folder)
   }
 }

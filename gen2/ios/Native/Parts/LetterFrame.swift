@@ -7,21 +7,26 @@ struct LetterFrame: View {
   let id: String
   let part: FramedPart
   @State private var tall = 60.0
+  /// It brings its own page down each time it’s put in, or couldn’t be made safe to show.
+  @State private var isBroken = false
   @ScaledMetric(relativeTo: .body) private var size = 17.0
   @Environment(Native.self) private var native
 
-  private func again() { native.press("\(id):again") }
+  private func again() {
+    isBroken = false
+    native.press("\(id):again")
+  }
 
   var body: some View {
     let one = Wholes.shared.one(part.key)
     ZStack {
-      if let letter = one.letter {
-        LetterWeb(its: LetterWeb.Its(key: part.key, own: part.own == true, pictures: part.pictures == true, size: size, label: part.label), letter: letter, tall: $tall) { native.press(id, value: $0) }
+      if let letter = one.letter, !isBroken {
+        LetterWeb(its: LetterWeb.Its(key: part.key, own: part.own == true, pictures: part.pictures == true, size: size, label: part.label), letter: letter, tall: $tall, failed: { isBroken = true }) { native.press(id, value: $0) }
           .frame(height: CGFloat(tall))
-      } else if one.isLost { WholeMissing(text: "This letter couldn’t be opened", again: again) } else { WholeWait(again: again) }
+      } else if one.isLost || isBroken { WholeMissing(text: "This letter couldn’t be opened", again: again) } else { WholeWait(again: again) }
     }
     .frame(maxWidth: .infinity)
-    .background { if part.own != true, one.letter != nil { Color.white } }
+    .background { if part.own != true, one.letter != nil, !isBroken { Color.white } }
     // (edge to edge: a letter that has a look of its own is the paper, and isn’t in a box on one)
     .padding(.horizontal, part.own == true ? 0 : -Room.side)
     .accessibilityElement(children: .contain)
@@ -41,6 +46,7 @@ private struct LetterWeb: UIViewRepresentable {
   let its: Its
   let letter: String
   @Binding var tall: Double
+  let failed: () -> Void
   let link: (String) -> Void
 
   func makeCoordinator() -> Keeper { Keeper() }
@@ -48,7 +54,7 @@ private struct LetterWeb: UIViewRepresentable {
   func makeUIView(context: Context) -> WKWebView {
     let how = WKWebViewConfiguration()
     how.websiteDataStore = .nonPersistent()
-    how.websiteDataStore.httpCookieStore.setCookiePolicy(.disallow)
+    how.websiteDataStore.httpCookieStore.setCookiePolicy(.disallow) {}
     how.defaultWebpagePreferences.allowsContentJavaScript = false
     how.preferences.javaScriptCanOpenWindowsAutomatically = false
     how.preferences.isElementFullscreenEnabled = false
@@ -75,6 +81,7 @@ private struct LetterWeb: UIViewRepresentable {
   func updateUIView(_ view: WKWebView, context: Context) {
     context.coordinator.tell = { now in if abs(tall - now) >= 1 { tall = now } }
     context.coordinator.link = link
+    context.coordinator.failed = failed
     context.coordinator.show(its, letter, on: view)
   }
   static func dismantleUIView(_ view: WKWebView, coordinator: Keeper) { coordinator.end(view) }
@@ -82,6 +89,7 @@ private struct LetterWeb: UIViewRepresentable {
   @MainActor final class Keeper: NSObject, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate {
     var tell: ((Double) -> Void)?
     var link: ((String) -> Void)?
+    var failed: (() -> Void)?
     private var shown: Its?
     private var letter = ""
     private var putting: Task<Void, Never>?
@@ -92,25 +100,27 @@ private struct LetterWeb: UIViewRepresentable {
     private var times = 0
     private var wide: CGFloat = 0
     private var measuring = false
+    private var falls = 0
+    /// Taller than a frame ever is: the rest of it’s read by moving it about.
+    private var isLong = false
     /// It changed while that was being asked.
     private var isOld = false
 
     func begin(_ view: WKWebView) {
       seen = [
         view.scrollView.observe(\.contentSize) { [weak self, weak view] _, _ in MainActor.assumeIsolated { if let self, let view { self.measure(view) } } },
-        view.scrollView.observe(\.zoomScale) { scroll, _ in
-          MainActor.assumeIsolated {
-            // (come closer to, it’s moved about by itself; otherwise the page is)
-            let near = scroll.zoomScale > scroll.minimumZoomScale * 1.02
-            if scroll.isScrollEnabled != near { scroll.isScrollEnabled = near }
-          }
-        },
+        view.scrollView.observe(\.zoomScale) { [weak self] scroll, _ in MainActor.assumeIsolated { self?.moves(scroll) } },
       ]
       // (what it answers, unfolded and folded: it says nothing of that)
       let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
       tap.delegate = self
       tap.cancelsTouchesInView = false
       view.addGestureRecognizer(tap)
+    }
+    /// Come closer to, or very long, it’s moved about by itself; otherwise the page is.
+    private func moves(_ scroll: UIScrollView) {
+      let does = isLong || scroll.zoomScale > scroll.minimumZoomScale * 1.02
+      if scroll.isScrollEnabled != does { scroll.isScrollEnabled = does }
     }
     func end(_ view: WKWebView) {
       putting?.cancel()
@@ -131,10 +141,18 @@ private struct LetterWeb: UIViewRepresentable {
       shown = its
       self.letter = letter
       times = 0
+      falls = 0
+      // (on white paper it’s day, whatever the phone’s look: a letter with a look of its own for the night would be half in it)
+      view.overrideUserInterfaceStyle = its.own ? .unspecified : .light
       putting?.cancel()
       putting = Task { @MainActor [weak self, weak view] in
         // (without its rules it isn’t shown at all)
-        guard let rules = await Self.rules(its.pictures), let self, let view, !Task.isCancelled, self.shown == its else { return }
+        let rules = await Self.rules(its.pictures)
+        guard let self, let view, !Task.isCancelled, self.shown == its else { return }
+        guard let rules else {
+          self.failed?()
+          return
+        }
         let to = view.configuration.userContentController
         to.removeAllContentRuleLists()
         to.add(rules)
@@ -165,7 +183,10 @@ private struct LetterWeb: UIViewRepresentable {
             self.measure(view)
           }
         }
-        guard let high = (said as? NSNumber)?.doubleValue, high > 0 else { return }
+        let high = (said as? NSNumber)?.doubleValue ?? Double(view.scrollView.contentSize.height)
+        guard high > 0 else { return }
+        self.isLong = high > LetterRules.tallest
+        self.moves(view.scrollView)
         if view.bounds.width != self.wide {
           self.wide = view.bounds.width
           self.times = 0
@@ -191,13 +212,17 @@ private struct LetterWeb: UIViewRepresentable {
     }
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy { response.canShowMIMEType && response.isForMainFrame ? .allow : .cancel }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { measure(webView) }
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { put(webView) }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+      falls += 1
+      measuring = false
+      if falls > LetterRules.falls { failed?() } else { put(webView) }
+    }
     /// No window, no question, no camera: nothing it could ask for.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
       if action.navigationType == .linkActivated, let to = LetterRules.link(action.request.url) { link?(to) }
       return nil
     }
-    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision { .deny }
+    func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision { .deny }
     func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
       challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust ? (.performDefaultHandling, nil) : (.cancelAuthenticationChallenge, nil)
     }

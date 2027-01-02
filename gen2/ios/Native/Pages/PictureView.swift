@@ -10,6 +10,12 @@ struct WholeOver: ViewModifier {
   /// It stays under a sheet that’s opened from it.
   @State private var held: Paper?
   private var isOther: Bool { covers && native.over?.wholeScreen == nil }
+  private func waits() {
+    Task { @MainActor in
+      try? await Task.sleep(for: .milliseconds(700))
+      if native.over == nil { held = nil }
+    }
+  }
 
   func body(content: Content) -> some View {
     content
@@ -21,8 +27,13 @@ struct WholeOver: ViewModifier {
         }
       }
       .modifier(AskedOver(native: native, isOn: isOther))
-      .onChange(of: native.over, initial: true) { _, now in
-        if let now, now.wholeScreen != nil { held = now } else if now == nil { held = nil }
+      .onChange(of: native.over, initial: true) { was, now in
+        if let now {
+          if now.wholeScreen != nil { held = now }
+        } else if held != nil {
+          // (a sheet that was over it has been pulled away: the page says what’s under that in a moment, and it’s there all the while)
+          if was != nil, was?.wholeScreen == nil, native.whose != nil { waits() } else { held = nil }
+        }
       }
   }
 }
@@ -54,6 +65,8 @@ struct PictureView: View {
   @State private var open = 0.0
   @State private var from: CGRect?
   @State private var began: String
+  /// The one the page was last told of: it may be a moment behind.
+  @State private var told: String
   @State private var isLeaving = false
   @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
@@ -65,9 +78,12 @@ struct PictureView: View {
     self.acts = acts
     _on = State(initialValue: part.at)
     _began = State(initialValue: part.at)
+    _told = State(initialValue: part.at)
   }
 
   private var item: ViewedPart.Item { part.items.first { $0.id == on } ?? part.items[part.index] }
+  /// What can be done is with the one that’s looked at, and not still with the last.
+  private var isSaid: Bool { part.at == item.id }
   private var showsBits: Bool { (!isBare || hears) && pulled == .zero && open > 0.99 }
 
   var body: some View {
@@ -105,9 +121,15 @@ struct PictureView: View {
     }
     .onChange(of: on) { _, now in
       if isNear { isNear = false }
-      if let now, now != part.at { native.press(id, value: now) }
+      guard let now, now != told else { return }
+      told = now
+      native.press(id, value: now)
     }
-    .onChange(of: part.items.map(\.id)) { _, now in if let its = on, !now.contains(its) { on = part.at } }
+    .onChange(of: part.items.map(\.id)) { _, now in
+      guard let its = on, !now.contains(its) else { return }
+      told = part.at
+      on = part.at
+    }
   }
 
   private func leaves(_ size: CGSize) -> some View {
@@ -116,7 +138,7 @@ struct PictureView: View {
         ForEach(part.items) { its in
           PictureLeaf(id: id, item: its, isOn: its.id == on, once: part.once == true, tapped: { isBare.toggle() }, near: { if its.id == on { isNear = $0 } })
             .frame(width: size.width, height: size.height)
-            .accessibilityHidden(its.id != on)
+            .accessibilityHidden(its.id != item.id)
         }
       }
       .scrollTargetLayout()
@@ -165,8 +187,9 @@ struct PictureView: View {
     HStack(spacing: 10) {
       if !acts.isEmpty {
         Menu {
-          ForEach(acts) { act in Button(act.label, role: act.kind == .danger ? .destructive : nil) { native.press(act) } }
+          ForEach(acts) { act in Button(act.label, role: act.kind == .danger ? .destructive : nil) { if isSaid { native.press(act) } } }
         } label: { round("more") }
+        .allowsHitTesting(isSaid)
         .accessibilityLabel("What to do with it")
       }
       Spacer()
@@ -219,7 +242,7 @@ private struct PictureLeaf: View {
     if let state = item.state { WholeMissing(text: state == .away ? "This needs a connection" : "This couldn’t be opened", again: again) } else if let film = item.film {
       FilmLeaf(film: film, item: item, isOn: isOn, once: once, again: again)
     } else if let pic = item.pic {
-      PictureOne(pic: pic, item: item, tapped: tapped, near: near, again: again)
+      PictureOne(pic: pic, item: item, isOn: isOn, once: once, tapped: tapped, near: near, again: again)
     } else { WholeWait(again: isOn ? again : nil) }
   }
 }
@@ -227,6 +250,8 @@ private struct PictureLeaf: View {
 private struct PictureOne: View {
   let pic: String
   let item: ViewedPart.Item
+  let isOn: Bool
+  let once: Bool
   let tapped: () -> Void
   let near: (Bool) -> Void
   let again: () -> Void
@@ -236,14 +261,15 @@ private struct PictureOne: View {
     let one = Wholes.shared.one(pic)
     ZStack {
       if let image = one.image {
-        PicZoom(image: image, words: $words, tapped: tapped, near: near)
+        PicZoom(image: image, words: $words, reads: !once, tapped: tapped, near: near)
           .accessibilityElement()
           .accessibilityLabel([item.title, item.text].compactMap { $0 }.joined(separator: ", "))
           .accessibilityAddTraits(.isImage)
           .accessibilityActions { if !words.isEmpty { Button("Copy the words") { UIPasteboard.general.string = words } } }
       } else if one.isLost { WholeMissing(text: "This couldn’t be opened", again: again) } else { WholeWait(again: again) }
     }
-    .task(id: pic) { if Wholes.shared.look(pic) { again() } }
+    // (asked again as it’s come to, as well: one beside it may have been let go of for room)
+    .task(id: "\(pic) \(isOn)") { if Wholes.shared.look(pic, isOn: isOn) { again() } }
   }
 }
 
@@ -332,20 +358,30 @@ private struct FilmLeaf: View {
   let again: () -> Void
   /// One of InFlite’s own addresses, asked for as the page itself would.
   @State private var asked: AVURLAsset?
+  @State private var isBroken = false
+  @State private var tries = 0
+
+  /// One that’s handed over is made again by the page; any other’s only asked for.
+  private func retry() {
+    isBroken = false
+    asked = nil
+    if BigPieces.address(film) == nil { again() } else { tries += 1 }
+  }
 
   var body: some View {
     let address = BigPieces.address(film), one = address == nil ? Wholes.shared.one(film) : nil
     ZStack {
-      if let asset = asked ?? one?.film.map({ AVURLAsset(url: $0) }) {
-        FilmView(asset: asset, name: item.title, isQuiet: item.quiet == true, isOn: isOn, isOnce: once)
-      } else if one?.isLost == true { WholeMissing(text: "This couldn’t be opened", again: again) } else { WholeWait(again: again) }
+      if isBroken { WholeMissing(text: "This couldn’t be played", again: retry) } else if let asset = asked ?? one?.film.map({ AVURLAsset(url: $0) }) {
+        FilmView(asset: asset, name: item.title, isQuiet: item.quiet == true, isOn: isOn, isOnce: once, failed: { isBroken = true })
+      } else if one?.isLost == true { WholeMissing(text: "This couldn’t be opened", again: retry) } else { WholeWait(again: retry) }
     }
-    .task(id: film) {
+    .task(id: "\(film) \(isOn) \(tries)") {
       guard let address else {
-        if Wholes.shared.look(film) { again() }
+        if Wholes.shared.look(film, isOn: isOn) { again() }
         return
       }
-      guard let url = URL(string: address, relativeTo: Settings.site)?.absoluteURL, url.host == Settings.site.host, url.scheme == "https" else { return }
+      guard asked == nil else { return }
+      guard let url = URL(string: address, relativeTo: Settings.site)?.absoluteURL, url.host == Settings.site.host, url.scheme == "https" else { return isBroken = true }
       let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies().filter { $0.domain.hasSuffix(url.host ?? "-") }
       if !Task.isCancelled { asked = AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: cookies]) }
     }
@@ -360,8 +396,15 @@ struct FilmView: UIViewControllerRepresentable {
   let isOn: Bool
   /// It can’t be taken elsewhere: not to a TV, nor to a small window over other apps.
   let isOnce: Bool
+  /// It’s gone, or there’s no connection, or it isn’t a film the phone can play.
+  let failed: () -> Void
 
-  @MainActor final class Coordinator { var url: URL?; var choosing: Task<Void, Never>? }
+  @MainActor final class Coordinator {
+    var url: URL?
+    var choosing: Task<Void, Never>?
+    var watching: NSKeyValueObservation?
+    var failed: (() -> Void)?
+  }
   func makeCoordinator() -> Coordinator { Coordinator() }
 
   func makeUIViewController(context: Context) -> AVPlayerViewController {
@@ -373,20 +416,26 @@ struct FilmView: UIViewControllerRepresentable {
     return its
   }
   func updateUIViewController(_ its: AVPlayerViewController, context: Context) {
-    if context.coordinator.url != asset.url {
-      context.coordinator.url = asset.url
+    let keeper = context.coordinator
+    keeper.failed = failed
+    if keeper.url != asset.url {
+      keeper.url = asset.url
       let item = AVPlayerItem(asset: asset), player = AVPlayer(playerItem: item)
       player.isMuted = isQuiet
       player.allowsExternalPlayback = !isOnce
       player.preventsDisplaySleepDuringVideoPlayback = true
+      keeper.watching = item.observe(\.status) { [weak keeper] item, _ in
+        Task { @MainActor in if item.status == .failed { keeper?.failed?() } }
+      }
       its.player = player
       its.view.accessibilityLabel = name
-      if isQuiet { context.coordinator.choosing = Task { await Self.captions(item) } }
+      if isQuiet { keeper.choosing = Task { await Self.captions(item) } }
     }
     if !isOn { its.player?.pause() } else if its.player?.rate == 0, !isQuiet { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback) }
   }
   static func dismantleUIViewController(_ its: AVPlayerViewController, coordinator: Coordinator) {
     coordinator.choosing?.cancel()
+    coordinator.watching = nil
     its.player?.pause()
     its.player = nil
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

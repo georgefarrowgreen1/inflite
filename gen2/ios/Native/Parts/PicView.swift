@@ -46,6 +46,8 @@ struct PicView: View {
 struct PicZoom: UIViewRepresentable {
   let image: UIImage
   @Binding var words: String
+  /// Its words can be held and what’s on it lifted out. Not of one that’s seen once.
+  var reads = true
   /// Pressed once, where that does something; and whether it’s been come closer to.
   var tapped: (() -> Void)?
   var near: ((Bool) -> Void)?
@@ -68,7 +70,7 @@ struct PicZoom: UIViewRepresentable {
     let once = UITapGestureRecognizer(target: context.coordinator, action: #selector(Keeper.once(_:)))
     once.require(toFail: twice)
     view.addGestureRecognizer(once)
-    if ImageAnalyzer.isSupported { view.reads(for: context.coordinator) }
+    if reads, ImageAnalyzer.isSupported { view.reads(for: context.coordinator) }
     return view
   }
   func updateUIView(_ view: PicScroll, context: Context) {

@@ -23,6 +23,20 @@ final class WholeTests: XCTestCase {
     XCTAssertTrue(try read("whole-key").isOnce)
     for name in ["whole-view", "whole-code", "whole-crop", "whole-letter", "whole-map"] { XCTAssertFalse(try read(name).isOnce, name) }
   }
+  /// A key on a card, or folded away, is as much a key: it’s covered as they leave, and never kept.
+  func testAKeyInsideSomethingIsKnownToo() {
+    let key = #"{"id":"s","k":"secret","label":"A","value":"MADE-UP"}"#
+    for inside in [#"{"id":"c","k":"card","parts":[\#(key)]}"#, #"{"id":"f","k":"fold","label":"A","open":false,"press":"f","parts":[{"id":"c","k":"card","parts":[\#(key)]}]}"#] { XCTAssertEqual(paper(inside)?.isOnce, true, inside) }
+    XCTAssertEqual(paper(#"{"id":"c","k":"card","parts":[{"id":"q","k":"qr","label":"A","value":"B"}]}"#)?.isOnce, false)
+  }
+  func testTheOneTheyreAtIsNeverLetGoOfForRoom() {
+    let wanted = ["a": 1, "b": 4, "c": 3, "d": 2]
+    XCTAssertEqual(WholeSums.spare(wanted, at: "a", most: 1).sorted(), ["b", "c", "d"])
+    XCTAssertEqual(WholeSums.spare(wanted, at: "a", most: 3), ["d"])
+    XCTAssertEqual(WholeSums.spare(wanted, at: nil, most: 3), ["a"])
+    XCTAssertEqual(WholeSums.spare(wanted, at: "gone", most: 3), ["a"])
+    XCTAssertEqual(WholeSums.spare(wanted, at: "a", most: 9), [])
+  }
   func testOneThatMakesNoSenseIsntHalfShown() {
     XCTAssertNotNil(paper(#"{"id":"v","k":"view","items":[{"id":"a","title":"A"}],"at":"a"}"#))
     for bad in [
@@ -172,9 +186,18 @@ final class WholeTests: XCTestCase {
     XCTAssertEqual(LetterRules.tall(was: 60, now: .nan, times: 1), 60)
     XCTAssertEqual(LetterRules.tall(was: 60, now: -4, times: 1), 60)
     XCTAssertEqual(LetterRules.tall(was: 60, now: 2, times: 1), 24)
-    XCTAssertEqual(LetterRules.tall(was: 400, now: 420.2, times: 60), 421)
-    XCTAssertEqual(LetterRules.tall(was: 400, now: 500, times: 61), 400)
-    XCTAssertEqual(LetterRules.tall(was: 400, now: 300, times: 61), 300)
+    XCTAssertEqual(LetterRules.tall(was: 400, now: 420.2, times: 400), 421)
+    XCTAssertEqual(LetterRules.tall(was: 400, now: 500, times: 401), 400)
+    XCTAssertEqual(LetterRules.tall(was: 400, now: 300, times: 401), 300)
+  }
+  /// Its words are as large as they’ve asked for, and what’s wider than the phone is moved to and never cut off.
+  func testItsWordsAreTheirSizeAndNothingIsCutOff() {
+    XCTAssertEqual(LetterRules.larger(17, own: true), 100)
+    XCTAssertEqual(LetterRules.larger(53, own: true), 312)
+    XCTAssertEqual(LetterRules.larger(53, own: false), 160)
+    XCTAssertTrue(LetterRules.document("", own: true, pictures: false, size: 34, label: "A").contains("text-size-adjust:200%"))
+    XCTAssertTrue(document("").contains("overflow-x:auto"))
+    XCTAssertTrue(document("").contains("touch-callout:none"), "a link held would be opened by iOS’s own menu")
   }
   func testWhoItsFromCantBeMarkup() {
     let all = LetterRules.document("", own: true, pictures: false, size: 17, label: "</title><script>run()</script>")

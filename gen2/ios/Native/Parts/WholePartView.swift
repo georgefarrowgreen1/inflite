@@ -109,12 +109,13 @@ struct CropView: View {
           Label("Turn it", systemImage: "rotate.right").font(.body.weight(.semibold)).foregroundStyle(Ink.main).padding(.horizontal, 20).frame(minHeight: 46).lens(23).contentShape(Capsule())
         }
         .buttonStyle(Pressing())
-      } else if one.isLost { WholeMissing(text: "That picture couldn’t be read here. Try a JPEG or a PNG.", again: { native.press("\(id):again") }) } else { WholeWait(again: nil) }
+      } else if one.isLost { WholeMissing(text: "That picture couldn’t be read here. Try a JPEG or a PNG.", again: again) } else { WholeWait(again: again) }
     }
     .frame(maxWidth: .infinity)
-    .task(id: part.pic) { _ = Wholes.shared.look(part.pic) }
+    .task(id: part.pic) { if Wholes.shared.look(part.pic) { again() } }
   }
 
+  private func again() { native.press("\(id):again") }
   private func sides(_ image: UIImage) -> (wide: Double, high: Double) { (Double(image.size.width), Double(image.size.height)) }
   private func change(_ to: WholeSums.Crop, _ image: UIImage) {
     let size = sides(image)
