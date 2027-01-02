@@ -1,7 +1,7 @@
 {
  "at": "/fitness/session/ses_today",
  "title": "Heavy strength",
- "says": "Today, 12:30",
+ "says": "Today, 12:30, 20 min",
  "look": "plain",
  "up": {
   "href": "/fitness/plan",
@@ -51,19 +51,6 @@
  ],
  "parts": [
   {
-   "id": "facts",
-   "k": "deepFacts",
-   "across": 3,
-   "items": [
-    {
-     "id": "long",
-     "value": "20 min",
-     "label": "altogether",
-     "said": "20 minutes altogether"
-    }
-   ]
-  },
-  {
    "id": "why",
    "k": "deepSay",
    "title": "Why today",
@@ -95,6 +82,7 @@
     {
      "id": "start",
      "label": "Start",
+     "glyph": "play",
      "kind": "go",
      "href": "/fitness/record?session=ses_today"
     }

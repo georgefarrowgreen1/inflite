@@ -1,6 +1,7 @@
 {
  "at": "/fitness/season/what-if",
  "title": "What if?",
+ "says": "Your fitness in three months",
  "look": "plain",
  "up": {
   "href": "/fitness/season",
@@ -56,7 +57,6 @@
       "41",
       "41"
      ],
-     "top": "41",
      "title": "Now",
      "text": "Fitness 41 this morning.",
      "said": "Now. 41 with your plan, 41 if you lose it"
@@ -72,7 +72,6 @@
       "42",
       "42"
      ],
-     "top": "42",
      "title": "Week of 21 December",
      "text": "Building, about 7 h 50. Fitness 40 to 45.",
      "said": "Week of 21 December. 42 with your plan, 42 if you lose it"
@@ -88,7 +87,6 @@
       "43",
       "43"
      ],
-     "top": "43",
      "title": "Week of 28 December",
      "text": "An easier week, about 5 h. Fitness 41 to 46.",
      "said": "Week of 28 December. 43 with your plan, 43 if you lose it"
@@ -104,7 +102,6 @@
       "44",
       "40"
      ],
-     "top": "40",
      "title": "Week of 4 January",
      "text": "Away, about 7 h 30. Fitness 38 to 43.",
      "said": "Week of 4 January. 44 with your plan, 40 if you lose it"
@@ -120,7 +117,6 @@
       "45",
       "41"
      ],
-     "top": "41",
      "title": "Week of 11 January",
      "text": "Away, about 8 h 15. Fitness 39 to 44.",
      "said": "Week of 11 January. 45 with your plan, 41 if you lose it"
@@ -136,7 +132,6 @@
       "46",
       "42"
      ],
-     "top": "42",
      "title": "Week of 18 January",
      "text": "Building, about 9 h. Fitness 40 to 45.",
      "said": "Week of 18 January. 46 with your plan, 42 if you lose it"
@@ -152,7 +147,6 @@
       "47",
       "43"
      ],
-     "top": "43",
      "title": "Week of 25 January",
      "text": "An easier week, about 5 h 35. Fitness 41 to 46.",
      "said": "Week of 25 January. 47 with your plan, 43 if you lose it"
@@ -168,7 +162,6 @@
       "48",
       "44"
      ],
-     "top": "44",
      "title": "Week of 1 February",
      "text": "Building, about 8 h 25. Fitness 42 to 47.",
      "said": "Week of 1 February. 48 with your plan, 44 if you lose it"
@@ -184,7 +177,6 @@
       "49",
       "45"
      ],
-     "top": "45",
      "title": "Week of 8 February",
      "text": "Building, about 9 h 25. Fitness 43 to 48.",
      "said": "Week of 8 February. 49 with your plan, 45 if you lose it"
@@ -200,7 +192,6 @@
       "50",
       "46"
      ],
-     "top": "46",
      "title": "Week of 15 February",
      "text": "Building, about 10 h 10. Fitness 44 to 49.",
      "said": "Week of 15 February. 50 with your plan, 46 if you lose it"
@@ -216,7 +207,6 @@
       "51",
       "47"
      ],
-     "top": "47",
      "title": "Week of 22 February",
      "text": "Building, about 6 h 30. Fitness 45 to 50.",
      "said": "Week of 22 February. 51 with your plan, 47 if you lose it"
@@ -232,7 +222,6 @@
       "52",
       "48"
      ],
-     "top": "48",
      "title": "Week of 1 March",
      "text": "Easing off, about 5 h 45. Fitness 46 to 51.",
      "said": "Week of 1 March. 52 with your plan, 48 if you lose it"
@@ -248,7 +237,6 @@
       "53",
       "49"
      ],
-     "top": "49",
      "title": "Week of 8 March",
      "text": "Race week, about 5 h. Fitness 47 to 52.",
      "said": "Week of 8 March. 53 with your plan, 49 if you lose it"
@@ -264,7 +252,6 @@
       "53",
       "49"
      ],
-     "top": "49",
      "said": "Week of 15 March. 53 with your plan, 49 if you lose it"
     }
    ],
@@ -325,12 +312,6 @@
    "items": [
     {
      "id": "0",
-     "value": "49",
-     "label": "fitness in three months",
-     "text": "53 with your plan"
-    },
-    {
-     "id": "1",
      "value": "6 h",
      "label": "a week, about",
      "text": "6 h 20 with your plan"

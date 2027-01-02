@@ -1,0 +1,40 @@
+{
+ "at": "/fitness/activities/itm_loop",
+ "title": "Side by side",
+ "says": "Round the head of the lake",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/activities/itm_loop",
+  "label": "Round the head of the lake"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "The other one couldn’t be opened",
+   "text": "It needs a connection the first time."
+  },
+  {
+   "id": "try",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "again",
+     "label": "Try again"
+    }
+   ]
+  },
+  {
+   "id": "other",
+   "k": "list",
+   "rows": [
+    {
+     "id": "itm_loop0",
+     "title": "Round the head of the lake",
+     "detail": "30 November",
+     "href": "/fitness/activities/itm_loop0"
+    }
+   ]
+  }
+ ]
+}

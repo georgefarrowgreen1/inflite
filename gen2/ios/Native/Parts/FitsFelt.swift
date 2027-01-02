@@ -3,6 +3,8 @@ import SwiftUI
 /// How a ride felt, as a bead on the scale, pressed once when it’s let go. Until it’s been said there’s only the outline of one, at the start.
 struct FitsFelt: View {
   let part: FitsRide.Felt
+  /// What each end of it is, and what’s been said, are under it, and not beside its title.
+  private let isNamed: Bool
   /// Where a finger has the bead, from the start of the way it goes: 0 to 1.
   @State private var held: Double?
   /// What was said, until the page has it.
@@ -15,7 +17,10 @@ struct FitsFelt: View {
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.accessibilityReduceMotion) private var still
 
-  init(_ part: FitsRide.Felt) { self.part = part }
+  init(_ part: FitsRide.Felt, named: Bool = false) {
+    self.part = part
+    isNamed = named
+  }
 
   private static let bead = CGSize(width: 50, height: 36)
 
@@ -35,10 +40,11 @@ struct FitsFelt: View {
       across {
         Text(part.title).foregroundStyle(Ink.main)
         if !type.isAccessibilitySize { Spacer(minLength: 0) }
-        Text(on.map { part.items[$0].label } ?? (isOff ? "" : "Slide to say")).foregroundStyle(Ink.soft).contentTransition(still ? .identity : .opacity)
+        if !isUnder { Text(on.map { part.items[$0].label } ?? (isOff ? "" : "Slide to say")).foregroundStyle(Ink.soft).contentTransition(still ? .identity : .opacity) }
       }
       .font(.body.weight(.semibold))
       GeometryReader { room in track(room.size.width) }.frame(height: Look.tap)
+      if isUnder { GeometryReader { room in ends(room.size.width) }.frame(height: 18) }
       if let off = part.off { Text(off).font(.subheadline).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true) }
     }
     .padding(.horizontal, FitsRoom.side)
@@ -61,6 +67,36 @@ struct FitsFelt: View {
       @unknown default: break
       }
     }
+  }
+
+  /// (in the largest words there’s only room for what’s been said, and it’s by the title)
+  private var isUnder: Bool { isNamed && !type.isAccessibilitySize && part.items.count > 1 }
+  /// “Easy”, “All out”, and the one that’s picked between them in the page’s own colour.
+  private func ends(_ wide: CGFloat) -> some View {
+    ZStack { ForEach(part.items.indices, id: \.self) { n in end(n, wide) } }.accessibilityHidden(true)
+  }
+  private func end(_ n: Int, _ wide: CGFloat) -> some View {
+    let isOn = n == on, label = part.items[n].label, ink = isOn ? AnyShapeStyle(Ink.main) : AnyShapeStyle(Ink.soft)
+    return Text(label)
+      .font(.system(size: 14, weight: isOn ? .bold : .semibold))
+      .foregroundStyle(ink)
+      .lineLimit(1)
+      .fixedSize()
+      .position(x: middle(n, label, wide), y: 9)
+      .opacity(isOn || isEnd(n, part.items.count - 1) ? 1 : 0)
+  }
+  /// Under its own colour, and never off either end.
+  private func middle(_ n: Int, _ label: String, _ wide: CGFloat) -> CGFloat {
+    let half = CGFloat(FitsWords.wide(label, 14, .bold)) / 2, room = max(1, wide - Self.bead.width)
+    if n == 0 { return half }
+    if n == part.items.count - 1 { return wide - half }
+    return min(wide - half, max(half, Self.bead.width / 2 + room * CGFloat(place(n))))
+  }
+  /// One at either end, unless what’s picked is where its words would be.
+  private func isEnd(_ n: Int, _ last: Int) -> Bool {
+    guard n == 0 || n == last else { return false }
+    guard let on, on != n else { return true }
+    return abs(place(n) - place(on)) > 0.15
   }
 
   private func track(_ wide: CGFloat) -> some View {

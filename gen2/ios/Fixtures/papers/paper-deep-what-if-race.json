@@ -1,6 +1,7 @@
 {
  "at": "/fitness/season/what-if",
  "title": "What if?",
+ "says": "Your fitness on race day",
  "look": "plain",
  "up": {
   "href": "/fitness/season",
@@ -56,7 +57,6 @@
       "41",
       "41"
      ],
-     "top": "41",
      "title": "Now",
      "text": "Fitness 41 this morning.",
      "said": "Now. 41 with your plan, 41 with it in"
@@ -72,7 +72,6 @@
       "42",
       "42"
      ],
-     "top": "42",
      "title": "Week of 21 December",
      "text": "Building, about 7 h 50. Fitness 40 to 45.",
      "said": "Week of 21 December. 42 with your plan, 42 with it in"
@@ -88,7 +87,6 @@
       "43",
       "43"
      ],
-     "top": "43",
      "title": "Week of 28 December",
      "text": "An easier week, about 5 h. Fitness 41 to 46.",
      "said": "Week of 28 December. 43 with your plan, 43 with it in"
@@ -104,7 +102,6 @@
       "44",
       "44"
      ],
-     "top": "44",
      "title": "Week of 4 January",
      "text": "Away, about 7 h 30. Fitness 42 to 47.",
      "said": "Week of 4 January. 44 with your plan, 44 with it in"
@@ -120,7 +117,6 @@
       "45",
       "45"
      ],
-     "top": "45",
      "title": "Week of 11 January",
      "text": "Away, about 8 h 15. Fitness 43 to 48.",
      "said": "Week of 11 January. 45 with your plan, 45 with it in"
@@ -136,7 +132,6 @@
       "56",
       "56"
      ],
-     "top": "56",
      "title": "Spring ten",
      "text": "24 January. Fitness about 56.",
      "said": "Spring ten. 56 with your plan, 56 with it in"
@@ -152,7 +147,6 @@
       "47",
       "47"
      ],
-     "top": "47",
      "title": "Week of 25 January",
      "text": "An easier week, about 5 h 35. Fitness 45 to 50.",
      "said": "Week of 25 January. 47 with your plan, 47 with it in"
@@ -168,7 +162,6 @@
       "48",
       "48"
      ],
-     "top": "48",
      "title": "Week of 1 February",
      "text": "Building, about 8 h 25. Fitness 46 to 51.",
      "said": "Week of 1 February. 48 with your plan, 48 with it in"
@@ -184,7 +177,6 @@
       "49",
       "49"
      ],
-     "top": "49",
      "title": "Week of 8 February",
      "text": "Building, about 9 h 25. Fitness 47 to 52.",
      "said": "Week of 8 February. 49 with your plan, 49 with it in"
@@ -200,7 +192,6 @@
       "50",
       "49"
      ],
-     "top": "49",
      "said": "York ten. 50 with your plan, 49 with it in"
     }
    ],
@@ -313,16 +304,11 @@
    "items": [
     {
      "id": "0",
-     "value": "49",
-     "label": "fitness for York ten"
-    },
-    {
-     "id": "1",
      "value": "53",
      "label": "fitness for Fells Century"
     },
     {
-     "id": "2",
+     "id": "1",
      "value": "6 h",
      "label": "a week, about",
      "text": "6 h 20 with your plan"

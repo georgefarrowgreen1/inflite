@@ -110,10 +110,12 @@ export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string 
 class Safe extends Component<{ path: string; children?: ComponentChildren }> { override state = { gone: false }; static override getDerivedStateFromError() { return { gone: true }; } override componentDidCatch() { none(this.props.path); } override render() { return this.state.gone ? null : this.props.children; } }
 /** Fitness's pages and Astra's, but for routes, which were never in the older one alone. */
 const OLDER = /^\/(?:fitness(?!\/routes)|astra)(?:\/|$)/;
+/** Those of Fitness's pages with nothing after a `?` of their own. Something there, from an older link, isn't a reason for there to be no page. */
+const BARE = /^\/fitness(?:\/(?:friends|gear|numbers|progress|races|season|workouts)(?:\/(?!new$|heart$|power$|engine$|explore$|training$|what-if$|year\/)[^/]+)?)?$/, AS = /^\/fitness\/races\/./;
 /** While they're in the older InFlite still, each of those is the one page that says so (./older-page.tsx). The app never shows the older ones. */
 function Homed({ is: Is, ...p }: MakerProps & { is: Maker }) {
   const home = useHome(p.at.startsWith('/astra') ? 'astra.home' : 'fitness.get'), old = home.is === 'older', [Old, set] = useState<{ is: Maker } | null>(null);
-  useEffect(() => { if (old && !Old) void load.quietly(() => import('./older-page.tsx')).then((m) => set({ is: m.default }), () => p.say(null)); }, [old]); return !old ? <Is {...p} /> : Old ? <Old.is {...p} /> : null;
+  useEffect(() => { if (old && !Old) void load.quietly(() => import('./older-page.tsx')).then((m) => set({ is: m.default }), () => p.say(null)); }, [old]); return !old ? <Is {...p} query={BARE.test(p.at) && !(AS.test(p.at) && p.query.show === 'plan') ? {} : p.query} /> : Old ? <Old.is {...p} /> : null;
 }
 function One({ url, shows }: { url: string; shows: boolean }) {
   const path = plain(url), f = useMemo(() => fits(path), [path]), [M, set] = useState<{ is: Maker } | null>(null), query = useMemo(() => Object.fromEntries(new URL(url, location.origin).searchParams), [url]), open = f && (daily() || f.way !== '/day/:id' && f.way !== '/week/:id') && since(f.way) && PAGES[f.way], live = useRef(true), leave = () => { if (f && read(f.way)) left.add(path); /* (one that's to be read is on its way: to say there's none would show this page for a moment first) */ if (made(path) || !daily()) return none(path); reads?.soon(); };

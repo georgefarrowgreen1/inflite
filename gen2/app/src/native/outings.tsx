@@ -13,6 +13,7 @@ import { asNow, byHandHere, remember, useDone, useServices, useSettings, useShar
 import { isSport, rowSaid, yearOf, yearsFrom } from '../screens/fitness/done.ts';
 import { useFitnessHome } from '../screens/fitness/reads.ts';
 import { older } from './bits.ts';
+import { deep14 } from './here.ts';
 import type { Maker, MakerProps } from './made.ts';
 import { useBlocks } from './outing-blocks.ts';
 import { monthsOf, outingsPaper } from './outings-paper.ts';
@@ -20,7 +21,7 @@ import { AGAIN, lost } from './page-bits.ts';
 import { Not, sheet, tried, usePages, usePaper, useShellSaid } from './wires.tsx';
 
 const KNOWN = ['sport', 'year', 'q'], STEP = 3;
-const Outings: Maker = (p) => { const { is, error } = useFitnessHome(), odd = !me.value || Object.keys(p.query).some((k) => !KNOWN.includes(k)); return odd || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <Whole {...p} />; };
+const Outings: Maker = (p) => { const { is, error } = useFitnessHome(), odd = !me.value || !deep14() && Object.keys(p.query).some((k) => !KNOWN.includes(k)); return odd || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <Whole {...p} />; };
 export default Outings;
 function Whole({ at, query, say }: MakerProps) {
   const clock = useNow(), { today, zone } = clock, sport = isSport(query.sport) ? query.sport : 'all', year = /^\d{4}$/.test(query.year ?? '') ? query.year! : 'all', [q, type] = useState(query.q ?? ''), asked = useSettled(q.trim(), 300), [finding, find] = useState(false), shell = useShellSaid(at);

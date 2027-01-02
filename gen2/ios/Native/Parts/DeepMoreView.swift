@@ -49,13 +49,17 @@ struct DeepSplitView: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var type
 
+  /// How far along something is, under what says so already.
+  private var isBare: Bool { part.items.count == 1 && part.title == nil && part.text == nil }
   private var all: Double { part.items.reduce(0) { $0 + max(0, $1.part) } }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 9) {
       if part.title != nil || part.end != nil { head }
-      bar.accessibilityHidden(true)
-      words
+      if isBare { bar.accessibilityElement().accessibilityLabel(part.items.map { "\($0.value) \($0.label)" }.joined(separator: ", ")) } else {
+        bar.accessibilityHidden(true)
+        words
+      }
       if let text = part.text { Text(text).font(.subheadline).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true).padding(.top, 2) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -201,6 +205,7 @@ struct DeepDaysView: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var still
   @Namespace private var space
+  @ScaledMetric(relativeTo: .body) private var number: CGFloat = 18
 
   var body: some View {
     HStack(spacing: 0) { ForEach(part.items) { day in one(day) } }
@@ -216,13 +221,13 @@ struct DeepDaysView: View {
     let isOn = day.id == part.on
     return Button { if !isOn { native.press(id, value: day.id) } } label: {
       VStack(spacing: 1) {
-        Text(day.short).font(.caption.weight(.semibold)).foregroundStyle(Ink.soft)
-        Text(day.n).font(.body.weight(isOn ? .bold : .medium)).monospacedDigit().foregroundStyle(Ink.main)
+        Text(day.short).font(.footnote.weight(.semibold)).foregroundStyle(Ink.soft)
+        Text(day.n).font(.system(size: number, weight: isOn ? .bold : .medium)).tracking(-0.3).monospacedDigit().foregroundStyle(Ink.main)
       }
       .opacity(day.off == true ? 0.4 : 1)
       .frame(maxWidth: .infinity, minHeight: 54)
       .background {
-        if isOn { RoundedRectangle(cornerRadius: 27, style: .continuous).fill(scheme == .dark ? Color.white.opacity(0.17) : Color.white).matchedGeometryEffect(id: "day", in: space) }
+        if isOn { RoundedRectangle(cornerRadius: 27, style: .continuous).fill(scheme == .dark ? Color.white.opacity(0.18) : Color.white).shadow(color: .black.opacity(scheme == .dark ? 0 : 0.08), radius: 4.5, y: 2).matchedGeometryEffect(id: "day", in: space) }
       }
       .contentShape(Rectangle())
     }

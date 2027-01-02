@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import type { Session, Workout } from '@inflite/contract';
 import { TODAY, at, fitness, on, session, tomorrow, workout, yesterday } from './fit-answers.ts'; import { fixture, renamed } from './native-fit-made.ts'; import { isPaper } from './native-good.ts'; import { isDeep } from './native-deep-good.ts';
-import { sessionPaper, goneSession, type Shown } from '../src/native/deep-session.ts'; import { lost } from '../src/native/page-bits.ts'; import type { Part, Paper } from '../src/native/paper.ts'; import type { Deep, DeepFacts, DeepSay, DeepSplit } from '../src/native/parts-deep.ts';
+import { sessionPaper, goneSession, type Shown } from '../src/native/deep-session.ts'; import { lost } from '../src/native/page-bits.ts'; import type { Part, Paper } from '../src/native/paper.ts'; import type { Deep, DeepSay, DeepSplit } from '../src/native/parts-deep.ts';
 
 const AT = '/fitness/session/ses_today', NOW = Date.parse(at(TODAY, '09:00')), MENU = ['Move', 'Shorter', 'Easier', 'Another workout', 'Rest today', 'I did this without recording it', 'Ask someone along', 'Change your numbers'].map((label, i) => ({ label, ...(i === 7 ? { href: '/fitness/numbers' } : {}) }));
 const made = (o: Partial<Shown> = {}) => sessionPaper({ s: session, numbers: fitness.numbers, known: true, best: null, today: TODAY, now: NOW, zone: 'UTC', waits: false, menu: MENU, start: { label: 'Start', href: '/fitness/record?session=ses_today' }, send: 'Send to your Garmin', after: false, older: false, route: null, notes: [], ...o });
@@ -12,13 +12,13 @@ const strong: Workout = { id: 'strength-heavy', sport: 'strength', kind: 'streng
 
 test('its own shape, every part of it there to be landed on, opening at the first hard one', () => {
   const p = page({ s: with_({ workout: fours }) }), d = part<Deep>(p, 'shape'); assert.equal(p.title, 'Five by four'); assert.equal(d.mark, 'blocks'); assert.equal(d.stops.length, 12); assert.equal(d.big, true);
-  const first = d.stops.find((s) => s.id === d.rest)!; assert.equal(first.top, 'First of five'); assert.deepEqual(first.figs, ['275 W']); assert.equal(first.beside, 'for 4 minutes'); assert.equal(first.title, undefined, 'the page’s own words are said at rest');
-  assert.equal(d.title, 'Five times 4 minutes, hard'); assert.equal(d.text, session.why); const second = d.stops[3]!; assert.equal(second.top, 'Second of five'); assert.match(second.said, /^Second of five, 4 minutes at 275 W/); assert.equal(d.stops[2]!.ink, .03); assert.ok(first.ink! > .8);
+  const first = d.stops.find((s) => s.id === d.rest)!; assert.equal(first.top, 'First of five'); assert.deepEqual(first.figs, ['275 W']); assert.equal(first.beside, '4 min'); assert.deepEqual(first.left, ['4 min left', '3 min left', '2 min left', '1 min left']); assert.equal(first.title, undefined, 'the page’s own words are said at rest');
+  assert.deepEqual([d.title, d.text], ['Why', session.why]); const bare = part<Deep>(page({ s: with_({ workout: fours, why: undefined } as Partial<Session>) }), 'shape'); assert.deepEqual([bare.title, bare.text], ['Five times 4 minutes, hard', fours.about]); assert.equal(p.says, 'Today, 12:30, 1 h 8'); const second = d.stops[3]!; assert.equal(second.top, 'Second of five'); assert.match(second.said, /^Second of five, 4 minutes at 275 W/); assert.equal(d.stops[2]!.ink, .03); assert.ok(first.ink! > .8);
   // (it goes to the end, and no part's over another)
   const last = d.stops.at(-1)!; assert.ok(last.at + last.wide! <= 1 && last.at + last.wide! > .99); assert.deepEqual(d.stops[0]!.figs, ['125 to 188 W']); assert.ok(d.stops[0]!.values[1]! > d.stops[0]!.values[0]!); assert.equal(d.scale.unit, 'watts');
 });
 test('an easy hour doesn’t stand as high as a hard one, and says so', () => {
-  const e = part<Deep>(page({ s: { ...tomorrow, day: TODAY } }), 'shape'); assert.ok(e.stops[0]!.values[0]! < .6); assert.equal(e.title, 'Easy, all the way'); assert.equal(e.stops.length, 1); assert.equal(e.stops[0]!.top, undefined);
+  const e = part<Deep>(page({ s: { ...tomorrow, day: TODAY, why: undefined } as unknown as Session }), 'shape'); assert.ok(e.stops[0]!.values[0]! < .6); assert.equal(e.title, 'Easy, all the way'); assert.equal(e.stops.length, 1); assert.equal(e.stops[0]!.top, undefined);
 });
 test('without the number it goes by it’s in shares of it, and says where that’s put', () => {
   const p = page({ numbers: {} }); assert.deepEqual(part<Deep>(p, 'shape').stops[1]!.figs, ['88 to 92%']); assert.match(JSON.stringify(part(p, 'lacks')), /shares of what you could hold for an hour.*\/fitness\/numbers/); assert.equal(part<Deep>(p, 'shape').scale.unit, '%'); assert.equal(part(page(), 'lacks'), undefined);
@@ -26,7 +26,7 @@ test('without the number it goes by it’s in shares of it, and says where that�
   assert.equal(part(page({ numbers: undefined, known: false }), 'lacks'), undefined);
 });
 test('what it comes to, by the web’s own sums', () => {
-  const f = part<DeepFacts>(page(), 'facts').items; assert.deepEqual(f.map((x) => [x.value, x.label]), [['1 h 8', 'altogether'], ['36 min', 'of it hard'], ['72', 'load'], ['0.80', 'intensity'], ['745 kJ', 'of work']]); assert.match(f[0]!.said!, /^1 hour 8 minutes altogether/);
+  const f = part<Deep>(page(), 'shape').facts!; assert.deepEqual(f.map((x) => [x.value, x.label]), [['36 min', 'Hard'], ['32 min', 'Easy'], ['72', 'Load'], ['0.80', 'Intensity'], ['745 kJ', 'Work']]); assert.equal(f[1]!.said, '32 minutes easy'); assert.equal(part(page(), 'facts'), undefined);
   const z = part<DeepSplit>(page(), 'zones'); assert.ok(Math.abs(z.items.reduce((n, x) => n + x.part, 0) - 1) < .01); assert.ok(z.items.every((x) => /min|h/.test(x.value)));
 });
 test('the best time for it, and putting it there, only where it isn’t there already', () => {
@@ -37,7 +37,7 @@ test('one that was made easier says why still, and so does one that’s far off'
   const eased = { was: 'Threshold, 3 by 10', say: 'Threshold is an easy hour today: you slept badly.' }; assert.equal(part<DeepSay>(page({ s: with_({ eased }) }), 'eased').text, eased.say); assert.match(page({ s: with_({ day: on(9), light: true } as Partial<Session>) }).says!, /Your plan may still change it/);
 });
 test('what can be done, all of it, and one thing that stands out', () => {
-  const m = made(), p = page(), foot = part<Extract<Part, { k: 'acts' }>>(p, 'do'); assert.deepEqual(foot.acts.map((a) => [a.id, a.kind]), [['send', undefined], ['start', 'go']]); assert.equal(foot.acts[1]!.href, '/fitness/record?session=ses_today'); assert.deepEqual(p.acts![0]!.acts!.map((a) => a.label), MENU.map((x) => x.label)); assert.deepEqual(m.does['more:0'], { menu: 0 }); assert.equal(m.does['more:7'], undefined); assert.equal(m.does.send, 'send');
+  const m = made(), p = page(), foot = part<Extract<Part, { k: 'acts' }>>(p, 'do'); assert.equal(foot.acts[1]!.glyph, 'play'); assert.deepEqual(foot.acts.map((a) => [a.id, a.kind]), [['send', undefined], ['start', 'go']]); assert.equal(foot.acts[1]!.href, '/fitness/record?session=ses_today'); assert.deepEqual(p.acts![0]!.acts!.map((a) => a.label), MENU.map((x) => x.label)); assert.deepEqual(m.does['more:0'], { menu: 0 }); assert.equal(m.does['more:7'], undefined); assert.equal(m.does.send, 'send');
   const done = page({ s: with_({ state: 'done', activity: 'itm_loop' }), menu: [], start: null, send: null }); assert.match(done.says!, /Done\./); assert.equal(part<Extract<Part, { k: 'acts' }>>(done, 'do').acts[0]!.href, '/fitness/activities/itm_loop'); assert.equal(done.acts, undefined);
   assert.match(page({ s: with_({ day: on(-1), state: 'planned' }), start: null, send: null }).says!, /Not done\./); assert.match(page({ s: with_({ state: 'reduced' }), start: null, send: null }).says!, /cut short/); assert.match(page({ s: with_({ state: 'skipped' }), start: null, send: null }).says!, /Skipped/); assert.match(page({ waits: true }).says!, /Waiting for a connection/);
 });

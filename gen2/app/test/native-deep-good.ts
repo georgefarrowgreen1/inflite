@@ -1,6 +1,6 @@
 // What has to be so of the rebuilt pages' own parts (../src/native/parts-deep.ts), whoever makes one: what's asked of them here is what the app goes by (ios/Native/Sums/DeepBits.swift, `isSound`).
 import assert from 'node:assert/strict';
-import type { Paper } from '../src/native/paper.ts'; import { SHAPES, STOPS, type Deep, type DeepParts } from '../src/native/parts-deep.ts';
+import type { Paper } from '../src/native/paper.ts'; import { SHAPES, STOPS, type Deep, type DeepFacts, type DeepParts } from '../src/native/parts-deep.ts';
 const one = (n: number | null | undefined, what: string) => { if (n !== null && n !== undefined) assert.ok(Number.isFinite(n) && n >= 0 && n <= 1, `${what}: ${n}`); }, only = (ids: string[], what: string) => assert.equal(new Set(ids).size, ids.length, `${what}: ${ids.join(' ')}`), said = (t: string | undefined, what: string) => assert.ok(t?.trim() && t === t.trim(), `${what}: “${t}”`);
 const MANY: Record<Deep['mark'], (n: number) => boolean> = { bars: (n) => n > 0, twin: (n) => n === 2, curve: (n) => n === 1 || n === 2, steps: (n) => n === 1, ribbon: (n) => n === 3, dots: (n) => n === 1, blocks: (n) => n === 2, hills: (n) => n === 2 };
 export function isChart(d: Deep, id: string): void {
@@ -9,18 +9,20 @@ export function isChart(d: Deep, id: string): void {
   if (d.mark !== 'blocks') assert.ok(MANY[d.mark](d.inks.length) || d.mark === 'ribbon' && d.inks.length === 1, `${id}: ${d.inks.length} colours for ${d.mark}`); for (const i of d.inks) one(i, 'ink');
   let was = -1; for (const s of d.stops) {
     one(s.at, `${s.id} at`); assert.ok(d.mark === 'dots' || s.at >= was, `${s.id} is before the one before it`); was = s.at; assert.ok(MANY[d.mark](s.values.length), `${s.id}: ${s.values.length} values for ${d.mark}`); for (const v of s.values) one(v, `${s.id} value`); if (d.mark === 'bars') { assert.equal(s.values.length, d.inks.length, `${s.id}: a part with no colour`); assert.ok(s.values.reduce<number>((n, v) => n + (v ?? 0), 0) <= 1.003, `${s.id} is over the top`); }
-    if (d.mark === 'ribbon') { const [low, high, mid] = s.values; if (low != null && high != null) assert.ok(low <= high && (mid == null || mid >= low && mid <= high), s.id); } if (d.mark === 'blocks') assert.ok(s.wide! > 0 && s.at + s.wide! <= 1.0001, `${s.id} is ${s.wide} wide`); else assert.equal(s.wide, undefined); for (const v of s.line ?? []) one(v, 'line');
+    if (d.mark === 'ribbon') { const [low, high, mid] = s.values; if (low != null && high != null) assert.ok(low <= high && (mid == null || mid >= low && mid <= high), s.id); } if (d.mark === 'blocks') assert.ok(s.wide! > 0 && s.at + s.wide! <= 1.0001, `${s.id} is ${s.wide} wide`); else assert.equal(s.wide, undefined); for (const v of s.line ?? []) one(v, 'line'); if (s.left) { assert.equal(d.mark, 'blocks'); assert.ok(s.left.length > 1 && s.left.length <= 40 && s.beside, s.id); for (const t of s.left) said(t, `${s.id} left`); }
     assert.equal(s.figs.length, d.figs.length, `${s.id}: ${s.figs.length} figures for ${d.figs.length} names`); said(s.said, `${s.id} said`); if (s.title !== undefined) said(s.title, s.id); assert.ok(!s.href === !s.open, `${s.id} opens something that isn’t said`); if (s.href) assert.match(s.href, /^\/(?![/\\])/);
   }
-  for (const f of d.figs) if (f.part !== undefined) assert.ok(Number.isInteger(f.part) && f.part >= 0 && f.part < d.inks.length, `${f.id}: part ${f.part}`); one(d.band?.low, 'band'); one(d.band?.high, 'band'); for (const s of d.spans ?? []) { one(s.from, 'span'); one(s.to, 'span'); assert.ok(s.to > s.from); } one(d.ahead?.at, 'ahead'); one(d.ahead?.value, 'ahead');
+  for (const f of d.figs) if (f.part !== undefined) assert.ok(Number.isInteger(f.part) && f.part >= 0 && f.part < d.inks.length, `${f.id}: part ${f.part}`); one(d.band?.low, 'band'); one(d.band?.high, 'band'); for (const s of d.spans ?? []) { one(s.from, 'span'); one(s.to, 'span'); assert.ok(s.to > s.from); } one(d.ahead?.at, 'ahead'); one(d.ahead?.value, 'ahead'); if (d.until !== undefined) { one(d.until, 'until'); assert.ok(d.mark === 'steps' && d.until >= d.stops.at(-1)!.at); }
+  if (d.pick) { only(d.pick.items.map((i) => i.id), d.pick.id); assert.notEqual(d.pick.id, id); assert.ok(d.pick.items.length > 1 && d.pick.items.some((i) => i.id === d.pick!.on)); } if (d.facts) areFacts(d.facts, id);
   if (d.turn) said(d.turn.label, `${id} turn`); if (d.usual) { const { low, middle, high } = d.usual; assert.ok(low.length > 1 && middle.length === low.length && high.length === low.length, `${id}: usual`); for (const n of [...low, ...middle, ...high]) one(n, 'usual'); }
 }
+function areFacts(its: DeepFacts['items'], id: string): void { assert.ok(its.length); only(its.map((i) => i.id), id); for (const i of its) { said(i.value, i.id); said(i.label, i.id); one(i.part, i.id); if (i.marks !== undefined) assert.match(i.marks, /^[dlm]{1,120}$/); } }
 const isOne = (x: unknown): x is DeepParts => ['deep', 'ask1', 'rows'].includes((x as { k: string }).k) || /^deep[A-Z]/.test((x as { k: string }).k);
 export function isDeep(p: Paper): void {
   if (p.shape) assert.ok(SHAPES.includes(p.shape)); const all = (p.parts as unknown[]).filter(isOne); assert.ok(all.filter((x) => x.k === 'deep').length <= 1, 'two pictures on one page'); if (all.some((x) => x.k === 'ask1')) assert.equal(p.parts.length, 1, 'a question’s the whole of its page');
   for (const x of all) switch (x.k) {
     case 'deep': isChart(x, x.id); break; case 'deepSay': said(x.title, x.id); break;
-    case 'deepFacts': assert.ok(x.items.length); only(x.items.map((i) => i.id), x.id); for (const i of x.items) { said(i.value, i.id); said(i.label, i.id); one(i.part, i.id); if (i.marks !== undefined) assert.match(i.marks, /^[dlm]{1,120}$/); } break;
+    case 'deepFacts': areFacts(x.items, x.id); break;
     case 'deepSplit': assert.ok(x.items.length); for (const i of x.items) { one(i.part, i.id); said(i.value, i.id); } assert.ok(x.items.reduce((n, i) => n + i.part, 0) <= 1.001); break;
     case 'deepDays': assert.ok(x.items.length > 1 && x.items.length <= 7 && x.items.some((i) => i.id === x.on)); only(x.items.map((i) => i.id), x.id); break;
     case 'deepBests': only(x.rows.map((r) => r.id), x.id); for (const r of x.rows) { said(r.value, r.id); for (const v of r.line ?? []) one(v, r.id); } break;

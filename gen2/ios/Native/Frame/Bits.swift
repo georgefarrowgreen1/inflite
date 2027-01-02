@@ -79,6 +79,7 @@ struct ActButton: View {
   @Environment(\.paperLook) private var look
   @Environment(\.onCard) private var onCard
   @Environment(\.actsAreFlat) private var allFlat
+  @Environment(\.actsAreGlass) private var allGlass
 
   init(_ act: Act, flat: Bool = false) {
     self.act = act
@@ -86,6 +87,11 @@ struct ActButton: View {
   }
 
   private var isFlat: Bool { flat || allFlat }
+  private var tall: CGFloat {
+    if allGlass { return 52 }
+    if isFlat { return 50 }
+    return act.kind == .go ? 54 : 48
+  }
 
   private var words: AnyShapeStyle {
     switch act.kind ?? .plain {
@@ -106,9 +112,9 @@ struct ActButton: View {
     .foregroundStyle(words)
     .padding(.horizontal, 14)
     .padding(.vertical, 10)
-    .frame(maxWidth: .infinity, minHeight: isFlat ? 50 : act.kind == .go ? 54 : 48)
+    .frame(maxWidth: .infinity, minHeight: tall)
   }
-  private var face: some View { label.modifier(ActBack(isGo: act.kind == .go || act.on == true, isGlass: look == .full && !onCard, isFlat: isFlat)) }
+  private var face: some View { label.modifier(ActBack(isGo: act.kind == .go || act.on == true, isGlass: (look == .full || allGlass) && !onCard, isFlat: isFlat)) }
 
   var body: some View {
     if let acts = act.acts, !acts.isEmpty { menu(acts) } else {

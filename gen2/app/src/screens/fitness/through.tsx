@@ -10,10 +10,10 @@ import { besideKinds, besideOf, bestOf, clock, coloursOf, gradesOf, lanesOf, las
 
 type Got = NonNullable<Awaited<ReturnType<typeof traces>>>; type One = Pick<FitActivity, 'id' | 'sport' | 'indoor' | 'recorded' | 'sources'>;
 export interface Through { a: FitActivity; /** null: there's no recording. Undefined: not yet */ got: Got | null | undefined; error: CallFailed | null; again(): void; lanes: ReturnType<typeof lanesOf>; way: Way | null; /** a place in the lanes */ at: number | null; to(at: number | null): void; stretch: Stretch | null; /** `show`: it was picked elsewhere on the page, so it's brought into sight */ pick(s: Stretch | null, show?: boolean): void; near: { current: HTMLDivElement | null } }
-/** Its samples, from this device or from InFlite, and where whoever's looking has got to in them. */
-export function useThrough(a: FitActivity): Through {
+/** Its samples, from this device or from InFlite, and where whoever's looking has got to in them. `place`: who's asking. The app's own page of it has this one open under it, and neither's to call off the other's. */
+export function useThrough(a: FitActivity, place = 'this'): Through {
   const [got, set] = useState<Got | null | undefined>(undefined), [error, fail] = useState<CallFailed | null>(null), [n, count] = useState(0), [at, to] = useState<number | null>(null), [stretch, mark] = useState<Stretch | null>(null), near = useRef<HTMLDivElement>(null), of = `${a.id} ${a.sport} ${a.recorded} ${a.sources.filter((s) => s.used).map((s) => s.ref).join(' ')}`;
-  useEffect(() => { let on = true; fail(null); traces(a, { in: 'this' }).then((t) => { if (on && t !== undefined) set(t); }, (e: unknown) => { if (on) fail(failed(e)); }); return () => { on = false; }; }, [of, n]); useEffect(() => { to(null); mark(null); }, [a.id]);
+  useEffect(() => { let on = true; fail(null); traces(a, { in: place }).then((t) => { if (on && t !== undefined) set(t); }, (e: unknown) => { if (on) fail(failed(e)); }); return () => { on = false; }; }, [of, n]); useEffect(() => { to(null); mark(null); }, [a.id]);
   const lost = error?.code === 'offline' && got === undefined, up = online.value; useEffect(() => { if (lost && up) count((x) => x + 1); }, [up]);
   const lanes = useMemo(() => got ? lanesOf(got.each, a.sport) : null, [got, a.sport]), way = useMemo(() => got ? wayOf(got.s) : null, [got]);
   const pick = (s: Stretch | null, show = false) => { mark(s); if (s && lanes) to(placesOf(lanes, s)[0]); if (show) requestAnimationFrame(() => near.current?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); };

@@ -24,6 +24,7 @@ final class DeepTests: XCTestCase {
     "deep-explore-long", "deep-explore-none", "deep-heart", "deep-heart-first", "deep-heart-late", "deep-heart-long", "deep-heart-none", "deep-heart-nothing", "deep-pace",
     "deep-power", "deep-power-first", "deep-power-late", "deep-power-long", "deep-power-none", "deep-records", "deep-records-none", "deep-year", "deep-year-first",
     "deep-year-late", "deep-year-long", "deep-year-none", "deep-year-now",
+    "deep-lap", "deep-lap-first", "deep-lap-long", "deep-beside", "deep-beside-lost", "deep-beside-none",
   ]
 
   /// What a session to come, its plan and its sheets are as somebody’s own (deep-session.ts and its like).
@@ -34,7 +35,7 @@ final class DeepTests: XCTestCase {
     "deep-write", "deep-write-first", "deep-write-none", "deep-write-late", "deep-write-long",
     "deep-month", "deep-month-first", "deep-month-none", "deep-month-late", "deep-month-long",
     "deep-numbers-first", "deep-numbers-weight",
-    "deep-older", "deep-older-going", "deep-older-none",
+    "deep-older", "deep-older-going", "deep-older-none", "deep-older-stuck", "deep-older-long",
   ]
 
   func testTheyAreAllDrawn() throws {
@@ -237,6 +238,56 @@ final class DeepTests: XCTestCase {
         }
       }
     }
+  }
+
+  /// Where everything is on each of the pictures, as they were drawn at 440 across.
+  func testEachPictureStandsAsItWasDrawn() throws {
+    func room(_ name: String, tall: Double, top: Bool? = nil) throws -> LensRoom {
+      var part = try XCTUnwrap(charts(try paper(name)).first)
+      if top == false { for i in part.stops.indices { part.stops[i].top = nil } }
+      return LensRoom(part, wide: 440, tall: tall)
+    }
+    func stands(_ its: LensRoom) -> [Double] { [its.foot, its.ground, its.lensTop, its.lensTop + its.lensTall, its.words] }
+    XCTAssertEqual(stands(try room("deep-training", tall: 300)), [268, 268, 32, 280, 286])
+    XCTAssertEqual(stands(try room("deep-power", tall: 312)), [262, 282, 40, 280, 288])
+    XCTAssertEqual(stands(try room("deep-year", tall: 222)), [190, 190, 4, 222, 196])
+    XCTAssertEqual(stands(try room("deep-heart", tall: 266)), [216, 234, 66, 238, 244])
+    XCTAssertEqual(stands(try room("deep-engine", tall: 308)), [262, 274, 62, 278, 286])
+    let efforts = try room("deep-efforts", tall: 262), session = try room("deep-session", tall: 290)
+    XCTAssertEqual([efforts.foot, efforts.lensTop, efforts.lensTop + efforts.lensTall], [249, 6, 266])
+    XCTAssertEqual([session.foot, session.lensTop, session.lensTop + session.lensTall, session.label], [277, 42, 294, 14])
+    let year = try room("deep-year", tall: 222)
+    XCTAssertEqual(year.x(bar: 0, place: 6), 29.6, accuracy: 1)
+    XCTAssertEqual(year.bar, 29.1, accuracy: 0.5)
+    XCTAssertEqual(year.lensWide, 46, accuracy: 0.6)
+    // (the ranges go on past the day it’s about, and the day’s in from the edge)
+    let hills = try room("deep-what-if", tall: 300)
+    XCTAssertEqual(hills.x(at: 1), 380)
+    XCTAssertEqual(hills.lines([0.2, 0.5]).last?.last?.x, 448)
+  }
+
+  func testTheLensIsNeverUnderItsOwnStep() throws {
+    var part = try XCTUnwrap(charts(try paper("deep-engine")).first)
+    let usual = LensRoom(part, wide: 440, tall: 308)
+    part.stops[1].values = [0.88]
+    let high = LensRoom(part, wide: 440, tall: 308)
+    XCTAssertTrue(high.lensTop < usual.lensTop)
+    XCTAssertTrue(high.lensTop < high.y(0.88))
+    XCTAssertGreaterThanOrEqual(high.label, 0)
+    // (and the last of them goes on to today)
+    let end = try XCTUnwrap(part.until), treads = usual.treads(part.stops.map { $0.values.first ?? nil })
+    XCTAssertEqual(try XCTUnwrap(treads.last).x, usual.x(at: end), accuracy: 0.01)
+  }
+
+  func testWhatIsLeftOfAStep() throws {
+    let part = try XCTUnwrap(charts(try paper("deep-session")).first), its = part.stops[part.home]
+    XCTAssertEqual(LensSums.left(its.left, along: 0), "4 min left")
+    XCTAssertEqual(LensSums.left(its.left, along: 0.3), "3 min left")
+    XCTAssertEqual(LensSums.left(its.left, along: 1), "1 min left")
+    XCTAssertNil(LensSums.left(nil, along: 0.3))
+    XCTAssertEqual(its.beside, "4 min")
+    XCTAssertEqual(part.facts?.map(\.label).prefix(3), ["Hard", "Easy", "Load"])
+    XCTAssertEqual(try XCTUnwrap(charts(try paper("deep-year")).first).pick?.items.map(\.label), ["Distance", "Climbing", "Time"])
   }
 
   func testBarsStandAsideAndStayInOrder() throws {

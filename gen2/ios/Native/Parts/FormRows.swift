@@ -203,6 +203,8 @@ struct FootActs {
 struct FootBar: View {
   let acts: [Act]
   var ground: Color = Room.ground
+  /// The one that stands out comes first, and the round ones are glass after it.
+  var trails = false
   @Environment(\.paperLook) private var look
 
   /// With one that stands out, the others are only their glyphs beside it.
@@ -211,10 +213,11 @@ struct FootBar: View {
   var body: some View {
     let round = round, wide = acts.filter { act in !round.contains { $0.id == act.id } }
     HStack(spacing: 9) {
-      ForEach(round) { act in RoundAct(act: act) }
+      if !trails { ForEach(round) { act in RoundAct(act: act) } }
       ActsRow(acts: wide)
+      if trails { ForEach(round) { act in RoundAct(act: act, isGlass: true) } }
     }
-    .padding(.horizontal, Room.side)
+    .padding(.horizontal, trails ? Room.side + FitsRoom.side : Room.side)
     .padding(.top, 14)
     .padding(.bottom, 10)
     .frame(maxWidth: Room.widest)
@@ -230,14 +233,20 @@ struct FootBar: View {
   }
 }
 
+private struct RoundBack: ViewModifier {
+  let isGlass: Bool
+  func body(content: Content) -> some View { if isGlass { content.glass(27) } else { content.background(Room.paper, in: Circle()) } }
+}
+
 private struct RoundAct: View {
   let act: Act
+  var isGlass = false
   @State private var asks = false
   @Environment(Native.self) private var native
 
   var body: some View {
     Button { if act.sure != nil { asks = true } else { native.press(act) } } label: {
-      Glyph(act.glyph ?? "more", size: 21).dynamicTypeSize(...DynamicTypeSize.xxLarge).foregroundStyle(act.kind == .danger ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main)).frame(width: 54, height: 54).background(Room.paper, in: Circle()).contentShape(Circle())
+      Glyph(act.glyph ?? "more", size: 21).dynamicTypeSize(...DynamicTypeSize.xxLarge).foregroundStyle(act.kind == .danger ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main)).frame(width: 54, height: 54).modifier(RoundBack(isGlass: isGlass)).contentShape(Circle())
     }
     .buttonStyle(Pressing())
     .disabled(act.off == true)

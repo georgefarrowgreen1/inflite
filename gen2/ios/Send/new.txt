@@ -139,3 +139,13 @@ deep-numbers-weight
 deep-older
 deep-older-going
 deep-older-none
+deep-older-stuck
+deep-older-long
+deep-lap
+deep-lap-first
+deep-lap-long
+deep-beside
+deep-beside-lost
+deep-beside-none
+activity-all
+fits-left

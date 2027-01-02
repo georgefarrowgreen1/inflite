@@ -1,7 +1,7 @@
 // How much somebody can hold and for how long, or how fast they go and how far, and their records (../screens/fitness/power.tsx), as the app draws them from 14 on: one line a finger goes along, over what it was in the time before.
 // The sums are the web's own (says.ts). Pure.
 import type { FitBrief } from '@inflite/contract';
-import { addDays, cap, count, dateName, daysFrom, distance, height, longWay } from '../parts/words.ts';
+import { addDays, cap, count, dateName, dayName, daysFrom, distance, height, longWay, within } from '../parts/words.ts';
 import { LENGTHS, atLength, bestSaid, clock, curveOf, doneOf, forOne, hourOf, limitsOf, riderRows, wherePace, type Got, type Length, type Records, type Ridden } from '../screens/fitness/says.ts';
 import { INK, shareOf, tell } from './deep-bits.ts';
 import { list } from './bits.ts';
@@ -28,8 +28,8 @@ function chart({ got, sport, over, names, today }: Powered): Deep {
   const c = curveOf(got.curve, got.before, sport, today), was = new Map(got.before.map((b) => [b.at, b.value])), both = got.before.length > 0 && c.points.some((p) => typeof p.second === 'number'), known = c.points.flatMap((p) => [p.value, p.second]).filter((v): v is number => typeof v === 'number' && v > 0), low = Math.min(...known) * .94, high = Math.max(...known) * 1.03;
   // (each length's so much longer than the last that they're evenly apart by how many times longer, and so's how hard)
   const first = got.curve[0]!.at, last = got.curve.at(-1)!.at, along = (at: number) => last > first ? Math.round(Math.log(at / first) / Math.log(last / first) * 1000) / 1000 : .5, up = (v: number | null | undefined) => typeof v !== 'number' || v <= 0 ? null : shareOf(Math.log(v / low), Math.log(high / low));
-  const stops = got.curve.map((b, i): DeepStop => { const r = c.rows[i]!, p = c.points[i]!, name = names.get(b.id), then = was.get(b.at), day = dateName(b.day, today), pace = r.more; return { id: String(b.at), at: along(b.at), values: both ? [up(p.value), up(p.second)] : [up(p.value)], foot: p.tick ?? r.name, figs: both ? [r.value, then === undefined ? '' : bestSaid({ kind: sport === 'ride' ? 'power' : 'fast', at: b.at, value: then })] : [r.value],
-    title: moved(sport, b.at, b.value, both ? then : undefined, r.value), text: `${pace ? `${pace}. ` : ''}${name ? `${name}, ${day}` : day}.`, said: `${r.name}. ${p.said}. ${day}`, href: outing(b.id), open: name ?? `The ${sport} it was` }; });
+  const stops = got.curve.map((b, i): DeepStop => { const r = c.rows[i]!, p = c.points[i]!, name = names.get(b.id), then = was.get(b.at), day = dayName(b.day, today), pace = r.more; return { id: String(b.at), at: along(b.at), values: both ? [up(p.value), up(p.second)] : [up(p.value)], foot: p.tick ?? r.name, figs: both ? [r.value, then === undefined ? '' : bestSaid({ kind: sport === 'ride' ? 'power' : 'fast', at: b.at, value: then })] : [r.value],
+    title: moved(sport, b.at, b.value, both ? then : undefined, r.value), text: `${pace ? `${pace}. ` : ''}${name ? `${name}, ${within(day)}` : day}.`, said: `${r.name}. ${p.said}. ${day}`, href: outing(b.id), open: name ?? `The ${sport} it was` }; });
   const rest = stops.find((s) => s.id === String(USUAL[sport])) ?? stops[stops.length >> 1]!, { title, text } = rest; delete rest.title; delete rest.text;
   // (their names are about as wide as an eighth of it, so any that'd run into the one before are left to the finger)
   const axis: Deep['axis'] = []; for (const s of stops) if (axis.length < 6 && (!axis.length || s.at - axis.at(-1)!.at >= .125)) axis.push({ at: s.at, label: s.foot! }); const fast = sport === 'ride' ? 1 : 3600 / longWay().metres;

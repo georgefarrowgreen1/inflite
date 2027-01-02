@@ -72,7 +72,7 @@ struct AskOneView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       VStack(alignment: .leading, spacing: 8) {
-        Text(part.title).font(.system(size: large, weight: .bold)).tracking(-1.4).foregroundStyle(Ink.main).accessibilityAddTraits(.isHeader)
+        Text(part.title).font(.system(size: large, weight: .bold)).tracking(large > 40 ? -1.9 : -1.2).foregroundStyle(Ink.main).accessibilityAddTraits(.isHeader)
         if let text = part.text { Text(text).font(.body).foregroundStyle(Ink.soft) }
       }
       .multilineTextAlignment(.leading)
@@ -149,11 +149,11 @@ private struct AskDays: View {
     let all = now, total = all.reduce(0, +), week = its.sums.indices.contains(total) ? its.sums[total] : ""
     VStack(alignment: .leading, spacing: 20) {
       GeometryReader { room in bars(all, room.size.width) }
-        .frame(height: tall + 66)
+        .frame(height: tall + 86)
         .fitsKeeps("days")
       HStack(alignment: .firstTextBaseline, spacing: 9) {
         Text(week).font(.system(size: min(size, 72), weight: .bold)).tracking(-1.8).monospacedDigit().foregroundStyle(Ink.main).contentTransition(still ? .identity : .numericText()).animation(still ? nil : Animation.small, value: week)
-        Text(its.unit).font(.title3.weight(.medium)).foregroundStyle(Ink.soft)
+        Text(its.unit).font(.title3.weight(.semibold)).foregroundStyle(Ink.soft)
       }
       .lineLimit(1)
       .minimumScaleFactor(0.5)
@@ -175,7 +175,7 @@ private struct AskDays: View {
     return HStack(alignment: .bottom, spacing: 0) {
       ForEach(its.items.indices, id: \.self) { i in
         let n = all.indices.contains(i) ? all[i] : 0
-        AskDayBar(name: its.items[i].short, n: n, says: its.steps[min(n, most)], tall: n == 0 ? 0 : max(16, tall * CGFloat(n) / CGFloat(most)), wide: min(44, each - 12), isOn: i == near && n > 0, isHeld: i == held, small: min(small, 20))
+        AskDayBar(name: its.items[i].short, n: n, says: its.steps[min(n, most)], tall: n == 0 ? 0 : max(16, tall * CGFloat(n) / CGFloat(most)), wide: min(40, each - 12), isOn: i == near && n > 0, isHeld: i == held, small: min(small, 20))
           .frame(width: each)
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(its.items[i].name)
@@ -197,7 +197,7 @@ private struct AskDays: View {
         .onChanged { move in
           let i = held ?? min(all.count - 1, max(0, Int(move.startLocation.x / max(1, each))))
           if held == nil { held = i }
-          put(i, LensSums.steps(up: Double(tall + 36 - move.location.y), tall: Double(tall), most: most))
+          put(i, LensSums.steps(up: Double(tall + 50 - move.location.y), tall: Double(tall), most: most))
         }
         .onEnded { _ in
           last = held
@@ -230,15 +230,15 @@ private struct AskDayBar: View {
 
   var body: some View {
     VStack(spacing: 6) {
-      if n > 0 { Text(says).font(.system(size: isOn ? small + 5 : small - 1, weight: isOn ? .bold : .semibold)).monospacedDigit().foregroundStyle(isOn ? AnyShapeStyle(Ink.main) : AnyShapeStyle(Ink.soft)).lineLimit(1).fixedSize().frame(width: wide) }
+      if n > 0 { Text(says).font(.system(size: isOn ? small + 8 : small, weight: isOn ? .bold : .semibold)).monospacedDigit().foregroundStyle(isOn ? AnyShapeStyle(Ink.main) : AnyShapeStyle(Ink.soft)).lineLimit(1).fixedSize().frame(width: wide).padding(.bottom, isOn ? 17 : 1) }
       if n == 0 { Circle().fill(FitsInk.ghost).frame(width: 12, height: 12) } else {
         ZStack(alignment: .top) {
-          if isOn { Color.clear.frame(width: wide + 16, height: 60).lens(28, held: isHeld).offset(y: -14) }
-          UnevenRoundedRectangle(topLeadingRadius: 15, bottomLeadingRadius: 8, bottomTrailingRadius: 8, topTrailingRadius: 15, style: .continuous).fill(LensInk.of(1, scheme, lit: isOn ? 1 : 0)).frame(width: wide, height: tall)
+          if isOn { Color.clear.frame(width: wide + 20, height: 60).lens(28, held: isHeld).offset(y: -15) }
+          RoundedRectangle(cornerRadius: min(15, tall / 2), style: .continuous).fill(LensInk.of(1, scheme, lit: isOn ? 1 : 0)).frame(width: wide, height: tall)
         }
         .frame(height: tall, alignment: .top)
       }
-      Text(name).font(.system(size: small + 2, weight: isOn ? .bold : .semibold)).foregroundStyle(isOn ? AnyShapeStyle(Ink.main) : AnyShapeStyle(Ink.soft)).frame(height: 24)
+      Text(name).font(.system(size: small + 2, weight: isOn ? .bold : .semibold)).foregroundStyle(isOn ? AnyShapeStyle(Ink.main) : AnyShapeStyle(Ink.soft)).frame(height: 30, alignment: .bottom)
     }
   }
 }

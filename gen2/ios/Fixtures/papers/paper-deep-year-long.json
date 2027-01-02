@@ -32,26 +32,6 @@
  ],
  "parts": [
   {
-   "id": "by",
-   "k": "choose",
-   "label": "What to count",
-   "items": [
-    {
-     "id": "distance",
-     "label": "Distance"
-    },
-    {
-     "id": "climb",
-     "label": "Climbing"
-    },
-    {
-     "id": "time",
-     "label": "Time"
-    }
-   ],
-   "on": "distance"
-  },
-  {
    "id": "year",
    "k": "deep",
    "mark": "twin",
@@ -279,6 +259,25 @@
     "low": 0,
     "high": 26040,
     "unit": "kilometres"
+   },
+   "pick": {
+    "id": "by",
+    "label": "What to count",
+    "on": "distance",
+    "items": [
+     {
+      "id": "distance",
+      "label": "Distance"
+     },
+     {
+      "id": "climb",
+      "label": "Climbing"
+     },
+     {
+      "id": "time",
+      "label": "Time"
+     }
+    ]
    }
   },
   {

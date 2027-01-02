@@ -1,7 +1,7 @@
 {
  "at": "/fitness/session/ses_done",
  "title": "Easy spin",
- "says": "Yesterday, 10:00. Done.",
+ "says": "Yesterday, 10:00, 45 min. Done.",
  "look": "plain",
  "up": {
   "href": "/fitness/plan",
@@ -27,7 +27,39 @@
      "figs": [
       "150 W"
      ],
-     "beside": "for 45 minutes",
+     "beside": "45 min",
+     "left": [
+      "45 min left",
+      "44 min left",
+      "42 min left",
+      "41 min left",
+      "39 min left",
+      "38 min left",
+      "36 min left",
+      "35 min left",
+      "33 min left",
+      "31 min left",
+      "30 min left",
+      "29 min left",
+      "27 min left",
+      "26 min left",
+      "24 min left",
+      "23 min left",
+      "21 min left",
+      "20 min left",
+      "18 min left",
+      "17 min left",
+      "15 min left",
+      "14 min left",
+      "12 min left",
+      "10 min left",
+      "9 min left",
+      "7 min left",
+      "6 min left",
+      "4 min left",
+      "3 min left",
+      "1 min left"
+     ],
      "said": "Steady, 45 minutes at 150 W"
     }
    ],
@@ -42,41 +74,30 @@
      "ink": 0.03
     }
    ],
-   "title": "Easy, all the way",
+   "facts": [
+    {
+     "id": "load",
+     "value": "27",
+     "label": "Load"
+    },
+    {
+     "id": "intensity",
+     "value": "0.60",
+     "label": "Intensity"
+    },
+    {
+     "id": "work",
+     "value": "405 kJ",
+     "label": "Work"
+    }
+   ],
+   "title": "Why",
    "text": "Your hard days are Tuesday and Saturday, and you’ve had an easy one since.",
    "scale": {
     "low": 0,
     "high": 288,
     "unit": "watts"
    }
-  },
-  {
-   "id": "facts",
-   "k": "deepFacts",
-   "across": 3,
-   "items": [
-    {
-     "id": "long",
-     "value": "45 min",
-     "label": "altogether",
-     "said": "45 minutes altogether"
-    },
-    {
-     "id": "load",
-     "value": "27",
-     "label": "load"
-    },
-    {
-     "id": "intensity",
-     "value": "0.60",
-     "label": "intensity"
-    },
-    {
-     "id": "work",
-     "value": "405 kJ",
-     "label": "of work"
-    }
-   ]
   },
   {
    "id": "about",

@@ -11,7 +11,7 @@ final class PageTests: XCTestCase {
   }
 
   func testPapersAreAllDrawn() throws {
-    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "chat-answer", "chat-held", "chat-long", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-locked", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few", "shelf-kept", "astra", "astra-ride", "ride-ready", "ride-on", "ride-turn", "ride-climb", "ride-session", "ride-push", "ride-paused", "ride-free", "ride-finished",
+    for name in ["heart", "season", "routes", "route", "activity", "activity-all", "people", "person", "chat", "group", "chat-answer", "chat-held", "chat-long", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-locked", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few", "shelf-kept", "astra", "astra-ride", "ride-ready", "ride-on", "ride-turn", "ride-climb", "ride-session", "ride-push", "ride-paused", "ride-free", "ride-finished",
       "fit-plan", "workouts", "workout", "outings", "progress", "numbers", "races", "race", "gear", "shoes", "friends", "planner", "planner-through", "planner-empty", "planner-busy",
       "mail-new", "held", "company", "search", "file", "space", "bin", "rain", "chat-about", "welcome", "garage", "events", "event", "times", "second", "jobs", "job", "likes", "checked", "connections", "signing", "storage", "look", "lock", "add", "second-ride"] {
       let one = try paper(name)
@@ -63,7 +63,7 @@ final class PageTests: XCTestCase {
   }
   /// Fitness’s seven, all in one paper: always all of them and in this order, nothing in one called what something in another is, and one button at most that stands out on each.
   func testFitnessIsSevenPages() throws {
-    for name in ["fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "fits-kept"] {
+    for name in ["fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "fits-kept", "fits-left"] {
       let one = try paper(name), seven = one.parts.compactMap { part -> FitsMore? in if case .fits(let p) = part.what { p } else { nil } }
       XCTAssertEqual(seven.map(\.id), FitsId.allCases, name)
       XCTAssertEqual(one.fits.count, 7, name)

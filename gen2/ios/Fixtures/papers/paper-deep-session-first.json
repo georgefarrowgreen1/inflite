@@ -1,7 +1,7 @@
 {
  "at": "/fitness/session/ses_today",
  "title": "Easy spin",
- "says": "Today",
+ "says": "Today, 45 min",
  "look": "plain",
  "up": {
   "href": "/fitness/plan",
@@ -56,7 +56,39 @@
      "figs": [
       "60%"
      ],
-     "beside": "for 45 minutes",
+     "beside": "45 min",
+     "left": [
+      "45 min left",
+      "44 min left",
+      "42 min left",
+      "41 min left",
+      "39 min left",
+      "38 min left",
+      "36 min left",
+      "35 min left",
+      "33 min left",
+      "31 min left",
+      "30 min left",
+      "29 min left",
+      "27 min left",
+      "26 min left",
+      "24 min left",
+      "23 min left",
+      "21 min left",
+      "20 min left",
+      "18 min left",
+      "17 min left",
+      "15 min left",
+      "14 min left",
+      "12 min left",
+      "10 min left",
+      "9 min left",
+      "7 min left",
+      "6 min left",
+      "4 min left",
+      "3 min left",
+      "1 min left"
+     ],
      "said": "Steady, 45 minutes at 60%"
     }
    ],
@@ -71,36 +103,25 @@
      "ink": 0.03
     }
    ],
-   "title": "Easy, all the way",
+   "facts": [
+    {
+     "id": "load",
+     "value": "27",
+     "label": "Load"
+    },
+    {
+     "id": "intensity",
+     "value": "0.60",
+     "label": "Intensity"
+    }
+   ],
+   "title": "Why",
    "text": "An easy one after a hard one.",
    "scale": {
     "low": 0,
     "high": 115,
     "unit": "%"
    }
-  },
-  {
-   "id": "facts",
-   "k": "deepFacts",
-   "across": 3,
-   "items": [
-    {
-     "id": "long",
-     "value": "45 min",
-     "label": "altogether",
-     "said": "45 minutes altogether"
-    },
-    {
-     "id": "load",
-     "value": "27",
-     "label": "load"
-    },
-    {
-     "id": "intensity",
-     "value": "0.60",
-     "label": "intensity"
-    }
-   ]
   },
   {
    "id": "about",
@@ -156,6 +177,7 @@
     {
      "id": "start",
      "label": "Start",
+     "glyph": "play",
      "kind": "go",
      "href": "/fitness/record?session=ses_today"
     }
