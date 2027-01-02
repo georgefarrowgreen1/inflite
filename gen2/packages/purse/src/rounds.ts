@@ -1,7 +1,11 @@
 // What comes round: how often, when it's next, and a bill's days before the one it's waiting for. Nothing here is ever marked: it's found, and a person says yes. Pure.
 import type { ItemData } from '@inflite/contract';
 import { alike, payeeKey, runsOn, words } from './payee.ts';
-import { addDays, dayOfWall, daysFrom, nextDay, weekday, type Repeat, type Short } from './when.ts';
+import { addDays, dayOfWall, nextDay, weekday, type Repeat, type Short } from './when.ts';
+import { num } from './working.ts';
+
+/** (as when.ts has it, but each day is only read once: years of payments are gone through many times over) */
+const daysFrom = (a: string, b: string) => num(b) - num(a);
 
 /* ---- a bill's days ---- */
 /** How many days before and after the day it's due a payment can be for it: up to halfway to the next (`then`). */

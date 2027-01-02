@@ -26,7 +26,7 @@ function made(o: O, more: Partial<Purse> = {}): Purse {
   const p: Purse = {
     currency: 'GBP', seen, behind, span: { is: pay ? 'pay' : 'month', from, to, long, name: o.name ?? 'December' }, in: came, out, left: came - out,
     days: all.map((on) => { const most = paid.filter((x) => x.p[0] === on).sort((a, b) => b.p[2] - a.p[2])[0]; return { on, left: came - until(on), ...(most ? { most: { title: most.p[1], amount: most.p[2] } } : {}) }; }),
-    have: { amount: 61200 }, due: DUE, aside: 0, also: [], up: { itm_gym: { by: 300, since: '2026-10-29', now: 3200 } }, payday: PAYDAY, rate: null, usual: 2800, sorts: o.sorted === false ? null : sorts, loose: newest(paid.filter((x) => x.p[3] === 'other')), moved: 0,
+    have: { amount: 61200 }, due: DUE, aside: 0, also: [], up: { itm_gym: { by: 300, since: '2026-10-29', now: 3200 } }, payday: PAYDAY, rate: null, ...(pay ? { next: { free: 91800, days: 29 } } : {}), usual: 2800, sorts: o.sorted === false ? null : sorts, loose: newest(paid.filter((x) => x.p[3] === 'other')), moved: 0,
     year: YEAR, ahead: AHEAD, by: BY, offer: null, ...more,
   };
   // (the year's last bar is the page's own figure)
@@ -55,7 +55,7 @@ export const UNCHECKED = made({}, { have: null, rate: rate(36200, 9) });
 /** Payday, the next one, with the month's bills gone and £115 to put by: £918, about £28 a day after bills and £115 put by. Three reminders are there, and the first is for today. */
 export const PUTTING = made({ from: '2026-12-31', to: '2027-01-28', name: 'January', today: '2026-12-31', seen: '2026-12-31', sorted: false, paid: [['2026-12-31', 'Hollin Lettings', 38000, 'bills', 'bill'], ['2026-12-31', 'Electricity', 8000, 'bills', 'name'], ['2026-12-31', 'Gym', 3200, 'bills', 'bill'], ['2026-12-31', 'Broadband', 2900, 'bills', 'bill'], ['2026-12-31', 'Water', 2300, 'bills', 'bank'], ['2026-12-31', 'Hollin Plumbing', 1800, 'bills', 'bill']] },
   { have: { amount: 145000 }, due: [], aside: 11500, payday: { ...PAYDAY, last: '2026-12-31', next: '2027-01-29', then: '2027-02-26', item: 'itm_pay12' }, rate: rate(80300, 29), by: { ...BY, tasks: ['itm_by1', 'itm_by2', 'itm_by3'] }, year: null,
-    offer: { key: 'today:2026-12-31', is: 'today', by: { title: 'Bike insurance', each: 11500 }, cost: 12000, tasks: ['itm_by1'] } });
+    offer: { key: 'today:2026-12-31', is: 'today', by: { title: 'Bike insurance', each: 11500 }, cost: 12000, day: 2355, tasks: ['itm_by1'] } });
 /** The day before payday: £250, £200 after bills, until tomorrow. */
 export const LAST = made({ today: '2026-12-30', seen: '2026-12-29', paid: [...PAID, ['2026-12-23', 'Coat shop', 16200, 'shopping', 'bank']] }, { due: DUE.map((d) => ({ ...d, is: 'late' })), rate: rate(20000, 1, false) });
 /** £412 left, but Joint is £388 overdrawn. */
