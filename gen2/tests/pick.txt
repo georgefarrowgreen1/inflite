@@ -1,0 +1,4 @@
+tests/e2e/native-letters.test.ts
+tests/e2e/native-chat-deep.test.ts
+tests/e2e/chat-thread.test.ts
+tests/e2e/native-chat.test.ts tests/e2e/native-rooms.test.ts
