@@ -1,0 +1,2 @@
+tests/e2e/native-settled.test.ts tests/e2e/native-tune.test.ts
+tests/e2e/drive.test.ts tests/e2e/native-locks.test.ts
