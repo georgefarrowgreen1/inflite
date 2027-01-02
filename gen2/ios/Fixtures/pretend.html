@@ -21,6 +21,13 @@
     const { rows, ...its } = papers[at];
     return { at, look: 'plain', ...its, parts: [{ id: 'rows', k: 'list', rows: [...rows, row('heard', heard.length ? `Heard ${heard.join(', then ')}` : 'Heard nothing')] }] };
   };
+  // (one that knows of what’s locked, for Touches/LockTouches.swift: `lock` says so and keeps to it, `older` is from before any of it, and `unsaid` says it does and never that it has)
+  const isLock = ['lock', 'older', 'unsaid'].includes(how);
+  if (isLock) {
+    papers['/'].rows.unshift(to('money', 'What’s to pay', '/money'));
+    papers['/money'] = { title: 'Money, pretending', up: { href: '/', label: 'Today' }, rows: [row('boiler', 'Boiler cover, £18')] };
+  }
+  const knows = (n) => how === 'lock' && n ? ask('locks.known', { n }) : undefined;
   let was;
   const here = () => location.pathname;
   const says = async () => {
@@ -57,16 +64,18 @@
       heard.push(`back ${d.to ?? ''}`.trim());
       // (loaded again, it has nothing behind it: it goes where the app says, as InFlite’s own does)
       if (d.to && history.state?.from !== d.to) history.replaceState(null, '', d.to); else return history.back();
-    } else return;
+    } else if (d.t === 'locks') await knows(d.locks.n);
+    else return;
     await says();
   });
   const begins = async () => {
-    await ask('hello', { account: 'acc_pretend' });
+    const here = await ask('hello', { account: 'acc_pretend', ...(isLock && how !== 'older' ? { locks: 1 } : {}) });
+    await knows(here.locks?.n);
     await says();
     await ask('native.keep', { paper: paper('/week'), till: new Date(Date.now() + 6 * 3600e3).toISOString() });
   };
   // (a late one speaks once the test says to, however long it took to get there)
   let begun = false; window.pretendSpeaks = () => { if (!begun && how === 'late') { begun = true; begins(); } return true; };
-  if (how === '') setTimeout(begins, 0);
+  if (how === '' || isLock) setTimeout(begins, 0);
 })();
 </script></body></html>

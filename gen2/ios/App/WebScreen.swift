@@ -585,7 +585,7 @@ extension Look {
 
   /// `-IFPretend 1`: Fixtures/pretend.html in the page’s place, at InFlite’s own address and with no connection used, for Touches/PretendTests.swift to see what
   /// the app does when a page is slow, ends or never speaks. `-IFPretendHow late` has it speak once the test says to, `mute` never, and `after` at once the first
-  /// time and late from then on. `-IFPretendOffline 1` begins with no connection, and `-IFPretendNew 1` with nothing kept from another time. The test says when the page has
+  /// time and late from then on. `lock`, `older` and `unsaid` are for Touches/LockTouches.swift. `-IFPretendOffline 1` begins with no connection, and `-IFPretendNew 1` with nothing kept from another time. The test says when the page has
   /// ended and the app doesn’t know it, when it does, when it speaks, when a link’s followed and when the connection’s back, as nothing on the screen could. A Debug build only.
   enum Pretend {
     static let isOn = UserDefaults.standard.bool(forKey: "IFPretend")
