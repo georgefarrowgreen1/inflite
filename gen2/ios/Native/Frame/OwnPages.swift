@@ -262,7 +262,7 @@ struct OwnPages: View {
   private func lakeLayer(_ lake: Lake, _ space: Space) -> some View {
     // (nor under a sheet, where each touch in that would have it at its quickest)
     let rests: Bool = lake.rests || !shows || phase == .background || native.over != nil
-    let ground = Backdrop(scene: lake.scene ?? heldScene, look: .full, rests: rests)
+    let ground = Backdrop(scene: lake.scene ?? heldScene, look: .full, rests: rests, isRead: lake.isRead)
     return HeldPage(hand: lake.hand ?? .whole(space.all), depth: lake.depth, room: space.all, from: lake.from, ground: ground, inside: EmptyView())
       .environment(\.colorScheme, tone(lake.id ?? front))
       .environment(\.overSky, isSky(lake.id ?? front))
@@ -305,6 +305,8 @@ struct OwnPages: View {
     var from: Touched?
     var scene: Scene?
     var rests = true
+    /// Its page’s words are straight on it.
+    var isRead = false
   }
   /// Whose the one lake is: the last page that’s over it. Two that are, one after the other, share it.
   private var lakeOf: Lake {
@@ -313,7 +315,7 @@ struct OwnPages: View {
     while first > 0, isFull(layers[first - 1].id), layers[first - 1].hand == nil { first -= 1 }
     let its = layers[last], shares = first < last
     let covered = layers[(last + 1)...].contains { $0.seen > 0 }
-    return Lake(id: its.id, at: first, hand: its.hand, depth: its.depth, seen: shares ? 1 : its.seen, from: its.from, scene: native.papers[its.id]?.scene, rests: its.seen == 0 || isStill && (covered || hasOwnGround(its.id)) || native.papers[its.id]?.mind?.hidesLake == true)
+    return Lake(id: its.id, at: first, hand: its.hand, depth: its.depth, seen: shares ? 1 : its.seen, from: its.from, scene: native.papers[its.id]?.scene, rests: its.seen == 0 || isStill && (covered || hasOwnGround(its.id)) || native.papers[its.id]?.mind?.hidesLake == true, isRead: native.papers[its.id]?.isOnLake == true)
   }
 
   private func page(_ layer: Layer, _ space: Space, menu: CGFloat) -> some View {
