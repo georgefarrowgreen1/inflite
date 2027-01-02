@@ -1,3 +1,5 @@
+lock
+shelf-locked
 mind-held
 mind-hear
 mind-look

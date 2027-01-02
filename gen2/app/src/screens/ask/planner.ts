@@ -6,6 +6,7 @@ import { bodyOf, checksOf } from '../../parts/draft.ts';
 import { detailOf } from '../../parts/kinds.ts';
 import { hoursOn, reaches } from '../../parts/sky.ts';
 import { whyNot } from '../../parts/rights.ts';
+import { CallFailed } from '@inflite/client';
 import { patched } from '@inflite/client/apply.ts';
 import { gone, patchOf } from './leave-out.ts';
 import { calledIn as goneIn, nameIn, type Gone } from '../../parts/bin.ts';
@@ -22,7 +23,7 @@ import * as jobs from './jobs.ts';
 
 export interface Proposal { title: string; steps: Step[]; /** what's worth knowing before saying yes */ notes: string[]; day?: string }
 export type Planned = { plan: Proposal } | { no: Answer };
-export interface Making extends Told { id: (type: Item['type']) => string; /** mail isn't theirs to use: a guest, or someone the owner hasn't turned it on for */ noMail?: 'guest' | 'off' }
+export interface Making extends Told { id: (type: Item['type']) => string; /** mail isn't theirs to use: a guest, or someone the owner hasn't turned it on for. Or it's locked on this iPhone */ noMail?: 'guest' | 'off' | 'locked' }
 type Made = Omit<Step, 'id'>;
 class Say extends Error { answer: Answer; constructor(answer: Answer) { super('say'); this.answer = answer; } }
 const no = (say: string, used: Answer['used'] = [], more: Partial<Answer> = {}): never => { throw new Say({ say, used, ...more }); };
@@ -126,7 +127,7 @@ async function mealPlan(d: Doing, p: Extract<Part, { do: 'meal' }>): Promise<Mad
 export function spokenTime(t: string): string { const N = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'], h = Number(t.slice(0, 2)), m = t.slice(3); return m === '00' ? N[h % 12]! : m === '30' ? `half past ${N[h % 12]!}` : t; }
 const draftTo = (to: { name: string; mail: string }[], text: string, subject: string): Made => ({ do: 'draft', when: 'Draft', say: saidDraft(listOf(to.map((x) => firstName(x.name))), text), draft: { to: to.map((x) => x.mail), subject, text, via: 'mail' } });
 async function message(d: Doing, p: Extract<Part, { do: 'message' }>): Promise<Made[]> {
-  const { r, m } = d, all = await r.things(), to: { name: string; mail: string }[] = []; if (m.noMail) return no(`${m.noMail === 'guest' ? 'Guests don’t have InFlite mail' : 'You don’t have Mail here'}, so there’s nowhere to keep a draft. You can still write to people in People.`, [], { next: { label: 'Open People', href: '/people' } });
+  const { r, m } = d, all = await r.things(), to: { name: string; mail: string }[] = []; if (m.noMail === 'locked') throw new CallFailed('cannot', 'Mail is locked.'); if (m.noMail) return no(`${m.noMail === 'guest' ? 'Guests don’t have InFlite mail' : 'You don’t have Mail here'}, so there’s nowhere to keep a draft. You can still write to people in People.`, [], { next: { label: 'Open People', href: '/people' } });
   for (const n of p.to) { const got = await onePerson(r, n, m); if ('no' in got) throw new Say(got.no); const { who } = got, mail = recordOf(who, all)?.data.emails[0]; if (!mail) return no(`${who.name}’s email address isn’t in People, so there’s no draft to write.${who.account ? ' You can write to them in Chat.' : ''}`, [{ id: who.id, title: who.name, href: `/people/${encodeURIComponent(who.id)}` }]); to.push({ name: who.name, mail }); }
   const out = [draftTo(to, p.text, p.subject)]; return p.invite ? [...await event(d, { do: 'event', title: `${p.invite.title} with ${listOf(to.map((x) => firstName(x.name)))}`, who: p.to, when: p.invite.when }), ...out] : out;
 }

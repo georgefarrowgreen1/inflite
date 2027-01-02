@@ -1,6 +1,6 @@
 // A plan, something to do, or a session that's planned, for the app to draw. It asks for what the web's own page does (../screens/item.tsx) and does the same things with it. Anything
 // else that opens there (a bill, a place, a file, something done, something sealed) is that page's own to say, and is read off it.
-import { useMemo } from 'preact/hooks';
+import { useEffect, useMemo } from 'preact/hooks';
 import type { Brief } from '@inflite/contract';
 import { letterOf } from '@inflite/contract/whence.ts';
 import { keepable } from '@inflite/fit/route/line.ts';
@@ -28,10 +28,11 @@ import { changedSaid, stillNews } from '../parts/said.ts';
 import { wayTo } from '../parts/today.ts';
 import { MoveSheet, useSpaces, useWhyNot } from '../parts/where.tsx';
 import { addDays, dayName, isDay } from '../parts/words.ts';
-import { closePane } from '../router.ts';
+import { closePane, go } from '../router.ts';
 import { RemoveSheet } from '../screens/item.tsx';
 import { older } from './bits.ts';
 import { whole } from './here.ts';
+import { areaOf, isShut } from './locks.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { hoursOf } from './page-bits.ts';
 import type { Act, Face } from './paper.ts';
@@ -42,6 +43,8 @@ import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 const Page: Maker = (p) => {
   const { on, ...rest } = p.query, ok = whole() && !!p.id && !Object.keys(rest).length && (on === undefined || isDay(on)), { item } = useItem(ok ? p.id! : null), of = useRoute('items.get', ok ? { params: { id: p.id! } } : null), clock = useNow();
   const its = item && !item.sealed && (item.type === 'event' || item.type === 'task' || item.type === 'activity' && item.data.planned && !item.data.done) ? item : null;
+  // (a bill that's locked on this iPhone: Money's own page has the way in)
+  const isBill = !!p.id && !its && areaOf(p.id) === 'money' && isShut('money') && p.shows; useEffect(() => { if (isBill) go('/money', { replace: true }); }, [isBill]);
   if (!me.value || !ok || item === null || item && !its || !item && of.error && !of.waiting) return <Not say={p.say} wait={false} />; if (!its) return <Not say={p.say} wait />;
   return <One key={p.id} {...p} item={its} on={on} linked={of.data?.linked ?? []} weather={of.data?.weather ?? null} history={of.data?.history ?? []} notes={older(of, online.value, clock, 'plan:again')} again={() => of.refresh()} />;
 };

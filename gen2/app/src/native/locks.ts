@@ -12,9 +12,13 @@ export type Area = 'money' | 'mail' | 'chats'; export type Again = 'now' | 'minu
 /** What the app says of them. `n` goes up with every change, and is said back once what's shut is out of everything here (`locks.known`). `how`: what this phone opens them with. */
 export interface LocksNow { n: number; on: Area[]; shut: Area[]; again: Again; how: 'face' | 'touch' | 'code' }
 export const AREAS: readonly Area[] = ['money', 'mail', 'chats'];
+const NAMES: Readonly<Record<Area, string>> = { money: 'Money', mail: 'Mail', chats: 'Chats' };
 /** What each is called where it can't be seen. */
 export const LOCKED: Readonly<Record<Area, string>> = { money: 'Money is locked', mail: 'Mail is locked', chats: 'Chats are locked' };
 
+/** Several at once, in a line: "Mail and Chats". */
+export const namesOf = (all: readonly Area[]): string => AREAS.filter((a) => all.includes(a)).map((a) => NAMES[a]).join(', ').replace(/, (?=[^,]*$)/, ' and ');
+export const lockedSaid = (all: readonly Area[]): string => all.length === 1 ? LOCKED[all[0]!] : `${namesOf(all)} are locked`;
 /** What the button says that opens them. */
 export const openSaid = (how: LocksNow['how'] | undefined): string => how === 'touch' ? 'Open with Touch ID' : how === 'code' ? 'Open with passcode' : 'Open with Face ID';
 
@@ -22,8 +26,12 @@ const said = signal<LocksNow | null>(null);
 /** Null in a browser, and in an app that has none. */
 export const locks: ReadonlySignal<LocksNow | null> = said;
 const shutNow = computed<ReadonlySet<Area>>(() => new Set(said.value?.shut));
+/** The button that opens one, for a page to have in its place. What it does is ./lock-acts.ts's. */
+export const openAct = (a: Area) => ({ id: `lock:${a}`, label: openSaid(said.value?.how), kind: 'go' as const });
 /** Read in a component, it follows it. */
 export const isShut = (a: Area): boolean => shutNow.value.has(a);
+/** Those that are, in their order. */
+export const shutAreas = (): Area[] => AREAS.filter(isShut);
 /** Something that's locked is open just now, so what's said may have it in it. */
 export const isOpenLock = (): boolean => !!said.value?.on.some((a) => !isShut(a));
 /** Those that are open and would shut: what an answer made now may have in it. */

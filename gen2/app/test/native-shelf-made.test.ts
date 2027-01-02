@@ -1,4 +1,4 @@
-// The eleven made-up papers of the app's Library, which the app's own tests draw (ios/Fixtures/papers/paper-shelf*.json): each is what a page here may say.
+// The twelve made-up papers of the app's Library, which the app's own tests draw (ios/Fixtures/papers/paper-shelf*.json): each is what a page here may say.
 import assert from 'node:assert/strict'; import { readFileSync, writeFileSync } from 'node:fs'; import { test } from 'node:test';
 import { madeUp } from './native-good.ts'; import { SHELF_MADE, SHELF_MOST, isShelf, shelfPage as page } from './native-shelf-good.ts'; import { madeShelf } from './native-shelf-made.ts'; import type { Paper } from '../src/native/paper.ts';
 

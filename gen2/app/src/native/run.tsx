@@ -16,12 +16,12 @@ import { addDays, instantOn } from '../parts/words.ts';
 import { at, back, go, heed } from '../router.ts';
 import { behindOf } from './behind.ts';
 import { coverOf, sheetOf } from './cover.ts';
-import { daily, glassy, mind11, rides, fits7, rest8, shelf13, whole } from './here.ts';
+import { daily, glassy, locksHere, mind11, rides, fits7, rest8, shelf13, whole } from './here.ts';
 import { keeping } from './keep.ts';
 import { isShutAt, shutting, turned } from './locks.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
-import { NATIVE, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
+import { LOCKS, NATIVE, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
 import { STUDIO } from './engine.ts';
 import { SHEET, reading, studioOpen } from './reads.ts';
 import { worn } from './skin.ts';
@@ -46,7 +46,7 @@ const ready = new Set<string>(), early = earlyOf((path, id, value) => { replays 
 /** What's being done now was pressed a while ago, before this page had got to it. A browser asks for no files then: only as something's pressed. */
 let replays = false; export const isLate = (): boolean => replays;
 /** Whether this app came after that page did. */
-const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way)) && (fits7() || !SINCE7.includes(way)) && (rest8() || !SINCE8.includes(way));
+const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way)) && (fits7() || !SINCE7.includes(way)) && (rest8() || !SINCE8.includes(way)) && (locksHere() || !LOCKS.includes(way));
 /** Those of the newest pages whose maker has nothing to say of them as they are: they're read, as any other page is. */
 const left = new Set<string>(), newest = (path: string): boolean => SINCE4.includes(fits(path)?.way ?? '');
 /** Whether a maker says what's on it, and nothing's read there. */

@@ -1,0 +1,88 @@
+{
+ "at": "/settings/lock",
+ "title": "Lock with Face ID",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "areas",
+   "k": "list",
+   "rows": [
+    {
+     "id": "money",
+     "title": "Money",
+     "glyph": "money",
+     "turn": {
+      "id": "lock:money",
+      "on": true
+     }
+    },
+    {
+     "id": "mail",
+     "title": "Mail",
+     "glyph": "mail",
+     "turn": {
+      "id": "lock:mail",
+      "on": false
+     }
+    },
+    {
+     "id": "chats",
+     "title": "Chats",
+     "glyph": "chats",
+     "turn": {
+      "id": "lock:chats",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "again",
+   "k": "set",
+   "rows": [
+    {
+     "id": "again",
+     "title": "Lock again",
+     "pick": {
+      "id": "lock:again",
+      "on": "minute",
+      "items": [
+       {
+        "id": "now",
+        "label": "At once"
+       },
+       {
+        "id": "minute",
+        "label": "After a minute"
+       },
+       {
+        "id": "quarter",
+        "label": "After 15 minutes"
+       },
+       {
+        "id": "closed",
+        "label": "When InFlite’s closed"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "stays",
+   "k": "say",
+   "text": "What’s locked stays out of Today, search, widgets and notifications until you open it.",
+   "quiet": true
+  },
+  {
+   "id": "only",
+   "k": "say",
+   "text": "It hides them in this app on this iPhone. It isn’t encryption, and InFlite in a browser isn’t locked.",
+   "quiet": true
+  }
+ ]
+}

@@ -13,6 +13,7 @@ import type { Own } from '../screens/ask/own.ts';
 import { worthLine } from '../screens/money/held.ts';
 import { isCash, monthsOf, type Cash } from '../screens/money/sums.ts';
 import type { Turn } from '../screens/ask/talk.ts';
+import { AREAS, LOCKED, openAct } from './locks.ts';
 import type { Act, Paper, Part, Row, Scene, View } from './paper.ts';
 import { ofForecast, sceneOf } from './scene.ts';
 
@@ -247,15 +248,17 @@ export interface State {
   /** the app has the glass look (./here.ts), so what could be asked is lines with a glyph each, and there are two buttons at most */ glass?: boolean; /** and it was built from the ground up, so what was asked is over its answer */ whole?: boolean;
 }
 /** What's on the page as it stands, and what pressing each question on it asks. Null: the web's own page shows. */
+/** (something locked on this iPhone has to be opened first, and then it's asked again) */
+const trying = (wrong: string | undefined): Act[] => { const shut = AREAS.find((a) => wrong === `${LOCKED[a]}.`); return [shut ? openAct(shut) : { id: 'again', label: 'Try again' }]; };
 export function askPaper(s: State): { paper: Omit<Paper, 'at'>; asks: Record<string, string> } | null {
   const t = s.turns.at(-1), look = 'full' as const, on = (view: View, seen?: Seen) => { const scene = s.valley(view, seen); return scene ? { scene } : {}; }, box = (hint: string, busy = false): Part => ({ id: 'ask', k: 'field', hint, send: SEND, ...(busy ? { busy } : {}) }), asks: Record<string, string> = {}; if (leaves(s.turns)) return null;
   if (!t) { const first = (s.openers ?? []).map((x, i): Act => { asks[`open:${i}`] = x.as; return { id: `open:${i}`, label: x.line, ...(s.glass ? { glyph: signOf(x.as) } : {}) }; }); return { asks, paper: { title: 'What do you need?', look, ...on('low'), acts: [...(s.past ? [{ id: 'earlier', label: 'Earlier', glyph: 'clock', href: '/ask/earlier' }] : []), { id: 'memory', label: 'What Ask remembers', glyph: 'lock', href: '/ask/memory' }],
     parts: [...s.shell, ...(s.plans.length ? [{ id: 'plans', k: 'list', rows: s.plans.slice(0, 3).map((p) => ({ id: p.id, title: p.title, detail: 'Waiting for you', glyph: 'check', href: `/ask/plan/${p.id}` })) } satisfies Part] : []), ...(first.length ? [{ id: 'openers', k: 'acts', acts: first } satisfies Part] : []), box('Ask anything')] } }; }
   const asked = s.named(t.id) ?? t.asked, title = cut(cap(asked.trim()), 120), shell = s.shell.filter((p) => p.id !== 'offline'), acts: Act[] = [{ id: 'new', label: 'New conversation', glyph: 'plus' }]; if (t.answer && s.made === null) return null;
   if (t.busy || t.answer && !s.made) return { asks, paper: { title, says: t.busy ? BUSY[t.busy] : 'Putting it together', look, ...on('reeds'), waiting: true, /* (or the page would jump up by a button's height, and down again) */ ...(s.glass ? { acts } : {}), parts: [...(t.busy && t.busy !== 'looking' ? [{ id: 'stopping', k: 'acts', acts: [{ id: 'stop', label: 'Stop' }] } satisfies Part] : []), box('Ask something else', true)] } };
-  if (!t.answer || !s.made) return { asks, paper: { title, says: t.wrong!, look, ...on('reeds'), acts, parts: [...shell, { id: 'trying', k: 'acts', acts: [{ id: 'again', label: 'Try again' }] }, box('Ask something else')] } };
+  if (!t.answer || !s.made) return { asks, paper: { title, says: t.wrong!, look, ...on('reeds'), acts, parts: [...shell, { id: 'trying', k: 'acts', acts: trying(t.wrong) }, box('Ask something else')] } };
   const { menu, picked } = s.made, a = t.answer, { title: name, rest } = headed(asked, wordsOf(a)), said = under(rest), nxt = actsOf(a, menu.topic, nextFor(menu.topic, s.turns.flatMap((x) => [x.asked, s.named(x.id) ?? x.asked])), t.go), night = menu.topic === 'night';
-  const was = s.turns.slice(0, -1).flatMap((x): Row[] => x.answer ? [{ id: `was:${x.id}`, title: cap(s.named(x.id) ?? x.asked), detail: headed(x.asked, x.answer.say).title }] : []), wrong = t.wrong ? [{ id: 'wrong', k: 'list', rows: [{ id: 'wrong', title: t.wrong, glyph: 'alert', tone: 'late', acts: [{ id: 'again', label: 'Try again' }] }] } satisfies Part] : [];
+  const was = s.turns.slice(0, -1).flatMap((x): Row[] => x.answer ? [{ id: `was:${x.id}`, title: cap(s.named(x.id) ?? x.asked), detail: headed(x.asked, x.answer.say).title }] : []), wrong = t.wrong ? [{ id: 'wrong', k: 'list', rows: [{ id: 'wrong', title: t.wrong, glyph: 'alert', tone: 'late', acts: trying(t.wrong) }] } satisfies Part] : [];
   // (what they said is at the side they say things from, over the answer to it)
   const asking: Part[] = s.whole ? [{ id: 'asked', k: 'say', text: title }] : [];
   return { asks: nxt.asks, paper: { title: name, ...(said.says ? { says: said.says } : {}), look, ...on(picked.view, menu.seen), acts, parts: night ? [...asking, ...madeOf(s.made, {}), box('Ask something else')] : [...asking, ...(menu.warned ? [menu.warned] : []), ...shell, ...wrong, ...madeOf(s.made, { answer: said.part, detail: a.detail, foot: t.foot }).filter((p) => p !== menu.warned), ...(s.glass ? linesOf(nxt) : nxt.acts.length ? [{ id: 'acts', k: 'acts', acts: nxt.acts } satisfies Part] : []), ...(was.length ? [{ id: 'before', k: 'list', rows: was, fold: 'What you asked before' } satisfies Part] : []), box('Ask something else')] } };

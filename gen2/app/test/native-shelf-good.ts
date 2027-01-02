@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { isPaper } from './native-good.ts'; import type { Act, Paper } from '../src/native/paper.ts';
 import { SHELF_IDS, SHELF_KINDS, type ShelfParts } from '../src/native/parts-shelf.ts';
 
-/** The eleven the app's own tests draw. */
-export const SHELF_MADE = ['shelf', 'shelf-quiet', 'shelf-first', 'shelf-guest', 'shelf-hidden', 'shelf-sealed', 'shelf-done', 'shelf-away', 'shelf-half', 'shelf-plain', 'shelf-few'];
+/** The twelve the app's own tests draw. */
+export const SHELF_MADE = ['shelf', 'shelf-quiet', 'shelf-first', 'shelf-guest', 'shelf-hidden', 'shelf-locked', 'shelf-sealed', 'shelf-done', 'shelf-away', 'shelf-half', 'shelf-plain', 'shelf-few'];
 /** The most there may be of one, in bytes: it's sent whole each time anything in it changes. */
 export const SHELF_MOST = 60_000;
 /** Which + begins with, on each. */

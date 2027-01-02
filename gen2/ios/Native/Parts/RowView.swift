@@ -44,6 +44,8 @@ struct RowView: View {
   @State private var asking: Act?
   /// What’s just been pressed, shown until the page says so itself.
   @State private var mine: Bool?
+  /// How often a lock’s been pressed, which has its switch put where the page says each time.
+  @State private var tries = 0
 
   init(_ row: PaperRow) { self.row = row }
 
@@ -126,6 +128,7 @@ struct RowView: View {
   /// All of it’s pressed, up to the edges of the card.
   @ViewBuilder private var main: some View {
     if let turn = row.turn {
+      let _ = tries
       Toggle(isOn: Binding(get: { mine ?? turn.on }, set: { _ in press(turn) })) { words }
         .tint(Glow.turned)
         .disabled(turn.off == true)
@@ -283,7 +286,8 @@ struct RowView: View {
 
   private func press(_ flag: Flag) {
     let next = !(mine ?? flag.on)
-    withAnimation(still ? nil : Animation.small) { mine = next }
+    // (a lock is turned by Face ID and not by the finger: it moves once that’s said yes. Drawn again meanwhile, or Apple’s own switch stays where the finger left it)
+    if flag.id.hasPrefix("lock:") { tries += 1 } else { withAnimation(still ? nil : Animation.small) { mine = next } }
     native.press(flag.id, value: next ? "on" : "off")
   }
 }

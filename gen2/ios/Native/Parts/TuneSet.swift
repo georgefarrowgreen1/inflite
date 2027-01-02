@@ -148,7 +148,8 @@ private struct TunePick: View {
 
   var body: some View {
     ChoiceMenu(label: label, items: pick.items.map { .init(id: $0.id, label: $0.label) }, on: mine ?? pick.on) { to in
-      mine = to
+      // (when things lock again is for Face ID to say yes to first)
+      if !pick.id.hasPrefix("lock:") { mine = to }
       native.press(pick.id, value: to)
     } shown: { words in
       ChosenWords(words: words).frame(minHeight: Look.tap).contentShape(Rectangle())

@@ -3,7 +3,7 @@
 import { effect, signal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { answer, load, me, newId, state, useRoute } from '../data.ts';
-import { ask as askApp, spoken } from '../native.ts';
+import { ask as askApp, openLock, spoken } from '../native.ts';
 import { asks as tries } from '../parts/asks.ts';
 import { hourAt } from '../parts/hellos.ts';
 import { nowHere } from '../parts/now.ts';
@@ -15,11 +15,11 @@ import type { Intent } from '../screens/ask/read.ts';
 import { again, ask, lookBack, past, startAfresh, stop, talk, type Turn } from '../screens/ask/talk.ts';
 import { VIEWS, askPaper, askedOf, checked, hasMore, heardHere, leaves, meantBy, menuOf, nightMenu, nightOf, openers, ruled, sceneThen, warnedOf, type Made, type Menu, type More, type Picked, type Seen } from './ask-parts.ts';
 import { glassy, mind11, useScene, whole as newest } from './here.ts';
-import { shutting } from './locks.ts';
+import { AREAS, shutting } from './locks.ts';
 import type { Does, Maker } from './made.ts';
 import { asksHow } from './offered.ts';
 import type { Scene, View } from './paper.ts';
-import { Not, usePaper, useShellSaid } from './wires.tsx';
+import { Not, tried, usePaper, useShellSaid } from './wires.tsx';
 
 /** What was made of each answer, by its turn. Null: nothing could be. It lasts as long as the conversation does, so coming back is to the same page. */
 const made = signal<Record<string, Made | null>>({}), named = new Map<string, string>(), nights = new Set<string>(), making = new WeakSet<object>();
@@ -74,7 +74,7 @@ const Asked: Maker = ({ at, query, say }) => {
   useEffect(() => { if (last?.busy) { if (last.id in made.peek()) { const { [last.id]: _, ...rest } = made.peek(); made.value = rest; } } else if (last?.answer && !(last.id in made.peek()) && !leaves(turns)) void make(last); }, [last?.id, last?.busy, last?.answer]);
   // (a page about another time has that time's weather, and any other has what it's doing now. Hidden from Today, it's hidden here)
   const here = useScene('reeds'), hid = !!me.value?.day?.off.includes('weather'), valley = (view: View, seen?: Seen): Scene | undefined => hid ? undefined : seen && sceneThen(seen, view, nowHere().now) || here && { ...here, view }, page = whole || !me.value ? null : askPaper({ turns, named: (t) => named.get(t), made: last && made.value[last.id], openers: first, plans: (waits.data?.plans ?? []).filter((p) => p.state === 'proposed'), past: Array.isArray(was) && was.length > 0, shell, valley, glass: glassy(), whole: newest() });
-  const does: Does = { ask: (v) => { if (v) void send(v); }, stop, new: startAfresh, again: () => { if (last) void again(last.id); }, ...Object.fromEntries(Object.entries(page?.asks ?? {}).map(([k, as]) => [k, () => { void send(as); }])) };
+  const does: Does = { ask: (v) => { if (v) void send(v); }, stop, new: startAfresh, again: () => { if (last) void again(last.id); }, ...Object.fromEntries(AREAS.map((a) => [`lock:${a}`, () => tried(async () => { if (await openLock(a) && last) void again(last.id); })])), ...Object.fromEntries(Object.entries(page?.asks ?? {}).map(([k, as]) => [k, () => { void send(as); }])) };
   usePaper(say, page?.paper ?? null, does); return null;
 };
 
