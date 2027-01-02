@@ -62,7 +62,7 @@ test('a time that was chosen can be put in their day, something in a space opens
 test('somebody typing is the last thing there is, and nothing they’ve said', () => {
   const p = said(paper(one, [line(tom, 5)], { whole: true }, { typing: ['Tom'] })); assert.deepEqual(p.at(-1), { id: 'typing', me: false, time: '', state: 'Tom is typing' }); assert.equal(said(paper(one, [line(tom, 5)], {}, { typing: ['Tom'] })).length, 1);
 });
-test('the made-up chats are pages this would say', () => { for (const n of ['chat', 'group']) { const p = madeUp(n); isPaper(p); assert.ok(said(p).some((x) => x.plan)); assert.doesNotMatch(JSON.stringify(p), /'/); } });
+test('the made-up chats are pages this would say', () => { for (const n of ['chat', 'group', 'chat-answer', 'chat-held', 'chat-long']) { const p = madeUp(n); isPaper(p); assert.ok(p.parts.some((x) => x.k === 'talk' && x.hold), n); assert.ok(said(p).some((x) => x.plan)); assert.doesNotMatch(JSON.stringify(p), /'/); } });
 
 /* ---- where a message can be held, and answered in the box (`can.marks`) ---- */
 const love = (by: Them, r: string) => ({ by: by.account, name: by.name, mine: by === maya, mark: { r } }), can = { edit: true, back: true, forward: true, mark: true }, photo = { id: 'cfl_1', k: 'k', kind: 'photo' as const, mime: 'image/jpeg', size: 1 };

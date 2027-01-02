@@ -31,12 +31,15 @@ struct TalkRow: Equatable, Identifiable {
   var spoken: String {
     var out: [String] = []
     if said.me { out.append("You") } else if let who = said.who { out.append(who.name) }
+    if let over = said.over { out.append(over) }
+    if let re = said.re { out += ["answering \(["You", "Someone who’s left"].contains(re.who) ? re.who.prefix(1).lowercased() + re.who.dropFirst() : re.who)", re.text].filter { !$0.isEmpty } }
     if let text = said.text, !text.isEmpty { out.append(text) }
     if said.pic != nil { out.append("Picture") }
     if let other = said.other { out.append(other.label) }
     if let plan = said.plan { out += [plan.title, plan.when, plan.detail, plan.says].compactMap { $0 } }
     if !said.time.isEmpty { out.append(said.time) }
     if let state = said.state { out.append(state) }
+    out += (said.marks ?? []).map { $0.says ?? ($0.n > 1 ? "\($0.r) \($0.n)" : $0.r) }
     return out.joined(separator: ", ")
   }
 }

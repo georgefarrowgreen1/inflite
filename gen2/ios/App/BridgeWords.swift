@@ -352,6 +352,8 @@ struct HelloAnswer: Codable, Equatable {
     var talk: Bool?
     /// A figure on those pages can be held to see where it’s from, so the page tells it of each (Native/Sums/MindHeldSums.swift). Only where there’s the line, and left out in an app from before.
     var held: Bool?
+    /// A message in a chat can be held, reacted to and answered where it is, so the page tells it of each (Native/Sums/TalkHoldSums.swift). Left out in an app from before.
+    var marks: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String

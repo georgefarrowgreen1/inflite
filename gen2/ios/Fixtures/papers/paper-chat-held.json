@@ -1,0 +1,339 @@
+{
+ "at": "/people/chat/p_sam",
+ "title": "Sam",
+ "says": "Aviemore, snowing",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "who",
+   "k": "faces",
+   "items": [
+    {
+     "id": "who",
+     "name": "Sam",
+     "face": {
+      "id": "p_sam",
+      "name": "Sam"
+     },
+     "on": true,
+     "href": "/people/chat/p_sam/about"
+    }
+   ]
+  },
+  {
+   "id": "talk",
+   "k": "talk",
+   "items": [
+    {
+     "id": "m1",
+     "me": true,
+     "text": "How’s the new place?",
+     "time": "18:20",
+     "day": "Yesterday",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "m2",
+     "me": false,
+     "text": "Cold! The heating comes on when it likes",
+     "time": "18:31",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "m3",
+     "me": false,
+     "text": "This is the track up to it: https://example.org/track",
+     "time": "18:32",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "m4",
+     "me": false,
+     "text": "Look at this. It hasn’t stopped since seven",
+     "time": "10:52",
+     "day": "Today",
+     "marks": [
+      {
+       "r": "❤️",
+       "n": 1,
+       "mine": true,
+       "says": "Love from you"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "m5",
+     "me": true,
+     "text": "Jealous! Still on for the 14th?",
+     "time": "10:58",
+     "state": "Read",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "edit",
+      "take",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "m6",
+     "me": false,
+     "text": "Yes. Bring proper boots",
+     "time": "11:04",
+     "re": {
+      "id": "m5",
+      "who": "You",
+      "text": "Jealous! Still on for the 14th?",
+      "href": "/people/chat/p_sam?at=m5"
+     },
+     "marks": [
+      {
+       "r": "👍",
+       "n": 1,
+       "mine": true,
+       "says": "Yes from you"
+      },
+      {
+       "r": "😂",
+       "n": 1,
+       "says": "Funny from Sam"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "m7",
+     "me": false,
+     "time": "11:05",
+     "plan": {
+      "title": "Walk with Sam",
+      "when": "Saturday 14 November, 10:00 to 13:00",
+      "detail": "The car park by the bridge",
+      "glyph": "calendar",
+      "href": "/people/chat/p_sam?at=m7",
+      "says": "You’re free. Sam’s in.",
+      "acts": [
+       {
+        "id": "yes:m7",
+        "label": "I’m in",
+        "kind": "go"
+       },
+       {
+        "id": "maybe:m7",
+        "label": "Maybe"
+       },
+       {
+        "id": "no:m7",
+        "label": "Can’t"
+       }
+      ]
+     },
+     "can": [
+      "mark",
+      "answer",
+      "hide",
+      "details",
+      "pick",
+      "report"
+     ]
+    }
+   ],
+   "hold": {
+    "six": [
+     {
+      "r": "❤️",
+      "name": "Love"
+     },
+     {
+      "r": "👍",
+      "name": "Yes"
+     },
+     {
+      "r": "😂",
+      "name": "Funny"
+     },
+     {
+      "r": "😮",
+      "name": "Surprised"
+     },
+     {
+      "r": "😢",
+      "name": "Sad"
+     },
+     {
+      "r": "🙏",
+      "name": "Thanks"
+     }
+    ],
+    "acts": [
+     {
+      "id": "answer",
+      "label": "Reply",
+      "glyph": "reply"
+     },
+     {
+      "id": "copy",
+      "label": "Copy",
+      "glyph": "copy"
+     },
+     {
+      "id": "on",
+      "label": "Send on",
+      "glyph": "forward"
+     },
+     {
+      "id": "plan",
+      "label": "Make a plan from it",
+      "glyph": "calendar"
+     },
+     {
+      "id": "save",
+      "label": "Save",
+      "glyph": "fell"
+     },
+     {
+      "id": "edit",
+      "label": "Edit",
+      "glyph": "edit"
+     },
+     {
+      "id": "take",
+      "label": "Take it back",
+      "glyph": "undo",
+      "sure": {
+       "title": "Take this back?",
+       "detail": "It goes from everyone’s chat. They may have seen it already.",
+       "label": "Take it back"
+      }
+     },
+     {
+      "id": "drop",
+      "label": "Don’t send it",
+      "glyph": "bin"
+     },
+     {
+      "id": "hide",
+      "label": "Hide it for me",
+      "glyph": "bin",
+      "sure": {
+       "title": "Hide this for you?",
+       "detail": "It goes from your devices, and can’t be brought back. Sam still has it.",
+       "label": "Hide it"
+      }
+     },
+     {
+      "id": "select",
+      "label": "Select text",
+      "glyph": "select",
+      "more": true
+     },
+     {
+      "id": "details",
+      "label": "Details",
+      "glyph": "clock",
+      "more": true
+     },
+     {
+      "id": "pick",
+      "label": "Pick several",
+      "glyph": "check",
+      "more": true
+     },
+     {
+      "id": "report",
+      "label": "Report",
+      "glyph": "flag",
+      "more": true
+     }
+    ]
+   },
+   "more": {
+    "id": "earlier",
+    "label": "Earlier messages"
+   }
+  },
+  {
+   "id": "add",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "whole",
+     "label": "Photos, voice and more",
+     "glyph": "plus",
+     "href": "/people/chat/p_sam?whole=1"
+    }
+   ]
+  },
+  {
+   "id": "say",
+   "k": "field",
+   "hint": "Message",
+   "send": "Send"
+  }
+ ],
+ "up": {
+  "href": "/people",
+  "label": "People"
+ }
+}

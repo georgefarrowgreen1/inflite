@@ -176,10 +176,17 @@ struct ChoosePart: Codable, Equatable {
   var on: String
 }
 struct FieldPart: Codable, Equatable {
+  /// What’s being answered, over the box, and what stops it.
+  struct Re: Codable, Equatable {
+    var label: String
+    var text: String?
+    var off: Act
+  }
   var hint: String
   var send: String
   var text: String?
   var busy: Bool?
+  var re: Re?
 }
 struct TalkPart: Codable, Equatable {
   struct Other: Codable, Equatable {
@@ -197,6 +204,43 @@ struct TalkPart: Codable, Equatable {
     var state: String?
     var other: Other?
     var plan: Plan?
+    /// What it answers, its reactions, “Forwarded”, and what can be done with it: the ids of `Hold.acts`, and `mark`. Only where a message can be held (`can.marks`).
+    var re: Re?
+    var marks: [Mark]?
+    var over: String?
+    var can: [String]?
+  }
+  struct Re: Codable, Equatable {
+    var id: String
+    var who: String
+    var text: String
+    var href: String
+  }
+  /// One reaction, and how many gave it. `says` is who, in words.
+  struct Mark: Codable, Equatable {
+    var r: String
+    var n: Int
+    var mine: Bool?
+    var says: String?
+  }
+  /// What there is to do with any of them, said once: the reactions offered, and what’s under those, in order.
+  struct Hold: Codable, Equatable {
+    var six: [Six]
+    var acts: [HoldAct]
+  }
+  struct Six: Codable, Equatable {
+    var r: String
+    var name: String
+  }
+  struct HoldAct: Codable, Equatable, Identifiable {
+    var id: String
+    var label: String
+    var glyph: String?
+    /// It’s behind More.
+    var more: Bool?
+    var kind: Act.Kind?
+    /// The app asks first.
+    var sure: Act.Sure?
   }
   /// An invitation, or a plan that’s shared: it’s answered where it is.
   struct Plan: Codable, Equatable {
@@ -211,6 +255,7 @@ struct TalkPart: Codable, Equatable {
     var acts: [Act]?
   }
   var items: [Said]
+  var hold: Hold?
   var more: Act?
 }
 struct HoursPart: Codable, Equatable {
