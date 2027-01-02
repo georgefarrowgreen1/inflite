@@ -147,7 +147,7 @@ struct RideFoot: Equatable {
 }
 
 /// Where each figure goes: how long and how far beside the large one, the three that change with every turn of the pedals under it, and how steep it is with the road ahead where there’s no room there.
-struct RideFigures: Equatable {
+struct RideOverFigures: Equatable {
   var side: [RideOver.Figure]
   var cells: [RideOver.Figure]
   var slope: RideOver.Figure?

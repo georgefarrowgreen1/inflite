@@ -255,7 +255,7 @@ struct RideGlass: View {
   // MARK: - On the panel
 
   @ViewBuilder private func figures(_ amount: Amount) -> some View {
-    let all = RideFigures(over)
+    let all = RideOverFigures(over)
     if let main = over.main {
       if isFull(amount), all.slope != nil || over.ahead != nil { road(all.slope) }
       HStack(alignment: .lastTextBaseline, spacing: 8) {

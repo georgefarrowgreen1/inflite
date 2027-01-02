@@ -37,21 +37,21 @@ final class RideGlassTests: XCTestCase {
 
   func testEachFigureIsOnceAndInItsPlace() throws {
     for name in rides {
-      let over = try over(name), all = RideFigures(over)
+      let over = try over(name), all = RideOverFigures(over)
       XCTAssertEqual((all.side + all.cells + [all.slope].compactMap { $0 }).map(\.id).sorted(), over.figs.map(\.id).sorted(), name)
       XCTAssertEqual(all.side.map(\.id), ["time", "far"], name)
       XCTAssertLessThanOrEqual(all.cells.count, 3, name)
     }
-    XCTAssertEqual(RideFigures(try over("ride-glass")).slope?.value, "4.2%")
-    XCTAssertEqual(RideFigures(try over("ride-glass")).cells.map(\.id), ["speed", "heart", "cadence"])
+    XCTAssertEqual(RideOverFigures(try over("ride-glass")).slope?.value, "4.2%")
+    XCTAssertEqual(RideOverFigures(try over("ride-glass")).cells.map(\.id), ["speed", "heart", "cadence"])
   }
   func testATrainerThatsGoneIsntADashOfWatts() throws {
     let lost = try over("ride-glass-lost")
-    XCTAssertTrue(RideFigures(lost).isLost)
+    XCTAssertTrue(RideOverFigures(lost).isLost)
     XCTAssertEqual(lost.main?.said, "No power")
     // (there’s room for how steep it is among the rest)
-    XCTAssertEqual(RideFigures(lost).cells.map(\.id), ["speed", "heart", "slope"])
-    XCTAssertFalse(RideFigures(try over("ride-glass")).isLost)
+    XCTAssertEqual(RideOverFigures(lost).cells.map(\.id), ["speed", "heart", "slope"])
+    XCTAssertFalse(RideOverFigures(try over("ride-glass")).isLost)
   }
 
   /// A height every 25 metres from where they are, and nearly flat is drawn as nearly flat.
