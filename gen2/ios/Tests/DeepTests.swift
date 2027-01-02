@@ -346,6 +346,60 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(LensSums.week(["mon", "tue"], [3, 0]), "mon:3,tue:0")
   }
 
+  /// A finger on most of the picture scrolls the page. Only a bar, its name and just over it are held.
+  func testOnlyABarAndItsFootAreTakenHoldOf() {
+    XCTAssertTrue(LensSums.holds(0, up: 20, tall: 320, most: 16))
+    XCTAssertTrue(LensSums.holds(0, up: -30, tall: 320, most: 16))
+    XCTAssertFalse(LensSums.holds(0, up: 90, tall: 320, most: 16))
+    XCTAssertTrue(LensSums.holds(8, up: 200, tall: 320, most: 16))
+    XCTAssertFalse(LensSums.holds(8, up: 260, tall: 320, most: 16))
+    XCTAssertFalse(LensSums.holds(8, up: 20, tall: 320, most: 0))
+  }
+
+  func testABarGoesAsFarAsTheFingerDoes() {
+    XCTAssertEqual(LensSums.pulled(8, up: 40, by: 2, tall: 320, most: 16), 8)
+    XCTAssertEqual(LensSums.pulled(8, up: 40, by: 60, tall: 320, most: 16), 11)
+    XCTAssertEqual(LensSums.pulled(8, up: 160, by: -60, tall: 320, most: 16), 5)
+    XCTAssertEqual(LensSums.pulled(8, up: -10, by: 20, tall: 320, most: 16), 9)
+    XCTAssertEqual(LensSums.pulled(8, up: 60, by: -52, tall: 320, most: 16), 0)
+    XCTAssertEqual(LensSums.pulled(0, up: 20, by: 140, tall: 320, most: 16), 8)
+    XCTAssertEqual(LensSums.pulled(16, up: 300, by: 200, tall: 320, most: 16), 16)
+  }
+
+  func testThereIsNothingLessThanNothingBeforeItHasItsWidth() throws {
+    for name in kit + trainings + looks + doings {
+      for part in charts(try paper(name)) {
+        for wide in [0.0, 1, 40] {
+          let room = LensRoom(part, wide: wide, tall: 300)
+          XCTAssertGreaterThan(room.bar, 0, name)
+          XCTAssertGreaterThan(room.barPicked, 0, name)
+        }
+      }
+    }
+  }
+
+  /// A minute more of today’s heart comes while somebody reads an earlier one: they’re still on theirs.
+  func testWhatIsBeingReadStaysAsMoreComes() throws {
+    let part = try XCTUnwrap((kit + trainings + looks).compactMap { try? paper($0) }.flatMap { charts($0) }.first { $0.stops.count > 4 })
+    let was = part.stops
+    XCTAssertEqual(LensSums.still(3, was: was, now: Array(was.dropFirst())), 2)
+    XCTAssertEqual(LensSums.still(3, was: Array(was.dropLast()), now: was), 3)
+    XCTAssertNil(LensSums.still(0, was: was, now: Array(was.dropFirst())))
+    XCTAssertNil(LensSums.still(nil, was: was, now: was))
+  }
+
+  /// Two dots over each other are as far along: a press finds whichever’s nearer, up and down as well.
+  func testEveryDotCanBePressed() throws {
+    let part = try XCTUnwrap(try charts(paper("deep-explore-dots")).first { $0.mark == .dots })
+    let room = LensRoom(part, wide: 375, tall: 300)
+    for (i, stop) in part.stops.enumerated() {
+      guard let value = stop.values.first ?? nil else { continue }
+      let found = part.stops[room.dot(part, x: room.x(at: room.ats[i]), y: room.y(value))]
+      XCTAssertEqual(found.values.first ?? nil, value)
+      XCTAssertEqual(found.at, stop.at)
+    }
+  }
+
   func testMoreIsAskedForNearTheEnd() throws {
     let its = try XCTUnwrap(try paper("rows-chosen").long?.its), all = its.groups.flatMap(\.rows)
     XCTAssertEqual(its.near, all[all.count - 10].id)

@@ -39,12 +39,14 @@ struct LensChart: View {
   private var near: Int { min(max(0, part.stops.count - 1), at ?? part.home) }
   private var stop: DeepPart.Stop? { part.stops.indices.contains(near) ? part.stops[near] : nil }
   private var isInside: Bool { part.inside == true && !part.figs.isEmpty }
+  /// (a picture that comes in place of this one may have no such colour, and nothing to press to have them all again)
+  private var lit: Int? { part.figs.count > 1 && part.figs.contains { $0.part == only } ? only : nil }
 
   var body: some View {
     let stop = stop
     VStack(alignment: .leading, spacing: 0) {
       if let lead = part.lead { LensLead(lead: lead).padding(.bottom, 6) }
-      LensPicture(part: part, id: id, only: only, at: $at, through: $through)
+      LensPicture(part: part, id: id, only: lit, at: $at, through: $through)
         .overlay(alignment: LensSums.isLeft(part) ? .topLeading : .topTrailing) {
           if isInside, let fig = part.figs.first { LensInside(fig: fig, value: stop?.figs.first ?? "", beside: stop?.beside).padding(.top, 3) }
         }
@@ -59,6 +61,7 @@ struct LensChart: View {
       if part.stops.contains(where: { $0.open != nil }) { LensOpen(stop: stop) }
     }
     .onChange(of: stop?.id, initial: true) { _, now in if hand?.at[id] != now { hand?.at[id] = now } }
+    .onChange(of: lit == nil) { _, now in if now { only = nil } }
     .onChange(of: shows) { _, now in
       if !now {
         at = nil
@@ -81,6 +84,7 @@ private struct LensPicture: View {
   @State private var isDrawn = false
   @State private var rest = FitsRest()
   @State private var kept = LensKept()
+  @State private var told = LensTold()
   @State private var wide: CGFloat = 0
   @Environment(LensHand.self) private var hand: LensHand?
   @Environment(\.pageShows) private var shows
@@ -100,10 +104,14 @@ private struct LensPicture: View {
       .sensoryFeedback(.selection, trigger: near) { _, _ in isHeld }
       .task(id: rest) { if await rest.isOver, !isHeld, !UIAccessibility.isVoiceOverRunning { goBack() } }
       .onChange(of: shows) { _, now in if !now { place = nil } }
-      .onChange(of: wide) { _, _ in place = nil }
-      .onChange(of: part.stops.map(\.id)) { _, _ in
-        place = nil
-        at = nil
+      // (turned on its side, it’s on the same stop, which is somewhere else)
+      .onChange(of: wide) { _, _ in place = at.map { home($0) } }
+      .onChange(of: part.stops) { was, now in
+        guard was.map(\.id) != now.map(\.id) else { return }
+        let its = LensSums.still(at, was: was, now: now)
+        at = its
+        place = its.map { home($0) }
+        through = nil
       }
       .onChange(of: hand?.wanted) { _, now in if let now, let to = part.stops.firstIndex(where: { $0.id == now.stop }) { steps(to: to) } }
       .onAppear(perform: draws)
@@ -117,7 +125,7 @@ private struct LensPicture: View {
         @unknown default: break
         }
       }
-      .accessibilityChartDescriptor(LensHeard(part: part))
+      .accessibilityChartDescriptor(LensHeard(part: part, told: told))
   }
 
   @ViewBuilder private func laid(_ drawing: LensDrawing) -> some View {
@@ -133,7 +141,10 @@ private struct LensPicture: View {
         LensDots(drawing: drawing, near: near, only: only, scheme: scheme, place: place).opacity(isDrawn ? 1 : 0)
       }
       LensFoot(part: part, room: room, near: near)
-      if isFull { LensOver(part: part, room: room, near: near, place: place) } else if let usual = part.usual, let label = usual.label { LensUsual(label: label, top: CGFloat(room.y(usual.high.prefix(max(1, usual.high.count * 2 / 5)).max() ?? 1))) }
+      if isFull {
+        LensNamed(part: part, room: room, hasTop: part.stops[near].top != nil)
+        LensOver(part: part, room: room, near: near, place: place)
+      } else if let usual = part.usual, let label = usual.label { LensUsual(label: label, top: CGFloat(room.y(usual.high.prefix(max(1, usual.high.count * 2 / 5)).max() ?? 1))) }
     }
     .contentShape(Rectangle())
     .modifier(Slid { x in
@@ -146,7 +157,7 @@ private struct LensPicture: View {
       }
     })
     .onTapGesture(coordinateSpace: .local) { spot in
-      goes(Double(spot.x), room)
+      if part.mark == .dots { picks(room.dot(part, x: Double(spot.x), y: Double(spot.y)), room) } else { goes(Double(spot.x), room) }
       rest.begins(4)
     }
     .allowsHitTesting(isFull)
@@ -175,13 +186,17 @@ private struct LensPicture: View {
     let from = room.x(at: room.ats[to]), end = room.x(at: min(1, room.ats[to] + room.wides[to]))
     through = end > from ? RoomsSums.within((x - from) / (end - from)) : nil
   }
+  private func home(_ i: Int) -> Double { kept.of(part, wide: Double(wide), tall: Double(tall)).room.home(i) }
   private func steps(to: Int) {
     guard part.stops.indices.contains(to) else { return }
-    let room = kept.of(part, wide: Double(wide), tall: Double(tall)).room
+    picks(to, kept.of(part, wide: Double(wide), tall: Double(tall)).room)
+    rest.begins(8)
+  }
+  private func picks(_ to: Int, _ room: LensRoom) {
+    guard part.stops.indices.contains(to) else { return }
     withAnimation(still ? nil : .spring(response: 0.34, dampingFraction: 0.84)) { place = room.home(to) }
     at = to
     through = nil
-    rest.begins(8)
   }
   private func goBack() {
     withAnimation(still ? nil : .spring(response: 0.5, dampingFraction: 0.84)) { place = nil }
@@ -250,7 +265,7 @@ private struct LensUsual: View {
   }
 }
 
-/// What’s over the lens and under it, which go along with it; and the names of what’s behind.
+/// What’s over the lens and under it, which go along with it. (By themselves, as they’re laid again at every step)
 private struct LensOver: View, Animatable {
   let part: DeepPart
   let room: LensRoom
@@ -265,8 +280,35 @@ private struct LensOver: View, Animatable {
   var body: some View {
     let stop = part.stops[min(near, part.stops.count - 1)], x = CGFloat(room.x(place: place))
     ZStack(alignment: .topLeading) {
-      if let top = stop.top { mine(top, size, x, CGFloat(room.label)) } else { spans }
-      if let foot = stop.foot, part.mark != .hills { mine(foot, size - 1, x, CGFloat(room.words)) }
+      if let top = stop.top { LensWord(text: top, size: size, x: x, y: CGFloat(room.label)) }
+      if let foot = stop.foot, part.mark != .hills { LensWord(text: foot, size: size - 1, x: x, y: CGFloat(room.words)) }
+    }
+    .allowsHitTesting(false)
+  }
+}
+
+private struct LensWord: View {
+  let text: String
+  let size: CGFloat
+  let x: CGFloat
+  let y: CGFloat
+
+  var body: some View {
+    FitsCentred(x: x - 8) { Text(text).font(.system(size: size, weight: .bold)).monospacedDigit().foregroundStyle(Ink.main).lineLimit(1) }.padding(.horizontal, 8).padding(.top, max(0, y))
+  }
+}
+
+/// The names of what’s behind the lens, which stay where they are.
+private struct LensNamed: View {
+  let part: DeepPart
+  let room: LensRoom
+  /// The lens has words of its own over it, where a stretch’s would be.
+  let hasTop: Bool
+  @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 15
+
+  var body: some View {
+    ZStack(alignment: .topLeading) {
+      if !hasTop { spans }
       if part.mark == .hills, let first = part.axis.first, first.at < 0.5, let low = part.stops.first?.values.compactMap({ $0 }).min() {
         mine(first.label, size - 1, CGFloat(FitsRoom.side + Room.side) + CGFloat(FitsWords.wide(first.label, size - 1, .bold) / 2), CGFloat(room.y(low)) + 14)
       }
@@ -276,9 +318,7 @@ private struct LensOver: View, Animatable {
     .allowsHitTesting(false)
   }
 
-  private func mine(_ text: String, _ size: CGFloat, _ x: CGFloat, _ y: CGFloat) -> some View {
-    FitsCentred(x: x - 8) { Text(text).font(.system(size: size, weight: .bold)).monospacedDigit().foregroundStyle(Ink.main).lineLimit(1) }.padding(.horizontal, 8).padding(.top, max(0, y))
-  }
+  private func mine(_ text: String, _ size: CGFloat, _ x: CGFloat, _ y: CGFloat) -> some View { LensWord(text: text, size: size, x: x, y: y) }
   private func quiet(_ text: String, _ x: CGFloat, _ y: CGFloat) -> some View {
     Text(text).font(.system(size: size - 1, weight: .semibold)).foregroundStyle(Ink.soft).lineLimit(1).fixedSize().padding(.leading, x).padding(.top, max(0, y))
   }
@@ -532,11 +572,32 @@ private struct LensOpen: View {
 
 // MARK: - To be heard
 
+/// The picture as it was last told to the phone’s own sound of it. (On no actor: whoever asks for that sound isn’t promised to be)
+private final class LensTold {
+  var part: DeepPart?
+}
 /// The same picture for Apple’s audio graph: a sound as high as each stop is, and its words.
 private struct LensHeard: AXChartDescriptorRepresentable {
   let part: DeepPart
+  let told: LensTold
 
   func makeChartDescriptor() -> AXChartDescriptor {
+    told.part = part
+    return made
+  }
+  /// (another year or another sport on the same page. Without this it goes on sounding like the last, and it’s asked at every step of a finger)
+  func updateChartDescriptor(_ descriptor: AXChartDescriptor) {
+    guard told.part != part else { return }
+    told.part = part
+    let now = made
+    descriptor.title = now.title
+    descriptor.summary = now.summary
+    descriptor.xAxis = now.xAxis
+    descriptor.yAxis = now.yAxis
+    descriptor.series = now.series
+  }
+
+  private var made: AXChartDescriptor {
     let scale = part.scale, unit = scale.unit, names = part.stops.map { $0.foot ?? $0.top ?? $0.id }
     let most = max(1, Double(part.stops.count - 1)), from = scale.low, to = max(scale.high, scale.low + 0.001)
     let across = AXNumericDataAxisDescriptor(title: part.name, range: 0...most, gridlinePositions: []) { place in

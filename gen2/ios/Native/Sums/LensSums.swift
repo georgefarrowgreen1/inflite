@@ -34,7 +34,7 @@ struct LensRoom: Equatable {
     hasWords = !part.axis.isEmpty || part.stops.contains { $0.foot != nil }
     if part.mark == .steps { most = part.stops.compactMap { $0.values.first ?? nil }.max() }
     until = part.until.map { RoomsSums.within($0) }
-    if part.inside == true { highest = LensSums.most(part, onLeft: LensSums.isLeft(part)) }
+    if part.inside == true { highest = LensSums.most(part, onLeft: LensSums.isLeft(part), wide: self.wide) }
   }
 
   var count: Int { ats.count }
@@ -114,7 +114,8 @@ struct LensRoom: Equatable {
   /// A bar’s width, and the picked one’s.
   var bar: Double {
     let pitch = (wide - 58) / (Double(max(1, count - 1)) + apart)
-    return mark == .twin ? min(40, pitch * 0.84) : min(24, pitch * 0.71)
+    // (never less than can be seen, nor less than nothing in the moment before there’s any room)
+    return max(1, mark == .twin ? min(40, pitch * 0.84) : min(24, pitch * 0.71))
   }
   var barPicked: Double { mark == .twin ? bar : bar + min(8, bar * 0.765) }
   var lensWide: Double {
@@ -203,6 +204,17 @@ struct LensRoom: Equatable {
     }
   }
 
+  /// The dot nearest to where somebody pressed, up and down as well: two that are over each other are as far along, and the one behind would never be found by that alone.
+  func dot(_ part: DeepPart, x across: Double, y down: Double) -> Int {
+    var best = 0, far = Double.infinity
+    for (i, its) in part.stops.enumerated() where ats.indices.contains(i) {
+      guard let value = its.values.first ?? nil else { continue }
+      let off = hypot(x(at: ats[i]) - across, y(value) - down)
+      if off < far { (best, far) = (i, off) }
+    }
+    return far.isFinite ? best : stop(across)
+  }
+
   // MARK: What’s drawn
 
   /// One of the stop’s values along it, in pieces: a new one after each that isn’t known.
@@ -272,13 +284,14 @@ enum LensSums {
   static let side = 20.0
   /// How tall the figure over a picture is.
   static let figure = 80.0
-  /// How much of its width that takes.
-  private static let share = 0.42
+  /// How much of its width that takes, and no less than its words do on a narrow phone: “162, 158 to 171”.
+  private static let share = 0.42, words = 206.0
 
   /// The side with less drawn up where the figure would be. Never whichever a finger’s on: it stays where it is.
   static func isLeft(_ part: DeepPart) -> Bool { most(part, onLeft: true) <= most(part, onLeft: false) + 0.02 }
-  /// The highest thing on a side.
-  static func most(_ part: DeepPart, onLeft: Bool) -> Double {
+  /// The highest thing on a side, where the figure is. `wide`: how wide the picture is, in points.
+  static func most(_ part: DeepPart, onLeft: Bool, wide: Double = .infinity) -> Double {
+    let share = min(0.6, max(Self.share, words / max(1, wide)))
     let its = part.stops.filter { onLeft ? $0.at <= share : $0.at >= 1 - share }
     let known: [Double] = its.flatMap { stop in stop.values.compactMap { $0 } }
     var all = known.max() ?? 0
@@ -310,6 +323,12 @@ enum LensSums {
     return words[min(words.count - 1, max(0, Int(RoomsSums.within(along) * Double(words.count))))]
   }
 
+  /// Where the stop that somebody was at is now that the picture’s another: the minute they’re reading as one more comes after it. Nil: it isn’t there any more.
+  static func still(_ at: Int?, was: [DeepPart.Stop], now: [DeepPart.Stop]) -> Int? {
+    guard let at, was.indices.contains(at) else { return nil }
+    return now.firstIndex { $0.id == was[at].id }
+  }
+
   /// The next stop there’s anything to say of, one way or the other.
   static func step(from i: Int, on: Bool, count: Int) -> Int { min(max(0, count - 1), max(0, i + (on ? 1 : -1))) }
 
@@ -334,6 +353,18 @@ enum LensSums {
     guard tall > 0, most > 0, up.isFinite else { return 0 }
     // (the last few points are nothing, so that a day’s easily let go of)
     return up < 10 ? 0 : min(most, max(1, Int((up / tall * Double(most)).rounded())))
+  }
+  /// Whether a finger that went down `up` over the foot has hold of that day’s bar, `n` steps tall: on it, on its name or just over it. Anywhere higher it’s the page that’s scrolled.
+  static func holds(_ n: Int, up: Double, tall: Double, most: Int) -> Bool {
+    guard most > 0, up.isFinite else { return false }
+    let high = n <= 0 ? 0 : max(16, tall * Double(n) / Double(most))
+    return up >= -40 && up <= high + 52
+  }
+  /// How many steps tall it is once the finger that had hold of it there has gone `by` further up. A bar goes up by as much as the finger does; where there’s none yet, one comes up to the finger. Let down to the foot, it’s nothing.
+  static func pulled(_ n: Int, up: Double, by: Double, tall: Double, most: Int) -> Int {
+    guard most > 0, tall > 0, up.isFinite, by.isFinite else { return n }
+    if by < 0, up + by < 10 { return 0 }
+    return steps(up: (n <= 0 ? max(0, up) : tall * Double(n) / Double(most)) + by, tall: tall, most: most)
   }
   /// What’s told of a week: “mon:3,tue:0”.
   static func week(_ ids: [String], _ ns: [Int]) -> String { zip(ids, ns).map { "\($0):\($1)" }.joined(separator: ",") }
