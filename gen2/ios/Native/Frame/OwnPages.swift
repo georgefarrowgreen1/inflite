@@ -751,7 +751,7 @@ private struct TopBar: View {
   private var named: Bool { (!isFull || isSky) && veil > 0.55 }
   /// Its own bar’s there.
   private var isBarred: Bool { stage.barred != nil && stage.barred == paper?.at }
-  private var isChat: Bool { paper.map { NativePaths.isChat($0.at) } ?? false }
+  private var isChat: Bool { paper?.isTalk == true }
 
   var body: some View {
     ZStack(alignment: .top) {

@@ -39,6 +39,8 @@ extension Paper {
     default: return false
     }
   } }
+  /// A conversation: who it’s with is in the middle of the bar from the start, and nowhere else (Pages/ChatTop.swift). Looking through one and picking several of it have the same address, and their own names as a list has.
+  var isTalk: Bool { NativePaths.isChat(at) && ask == nil && long == nil && !isDeep }
   /// A question, which is the whole of its page.
   var ask: (id: String, its: AskOnePart)? {
     for part in parts { if case .deep(.ask(let its)) = part.what { return (part.id, its) } }
@@ -59,9 +61,10 @@ extension Paper {
   var corner: [Act] { tools == nil ? acts ?? [] : (acts ?? []).filter { $0.id != "search" && $0.id != "add" } }
 }
 extension DeepMore {
+  /// It makes its page one about a picture. A tray doesn’t: it’s over the box in a chat (Pages/ChatPage.swift), and every chat they can write in has one.
   var isOfDeep: Bool {
     switch self {
-    case .ask, .rows: return false
+    case .ask, .rows, .tray: return false
     default: return true
     }
   }

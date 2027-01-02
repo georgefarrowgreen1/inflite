@@ -31,6 +31,10 @@ enum Gallery {
 
     /// The pictures the made-up files are of (`made:lake`, `made:above`), which the web page would have sent: a lake and its hills in the evening, and by day. Drawn, so nobody’s own are in here.
     @MainActor static func pictures(_ paper: Paper) -> [(key: String, data: Data)] {
+      // (what goes with a message in a chat has a name of its own for its picture)
+      var going: [String] = []
+      for part in paper.parts { if case .deep(.tray(let tray)) = part.what { going += tray.items.compactMap { $0.pic } } }
+      if !going.isEmpty, let data = view([0x5a6fa8, 0xf2b58a, 0xf6d9a8], 0x4a4f78, 0x2f3558) { return going.map { ($0, data) } }
       guard paper.shelfIds.contains(.files) || paper.parts.contains(where: { if case .talk(let talk) = $0.what { talk.items.contains { $0.pic?.hasPrefix("made:") == true } } else { false } }) else { return [] }
       let all: [(String, [UInt32], UInt32, UInt32)] = [("made:lake", [0x5a6fa8, 0xf2b58a, 0xf6d9a8], 0x4a4f78, 0x2f3558), ("made:above", [0x7fb4dc, 0xcfe6f2, 0xeef4ee], 0x6f9a7c, 0x3f6b52)]
       return all.compactMap { key, sky, far, near in view(sky, far, near).map { (key, $0) } }

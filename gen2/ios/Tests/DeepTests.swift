@@ -61,6 +61,27 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(tray?.open, true)
   }
 
+  func testAChatIsLaidOutAsOneWhateverGoesWithItsWords() throws {
+    // (what goes with a message is over the box, and every chat they can write in has it: it isn’t a page about a picture)
+    for name in chats {
+      let one = try paper(name)
+      XCTAssertFalse(one.isDeep, name)
+      XCTAssertTrue(one.isTalk, name)
+    }
+    for name in ["deep-chat-gone", "deep-chat-away", "chat", "group"] { XCTAssertTrue(try paper(name).isTalk, name) }
+  }
+
+  func testWhatHasItsNameLargeHasntGotItInTheBarAsWell() throws {
+    // (the same address as the chat’s, and laid out as any long list is)
+    for name in ["deep-chat-pick", "deep-chat-find"] {
+      let one = try paper(name)
+      XCTAssertTrue(NativePaths.isChat(one.at), name)
+      XCTAssertNotNil(one.long, name)
+      XCTAssertFalse(one.isTalk, name)
+    }
+    for name in ["deep-chat-about-key", "deep-training", "deep-mail-box"] { XCTAssertFalse(try paper(name).isTalk, name) }
+  }
+
   func testWhoCanSeeItHasAFaceForEach() throws {
     var list: ListPart?
     if case .list(let its) = try paper("deep-who-sees").parts[0].what { list = its }

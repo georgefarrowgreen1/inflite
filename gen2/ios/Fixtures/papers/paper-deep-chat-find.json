@@ -21,25 +21,25 @@
      "id": "found",
      "rows": [
       {
-       "id": "found:msg_1",
-       "title": "Are you about on Sunday?",
-       "detail": "Ben, yesterday at 13:00",
-       "glyph": "chat",
-       "href": "/people/chat/cht_1?at=msg_1"
-      },
-      {
-       "id": "found:msg_2",
-       "title": "Yes, until lunch",
-       "detail": "Ben, yesterday at 13:10",
-       "glyph": "chat",
-       "href": "/people/chat/cht_1?at=msg_2"
-      },
-      {
        "id": "found:msg_3",
        "title": "River loop then. Nine at the bridge?",
        "detail": "Ben, 13:00",
        "glyph": "chat",
        "href": "/people/chat/cht_1?at=msg_3"
+      },
+      {
+       "id": "found:msg_2",
+       "title": "The river’s over the path at the weir",
+       "detail": "You, yesterday at 13:10",
+       "glyph": "chat",
+       "href": "/people/chat/cht_1?at=msg_2"
+      },
+      {
+       "id": "found:msg_1",
+       "title": "Shall we go by the river?",
+       "detail": "Ben, yesterday at 13:00",
+       "glyph": "chat",
+       "href": "/people/chat/cht_1?at=msg_1"
       }
      ]
     }
