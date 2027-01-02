@@ -34,6 +34,8 @@ function daysIn({ x, waits, paidOn }: Bill, from: string, to: string, zone: stri
   const d = x.data, first = d.due ?? paidOn!; if (!d.repeat) return first >= from && first <= to ? [first] : []; const out: string[] = [], made = str(num(dayAt(zone, Date.parse(x.created))) - 7), low = made > from ? made : from, how = shortOf(x);
   for (const on of repeatDays(d.repeat, first, from > first ? from : first, how)) { if (on > to) break; if (on >= from && (on >= (waits ?? '9999') || on >= low)) out.push(on); } for (const on of daysBefore(d.repeat, first, how)) { if (on < low) break; if (on <= to) out.push(on); } return out.sort();
 }
+/** One from before the span is only asked after until its next is nearly here. It goes by the day alone: whether the next has been ticked or not would change what's left. */
+const stale = (b: Bill, on: string, today: number) => { const r = b.x.data.repeat, next = r && nextDay(r, on, on, shortOf(b.x)); return !!next && today >= num(next) - 3; };
 /** Takes out the days that have their payment: one that's down for that very day, or else the nearest that's near enough, each of them once. */
 function unpaid(all: Once[]): Once[] {
   const paid = new Set<Once>(), used = new Set<P>(), pairs: { o: Once; p: P; away: number }[] = [];
@@ -58,7 +60,7 @@ export function dueOf(f: Facts, { from, to }: Pick<Span, 'from' | 'to'>, currenc
   for (const b of bills) {
     if (!b.next) continue; for (const on of daysIn(b, a, z, f.zone)) all.push({ b, on, day: num(on) });
     // (one from just before the span that's still to be paid, or was only marked so since, has still to leave as well)
-    const was = str(from - LATE), touched = (b.x.data.repeat ? b.x.updated > b.x.created ? dayAt(f.zone, Date.parse(b.x.updated)) : '' : b.paidOn ?? '') >= a; if (b.x.data.kind === 'bill' && !coming) for (const on of daysIn(b, was, str(from - 1), f.zone)) if ((b.waits && on >= b.waits) || touched) all.push({ b, on, day: num(on) });
+    const was = str(from - LATE), touched = (b.x.data.repeat ? b.x.updated > b.x.created ? dayAt(f.zone, Date.parse(b.x.updated)) : '' : b.paidOn ?? '') >= a; if (b.x.data.kind === 'bill' && !coming) for (const on of daysIn(b, was, str(from - 1), f.zone)) if (((b.waits && on >= b.waits) || touched) && !stale(b, on, f.today)) all.push({ b, on, day: num(on) });
   }
   for (const { b, on, day } of unpaid(all)) {
     const d = b.x.data, sub = d.kind === 'subscription', marked = !sub && !(b.waits && on >= b.waits); if (d.amount > 0) { if (!marked && day >= f.today) also.push({ title: b.x.title, on, amount: b.next, currency: d.currency, is: d.currency === currency ? 'income' : 'currency' }); continue; }
