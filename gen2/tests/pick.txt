@@ -1,0 +1,2 @@
+tests/e2e/own-wayin.test.ts
+tests/e2e/quiet.test.ts tests/e2e/native-slow.test.ts

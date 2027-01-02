@@ -189,7 +189,7 @@ import XCTest
   private func neverBare(for seconds: TimeInterval = 0, line: UInt = #line) {
     let till = Date().addingTimeInterval(seconds)
     repeat {
-      XCTAssertFalse(bare.exists, "the web page is there to be seen", line: line)
+      XCTAssertFalse(bare.exists, "the web page is there to be seen: \(bare.exists ? bare.label : "gone since")", line: line)
       if seconds > 0 { RunLoop.current.run(until: Date().addingTimeInterval(0.5)) }
     } while Date() < till
   }
