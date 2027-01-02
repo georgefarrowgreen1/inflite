@@ -1,0 +1,3 @@
+--test-name-pattern=aone tests/e2e/zz-crawl.test.ts
+--test-name-pattern=cthree tests/e2e/zz-crawl.test.ts
+--test-name-pattern=dfour tests/e2e/zz-crawl.test.ts
