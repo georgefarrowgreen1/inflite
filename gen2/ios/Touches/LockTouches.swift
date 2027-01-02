@@ -10,6 +10,7 @@ import XCTest
   override func setUp() async throws {
     continueAfterFailure = false
     XCUIDevice.shared.orientation = .portrait
+    FirstPage.comes()
   }
 
   private func opens(_ with: [String], locks: String, face: String = "yes", more: [String] = []) {
