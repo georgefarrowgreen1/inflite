@@ -38,17 +38,19 @@ function Waiting({ n }: { n: number }) {
   const lock = useUnlock(() => takeShares()), shut = sharesLocked.value;
   return <Card title={`${count(n, 'thing')} you shared ${n === 1 ? 'is' : 'are'} waiting`}><Stack gap={3}><Text>{shut ? 'What you share is kept in Library as sealed notes, and this iPhone hasn’t opened your notes yet.' : 'It’s kept on this iPhone, and goes to your account when there’s a connection.'}</Text>{shut && <Line><Button disabled={lock.busy} onClick={lock.open}>{lock.busy ? 'Opening' : 'Open with your passkey'}</Button></Line>}{lock.trouble}{lock.sheet}</Stack></Card>;
 }
-/** Whether the app draws InFlite's main pages itself, over the web's (native/run.tsx). Nothing in an app from before it could. */
+/** Whether the app draws InFlite's main pages itself, over the web's (native/run.tsx), in an app where this page's are still there to go back to. One that was built from the ground up always does, and nor has one from before it could. */
 function Drawn() {
-  const doing = useDoing(), h = hello.value; if (!h?.can.native) return null; const put = (on: boolean) => { if (!doing.busy) void doing.run(() => plainly(ask('native.use', { on }))).then((r) => { if (r.ok) hello.value = r.got; }); };
+  const doing = useDoing(), h = hello.value; if (!h?.can.native || h.can.native >= 4) return null; const put = (on: boolean) => { if (!doing.busy) void doing.run(() => plainly(ask('native.use', { on }))).then((r) => { if (r.ok) hello.value = r.got; }); };
   return <><Rows><Row wrap title="Pages drawn by this iPhone" detail="Your main pages are the app’s own. Turned off, they look as they do on the web." end={<Switch label="Pages drawn by this iPhone" on={h.native === 'on'} disabled={!!doing.busy} onChange={put} />} /></Rows><Trouble of={doing.error} /></>;
 }
 /** How large Astra’s been drawn since InFlite was opened, which only this page knows. Nothing if it hasn’t been. */
 const astraSays = () => load.quietly(() => import('../screens/astra/drawn.ts')).then((d) => d.drawnSays(), () => undefined);
+/** How many times each sort of page couldn’t be shown since InFlite was opened, and why: never which, nor what was on it. Nothing if they all were. */
+const missedSays = () => load.quietly(() => import('../native/stand-in.ts')).then((m) => { const all = Object.entries(m.missed()); return all.length ? `Not shown: ${all.map(([what, n]) => `${what} ${n}`).join(', ')}` : undefined; }, () => undefined);
 /** How fast the app is here, and all the figures copied for whoever's putting it right. Nothing in an app that doesn't know. */
 function Pace() {
   const doing = useDoing(), can = hello.value?.can.pace, [says, set] = useState(''); useEffect(() => { if (can) void ask('pace', {}).then((r) => set(r.says), () => {}); }, [can]); if (!says) return null;
-  return <><Rows><Row wrap title="Speed" detail={says} end={<Button disabled={!!doing.busy} onClick={() => { void doing.run(async () => { const more = await astraSays(); return plainly(ask('pace', { copy: true, ...(more && { more }) })); }).then((r) => { if (r.ok) { set(r.got.says); say('Copied'); } }); }}>Copy</Button>} /></Rows><Trouble of={doing.error} /></>;
+  return <><Rows><Row wrap title="Speed" detail={says} end={<Button disabled={!!doing.busy} onClick={() => { void doing.run(async () => { const more = [await astraSays(), await missedSays()].filter(Boolean).join('\n').slice(0, 2000); return plainly(ask('pace', { copy: true, ...(more && { more }) })); }).then((r) => { if (r.ok) { set(r.got.says); say('Copied'); } }); }}>Copy</Button>} /></Rows><Trouble of={doing.error} /></>;
 }
 /** Ask, where this phone can think for itself, and nothing anywhere else: whether it offers things and uses what it remembers, both this phone's own,
  *  and a page that tries it out on made-up questions (../screens/settings/try-ask.tsx). What the two are kept in is only fetched here. */

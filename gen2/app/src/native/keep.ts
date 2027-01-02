@@ -13,8 +13,15 @@ export interface Keeping {
   /** What may be kept of a path now, each time it's drawn; or that there's nothing. */ put: (path: string, paper: Omit<Paper, 'at'> | null) => void;
   /** Something here isn't theirs to see any more: somebody's been taken away, they've left a space, a thing's been sealed, or something shared or read has gone; or Money's been hidden, and there may be an amount in what something's called. Every page that's kept is written over at once with one that has nothing on it, and that
    *  the app throws away the next time it opens. What each says after that is kept without the wait, so they're to be drawn again. */ again: () => void;
-  /** They've signed out: the app has let go of all of them, and nothing that's waiting is sent. */ drop: () => void;
+  /** They've signed out: the app has let go of all of them, and nothing that's waiting is sent. `gone`: it's known to be so, and not only that nobody's here yet. */ drop: (gone?: boolean) => void;
+  /** Today as the app was just given it, which it keeps by itself; or that what it was given is only what stands in for it. */ today: (is: boolean) => void;
+  /** Whether the app has that page to show, from the last time it was open, before this one's said anything of it. */ has: (path: string) => boolean;
 }
+/** Which the app's keeping, as far as this page knows: only whose each is and how long it's good for, in this phone's own storage. Where there's none, the app has nothing to show until it's told something, and only waits so long. */
+const KEPT = 'inflite:native-kept', marks = (): Record<string, [who: string, till: number]> => { try { return JSON.parse(localStorage.getItem(KEPT) ?? '{}') as Record<string, [string, number]> ?? {}; } catch { return {}; } };
+const mark = (path: string, its?: [string, number]): void => { const all = marks(), was = all[path]; if (its ? was?.[0] === its[0] && Math.abs(was[1] - its[1]) < 6e4 : !was) return; if (its) all[path] = its; else delete all[path]; try { localStorage.setItem(KEPT, JSON.stringify(all)); } catch { /* storage is off */ } };
+/** How long the app opens on Today as it was left, in ms, and never on another day. */
+const LEFT = 12 * 36e5;
 /** How often something's been taken back since this page opened (`again`). Whatever page asks `sure` is drawn again when it is, so the one that's on the screen is kept again too, with nothing new to say. */
 const taken = signal(0);
 /** Whether what a page is made from may be kept. An answer from before is as good as any, with no connection say, until something's been taken back: that may be on it still, so then it's asked for again first. */
@@ -27,15 +34,17 @@ export function keeping(to: { can: () => boolean; who: () => string | undefined;
   /** Those that were taken back, until they're kept again. */
   const bared = new Set<string>();
   // (an app that was slow to get to it had none that was good any more, and so has the old one still: it's told again)
-  const bare = (path: string, tries = 3): void => { const who = to.who(), till = Date.now() + BARE; void to.keep({ at: path, title: NAMES[path]!, look: 'plain', parts: [] }, new Date(till).toISOString()).catch(() => {}).then(() => { if (Date.now() >= till && tries > 1 && bared.has(path) && to.who() === who) bare(path, tries - 1); }); };
+  const bare = (path: string, tries = 3): void => { mark(path); const who = to.who(), till = Date.now() + BARE; void to.keep({ at: path, title: NAMES[path]!, look: 'plain', parts: [] }, new Date(till).toISOString()).catch(() => {}).then(() => { if (Date.now() >= till && tries > 1 && bared.has(path) && to.who() === who) bare(path, tries - 1); }); };
   return {
-    drop() { for (const path of [...due.keys()]) off(path); sent.clear(); bared.clear(); taken.value = 0; },
+    drop(gone) { for (const path of [...due.keys()]) off(path); sent.clear(); bared.clear(); taken.value = 0; if (gone) for (const path of Object.keys(marks())) mark(path); },
+    today(is) { const who = to.who(); mark('/', is && who && to.can() ? [who, Math.min(Date.now() + LEFT, Date.parse(to.till()))] : undefined); },
+    has(path) { const its = marks()[path]; return !!its && to.can() && its[0] === to.who() && its[1] > Date.now(); },
     again() { for (const path of KEEPS) { off(path); sent.delete(path); bared.add(path); if (to.can() && to.who()) bare(path); } taken.value++; },
     put(path, paper) {
       // (one with nothing on it but "Try again" would be opened on in place of the good one there is)
       if (!KEEPS.includes(path)) return; const x = paper && !paper.waiting && paper.parts.some((p) => p.k !== 'acts') ? fitting(path, paper) : null; if (!x) return off(path);
       const who = to.who(), till = to.till(), is = `${who} ${till} ${x.json}`; if (due.get(path)?.is === is) return; off(path); if (sent.get(path) === is) return;
-      due.set(path, { is, wait: setTimeout(() => { due.delete(path); if (!to.can() || !who || to.who() !== who || Date.parse(till) <= Date.now()) return; bared.delete(path); sent.set(path, is); to.keep(x.all, till).catch(() => { /* (it's asked again when there's something else on it) */ }); }, bared.has(path) ? 0 : after) });
+      due.set(path, { is, wait: setTimeout(() => { due.delete(path); if (!to.can() || !who || to.who() !== who || Date.parse(till) <= Date.now()) return; bared.delete(path); sent.set(path, is); to.keep(x.all, till).then(() => { if (to.who() === who && !bared.has(path)) mark(path, [who, Date.parse(till)]); }, () => { /* (it's asked again when there's something else on it) */ }); }, bared.has(path) ? 0 : after) });
     },
   };
 }

@@ -296,6 +296,8 @@ export function begin(): void {
   const tries = signal(0); let missed = 0;
   // (Weather by itself is never in the app, so has none of these)
   if (typeof INFLITE_ALONE === 'undefined' || !INFLITE_ALONE) effect(() => { void tries.value; void online.value; if (hello.value?.can.native && hello.value.native === 'on') { drawing ??= load.quietly(() => import('./native/run.tsx')); const mine = drawing; void mine.then((n) => { n.begin(); drawn = n; }, () => { if (drawing === mine) { drawing = undefined; setTimeout(() => { tries.value++; }, Math.min(60e3, 5e3 * 2 ** missed++)); } }); } });
+  // (an app built from the ground up always draws them. One where that was turned off, when it could be, is turned back on, and is asked only once in case it won't)
+  let used = false; effect(() => { const h = hello.value; if (used || !h || h.native !== 'off' || (h.can.native ?? 0) < 4) return; used = true; quietly(ask('native.use', { on: true }).then((now) => { hello.value = now; })); });
   // (where they were used last time, the part that draws and the page that's open are fetched before the app has said, rather than one after another once it has. Nothing's drawn till then)
   if ((typeof INFLITE_ALONE === 'undefined' || !INFLITE_ALONE) && wasGlass()) void load.quietly(() => import('./native/run.tsx')).then((n) => { if (state.peek() !== 'out') n.fetchPage(); }, () => {});
   // (until the app's said which it is, it's as it was last time. It doesn't say on the way in, where nobody's signed in yet)

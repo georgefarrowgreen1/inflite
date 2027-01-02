@@ -18,6 +18,8 @@ type Drawn = HTMLCanvasElement & { astraModel?: Seen };
 
 /** The screens of it that are read. `STUDIO` is a page of its own, whatever address it's at; the others open over it. */
 export const STUDIO = 'dialog.rr.as-studio', ENGINE = `${STUDIO}, dialog.as-route-browser, dialog.ax-board`;
+/** What only the engine can draw: the world a ride's in, and the other windows on it, which are a road looked along before it's ridden, a ride that's watched, and a few people setting off together. The one thing of the web's the app ever lets be seen. */
+export const WORLD = 'dialog.rr:not(.as-studio)[open], dialog.aj-scout[open], dialog.al-theatre[open], dialog.as-friend-countdown[open]';
 const NONE = 'header.rr-bar, summary, .as-backdrop, .rr-eyebrow, .ag-rotate, .as-swatch, .as-trace, .as-brand';
 
 const text64 = (a: Float32Array) => base64(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
