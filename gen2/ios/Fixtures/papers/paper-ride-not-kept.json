@@ -19,11 +19,6 @@
      "glyph": "image"
     },
     {
-     "id": "file",
-     "label": "Keep a file of it",
-     "glyph": "file"
-    },
-    {
      "id": "back",
      "label": "Go back to the ride",
      "glyph": "back"
@@ -53,7 +48,7 @@
   {
    "id": "note",
    "k": "note",
-   "text": "You’re offline. You can retry or download the ride.",
+   "text": "You’re offline. Save it again, or keep a file of it.",
    "bad": true
   },
   {
@@ -104,8 +99,12 @@
    "k": "acts",
    "acts": [
     {
+     "id": "file",
+     "label": "Keep a file of it"
+    },
+    {
      "id": "save",
-     "label": "Save it",
+     "label": "Save it again",
      "kind": "go"
     }
    ]

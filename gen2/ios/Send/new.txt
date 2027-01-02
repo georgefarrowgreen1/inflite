@@ -306,3 +306,8 @@ ride-throw
 ride-joining
 ride-waiting
 ride-not-kept
+astra-first-world
+astra-mac-world
+ride-set-up-world
+ride-done-world
+ride-throw-world

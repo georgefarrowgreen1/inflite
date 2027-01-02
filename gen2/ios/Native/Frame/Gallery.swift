@@ -31,9 +31,15 @@ enum Gallery {
 
     /// The pictures the made-up files are of (`made:lake`, `made:above`), which the web page would have sent: a lake and its hills in the evening, and by day. Drawn, so nobody’s own are in here.
     @MainActor static func pictures(_ paper: Paper) -> [(key: String, data: Data)] {
+      if isOfWorld(paper), let data = view([0x6d86b8, 0xe9b48c, 0xf3e3d6], 0x5c6884, 0x3a4560) { return [(key: "astra:world", data: data)] }
       guard paper.shelfIds.contains(.files) || paper.parts.contains(where: { if case .talk(let talk) = $0.what { talk.items.contains { $0.pic?.hasPrefix("made:") == true } } else { false } }) else { return [] }
       let all: [(String, [UInt32], UInt32, UInt32)] = [("made:lake", [0x5a6fa8, 0xf2b58a, 0xf6d9a8], 0x4a4f78, 0x2f3558), ("made:above", [0x7fb4dc, 0xcfe6f2, 0xeef4ee], 0x6f9a7c, 0x3f6b52)]
       return all.compactMap { key, sky, far, near in view(sky, far, near).map { (key, $0) } }
+    }
+    /// A made-up page of Astra’s with its world’s picture there has `-world` at the end of its name. Any other is as it is with none, which is so until it comes and where it can’t.
+    private static func isOfWorld(_ paper: Paper) -> Bool {
+      guard let name = UserDefaults.standard.string(forKey: "IFGallery") else { return false }
+      return name.hasSuffix("-world") && paper.hasWorld
     }
     /// What’s too big for a paper, for the ones over the whole screen and the letters (`whole-…`): the same two pictures, and two letters nobody sent.
     @MainActor static func bigs(_ paper: Paper) {

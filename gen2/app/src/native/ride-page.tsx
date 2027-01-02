@@ -14,6 +14,7 @@ import { adopt, does as its, goBack, inner, isOurs, joining, lobby, openInner, r
 import { base64 } from './small.ts';
 import { looking, overIt } from './ride-glass.tsx';
 import { useShellSaid, sheet } from './wires.tsx';
+import { useWorld } from './world-pic.ts';
 
 const SAID = 'That can’t be done just now.', MB = (n: number) => (n / 1e6).toFixed(1);
 /** As often as the engine's screen is looked at again after something on it changes: its readings alone are once a second. */
@@ -41,6 +42,7 @@ export function openingSaid(does: Does, garage = false): Page {
 }
 export function RidePage({ say, query, at }: MakerProps) {
   const [, tick] = useReducer((n: number) => n + 1, 0), up = openFor.value !== null, seen = useRef(''), was = useRef<Studio | null>(null), shell = useShellSaid(at), fit = useRoute('fitness.get', {}, { fresh: 60e3 }), look = query['look'] === 'yes';
+  useWorld();
   // (it's the engine that changes what's on its screen, so that's watched, and only what's different is drawn again)
   useEffect(() => {
     let due: ReturnType<typeof setTimeout> | undefined; const see = () => { due = undefined; adopt(); const ours = isOurs(), stage = stageOf(), s = ours && stage && stage !== 'recording' ? readStudio() : null, joins = stage === 'recording' ? null : joining(), waits = lobby(), mine = !!waits || ours && !!studio(), i = inner.peek(); if (taken.peek() !== mine) taken.value = mine; if (i && stage !== 'setup' && (stage !== 'paused' && stage !== 'review' || (i.id === 'all') !== (stage === 'review'))) inner.value = null; else if (ours && inner.peek()) inner.value = null; const { map, ...rest } = s ?? { map: null }, now = JSON.stringify([looking(), stage, ours, rest, !!map, joins && [joins.left, joins.who], waits && [waits.title, waits.text, waits.again]]); if (now === seen.current) return; seen.current = now; was.current = s; tick(0); };

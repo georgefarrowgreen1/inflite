@@ -53,6 +53,24 @@ enum AstraSums {
   }
 }
 
+/// Where a page that begins with Astra’s world has its name. With the picture there it’s large over the foot of it; with none (it hasn’t come, it can’t, or they’ve asked for nothing sheer) it’s near the top as any page’s is, so that there’s never an empty gap over the words.
+enum WorldSums {
+  static let most = 236.0, low = 110.0, least = 15.0, bare = 10.0
+  /// How far over the page’s own top the picture begins: under the clock and the corner’s buttons, and as far again, for a page that’s pulled down.
+  static let over = 130.0
+
+  /// How far down the name is from under the corner’s buttons. `tall` is the whole screen and `edge` what the clock takes of it: on a shorter one it’s higher, so that what’s to be pressed under a road’s hills is whole over Ride.
+  static func top(hasPicture: Bool, isLow: Bool, tall: Double, edge: Double) -> Double {
+    guard hasPicture else { return bare }
+    return min(isLow ? low : most, max(least, tall - edge - 632))
+  }
+  static func high(top: Double) -> Double { over + top + 88 }
+  /// From where to where the picture goes, as parts of it: by the same much round the name wherever that is, so it’s read as easily on any screen.
+  static func fade(top: Double) -> (from: Double, to: Double) { ((over + top - 94) / high(top: top), (over + top + 56) / high(top: top)) }
+  /// Whether the clock and the corner’s buttons are white: only over the picture itself, and not once words are scrolled up under them.
+  static func isOver(hasPicture: Bool, isScrolled: Bool) -> Bool { hasPicture && !isScrolled }
+}
+
 extension Paper {
   /// It begins with its world, which has its name on it: so there’s none beside Back.
   var hasWorld: Bool { parts.contains { if case .deep(.world) = $0.what { true } else { false } } }

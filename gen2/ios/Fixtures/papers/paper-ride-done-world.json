@@ -1,0 +1,87 @@
+{
+ "at": "/astra/ride",
+ "title": "Your ride",
+ "look": "plain",
+ "acts": [
+  {
+   "id": "more",
+   "label": "More for this ride",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "file",
+     "label": "Keep a file of it",
+     "glyph": "file"
+    },
+    {
+     "id": "back",
+     "label": "Go back to the ride",
+     "glyph": "back"
+    },
+    {
+     "id": "throw",
+     "label": "Throw it away",
+     "glyph": "bin",
+     "kind": "danger",
+     "sure": {
+      "title": "Throw this ride away?",
+      "detail": "It’s only on this device, so it can’t be got back.",
+      "label": "Throw it away"
+     }
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "38.2 km",
+   "text": "Keswick hills",
+   "low": true
+  },
+  {
+   "id": "facts",
+   "k": "deepFacts",
+   "across": 3,
+   "items": [
+    {
+     "id": "time",
+     "label": "ridden",
+     "value": "1:34:20"
+    }
+   ]
+  },
+  {
+   "id": "name",
+   "k": "input",
+   "label": "What it’s called",
+   "kind": "text",
+   "value": "Morning ride"
+  },
+  {
+   "id": "again",
+   "k": "list",
+   "rows": [
+    {
+     "id": "replay",
+     "title": "The whole ride",
+     "glyph": "play",
+     "press": "replay"
+    }
+   ],
+   "title": "See it again"
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "save",
+     "label": "Save it",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}
