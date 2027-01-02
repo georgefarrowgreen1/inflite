@@ -1,0 +1,7 @@
+tests/e2e/native-astra-pages.test.ts
+tests/e2e/native-astra.test.ts tests/e2e/astra-look.test.ts
+tests/e2e/astra-ride.test.ts
+tests/e2e/astra-together.test.ts tests/e2e/astra-app.test.ts
+tests/e2e/native-read.test.ts
+tests/e2e/astra-offline.test.ts tests/e2e/astra-phone.test.ts
+tests/e2e/astra-events.test.ts tests/e2e/astra-rooms.test.ts
