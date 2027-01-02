@@ -1,0 +1,24 @@
+{
+ "at": "/fitness/heart",
+ "title": "Heart",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "Nothing from your heart yet",
+   "text": "Your iPhone can send what your watch reads, all through the day. InFlite learns what’s usual for you, and eases a hard session when your heart says you need it.",
+   "acts": [
+    {
+     "id": "set",
+     "label": "Set it up",
+     "href": "/settings/connections/apple-health"
+    }
+   ]
+  }
+ ]
+}

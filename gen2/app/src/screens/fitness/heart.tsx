@@ -20,7 +20,7 @@ function Shown({ d, day, today, go }: { d: Of; day: string; today: string; go: (
       <ReadChart key={`${day} ${last}`} label="Your heart rate through the day" points={points} summary={daySaid(d)} format={(n) => String(Math.round(n))} least={30} first={last} table={{ head: ['Time', 'Heart rate'] }} />{d.hrv.length > 0 && <Text size={2} tone="mut">{hrvSaid(d.hrv)}</Text>}</Stack>}</Card></div>
     <Text size={2} tone="mut">It takes two signs that agree before a session is eased, and nothing here ever makes one harder. This is a guide to training, not to your health.</Text></>;
 }
-function Forget({ onClose }: { onClose: () => void }) {
+export function Forget({ onClose }: { onClose: () => void }) {
   const d = useDoing(), go = async () => { const r = await d.run(() => call('fitness.heart.forget', {})); if (!r.ok) return; void refresh((n) => n === 'fitness.heart'); say('Your heart readings are gone'); onClose(); };
-  return <Sheet title="Take your heart readings away?" onClose={onClose} footer={<><Button onClick={onClose}>Keep them</Button><Button kind="bad" disabled={!!d.busy} onClick={() => { void go(); }}>{d.busy ? 'Taking them away' : 'Take them away'}</Button></>}><Stack><Text>Everything your iPhone has sent of your heart through the day goes for good. Your nights stay, and new readings still come in until you disconnect Apple Health.</Text><Trouble of={d.error} /></Stack></Sheet>;
+  return <Sheet title="Take your heart readings away?" onClose={onClose} footer={<><Button onClick={onClose}>Keep them</Button><Button kind="bad" disabled={!!d.busy} onClick={() => { void go(); }}>{d.busy ? 'Taking them away' : 'Take them away'}</Button></>}><div data-shape="q"><Stack><Text>Everything your iPhone has sent of your heart through the day goes for good. Your nights stay, and new readings still come in until you disconnect Apple Health.</Text><Trouble of={d.error} /></Stack></div></Sheet>;
 }

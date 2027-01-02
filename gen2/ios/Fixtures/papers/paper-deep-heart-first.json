@@ -1,0 +1,729 @@
+{
+ "at": "/fitness/heart",
+ "title": "Heart",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "day",
+   "k": "deepDays",
+   "on": "2026-12-24",
+   "items": [
+    {
+     "id": "2026-12-21",
+     "short": "M",
+     "n": "21",
+     "said": "Monday 21 December",
+     "off": true
+    },
+    {
+     "id": "2026-12-22",
+     "short": "T",
+     "n": "22",
+     "said": "Tuesday 22 December",
+     "off": true
+    },
+    {
+     "id": "2026-12-23",
+     "short": "W",
+     "n": "23",
+     "said": "Yesterday",
+     "off": true
+    },
+    {
+     "id": "2026-12-24",
+     "short": "T",
+     "n": "24",
+     "said": "Today"
+    },
+    {
+     "id": "2026-12-25",
+     "short": "F",
+     "n": "25",
+     "said": "Tomorrow",
+     "off": true
+    },
+    {
+     "id": "2026-12-26",
+     "short": "S",
+     "n": "26",
+     "said": "Saturday 26 December",
+     "off": true
+    },
+    {
+     "id": "2026-12-27",
+     "short": "S",
+     "n": "27",
+     "said": "Sunday 27 December",
+     "off": true
+    }
+   ]
+  },
+  {
+   "id": "heart",
+   "k": "deep",
+   "mark": "ribbon",
+   "name": "Heart through Today",
+   "inks": [
+    0.6
+   ],
+   "stops": [
+    {
+     "id": "0",
+     "at": 0.005,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "00:00",
+     "figs": [
+      ""
+     ],
+     "said": "00:00 to 00:15. No reading"
+    },
+    {
+     "id": "1",
+     "at": 0.016,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "00:15",
+     "figs": [
+      ""
+     ],
+     "said": "00:15 to 00:30. No reading"
+    },
+    {
+     "id": "2",
+     "at": 0.026,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "00:30",
+     "figs": [
+      ""
+     ],
+     "said": "00:30 to 00:45. No reading"
+    },
+    {
+     "id": "3",
+     "at": 0.036,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "00:45",
+     "figs": [
+      ""
+     ],
+     "said": "00:45 to 01:00. No reading"
+    },
+    {
+     "id": "4",
+     "at": 0.047,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "01:00",
+     "figs": [
+      ""
+     ],
+     "said": "01:00 to 01:15. No reading"
+    },
+    {
+     "id": "5",
+     "at": 0.057,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "01:15",
+     "figs": [
+      ""
+     ],
+     "said": "01:15 to 01:30. No reading"
+    },
+    {
+     "id": "6",
+     "at": 0.068,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "01:30",
+     "figs": [
+      ""
+     ],
+     "said": "01:30 to 01:45. No reading"
+    },
+    {
+     "id": "7",
+     "at": 0.078,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "01:45",
+     "figs": [
+      ""
+     ],
+     "said": "01:45 to 02:00. No reading"
+    },
+    {
+     "id": "8",
+     "at": 0.089,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "02:00",
+     "figs": [
+      ""
+     ],
+     "said": "02:00 to 02:15. No reading"
+    },
+    {
+     "id": "9",
+     "at": 0.099,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "02:15",
+     "figs": [
+      ""
+     ],
+     "said": "02:15 to 02:30. No reading"
+    },
+    {
+     "id": "10",
+     "at": 0.109,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "02:30",
+     "figs": [
+      ""
+     ],
+     "said": "02:30 to 02:45. No reading"
+    },
+    {
+     "id": "11",
+     "at": 0.12,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "02:45",
+     "figs": [
+      ""
+     ],
+     "said": "02:45 to 03:00. No reading"
+    },
+    {
+     "id": "12",
+     "at": 0.13,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "03:00",
+     "figs": [
+      ""
+     ],
+     "said": "03:00 to 03:15. No reading"
+    },
+    {
+     "id": "13",
+     "at": 0.141,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "03:15",
+     "figs": [
+      ""
+     ],
+     "said": "03:15 to 03:30. No reading"
+    },
+    {
+     "id": "14",
+     "at": 0.151,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "03:30",
+     "figs": [
+      ""
+     ],
+     "said": "03:30 to 03:45. No reading"
+    },
+    {
+     "id": "15",
+     "at": 0.161,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "03:45",
+     "figs": [
+      ""
+     ],
+     "said": "03:45 to 04:00. No reading"
+    },
+    {
+     "id": "16",
+     "at": 0.172,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "04:00",
+     "figs": [
+      ""
+     ],
+     "said": "04:00 to 04:15. No reading"
+    },
+    {
+     "id": "17",
+     "at": 0.182,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "04:15",
+     "figs": [
+      ""
+     ],
+     "said": "04:15 to 04:30. No reading"
+    },
+    {
+     "id": "18",
+     "at": 0.193,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "04:30",
+     "figs": [
+      ""
+     ],
+     "said": "04:30 to 04:45. No reading"
+    },
+    {
+     "id": "19",
+     "at": 0.203,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "04:45",
+     "figs": [
+      ""
+     ],
+     "said": "04:45 to 05:00. No reading"
+    },
+    {
+     "id": "20",
+     "at": 0.214,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "05:00",
+     "figs": [
+      ""
+     ],
+     "said": "05:00 to 05:15. No reading"
+    },
+    {
+     "id": "21",
+     "at": 0.224,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "05:15",
+     "figs": [
+      ""
+     ],
+     "said": "05:15 to 05:30. No reading"
+    },
+    {
+     "id": "22",
+     "at": 0.234,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "05:30",
+     "figs": [
+      ""
+     ],
+     "said": "05:30 to 05:45. No reading"
+    },
+    {
+     "id": "23",
+     "at": 0.245,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "05:45",
+     "figs": [
+      ""
+     ],
+     "said": "05:45 to 06:00. No reading"
+    },
+    {
+     "id": "24",
+     "at": 0.255,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "06:00",
+     "figs": [
+      ""
+     ],
+     "said": "06:00 to 06:15. No reading"
+    },
+    {
+     "id": "25",
+     "at": 0.266,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "06:15",
+     "figs": [
+      ""
+     ],
+     "said": "06:15 to 06:30. No reading"
+    },
+    {
+     "id": "26",
+     "at": 0.276,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "06:30",
+     "figs": [
+      ""
+     ],
+     "said": "06:30 to 06:45. No reading"
+    },
+    {
+     "id": "27",
+     "at": 0.286,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "06:45",
+     "figs": [
+      ""
+     ],
+     "said": "06:45 to 07:00. No reading"
+    },
+    {
+     "id": "28",
+     "at": 0.297,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "07:00",
+     "figs": [
+      ""
+     ],
+     "said": "07:00 to 07:15. No reading"
+    },
+    {
+     "id": "29",
+     "at": 0.307,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "07:15",
+     "figs": [
+      ""
+     ],
+     "said": "07:15 to 07:30. No reading"
+    },
+    {
+     "id": "30",
+     "at": 0.318,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "07:30",
+     "figs": [
+      ""
+     ],
+     "said": "07:30 to 07:45. No reading"
+    },
+    {
+     "id": "31",
+     "at": 0.328,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "07:45",
+     "figs": [
+      ""
+     ],
+     "said": "07:45 to 08:00. No reading"
+    },
+    {
+     "id": "32",
+     "at": 0.339,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "08:00",
+     "figs": [
+      ""
+     ],
+     "said": "08:00 to 08:15. No reading"
+    },
+    {
+     "id": "33",
+     "at": 0.349,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "08:15",
+     "figs": [
+      ""
+     ],
+     "said": "08:15 to 08:30. No reading"
+    },
+    {
+     "id": "34",
+     "at": 0.359,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "08:30",
+     "figs": [
+      ""
+     ],
+     "said": "08:30 to 08:45. No reading"
+    },
+    {
+     "id": "35",
+     "at": 0.37,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "08:45",
+     "figs": [
+      ""
+     ],
+     "said": "08:45 to 09:00. No reading"
+    },
+    {
+     "id": "36",
+     "at": 0.38,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "09:00",
+     "figs": [
+      ""
+     ],
+     "said": "09:00 to 09:15. No reading"
+    },
+    {
+     "id": "37",
+     "at": 0.391,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "09:15",
+     "figs": [
+      ""
+     ],
+     "said": "09:15 to 09:30. No reading"
+    },
+    {
+     "id": "38",
+     "at": 0.401,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "09:30",
+     "figs": [
+      ""
+     ],
+     "said": "09:30 to 09:45. No reading"
+    },
+    {
+     "id": "39",
+     "at": 0.411,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "09:45",
+     "figs": [
+      ""
+     ],
+     "said": "09:45 to 10:00. No reading"
+    },
+    {
+     "id": "40",
+     "at": 0.422,
+     "values": [
+      0.2,
+      0.2,
+      0.2
+     ],
+     "foot": "10:00",
+     "figs": [
+      "61"
+     ],
+     "said": "10:00 to 10:15. 61 a minute"
+    }
+   ],
+   "rest": "40",
+   "tall": 266,
+   "inside": true,
+   "axis": [
+    {
+     "at": 0.25,
+     "label": "06:00"
+    },
+    {
+     "at": 0.5,
+     "label": "12:00"
+    },
+    {
+     "at": 0.75,
+     "label": "18:00"
+    }
+   ],
+   "figs": [
+    {
+     "id": "beats",
+     "label": "Beats a minute",
+     "ink": 0.6
+    }
+   ],
+   "title": "From 61 to 61 beats a minute",
+   "scale": {
+    "low": 55,
+    "high": 85,
+    "unit": "beats a minute"
+   }
+  },
+  {
+   "id": "night",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "low",
+     "value": "61",
+     "label": "lowest, at 10:00"
+    }
+   ]
+  },
+  {
+   "id": "now",
+   "k": "list",
+   "rows": [
+    {
+     "id": "today",
+     "title": "Three by twelve",
+     "detail": "As planned. Nothing here says to change it.",
+     "href": "/fitness/session/ses_today"
+    }
+   ],
+   "title": "Today"
+  },
+  {
+   "id": "never",
+   "k": "deepSay",
+   "title": "Nothing here makes a session harder",
+   "small": true,
+   "text": "It takes two signs that agree before a session is eased, and nothing here ever makes one harder. This is a guide to training, not to your health."
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "from",
+     "title": "Where it comes from",
+     "end": "Apple Health",
+     "href": "/fitness/sources"
+    },
+    {
+     "id": "forget",
+     "title": "Take these readings away",
+     "press": "forget"
+    }
+   ]
+  }
+ ]
+}
