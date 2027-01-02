@@ -25,6 +25,7 @@ registerHooks({
 });
 
 /* ---- InFlite ---- */
+/* (nothing here goes out to the internet: what came of a test would be up to whoever answered) */ globalThis.fetch = async () => new Response('', { status: 403 });
 const env = envWith(), core = tester('core', handlers, env), me = testActor({ account: 'acc_ada', name: 'Ada', role: 'owner' }); let copy: Item[] = [], kept: { id: string; text: string }[] = [];
 const run = async <T>(name: string, a: object = {}): Promise<T> => await core.ok(me, name as 'items.get', a as never) as T;
 /** Anything else of InFlite's own, as the page would ask for it. */
