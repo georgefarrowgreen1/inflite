@@ -547,6 +547,49 @@ enum SceneSums {
     return SIMD2<Double>((Double(v.x / v.w) + 1) / 2, (1 - Double(v.y / v.w)) / 2)
   }
 
+  // MARK: - White words straight on it
+
+  /// How much of the night is laid over the lake where white words stand on it with nothing behind them: over the sky and the mountains, and over the water under them.
+  struct Shade: Equatable {
+    var sky = 0.0
+    var low = 0.0
+    /// Down the screen, 0 to 1: how much of `sky` and of `low` there is. (the top has `Backdrop`’s own evening over it already)
+    static let skyStops: [(at: Double, much: Double)] = [(0, 0.72), (0.2, 0.88), (0.3, 1), (0.7, 1), (0.8, 0), (1, 0)]
+    static let lowStops: [(at: Double, much: Double)] = [(0, 0), (0.67, 0), (0.77, 1), (1, 1)]
+    /// All there is of it at one height, for the tests.
+    func at(_ y: Double) -> Double { 1 - (1 - sky * Self.part(Self.skyStops, y)) * (1 - low * Self.part(Self.lowStops, y)) }
+    private static func part(_ stops: [(at: Double, much: Double)], _ y: Double) -> Double {
+      guard let after = stops.firstIndex(where: { $0.at >= y }), after > 0 else { return stops.first?.much ?? 0 }
+      let a = stops[after - 1], b = stops[after]
+      return mix(a.much, b.much, (y - a.at) / (b.at - a.at))
+    }
+  }
+  /// What’s laid over it, blue as the sky is and never grey, and how white the smaller words there are: together they’re 4.5 to 1 on the lightest there is.
+  static let dusk = V3(0.04, 0.085, 0.21)
+  static let quiet = 0.94
+
+  /// No more of it than the words need: next to none by night, and the most under broken cloud or in mist at midday. What the lightest there is comes to was measured
+  /// from the lake itself (tools/valley/look.py) at every hour, and under every sky: NearTests has it.
+  static func shade(_ scene: Scene, hour: Double? = nil) -> Shade {
+    let s = state(scene, hour: hour), l = light(s)
+    let mist: Double = clamp(s.fog / 0.35)
+    let broken: Double = 1 - ramp(0.6, 1, s.cloud) * (1 - mist)
+    // (a whole lid’s darker than the plain sky that’s there for a moment before the lake is, and both have to do)
+    let most: Double = bright(gradient(s)[3]) * max(1, 0.89 + 0.1 * l.dusk + 0.34 * broken) + 0.06 * broken * l.night
+    // (under the sky it’s darker, but for snow that’s come down to the water, mist, rain and the moon. From anywhere but the shore the sky isn’t only at the top)
+    let pale: Double = max(mist, 1 - clamp(s.snowline), 0.4 * s.rain, l.night)
+    return Shade(sky: laid(most), low: laid(scene.view == .shore ? most * (0.66 + 0.32 * pale) : most))
+  }
+  /// How much of `dusk` brings something so light down to what the words can be read on.
+  private static func laid(_ light: Double) -> Double {
+    let grey: Double = light <= 0.0031308 ? light * 12.92 : 1.055 * pow(light, 1 / 2.4) - 0.055
+    return clamp((grey - 0.3945) / (grey - 0.094), 0, 0.75)
+  }
+  private static func bright(_ c: V3) -> Double {
+    func one(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+    return 0.2126 * one(c.x) + 0.7152 * one(c.y) + 0.0722 * one(c.z)
+  }
+
   // MARK: - Until there’s a valley
 
   /// A light as it’s shown, 0 to 1: `tone` in Valley.metal.

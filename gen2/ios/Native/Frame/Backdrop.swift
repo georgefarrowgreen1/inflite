@@ -6,6 +6,8 @@ struct Backdrop: View {
   let scene: Scene?
   let look: Paper.Look
   let rests: Bool
+  /// The page’s words are straight on it, with no cards: a day’s weather.
+  var isRead = false
   @Environment(Stage.self) private var stage
   @State private var last: Scene?
   @Environment(\.accessibilityReduceMotion) private var still
@@ -21,10 +23,12 @@ struct Backdrop: View {
         }
         Dusk(look: look)
         FrostOver(look: look)
+        if isRead, let shown = scene ?? last { Shaded(shade: SceneSums.shade(shown, hour: stage.hour)).transition(.opacity) }
       } else { Room.ground }
     }
     .ignoresSafeArea()
     .animation(still ? nil : .easeInOut(duration: 0.5), value: scene == nil)
+    .animation(still ? nil : .easeInOut(duration: 0.5), value: isRead)
     .onChange(of: scene, initial: true) { _, now in if let now { last = now } }
     .accessibilityHidden(true)
     .allowsHitTesting(false)
@@ -45,6 +49,25 @@ private struct Dusk: View {
         .init(color: night.opacity(0.36 + more), location: 0), .init(color: night.opacity(0.22 + more), location: 0.16), .init(color: night.opacity(more), location: 0.34),
         .init(color: night.opacity(more), location: 1),
       ], startPoint: .top, endPoint: .bottom)
+  }
+}
+
+/// As much of the evening over all of the lake as white words need to be read anywhere on it, and no more: it goes with the hour that’s looked at, as the light there does.
+private struct Shaded: View {
+  let shade: SceneSums.Shade
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  var body: some View {
+    // (two, so that how much there is of each can move)
+    ZStack {
+      Self.fade(SceneSums.Shade.skyStops).opacity(shade.sky)
+      Self.fade(SceneSums.Shade.lowStops).opacity(shade.low)
+    }
+    .animation(still ? nil : .easeInOut(duration: 0.35), value: shade)
+  }
+  private static func fade(_ stops: [(at: Double, much: Double)]) -> LinearGradient {
+    let night = Color(red: SceneSums.dusk.x, green: SceneSums.dusk.y, blue: SceneSums.dusk.z)
+    return LinearGradient(stops: stops.map { Gradient.Stop(color: night.opacity($0.much), location: CGFloat($0.at)) }, startPoint: .top, endPoint: .bottom)
   }
 }
 

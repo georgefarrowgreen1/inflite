@@ -33,8 +33,12 @@ struct NearDayView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      NearHeat(high: part.high, low: part.low)
-      FitsSay(title: part.title, text: part.text).padding(.top, 2)
+      Group {
+        NearHeat(high: part.high, low: part.low)
+        FitsSay(title: part.title, text: part.text).padding(.top, 2)
+      }
+      // (as the weather’s own front page has it)
+      .shadow(color: SkyInk.night.opacity(look == .full ? 0.5 : 0), radius: 10, y: 1)
       if part.stops.count > 1 {
         NearSees(what: $what).padding(.top, 18)
         NearHours(part: part, what: what, at: $at).padding(.top, 20).padding(.horizontal, -Room.side)
@@ -113,7 +117,7 @@ private struct NearSees: View {
             .foregroundStyle(Ink.main)
             .lineLimit(1)
             .frame(maxWidth: .infinity, minHeight: 36)
-            .background { if what == one { Capsule().fill(Color.white.opacity(0.24)) } }
+            .background { if what == one { Capsule().fill(Color.primary.opacity(0.24)) } }
             .padding(4)
             .contentShape(Rectangle())
         }
@@ -234,12 +238,12 @@ private struct NearPlot: View {
   var body: some View {
     let xs: [CGFloat] = stops.map { wide * CGFloat($0.at / 24) }
     let line = Heights(all: Self.line(stops, what)), bars = Heights(all: Self.bars(stops, what))
-    let inks: [Color] = what == .temp ? stops.map { SkyInk.heat($0.warm) } : [.white, .white]
+    let inks: [Color] = what == .temp ? stops.map { SkyInk.heat($0.warm) } : [.primary, .primary]
     let ink = LinearGradient(colors: inks, startPoint: .leading, endPoint: .trailing)
     ZStack {
       RibbonBars(heights: bars, xs: xs, wide: 12).fill(SkyInk.rain)
       RibbonLine(heights: line, xs: xs, isShade: true)
-        .fill(LinearGradient(colors: [.white.opacity(0.24), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
+        .fill(LinearGradient(colors: [.primary.opacity(0.24), .primary.opacity(0)], startPoint: .top, endPoint: .bottom))
         .opacity(what == .rain ? 0 : 1)
       RibbonLine(heights: line, xs: xs).stroke(ink, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)).opacity(what == .rain ? 0 : 1)
     }
@@ -345,7 +349,7 @@ private struct NearSun: View {
     let done = NearSums.done(up: sun.up, down: sun.down, now: sun.now)
     VStack(spacing: 6) {
       ZStack(alignment: .topLeading) {
-        NearArc(from: 0, to: 1).stroke(Color.white.opacity(0.42), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 9]))
+        NearArc(from: 0, to: 1).stroke(Color.primary.opacity(0.42), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 9]))
         if let done {
           NearArc(from: 0, to: done).stroke(Glow.sun, style: StrokeStyle(lineWidth: 4, lineCap: .round))
           let at = NearSums.sun(done)
@@ -408,7 +412,7 @@ struct NearTurn: View {
       way(turn.before, "back", leads: true, isNamed: isNamed)
       VStack(spacing: 0) {
         Text(turn.label).font(.body.weight(.semibold)).foregroundStyle(Ink.main).contentTransition(still ? .identity : .opacity)
-        Text(turn.text).font(.caption).foregroundStyle(Ink.soft)
+        Text(turn.text).font(.caption).foregroundStyle(Ink.soft).environment(\.onLake, true)
       }
       .lineLimit(1)
       .minimumScaleFactor(0.75)

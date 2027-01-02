@@ -93,6 +93,8 @@ extension EnvironmentValues {
   @Entry var skyRoom: CGFloat = 0.26
   /// It’s the weather, a day at a time: what’s behind words is the colour of the sky, and never grey.
   @Entry var overSky: Bool = false
+  /// White words stand straight on the lake, with no card under them: the smaller ones are whiter there, and Backdrop has the lake as dark as they need.
+  @Entry var onLake: Bool = false
   /// Rows that open something end in a small arrow, where there’s nothing else at their end.
   @Entry var arrows: Bool = false
   /// The one that stands out is its colour and nothing else, with no rim and no glow: on Fitness’s seven, where nothing shines but glass.
@@ -112,7 +114,7 @@ enum Ink: ShapeStyle {
     let night = Color(red: 0.063, green: 0.075, blue: 0.11)
     switch self {
     case .main: return dark ? Color.white : night
-    case .soft: return dark ? Color(red: 0.92, green: 0.93, blue: 1).opacity(strong ? 1 : 0.76) : Color(red: 0.086, green: 0.102, blue: 0.165).opacity(strong ? 1 : 0.76)
+    case .soft: return dark ? Color(red: 0.92, green: 0.93, blue: 1).opacity(strong ? 1 : environment.onLake ? SceneSums.quiet : 0.76) : Color(red: 0.086, green: 0.102, blue: 0.165).opacity(strong ? 1 : 0.76)
     case .line: return dark ? Color.white.opacity(strong ? 0.8 : 0.12) : night.opacity(strong ? 0.8 : 0.12)
     case .fill: return dark ? Color.white.opacity(0.16) : night.opacity(0.08)
     }

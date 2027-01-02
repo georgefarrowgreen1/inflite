@@ -26,10 +26,11 @@ struct DeepPage: View {
     }
     .environment(hand)
     .environment(\.arrows, true)
+    .environment(\.onLake, paper.isOnLake)
   }
 
   @ViewBuilder private func one(_ part: Part) -> some View {
-    if case .deep(let its) = part.what { DeepMoreView(part: its, id: part.id) } else if case .near(let its) = part.what { NearMoreView(part: its, id: part.id) } else if part.id == "felt" || part.id.hasPrefix("felt:"), case .choose(let its) = part.what, its.items.count == FitsScale.felt.count {
+    if case .deep(let its) = part.what { DeepMoreView(part: its, id: part.id) } else if case .near(.warn(let its)) = part.what { NearWarnView(part: its, name: paper.title) } else if case .near(let its) = part.what { NearMoreView(part: its, id: part.id) } else if part.id == "felt" || part.id.hasPrefix("felt:"), case .choose(let its) = part.what, its.items.count == FitsScale.felt.count {
       // (the scale a finger goes along, as Fitness’s own Ride page has it)
       FitsFelt(FitsRide.Felt(id: part.id, title: its.title ?? its.label, on: its.on, items: its.items.map { FitsRide.Felt.Item(id: $0.id, label: $0.label) }))
     } else { FitsUnder([part]) }

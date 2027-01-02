@@ -1,7 +1,7 @@
 {
  "at": "/weather/day/2026-12-26",
  "title": "Saturday 26 December",
- "says": "Ashby-de-la-Zouch and Measham",
+ "says": "Berwick-upon-Tweed and Tweedmouth",
  "look": "full",
  "scene": {
   "view": "shore",
@@ -778,7 +778,7 @@
    "k": "nearDay",
    "turn": {
     "label": "Saturday",
-    "text": "Ashby-de-la-Zouch and Measham",
+    "text": "Berwick-upon-Tweed and Tweedmouth",
     "before": {
      "id": "before",
      "label": "Today"
