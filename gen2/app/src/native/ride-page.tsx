@@ -42,7 +42,7 @@ export function RidePage({ say, query, at }: MakerProps) {
     const soon = () => { due ??= setTimeout(see, LOOK); }, m = new MutationObserver(soon); m.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true }); const heard = ['input', 'change'] as const; for (const e of heard) addEventListener(e, soon, true); see(); const off = inner.subscribe(soon);
     return () => { clearTimeout(due); m.disconnect(); off(); for (const e of heard) removeEventListener(e, soon, true); taken.value = false; inner.value = null; };
   }, []);
-  useEffect(() => { void ask('tv', { on: tv.peek().on }).then((x) => { tv.value = x; }, () => {}); }, []);
+  useEffect(() => { void ask('tv', { on: tv.peek().on }).then((x) => { /* (an app with no screens to say of has nothing to say) */ if (x) tv.value = x; }, () => {}); }, []);
   const ftp = useRef<number | undefined>(undefined); ftp.current = fit.data?.numbers.ftp?.value; useEffect(() => up ? overIt(() => ftp.current) : undefined, [up]);
   const s = was.current, does: Does = { leave, 'open:garage': () => did(openInner('garage')) }; for (const k of ['route', 'with', 'tours', 'own', 'devices', 'display']) does[`open:${k}`] = () => did(openInner(k));
   const paper = made(); useEffect(() => { /* (one of its other sides is read, and says itself) */ if (paper !== 'theirs') say(paper, does); }); return null;
