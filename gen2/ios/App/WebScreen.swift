@@ -18,7 +18,7 @@ struct WebScreen: View {
   var body: some View {
     ZStack {
       if !isClear { Look.ground.ignoresSafeArea() }
-      WebHold(web: web, isQuiet: web.state != .up || isCovered || isGrounded)
+      WebHold(web: web, isQuiet: web.state != .up || isCovered || isGrounded, isShut: isGrounded)
         .ignoresSafeArea()
         .allowsHitTesting(!isCovered && !isGrounded)
         .accessibilityHidden(true, isEnabled: web.state != .up || isCovered || isGrounded)
@@ -43,15 +43,20 @@ struct WebScreen: View {
 
 private struct WebHold: UIViewRepresentable {
   let web: Web
-  /// Nothing of it’s read out. It’s said to the view itself: hidden from outside it alone, what’s on the page could still be found.
+  /// Nothing of it’s read out.
   let isQuiet: Bool
+  /// It’s under what’s locked.
+  let isShut: Bool
 
   /// Where the web view lives. While a ride’s on the TV it’s over there, and this says so (Native/Trainer/TVScreen.swift).
   func makeUIView(context: Context) -> WebHome {
     web.begin()
     return WebHome()
   }
-  func updateUIView(_ view: WebHome, context: Context) { if view.accessibilityElementsHidden != isQuiet { view.accessibilityElementsHidden = isQuiet } }
+  func updateUIView(_ view: WebHome, context: Context) {
+    if view.accessibilityElementsHidden != isQuiet { view.accessibilityElementsHidden = isQuiet }
+    web.hushes(isShut)
+  }
 }
 
 /// The web view, and what it may do. There’s one for as long as the app runs.
@@ -121,6 +126,16 @@ private struct WebHold: UIViewRepresentable {
   /// Where they were when they left, to open there (Native/Frame/KeptPages.swift).
   func start(at path: String) { if canStart { next = AppLink.page(for: AppLink.url(path)) } }
 
+  /// What’s on the page belongs to another process, and was found to be readable however the view it’s in was hidden. So while something’s locked over it the page itself is told that nothing of it is there
+  /// to be read or reached, whichever page it is: an older one knows nothing of locks. (Only then: under a page of the app’s it has to be able to put the keyboard somewhere)
+  private var isHushed = false
+  func hushes(_ now: Bool) {
+    guard now != isHushed else { return }
+    isHushed = now
+    hush()
+  }
+  /// (an open sheet isn’t quiet because the page round it is, so each is told for itself)
+  private func hush() { view.evaluateJavaScript("for (const x of [document.documentElement, ...document.querySelectorAll('dialog[open]')]) if (x) x.inert = \(isHushed); 0") }
   func again() { load(next ?? view.url.flatMap(AppLink.page(for:)) ?? Settings.site) }
 
   /// A link, a widget or a notification. Anything that isn’t a page of InFlite’s is ignored.
@@ -369,6 +384,7 @@ extension Web: WKNavigationDelegate {
   func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { downloads.take(download) }
 
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    if isHushed { hush() }
     listening = false
     gone = false
     next = nil
