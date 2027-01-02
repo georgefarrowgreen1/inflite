@@ -45,9 +45,10 @@ test('opened with nothing to say it’s indoors: where they are is never asked, 
   // (what the session is takes a moment to come, as it does on a phone: it isn't taken for one outdoors meanwhile)
   await d.context.route((u) => /^\/v2\/(fitness|sessions|plan)/.test(u.pathname), async (r) => { await new Promise((ok) => setTimeout(ok, 600)); await r.fallback(); }); const places = () => p.evaluate(() => (globalThis as unknown as { places: number }).places);
   await p.goto(`${AT}?session=${session}`); const first = await ride('ready'); assert.deepEqual([first.land, first.route], [undefined, undefined]); const no = await ride('ready', (r) => !!r.note); assert.deepEqual([no.note!.text, no.more!.turns.find((t) => t.id === 'indoor')!.on, no.land], ['Not while you’re not well', true, undefined]); assert.equal(await places(), 0);
-  // (turned off by hand it's outdoors, and then it does look; and turned on again it's as it was)
-  await press('indoor'); await ride('ready', (r) => !!r.land && !!r.route); assert.equal(await places(), 1); await press('indoor'); await ride('ready', (r) => !r.land && !!r.note);
-  await press('justGo'); const easy = await ride('ready', (r) => r.acts[0]?.id === 'start' && !r.acts[0].off && r.plan!.title === 'No session'); assert.deepEqual([easy.more!.turns.find((t) => t.id === 'indoor')!.on, easy.land, easy.route], [true, undefined, undefined]); await press('start'); await ride('on', (r) => r.inside?.title === 'Indoors'); assert.deepEqual((await asked()).find((m) => m.do === 'ride.start')!.inside, { easier: true }); assert.equal(await places(), 1);
+  await press('justGo'); const easy = await ride('ready', (r) => r.acts[0]?.id === 'start' && !r.acts[0].off && r.plan!.title === 'No session'); assert.deepEqual([easy.more!.turns.find((t) => t.id === 'indoor')!.on, easy.land, easy.route], [true, undefined, undefined]); assert.equal(await places(), 0);
+  // (turned off by hand it's outdoors, and only then does it look)
+  await press('indoor'); await ride('ready', (r) => !!r.land && !!r.route); assert.equal(await places(), 1); await press('indoor'); await ride('ready', (r) => !r.land && !r.route);
+  await press('start'); await ride('on', (r) => r.inside?.title === 'Indoors'); assert.deepEqual((await asked()).find((m) => m.do === 'ride.start')!.inside, { easier: true });
   assert.deepEqual(d.errors, []);
 });
 test('on the TV half-way: what’s done is saved by itself, and Astra’s opened at where they’d got to', { timeout: 60_000 }, async () => {

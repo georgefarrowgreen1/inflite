@@ -562,7 +562,7 @@ The same recorder with no place in it (`ride.start` with `inside`), and one thin
 - **A power meter of theirs wins** over what the trainer says of their watts and turns, in the figures and in what’s kept.
 - **The lock screen and the camera’s surround** say the part, how long it has left, the watts and heart, and the session as blocks (`InsideLock.swift`). What’s said at the start and as it goes may only be 4 KB between them, so a session’s forty blocks at the most (`InsideBit.few`) and its words are cut. With only the clock nobody’s awake to change any of it, so it’s only the time, which counts by itself.
 - **If iOS ends the app** it’s asked to start it again for a sensor or a trainer that’s still sending (`inflite.sensors`, `inflite.trainer`), and a trainer nobody’s riding is made loose and left. It isn’t promised: one swiped away by hand isn’t started again. So as the app’s ended the trainer’s told to let go with no wait for an answer, and that it was holding something is kept (`trainer.left`) until it’s said that it isn’t: the next time the app’s opened it’s joined, made loose and left, whatever becomes of the ride.
-- **Nobody’s asked where they are.** A session opened with no `indoor=1` may still be one for indoors, so the page before a start doesn’t look for them until it knows; and the web’s page under the app’s leaves that to the app’s.
+- **Nobody’s asked where they are.** A session opened with no `indoor=1` may still be one for indoors, so the page before a start doesn’t look for them, or let them start, until it knows (or has waited four seconds, as with no connection it may never); and the web’s page under the app’s leaves that to the app’s.
 
 ### An indoor trainer, and a TV
 
