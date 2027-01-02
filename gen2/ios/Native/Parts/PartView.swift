@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Any part of a page. One this app hasn’t got draws nothing: the page then says “See all of it”.
+/// Any part of a page. One this app hasn’t got draws nothing: the page then says that InFlite’s to be updated (NewerLine).
 struct PartView: View {
   private let part: Part
 

@@ -27,7 +27,7 @@ struct TripPage: View {
       PartsLaid(parts: Array(paper.parts.prefix(at)))
       if !days.isEmpty { TripDays(days: days).padding(.top, 6) }
       PartsLaid(parts: Array(rest.dropFirst(at)))
-      if paper.hasMore { SeeAll() }
+      if paper.hasMore { NewerLine() }
     }
   }
 }

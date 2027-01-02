@@ -144,7 +144,7 @@ struct OwnPages: View {
   /// Recording: the whole screen’s its own, with nothing over it, and it’s left by its own button.
   private func isOut(_ path: String) -> Bool { path == NativePaths.record && native.papers[path]?.ride != nil }
   // (a ride’s left by its own button: a slip of the hand would stop it. While it’s being set up there’s nothing to stop)
-  private var isRiding: Bool { front == "/astra/ride" && look(front) == .full }
+  private var isRiding: Bool { front == "/astra/ride" && look(front) == .full && native.papers[front].map { !$0.stands } ?? false }
   /// Over the lake a page is light by day and dark otherwise. Any other goes by the phone.
   private func tone(_ path: String) -> ColorScheme {
     // (Ask dims the lake, whatever the hour, and the weather’s cards are the colour of the sky)
@@ -244,6 +244,15 @@ struct OwnPages: View {
         .accessibilitySortPriority(-1)
         .accessibilityHidden(true, isEnabled: isHolding)
         .zIndex(1000)
+      // (a page with no menu has its own buttons at its foot, so it’s said under Back there)
+      if let note, !hasMenu {
+        TroubleNote(trouble: note, from: native.from(front))
+          .padding(.top, space.edges.top + PageTop.tall + 6)
+          .frame(width: space.all.width)
+          .environment(\.colorScheme, tone(front))
+          .transition(.opacity)
+          .zIndex(1000)
+      }
       TalkHeld(native: native, room: space.all, edges: space.edges, shows: shows)
         .environment(\.colorScheme, tone(front))
         .zIndex(1100)
@@ -316,14 +325,15 @@ struct OwnPages: View {
     return ZStack(alignment: .top) {
       ZStack {
         ZStack {
-          if let its { OwnPage(paper: its).equatable() } else if !isShut { ComingPage() }
+          // (said to be on its way, or not to be had, it’s no page of its own: LatePage says so in its picture)
+          if let its, !its.stands { OwnPage(paper: its).equatable() } else if !isShut { LatePage(path: layer.id, paper: its, isFull: isFull(layer.id)) }
         }
         .opacity(isHidden ? 0 : 1)
         .allowsHitTesting(!isHidden)
         // (said only when it’s so, here and wherever one of these is inside another: “not hidden” is an answer of its own, and with the one round it saying so a page under its cover could still be read out)
         .accessibilityHidden(true, isEnabled: isHidden)
         .transaction(value: isHidden) { if isHidden { $0.animation = nil } }
-        if isHidden, !isShut, its != nil { ComingPage().transition(.identity) }
+        if isHidden, !isShut, its != nil { LatePage(path: layer.id, isFull: isFull(layer.id)).transition(.identity) }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .safeAreaPadding(.top, edges.top + (hasTop ? PageTop.tall : 0))
@@ -349,7 +359,7 @@ struct OwnPages: View {
       // (one that rests behind another has no buttons of its own: hidden or not, the phone still offers them to whatever reads or presses for somebody)
       // (nor has one that’s only kept, while others move)
       if !isOut, isFront || !isStill && (layer.seen > 0 || layer.id == native.path) {
-        TopBar(paper: isHidden ? nil : its, isFront: isFront, isFull: isFull(layer.id), top: edges.top, back: hasBack ? BackWay(label: backLabel(layer.id), words: backWords(layer.id), go: { goBack() }) : nil)
+        TopBar(paper: isHidden || its?.stands == true ? nil : its, isFront: isFront, isFull: isFull(layer.id), top: edges.top, back: hasBack ? BackWay(label: backLabel(layer.id), words: backWords(layer.id), go: { goBack() }) : nil)
           .padding(.leading, edges.leading)
           .padding(.trailing, edges.trailing)
       }
@@ -359,6 +369,18 @@ struct OwnPages: View {
     .environment(\.pageScene, its?.scene)
     .environment(\.focusOn, isFront ? its?.focus : nil)
     .environment(\.pageShows, isFront && shows)
+  }
+
+  /// Something’s wrong with all of it, and what shows was kept: LatePage says so itself on one that wasn’t.
+  private var note: LateTrouble? {
+    guard shows, native.over == nil, native.said == nil, !typing, !isRiding, !isOut(front), !isShut(front), !native.stale.contains(front), let its = native.papers[front], !its.stands else { return nil }
+    if let trouble = stage.trouble { return trouble }
+    return stage.isCut && native.isKept(front) ? .off : nil
+  }
+  /// Clear of Search and +, where a page has those.
+  private func overNote(_ space: Space) -> CGFloat {
+    let hasTools: Bool = stage.tools?.at == front && !stage.tucked && !space.isAside
+    return over(space) + (hasTools ? CGFloat(ShelfSpots.tall + ShelfSpots.gap) : 0)
   }
 
   private func backLabel(_ path: String) -> String {
@@ -403,6 +425,10 @@ struct OwnPages: View {
           // (clear of the box they write in)
           .padding(.bottom, hasMenu ? over(space) : overBox)
           .transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+      } else if let note, hasMenu {
+        TroubleNote(trouble: note, from: native.from(front))
+          .padding(.bottom, overNote(space))
+          .transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
       }
       if hasMenu {
         PageMenu(path: front, screen: space.all, isAside: space.isAside)
@@ -411,6 +437,7 @@ struct OwnPages: View {
     }
     .offset(y: hasMenu ? space.down : 0)
     .animation(still ? nil : Animation.small, value: native.said)
+    .animation(still ? nil : Animation.small, value: note)
     .animation(still ? nil : Animation.menu, value: hasMenu)
     .environment(\.pageShows, shows)
     .environment(\.paperLook, look(front))

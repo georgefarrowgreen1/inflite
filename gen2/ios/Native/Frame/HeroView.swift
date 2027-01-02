@@ -141,7 +141,7 @@ struct ThingPage: View {
     if let hero = paper.hero {
       HeroScroll(paper, tall: tall) { HeroView(hero) } inside: {
         ForEach(paper.parts) { PartView($0) }
-        if paper.hasMore { SeeAll() }
+        if paper.hasMore { NewerLine() }
       }
     } else { PaperPage(paper) }
   }

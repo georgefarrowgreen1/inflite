@@ -44,7 +44,7 @@ import UIKit
   /// Today has it. Until the page has spoken there’s nothing to say of where they are, and a page that never let it is one not to open on again.
   static func keepPlace(now: Date = Date()) {
     let native = Native.shared
-    guard Gallery.paper == nil, native.isOn, native.hasSpoken, native.wayIn == nil, let account, account == native.whose else { return }
+    guard Gallery.paper == nil, native.hasSpoken, native.wayIn == nil, let account, account == native.whose else { return }
     let place = KeptPlace(account: account, at: now, paths: native.way)
     line.async { if let place, RideShelf().all().isEmpty { write(place, KeptPlace.file) } else { remove(KeptPlace.file) } }
   }
@@ -74,7 +74,7 @@ import UIKit
   /// this can be read. Today’s read at once, and so is where they were; the rest a moment later, out of the way.
   static func open(now: Date = Date()) {
     let native = Native.shared
-    guard Gallery.paper == nil, UIApplication.shared.isProtectedDataAvailable, native.isOn, !native.hasSpoken, native.whose == nil, let account else { return }
+    guard Gallery.paper == nil, UIApplication.shared.isProtectedDataAvailable, !native.hasSpoken, native.whose == nil, let account else { return }
     #if DEBUG
       if Pretend.isNew, let folder { try? FileManager.default.removeItem(at: folder) }
     #endif
@@ -88,14 +88,14 @@ import UIKit
 
   /// Today as it was kept, for something that’s just been locked: it was only ever kept with all of that shut. Read there and then, as what’s on the screen is covered until there’s something else to show.
   static func clean(now: Date = Date()) -> Paper? {
-    guard Gallery.paper == nil, UIApplication.shared.isProtectedDataAvailable, Native.shared.isOn, let account, let kept = read(KeptPage.today, as: KeptPage.self), kept.isGood(for: account, now: now) else { return nil }
+    guard Gallery.paper == nil, UIApplication.shared.isProtectedDataAvailable, let account, let kept = read(KeptPage.today, as: KeptPage.self), kept.isGood(for: account, now: now) else { return nil }
     return (try? JSONDecoder().decode(Paper.self, from: kept.paper)).flatMap { $0.at == "/" ? $0 : nil }
   }
 
   private static func readLater(_ name: String, for account: String) {
     line.async {
       guard let kept = read(name, as: KeptPage.self), kept.isGood(for: account, now: Date()), let till = kept.till, let paper = try? JSONDecoder().decode(Paper.self, from: kept.paper), KeptPage.file(paper.at) == name else { return remove(name) }
-      Task { @MainActor in Native.shared.open(also: paper, till: till, whose: account) }
+      Task { @MainActor in Native.shared.open(also: paper, till: till, said: kept.at, whose: account) }
     }
   }
 

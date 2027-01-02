@@ -46,7 +46,7 @@ struct ShelfPage: View {
     case .lists(let p)?: ShelfListsView(p)
     case .trips(let p)?: ShelfTripsView(p, pages: pages)
     // (one that couldn’t be read)
-    case nil: SeeAll()
+    case nil: PieceLost()
     }
   }
 }

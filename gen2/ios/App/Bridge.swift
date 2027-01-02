@@ -44,6 +44,8 @@ import WidgetKit
       guard page == pages, isKnown || who == whose else { return (nil, BridgeCode.refused.rawValue) }
       if case .success(.nativePaper(let paper)) = ask, paper.at == "/", Locks.shared.keeps("/"), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), for: whose) }
       if case .success(.nativeKeep(let paper, let till)) = ask, Locks.shared.keeps(paper.at), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), at: paper.at, till: till, for: whose) }
+      // (one this app can’t read, or that isn’t right: the web page is told so, and here it’s said where they’re looking)
+      if case .failure = ask, let its = sent.body as? [String: Any], its["do"] as? String == "native.paper", let at = (its["paper"] as? [String: Any])?["at"] as? String { Native.shared.refused(at) }
       return await settled(ask)
     }
     line = Task { _ = await mine.value }
@@ -200,9 +202,8 @@ import WidgetKit
       Native.shared.said = act.map { Native.Said(text: text, act: $0) } ?? Native.Said(text: text, act: nil)
       return NSNull()
     case .pace(let copy, let more): return ["says": Nimble.shared.says(copy: copy, more: more)]
-    case .nativeUse(let on):
-      Native.shared.use(on)
-      return await Self.sayHello()
+    // (they could be turned off once. They can’t now, and a page from then is told that they’re on)
+    case .nativeUse: return await Self.sayHello()
     case .makePick(let pick): return try await PagePicker.shared.pick(pick).words
     case .trainerFind: return try await Trainer.shared.find(for: someone()).words
     case .trainerNear: return Trainer.shared.near(for: try someone()).words
@@ -321,7 +322,7 @@ import WidgetKit
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,
-      native: Native.shared.isOn ? "on" : "off", training: await hasTraining() ? true : nil, refused: Sharing.refused() > 0 ? Sharing.refused() : nil, locks: Locks.isOn ? Locks.shared.said : nil)
+      native: "on", training: await hasTraining() ? true : nil, refused: Sharing.refused() > 0 ? Sharing.refused() : nil, locks: Locks.isOn ? Locks.shared.said : nil)
   }
 
   /// Whether they’ve put a widget of their training on this phone. Without one the page isn’t asked for any.

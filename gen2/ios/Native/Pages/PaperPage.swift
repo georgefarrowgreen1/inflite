@@ -18,28 +18,30 @@ struct PaperPage: View {
   }
 }
 
-/// Parts in order, and a way to all of it where this app can’t draw some of them.
+/// Parts in order, and a word of it where this app can’t draw some of them.
 struct PaperParts: View {
   let paper: Paper
   let parts: [Part]
 
   var body: some View {
     PartsLaid(parts: parts)
-    if paper.hasMore { SeeAll() }
+    if paper.hasMore { NewerLine() }
     if paper.waiting == true { ProgressView().frame(maxWidth: .infinity, minHeight: 60).accessibilityLabel("Opening") }
   }
 }
 
-/// The web page itself, for what this app hasn’t got.
-struct SeeAll: View {
-  @Environment(Native.self) private var native
-  @Environment(Stage.self) private var stage
-
+/// Something here came with a newer app than this one. It’s said at the foot, quietly, as the rest of the page is all there.
+struct NewerLine: View {
   var body: some View {
-    Button { stage.whole = native.path } label: {
-      Chip(label: "See all of it", isOn: false, isWide: true)
-    }
-    .buttonStyle(Pressing())
+    Text("Update InFlite to see everything here")
+      .font(.subheadline)
+      .foregroundStyle(Ink.soft)
+      .multilineTextAlignment(.leading)
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, 4)
+      .padding(.vertical, 8)
+      .accessibilityIdentifier("newer")
   }
 }
 

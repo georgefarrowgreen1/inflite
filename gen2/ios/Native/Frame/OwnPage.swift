@@ -142,22 +142,3 @@ private struct OwnPageOfThing: View {
     }
   }
 }
-
-/// A page that’s on its way.
-struct ComingPage: View {
-  @State private var isSlow = false
-
-  var body: some View {
-    ProgressView()
-      .controlSize(.large)
-      .tint(Ink.soft)
-      .opacity(isSlow ? 1 : 0)
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .accessibilityLabel("Opening")
-      .task {
-        // (most come at once: nothing flashes up for those)
-        try? await Task.sleep(nanoseconds: 350_000_000)
-        withAnimation { isSlow = true }
-      }
-  }
-}

@@ -107,7 +107,7 @@ private struct AskReady: View {
     VStack(spacing: Room.between) {
       AskTitle(title: title, says: says, isMiddle: true).padding(.top, 8).padding(.bottom, 12)
       ForEach(Array(parts.enumerated()), id: \.element.id) { nth, part in AskPart(part: part, nth: nth + 1) }
-      if hasMore { SeeAll() }
+      if hasMore { NewerLine() }
     }
   }
 }
@@ -142,7 +142,7 @@ private struct AskAnswer: View {
     VStack(spacing: 12) {
       AskTitle(title: title, says: says, isMiddle: false).padding(.top, 2).padding(.bottom, 4).modifier(AskArrives(nth: 0))
       ForEach(Array(parts.enumerated()), id: \.element.id) { nth, part in AskPart(part: part, nth: nth + 1) }
-      if hasMore { SeeAll().modifier(AskArrives(nth: parts.count + 1)) }
+      if hasMore { NewerLine().modifier(AskArrives(nth: parts.count + 1)) }
     }
   }
 }

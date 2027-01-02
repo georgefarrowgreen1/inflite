@@ -35,7 +35,7 @@ struct FitsPage: View {
     case .race(let p)?: FitsRaceView(p)
     case .ride(let p)?: FitsRideView(p)
     // (one that couldn’t be read)
-    case nil: SeeAll()
+    case nil: PieceLost()
     }
   }
   private var week: FitsPiece<FitsWeek>? { if case .week(let p)? = pages[.week] { p } else { nil } }

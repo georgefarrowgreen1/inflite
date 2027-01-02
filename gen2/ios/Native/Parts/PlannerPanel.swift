@@ -72,7 +72,7 @@ struct PlannerPanel: View {
   private var others: some View {
     VStack(alignment: .leading, spacing: 14) {
       PartsLaid(parts: rest)
-      if hasMore { SeeAll() }
+      if hasMore { NewerLine() }
     }
       .environment(\.onCard, true)
       .padding(.horizontal, 20)

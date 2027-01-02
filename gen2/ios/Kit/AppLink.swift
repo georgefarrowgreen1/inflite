@@ -4,10 +4,15 @@ import Foundation
 enum AppLink {
   /// The service’s own addresses, the first generation’s, and files. None of them is a page to open.
   private static let closed: Set<String> = [
-    "v2", "oauth", "mcp", "apps", "api", "gen1", "frame", "assets", "hive", ".well-known",
-    // (the older InFlite’s, at the same address: tools/doors.mjs)
-    "auth", "account", "identity-recovery",
+    "v2", "oauth", "mcp", "apps", "api", "frame", "assets", ".well-known",
   ]
+  /// The older InFlite’s, at the same address (tools/doors.mjs): pages with a look of their own, and no way back from them here.
+  private static let older: Set<String> = ["gen1", "hive", "auth", "account", "identity-recovery"]
+  /// `path`: as it’s written in an address.
+  static func isOlder(_ path: String) -> Bool {
+    guard let plain = path.removingPercentEncoding, let first = plain.split(separator: "/", omittingEmptySubsequences: true).first else { return false }
+    return older.contains(first.lowercased())
+  }
 
   /// inflite://open/item/itm_1, for a widget to open. Anything that isn’t a page of ours opens the day.
   static func url(_ path: String) -> URL {
@@ -37,7 +42,7 @@ enum AppLink {
     guard let plain = c.percentEncodedPath.removingPercentEncoding, !plain.contains("\\"), !plain.contains("//") else { return nil }
     let parts = plain.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
     guard !parts.contains("."), !parts.contains("..") else { return nil }
-    if let first = parts.first, closed.contains(first.lowercased()) { return nil }
+    if let first = parts.first, closed.contains(first.lowercased()) || isOlder(first) { return nil }
     if let last = parts.last, last.range(of: "\\.[A-Za-z0-9_]{1,12}$", options: .regularExpression) != nil { return nil }
     return rest(of: c)
   }

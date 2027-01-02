@@ -88,7 +88,7 @@ private struct RainFoot: View {
         if eye.isAway { RainBack(place: rain.place) { eye.back() } }
       }
       PartsLaid(parts: rest)
-      if hasMore { SeeAll() }
+      if hasMore { NewerLine() }
       RainWords(title: title, says: says, steps: rain.steps, clock: clock)
       if rain.steps.count > 1 {
         RainBars(steps: rain.steps, clock: clock)

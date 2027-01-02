@@ -16,7 +16,7 @@ struct MailPage: View {
       ForEach(paper.parts) { part in
         if Self.letters.contains(part.id), case .list(let list) = part.what { LettersView(list: list) } else { PartView(part) }
       }
-      if paper.hasMore { SeeAll() }
+      if paper.hasMore { NewerLine() }
     }
     .animation(still ? nil : Animation.small, value: paper.parts)
   }
