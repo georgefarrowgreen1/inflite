@@ -1,5 +1,6 @@
 // What Astra's engine is handed (Host, packages/astra/index.d.ts), and one time it's open, from its first byte to whatever is said at the end. The engine draws over the page
 // in a dialog of its own, so once it's open it's the address that says it should be, and not a screen: a sign-in that runs out takes every screen away, and a ride goes on.
+import type { Session } from '@inflite/contract';
 import type { Asks, BUILD, Handle, Host, Net, Options, Paused, RideEvent, Workout, openAstra } from '@inflite/astra';
 import { publicRoute } from '@inflite/astra/rules/identity.js';
 import { signal } from '@preact/signals';
@@ -9,7 +10,7 @@ import { caller } from '@inflite/client';
 import { at, go } from '../../router.ts';
 import { holding } from '../../parts/hold.ts';
 import { inApp } from '../../parts/in-app.ts';
-import { nowHere } from '../../parts/now.ts';
+import { restOf, usedOf } from '../../parts/fit/workout.ts'; import { nowHere } from '../../parts/now.ts';
 import { addDays, units } from '../../parts/words.ts';
 import type { Came } from '../../parts/rides.ts';
 import { onChanged } from './db.ts';
@@ -23,10 +24,10 @@ import { shareRide } from './pair-ride.ts';
 import { worldOf } from './world.ts';
 
 /** What the address asks for. */
-export interface Want { garage: boolean; /** round the world once, with nothing kept or saved */ look: boolean; session?: string; event?: string; options: Options & { join?: string; against?: string; tour?: 'grand' | 'skyline' } }
+export interface Want { garage: boolean; /** round the world once, with nothing kept or saved */ look: boolean; session?: string; /** seconds of it done already, in a ride that's saved by itself: what's left is ridden here */ from?: number; event?: string; options: Options & { join?: string; against?: string; tour?: 'grand' | 'skyline' } }
 export function wantOf(q: Record<string, string>, garage: boolean): Want {
   if (garage) return { garage, look: false, options: { area: 'Garage' } }; const on = (k: string) => q[k] === 'yes' || q[k] === '1', area = (['Ride', 'Garage', 'Devices', 'Display'] as const).find((a) => a === q.area), route = publicRoute(q.route) ? { id: q.route, dir: q.dir === '-1' ? -1 as const : 1 as const } : undefined;
-  return { garage, look: on('look'), ...(q.session && { session: q.session }), ...(q.event && { event: q.event }), options: { ...(route && { route }), ...(area && { area }), ...(on('quick') && { quick: true }), ...(q.watch && { watch: q.watch }), ...(q.join && { join: q.join }), ...(route && q.against && { against: q.against }), ...((q.tour === 'grand' || q.tour === 'skyline') && { tour: q.tour }) } };
+  return { garage, look: on('look'), ...(q.session && { session: q.session }), ...(q.session && Number(q.from) > 0 && { from: Number(q.from) }), ...(q.event && { event: q.event }), options: { ...(route && { route }), ...(area && { area }), ...(on('quick') && { quick: true }), ...(q.watch && { watch: q.watch }), ...(q.join && { join: q.join }), ...(route && q.against && { against: q.against }), ...((q.tour === 'grand' || q.tour === 'skyline') && { tour: q.tour }) } };
 }
 
 /* ---- getting it ---- */
@@ -85,7 +86,8 @@ function lookingStore(real: Host['store']): Host['store'] {
 async function training(want: Want): Promise<{ about: Pick<Host, 'profile' | 'mine' | 'planned'>; /** nobody knows what they weigh, and not only this device */ unsaid: boolean }> {
   const [fit, mine, asked, way] = await Promise.all([soon(answer('fitness.get', {})), soon(answer('workouts.list', { query: {} })), want.session ? soon(answer('session.get', { params: { id: want.session } })) : null, soon(answer('fitness.progress', { query: { sport: 'ride', from: addDays(nowHere().today, -90), to: nowHere().today } }))]), n = fit?.data.numbers, today = fit?.data.today;
   const session = asked?.data.session ?? (!want.look && today?.day === nowHere().today && today.session?.sport === 'ride' && today.session.state === 'planned' ? today.session : null);
-  return { unsaid: !!fit && !n?.weight, about: { profile: { weight: n?.weight?.value ?? (want.look ? 72 : null), heightCm: n?.height?.value ?? null, ftp: n?.ftp?.value ?? null, lthr: n?.heart?.value ?? null, best5: way?.data.curve.find((c) => c.at === 300)?.value ?? null }, planned: session?.sport === 'ride' ? session.workout as Workout : null, mine: (mine?.data.workouts ?? []).filter((w) => w.mine && w.sport === 'ride') as unknown as Workout[] } };
+  const whole = session?.sport === 'ride' ? session.workout as Workout : null, planned = whole && want.from ? restOf(whole as unknown as Session['workout'], want.from, usedOf(n)) as Workout | null : whole;
+  return { unsaid: !!fit && !n?.weight, about: { profile: { weight: n?.weight?.value ?? (want.look ? 72 : null), heightCm: n?.height?.value ?? null, ftp: n?.ftp?.value ?? null, lthr: n?.heart?.value ?? null, best5: way?.data.curve.find((c) => c.at === 300)?.value ?? null }, planned, mine: (mine?.data.workouts ?? []).filter((w) => w.mine && w.sport === 'ride') as unknown as Workout[] } };
 }
 async function samplesOf(id: string): ReturnType<Host['loadRide']> {
   const [{ fromStreams }, r, { data }] = await Promise.all([load.quietly(() => import('@inflite/fit')), call('fitness.streams', { params: { id } }), answer('fitness.activity', { params: { id } })]), { start, s } = fromStreams(await new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).json());
@@ -106,6 +108,8 @@ export const leave = (): void => { if (((history.state as { n?: number } | null)
 export async function open(want: Want, account: string, tell: (t: Told) => void, signal: AbortSignal): Promise<void> {
   // (one that's been called off may still be on its way out)
   while (now?.signal.aborted) await now.over; if (now) throw new CantOpen('elsewhere', 'A ride’s open in another tab.'); signal.throwIfAborted();
+  // (the app may have one going indoors, with the trainer: both can't have it)
+  if (inApp()) { const n = await load.quietly(() => import('../../native.ts')).catch(() => null), r = await n?.lookForRide().catch(() => null); if (r?.inside && r.state !== 'finished') throw new CantOpen('elsewhere', 'A ride’s on already. Finish that one first.'); signal.throwIfAborted(); if (now) throw new CantOpen('elsewhere', 'A ride’s open in another tab.'); }
   let ended = () => {}; const mine: Open = now = { account, path: at.peek().path, handle: null, signal, over: new Promise((ok) => { ended = ok; }) }; let close = () => {};
   // (only in the app is there anyone to say it, and it's said again and again, so it's listened for from the start and here rather than in native.ts, which every page has)
   const deaf = inApp() ? hearHeat() : null;
@@ -129,7 +133,7 @@ export async function open(want: Want, account: string, tell: (t: Told) => void,
       routes: async () => (await items.all(isRoute)).map((i) => ({ id: i.id, title: i.title, distance: (i.data as { distance?: number }).distance })),
       loadRoute: async (id) => { const [{ wayOf }, [item]] = await Promise.all([load.quietly(() => import('@inflite/fit/route/route.ts')), items.all((i) => i.id === id)]), way = item && wayOf(item); if (!way) throw new CallFailed('not_found', 'That route isn’t here any more.'); return way; },
       async save(ride, fit) {
-        if (want.look) return { done: [{ id: '' }] }; const [{ saveRide }, { summarise }] = await Promise.all([load.quietly(() => import('../../parts/rides.ts')), load.quietly(() => import('@inflite/fit'))]), there = await kept.get<Paused>(RIDE), /* (it may be another one, when this couldn't be written down) */ p = there?.ride.start === ride.start ? there : undefined, sum = summarise(ride), planned = about.planned, id = want.session ?? null, mark: Saved = saved = { start: ride.start, came: null, hear: () => {} };
+        if (want.look) return { done: [{ id: '' }] }; const [{ saveRide }, { summarise }] = await Promise.all([load.quietly(() => import('../../parts/rides.ts')), load.quietly(() => import('@inflite/fit'))]), there = await kept.get<Paused>(RIDE), /* (it may be another one, when this couldn't be written down) */ p = there?.ride.start === ride.start ? there : undefined, sum = summarise(ride), planned = about.planned, /* (the first half of it was saved with the session: naming it again would take it away from there) */ id = want.from ? null : want.session ?? null, mark: Saved = saved = { start: ride.start, came: null, hear: () => {} };
         const { item } = await saveRide({ by: 'astra', start: ride.start, name: ride.name, sport: 'ride', indoor: ride.indoor, minutes: Math.max(1, Math.round((ride.s.t.at(-1) ?? 0) / 60)), ...(sum.dist > 0 && { distance: Math.round(sum.dist) }), ...(sum.ascent > 0 && { climb: Math.round(sum.ascent) }), file: fit.buffer, ...(id && planned && p?.workout === planned.id && { session: id }), ...aboutRide(p), account, told: (came) => { mark.came = came; mark.hear(); } });
         store.counts(ride.start); return { done: [{ id: item }] };
       },

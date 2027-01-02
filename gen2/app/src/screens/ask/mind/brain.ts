@@ -75,6 +75,8 @@ export function brainOver(native: Native, is: { size: 'large' | 'small'; room: n
     },
   };
 }
+/** Whether the app records a ride indoors, so that's where one begins (../../../native/here.ts says it for a page). */
+export const insideHere = async (): Promise<boolean> => { const h = (await load.quietly(() => import('../../../native.ts')).catch(() => null))?.hello.peek(); return h?.native === 'on' && !!h.can.inside; };
 /** Apple's, where this is the iPhone app, the phone has it, and they haven't turned it off. Null anywhere else. */
 export async function theBrain(): Promise<Brain | null> {
   const [engine, native] = await Promise.all([load.quietly(() => import('../engine.ts')), load.quietly(() => import('../../../native.ts'))]).catch(() => [null, null] as const); if (!engine || !native) return null;

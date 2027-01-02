@@ -19,6 +19,8 @@ export const whole = (): boolean => (hello.value?.can.native ?? 0) >= 4;
 export const skied = (): boolean => (hello.value?.can.native ?? 0) >= 5;
 /** Whether recording a ride is its own page, and it looks for their sensors as that opens. */
 export const rides = (): boolean => (hello.value?.can.native ?? 0) >= 6;
+/** Whether it records a ride indoors, and holds a trainer to the session. A word of its own, as Ask's are, and only with the app's own pages on: the web's has no − and +. */
+export const insides = (): boolean => rides() && hello.value?.native === 'on' && !!hello.value.can.inside;
 /** Whether the rest of Fitness has pages of its own: the plan, workouts, what's been done, races, bikes and friends, and planning a route. */
 export const fits7 = (): boolean => (hello.value?.can.native ?? 0) >= 7;
 /** Whether writing an email, adding something, investments, Library’s inner pages, the rain map, about a chat and the first time have pages of their own. */

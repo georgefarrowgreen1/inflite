@@ -1,4 +1,5 @@
 // Every word that InFlite says of how they are: the line under a title, the question, and the two ways on. All of it's set, none of it's a model's, and nothing they said is ever said back as anything else. Pure.
+import { NOT_HURT, NOT_ILL } from '../../../parts/fit/stopped.ts';
 import { addDays, daysFrom, dateName, weekdayName, within, dayName } from '../../../parts/words.ts';
 import { isImWell } from '../mind/well.ts';
 import type { HowLine, HowYouAre, Resting } from './how-types.ts';
@@ -44,7 +45,7 @@ type Kind = Pick<HowYouAre, 'is'> | null;
 /** Why it's an easy one, and until when something waits. Only what they've said themselves is said back. */
 export const easyWhy = (is: Kind): string => is?.is === 'ill' ? 'Easy, as you’re not well.' : is?.is === 'hurt' ? 'Easy, as something hurts.' : is?.is === 'worn out' ? 'Easy, as you’re worn out.' : 'Easy is best for now.';
 export const until_ = (is: Kind): string => is?.is === 'hurt' ? 'until it’s better' : is?.is === 'worn out' ? 'until you’re rested' : is?.is === 'ill' ? 'until you’re better' : 'for now';
-export const notWhile = (is: Kind): string => is?.is === 'ill' ? 'Not while you’re not well' : is?.is === 'hurt' ? 'Not while it hurts' : is?.is === 'worn out' ? 'Not while you’re worn out' : 'Easy is best for now';
+export const notWhile = (is: Kind): string => is?.is === 'ill' ? NOT_ILL : is?.is === 'hurt' ? NOT_HURT : is?.is === 'worn out' ? 'Not while you’re worn out' : 'Easy is best for now';
 export const waitTitle = (is: Kind): string => is?.is === 'expecting' ? 'Ask your midwife or doctor first' : `That can wait ${until_(is)}`;
 export const leftOut = (what: string, is: Kind): string => `“${what}” is left out ${until_(is)}.`;
 /** “An easy hour on Thursday”, “An easy 40 minutes today”. */

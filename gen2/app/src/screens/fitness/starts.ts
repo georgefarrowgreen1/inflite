@@ -9,5 +9,5 @@ export const ofLine = ({ item: i, it }: Entry): Of => ({ id: i.id, day: i.allDay
 /** "18:00, 1 h 5 min, load 74" */
 export const whenSize = (s: Of, zone: string) => [s.starts && timeAt(zone, s.starts), sizeOf(s.is, s.sport)].filter(Boolean).join(', ');
 export const indoors = (of: Of) => of.sport === 'ride' && /-in$/.test(of.workout.id);
-/** An indoor ride is ridden in Astra, once that's here for them. */
-export const startOf = (of: Of, astra: boolean): { label: string; href: string } => indoors(of) && astra ? { label: 'Ride it in Astra', href: `/astra/ride?session=${of.id}` } : { label: 'Start', href: `/fitness/record?session=${of.id}` };
+/** An indoor ride is ridden in Astra, once that's here for them. `inside`: in an app that records one itself it's begun there, with Astra a press away as its TV. */
+export const startOf = (of: Of, astra: boolean, inside = false): { label: string; href: string } => indoors(of) && inside ? { label: 'Start', href: `/fitness/record?session=${of.id}&indoor=1` } : indoors(of) && astra ? { label: 'Ride it in Astra', href: `/astra/ride?session=${of.id}` } : { label: 'Start', href: `/fitness/record?session=${of.id}` };

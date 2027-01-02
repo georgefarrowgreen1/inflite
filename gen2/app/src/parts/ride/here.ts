@@ -37,7 +37,7 @@ export const recorder = recorderOf({
   place: (d) => pageSource({ ...d, geo: navigator.geolocation }),
   // (a page in the app has no Bluetooth of its own: the app says what they say)
   sensors: (d) => native ? appSensors({ now: d.now, near: () => native.ask('ride.sensors', { how: 'near' }), who: () => whose.peek()?.account ?? null, shown: () => !hidden.peek() }) : sensors({ ...d, later, bluetooth: (navigator as { bluetooth?: Bluetooth }).bluetooth }),
-  phone: native && phoneSource({ can: native.ridesHere, ride: native.ride, look: native.lookForRide, done: native.rideDone, ask: native.ask }), ready,
+  phone: native && phoneSource({ can: native.ridesHere, inside: () => native.hello.peek()?.native === 'on' && !!native.hello.peek()?.can.inside, ride: native.ride, look: native.lookForRide, done: native.rideDone, ask: native.ask }), ready,
   async awake(lost) { const w = await navigator.wakeLock.request('screen'); w.addEventListener('release', lost); return () => { void w.release().catch(() => {}); }; },
   leaving: (f) => addEventListener('pagehide', f), left: async () => { const e = await navigator.storage?.estimate?.(); return e?.quota === undefined || e.usage === undefined ? null : e.quota - e.usage; }, lasting: () => { void navigator.storage?.persist?.().catch(() => {}); },
 });

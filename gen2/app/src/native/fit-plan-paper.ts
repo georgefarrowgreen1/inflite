@@ -15,7 +15,7 @@ import { bitsOf } from './plan-bits.ts';
 
 export type Press = { move: Of } | { menu: string; at: number } | { turn: -1 | 0 | 1 } | 'carry' | 'week' | 'ill' | 'hurt' | 'away' | 'end';
 export interface Asked {
-  f: Fitness; plan: Week['plan']; from: string; days: FullDay[]; /** the day they came here for */ day?: string; today: string; now: number; zone: string; astra: boolean; owner: boolean;
+  f: Fitness; plan: Week['plan']; from: string; days: FullDay[]; /** the day they came here for */ day?: string; today: string; now: number; zone: string; astra: boolean; /** the app records a ride indoors (./here.ts, `insides`) */ inside?: boolean; owner: boolean;
   /** what can be done with each, by its id, as the web's own menu has it (change.tsx, menuOf): moving it first */ menus: Record<string, { label: string; href?: string }[]>; /** those that wait for a connection */ waits: string[];
   /** every week there is of it, or none while it isn't known */ weeks: PlanWeek[]; phase: Phase; season: Season | null; changed: AnswerOf<'plan.get'>['changed']; notes: Part[];
 }
@@ -42,7 +42,7 @@ export function planPaper(a: Asked): { paper: Page; does: Record<string, Press> 
     const { item: i, it, state } = l, time = i.starts && timeAt(zone, i.starts), size = [time, sizeOf({ minutes: minutesOf(l), load: Math.round(loadOf(l)) }, i.data.sport)].filter(Boolean).join(', '), own = it && bitsOf(it.workout, n, 48), bits = own?.length ? own : [[Math.max(1, minutesOf(l)), .34, 0]] satisfies PlanCard['bits'], base = { id: l.id, title: i.title, ...(size ? { says: size } : {}), glyph: glyphOf(i.data.sport), state, bits };
     if (state === 'done' && !i.data.planned) return { ...base, href: `/fitness/activities/${i.id}`, ...(it ? { note: `Planned as ${it.workout.name}. ${matchSaid(it.is.minutes, i.data.minutes ?? 0)}.` } : {}) };
     const href = `/fitness/session/${i.id}`; if (state === 'done' || state === 'skipped') return { ...base, href, note: state === 'skipped' ? 'Skipped' : it?.state === 'reduced' ? 'Done, and cut short' : 'Done, with nothing recorded' };
-    const of = { ...ofLine(l), day }, start = l.id === first, best = start && f.today.session?.id === l.id && !indoors(of) ? bestFor(f, of, zone, a.now) : null, menu = a.menus[l.id] ?? [], begin = startOf(of, a.astra), move = press(`move:${l.id}`, menu[0]?.label === 'Move' || !menu[0] ? 'Move it' : menu[0].label, { move: of }, { glyph: 'calendar', ...(start ? { small: true } : {}) });
+    const of = { ...ofLine(l), day }, start = l.id === first, best = start && f.today.session?.id === l.id && !indoors(of) ? bestFor(f, of, zone, a.now) : null, menu = a.menus[l.id] ?? [], begin = startOf(of, a.astra, a.inside), move = press(`move:${l.id}`, menu[0]?.label === 'Move' || !menu[0] ? 'Move it' : menu[0].label, { move: of }, { glyph: 'calendar', ...(start ? { small: true } : {}) });
     const note = a.waits.includes(l.id) ? 'Waiting for a connection' : state === 'missed' ? 'Not done' : it?.eased?.say ?? it?.why;
     return { ...base, href, ...(best ? { says: `${size}. ${best.say}` } : {}), ...(note ? { note } : {}), ...(state === 'ahead' ? { carry: true as const } : {}), acts: start ? [{ id: 'start', ...begin, kind: 'go', ...(begin.label === 'Start' ? { glyph: 'play' } : {}) }, move, unwell()] : [move],
       ...(menu.length > 1 ? { more: menu.slice(1).map((m, k): Act => m.href ? { id: `menu:${l.id}:${k + 1}`, label: m.label, href: m.href } : press(`menu:${l.id}:${k + 1}`, m.label, { menu: l.id, at: k + 1 })) } : {}) };

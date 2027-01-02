@@ -59,6 +59,8 @@ export interface Row {
 export interface Fig { id: string; value: string; unit: string; said: string; tone?: 'heart' | 'power'; /** how hard that is, 1 to 5 */ zone?: number }
 /** (6) A part of a session: as wide as it's long and as high as it's hard, both 0 to 1. `hard`: it's what the session's for. */
 export interface Bit { wide: number; high: number; hard?: true }
+/** A part of a ride indoors, in its own colour: a warm-up and the like, a rest between, in the middle, and hard. */
+export type Tone = 'easy' | 'rest' | 'mid' | 'hard'; export interface InsideBit { wide: number; high: number; tone: Tone }
 /** (6) What's small, in a row: the signal, a sensor. `press`: what's told when it's pressed; without one it opens what's behind the corner's button. */
 export interface Sign { id: string; glyph: string; text: string; /** there's nothing from it yet */ waits?: true; press?: string }
 /** (6) Recording a ride, a run or a walk, from before it starts until it's saved: the app's own page for it, whole (native/record-paper.ts, ios/Native/Ride). */
@@ -73,6 +75,9 @@ export interface RideShown {
   climb?: { title: string; value: string; unit: string; detail: string; heights: number[]; along: number; /** metres, foot to top */ long: number; grade: string; steep?: { at: number; text: string }; cells: Fig[] };
   session?: { title: string; left: string; says: string; /** the watts it's to be between, and what they're giving */ low?: number; high?: number; now?: number; cells: Fig[]; bits: Bit[]; /** 0 to 1 */ at: number; next: string };
   all?: { main: Fig; detail?: string; pair: Fig[]; cells: Fig[] };
+  /** it's indoors, in an app that records that itself (native/inside-paper.ts): the whole of its page. What's above is said beside it, for the app to fall back on */
+  inside?: { title: string; tone: Tone; left?: string; /** the big one */ main: Fig; aim?: string; /** 0 to 1 along the bar */ bar?: { from: number; to: number; now?: number }; figures: Fig[]; bits: InsideBit[]; /** 0 to 1 */ at: number; /** how high, 0 to 1, in so many even shares of the whole of it: null where nothing was heard */ line?: (number | null)[]; /** the line's and the parts', for whoever's listening */ says?: string; /** − and +. `says`: how hard it's been made */ turns?: { less: Act; more?: Act; says: string } };
+  /** the same ride in Astra, where there's a bigger screen */ tv?: Act;
   /** before it starts */ sports?: { on: string; items: { id: string; label: string; glyph: string }[] }; route?: { title: string; detail?: string; /** what it is, in three figures; `detail` is there instead while they aren't known */ cells?: Fig[]; press: string }; plan?: { title: string; detail: string; press: string; bits: Bit[] }; signs?: Sign[];
   /** behind the corner's button */ more?: { turns: { id: string; label: string; glyph: string; on: boolean }[]; sensors: { id: string; title: string; detail?: string; value?: string; glyph: string; tone?: 'heart' | 'power'; act?: Act }[]; add?: Act; adding?: string; looking?: true; laps: { value: string; label: string; /** 0 to 1 */ part: number; best?: true }[]; says?: string };
   /** two figures on black: the battery's to last */ dim?: true;

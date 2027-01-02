@@ -55,9 +55,9 @@ const bitsHard = (watts: readonly [number, number] | undefined, most: number) =>
 export function bitsOf(steps: readonly RideStep[], ftp?: number): Bit[] {
   const all = steps.reduce((n, s) => n + s.seconds, 0) || 1, most = Math.max(1, ...steps.map((s) => s.watts ? (s.watts[0] + s.watts[1]) / 2 : 0)); return shapeOf(steps, ftp).map((s, i) => ({ wide: four(steps[i]!.seconds / all), high: two(Math.min(1, Math.max(.2, ((s.from ?? .6) + (s.to ?? .6)) / 2 / (most / (ftp || most))))), ...(bitsHard(steps[i]!.watts, most) ? { hard: true as const } : {}) }));
 }
-/** Between what and what, by now: a part that builds asks for more the further into it they are, and nobody can hold one number. */
-export function between({ is, left }: Pick<StepNow, 'is' | 'left'>): [number, number] | null {
-  if (!is.watts) return null; const [a, b] = is.watts, done = 1 - left / (is.seconds * 1000), to = b < a || b > a * 1.2 ? a + (b - a) * done : null, mid = to ?? (a + b) / 2, room = Math.max(8, mid * .05); return to === null && b - a >= 10 ? [a, b] : [Math.round(mid - room), Math.round(mid + room)];
+/** Between what and what, by now: a part that builds asks for more the further into it they are, and nobody can hold one number. `percent`: what they've made it, of what it asks. */
+export function between({ is, left }: Pick<StepNow, 'is' | 'left'>, percent = 100): [number, number] | null {
+  if (!is.watts) return null; const [a, b] = is.watts.map((w) => percent === 100 ? w : Math.round(w * percent / 100)) as [number, number], done = 1 - left / (is.seconds * 1000), to = b < a || b > a * 1.2 ? a + (b - a) * done : null, mid = to ?? (a + b) / 2, room = Math.max(8, mid * .05); return to === null && b - a >= 10 ? [a, b] : [Math.round(mid - room), Math.round(mid + room)];
 }
 export function sessionOf(step: StepNow | null, steps: readonly RideStep[], v: V, o: { ftp?: number; /** steadied over a few seconds */ watts?: number; zones?: Zones }): RideShown['session'] {
   if (!step) return undefined; const [low, high] = between(step) ?? [], own = v.pwr === undefined ? undefined : o.watts ?? v.pwr, all = steps.reduce((n, s) => n + s.seconds, 0) / 60 || 1, name = step.is.name.replace(/, (\d+ of \d+)$/, ', $1');

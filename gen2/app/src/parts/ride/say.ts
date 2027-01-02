@@ -65,13 +65,17 @@ const NAMED: Record<string, string> = { warmup: 'Warm up', steady: 'Steady', res
 const low = (n: string): string => /^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n;
 /** "30 sec", "90 sec", "12 min" */
 export const lasts = (seconds: number): string => seconds < 60 || seconds < 300 && seconds % 60 ? `${Math.round(seconds)} sec` : lengthName(seconds / 60);
+/** What kind of part it is, for its colour: a warm-up and a cool-down are easy whatever they come to, and one that's as they like is in the middle. */
+export const toneOf = (kind: string, share: number): Tone => kind === 'warmup' || kind === 'cooldown' ? 'easy' : kind === 'rest' ? 'rest' : kind === 'free' ? 'mid' : ((n) => n <= 2 ? 'easy' : n === 3 ? 'mid' : 'hard')(zoneOf(share));
+export type Tone = NonNullable<RideStep['tone']>;
 /** A workout as the recorder and the iPhone app go through it: each part by its time. `ftp` in watts, `run` in seconds a kilometre: without the one that's needed it's said by its zone. A part
- *  that's a distance is as long as it would take them, near enough, and as long here as in the plan. */
-export function stepsOf(workout: Pick<Workout, 'steps' | 'sport'>, { ftp, run, swim }: Pick<Used, 'ftp' | 'run' | 'swim'> = {}): RideStep[] {
+ *  that's a distance is as long as it would take them, near enough, and as long here as in the plan. `inside`: for the app's page of a ride indoors, which draws each in its colour and as high as it's hard. */
+export function stepsOf(workout: Pick<Workout, 'steps' | 'sport'>, { ftp, run, swim }: Pick<Used, 'ftp' | 'run' | 'swim'> = {}, { inside = false } = {}): RideStep[] {
   const all = flatten(timed(workout, { ftp, run, swim })), zones = zonesFor(workout.sport), pace = (share: number) => clock(run! * 1000 / Math.max(.3, share) * longWay().metres / 1000);
+  const top = Math.max(.1, ...all.map((s) => s.kind === 'free' ? 0 : (s.from + s.to) / 2));
   return all.filter((s) => s.secs >= 1).slice(0, 500).map((s) => {
     const free = s.kind === 'free', mid = (s.from + s.to) / 2, n = zoneOf(mid, zones), zone = zones[n - 1]!.name, name = `${s.name?.trim() || (s.kind === 'work' ? zone : NAMED[s.kind] ?? 'Steady')}${s.rep && s.rep[1] > 1 ? `, ${s.rep[0]} of ${s.rep[1]}` : ''}`, on = workout.sport === 'run' && run && !free ? s.from === s.to ? `${pace(s.from)} ${each()}` : `${pace(Math.max(s.from, s.to))} to ${pace(Math.min(s.from, s.to))} ${each()}` : null;
-    return { name, seconds: Math.min(86_400, Math.round(s.secs)), ...(workout.sport === 'ride' && ftp && !free ? { watts: [Math.round(s.from * ftp), Math.round(s.to * ftp)] as [number, number] } : {}), cue: on ?? s.note?.trim() ?? (free ? 'As hard as you like' : `Zone ${n}, ${low(zone)}`) };
+    return { name, seconds: Math.min(86_400, Math.round(s.secs)), ...(workout.sport === 'ride' && ftp && !free ? { watts: [Math.round(s.from * ftp), Math.round(s.to * ftp)] as [number, number] } : {}), cue: on ?? s.note?.trim() ?? (free ? 'As hard as you like' : `Zone ${n}, ${low(zone)}`), ...(inside ? { tone: toneOf(s.kind, mid), high: Math.round(Math.min(1, Math.max(.2, (free ? .6 : mid) / top)) * 100) / 100 } : {}) };
   });
 }
 /** The same drawn: as wide as it's long and as tall as it's hard. A part nobody can say that of is left open. */
@@ -93,7 +97,7 @@ export const gpsSaid = (v: Pick<Now, 'acc' | 'quiet' | 'indoor'>): string => v.i
 /* ---- what happened ---- */
 /** "Lap 3: 1.00 km in 5:12" */
 /** Paused for hours in the app, or it's been closed since. After a day it can only be finished. */
-export const restsSaid = (v: Pick<Now, 'sport' | 'paused'>): string => (v.paused ?? 0) > 864e5 ? `Your ${oneOf(v.sport)} was paused more than a day ago, so it can’t be carried on with. It’s all kept, and you can finish it.` : `Your ${oneOf(v.sport)} is all kept. Location and your sensors are off, and come back on as you carry on.`;
+export const restsSaid = (v: Pick<Now, 'sport' | 'paused' | 'inside'>): string => (v.paused ?? 0) > 864e5 ? `Your ${oneOf(v.sport)} was paused more than a day ago, so it can’t be carried on with. It’s all kept, and you can finish it.` : `Your ${oneOf(v.sport)} is all kept. ${v.inside ? 'Your sensors and trainer' : 'Location and your sensors'} are off, and come back on as you carry on.`;
 export const lapSaid = (lap: Lap, n: number, sport: string): string => `Lap ${n}: ${lap.metres >= 10 ? `${farName(lap.metres, sport)} in ` : ''}${clock(lap.ms)}`;
 /** Each lap of one that's over, with the one they stopped in, as the activity will have them. One lap by itself is the whole of it, so there are none. */
 export function lapsOf(of: Pick<Machine, 'laps' | 'lap' | 'brief'>): Lap[] { const all = [...of.laps], last = of.lap(), was = all.at(-1); if (was && of.brief) all[all.length - 1] = { ms: was.ms + last.ms, metres: was.metres + last.metres }; else all.push(last); return all.length > 1 ? all : []; }
