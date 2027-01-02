@@ -109,7 +109,7 @@ private struct TuneRowView: View {
 
   @ViewBuilder private var ending: some View {
     if let state = row.state { TuneState(state: state) }
-    if let end = row.end { Text(end).font(.subheadline).monospacedDigit().foregroundStyle(Ink.soft) }
+    if let end = row.end { Text(end).font(.subheadline).monospacedDigit().foregroundStyle(Ink.soft).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }
   }
 }
 
