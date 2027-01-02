@@ -10,7 +10,7 @@ export const bad = (id: string, text: string | undefined | false | null): Part[]
 export const quiet = (id: string, text: string | undefined | false | null): Part[] => text ? [{ id, k: 'say', text, quiet: true }] : [];
 const AWAY = 'Answering needs a connection.';
 /** One thing said, and where to go from it. */
-export const only = (title: string, text: string, all: (Act | false | undefined)[], up: Page['up'] = UP, notes?: Part[], gone = true): Page => ({ title: up?.label ?? 'Ask', look: 'plain', ...(up ? { up } : {}), parts: [...none(notes), { id: gone ? 'stand:gone' : 'top', k: 'deepSay', title, text }, ...acts('do', all)] });
+export const only = (title: string, text: string, all: (Act | false | undefined)[], up: Page['up'] = UP, notes?: Part[]): Page => ({ title: up?.label ?? 'Ask', look: 'plain', ...(up ? { up } : {}), parts: [...none(notes), { id: 'top', k: 'deepSay', title, text }, ...acts('do', all)] });
 
 /* ---- what was asked before ---- */
 export interface EarlierAsked { all: { id: string; title: string; updated: number; count: number }[] | 'off'; here: string; plans: { id: string; title: string; steps: unknown[] }[]; now: number; zone: string; kept: string; notes?: Part[] }

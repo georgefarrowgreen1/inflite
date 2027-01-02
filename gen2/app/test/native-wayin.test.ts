@@ -1,6 +1,6 @@
 // Signing in, and the pages that are open to anybody, as the app's own pages (../src/native/way-sums.ts, parts-wayin.ts): what's read, what's never said, and the made-up ones the app's own tests draw.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { join } from 'node:path';
-import { KINDS, isPaper } from './native-good.ts'; import { WAY_KINDS, WAY_ONLY } from '../src/native/parts-wayin.ts'; import { OPENLY, inputOf, rowsOf, stepAt, type Typing } from '../src/native/way-sums.ts'; import { WAYS } from './native-wayin-made.ts';
+import { KINDS, isPaper } from './native-good.ts'; import { WAY_KINDS, WAY_ONLY } from '../src/native/parts-wayin.ts'; import { ASKED, OPENLY, inputOf, rowsOf, stepAt, type Typing } from '../src/native/way-sums.ts'; import { ways } from '../src/router.ts'; import { isNative } from '../src/native/paper.ts'; import { WAYS } from './native-wayin-made.ts';
 const field = (x: Partial<Typing>): Typing => ({ label: 'Your email address', type: 'email', value: '', before: '', keys: '', fill: '', capitals: '', rows: 0, most: -1, off: false, holds: '', hint: '', error: '', ...x });
 
 test('what’s typed is never said back, only that something is', () => {
@@ -20,6 +20,8 @@ test('which page it is that’s said, by who’s here', () => {
   assert.deepEqual([x({}), x({ sheet: true }), x({ front: true }), x({ front: true, sheet: true }), x({ way: false }), x({ way: false, root: false }), x({ state: 'opening' }), x({ state: 'shut' })], ['way', 'sheet', null, 'sheet', 'root', null, null, 'way']);
   // (once they're in: only what they have to get past, or chose to do, and never one of their own pages, nor the first page as it goes)
   const y = (o: object) => x({ state: 'in', ...o }); assert.deepEqual([y({}), y({ sheet: true }), y({ front: true }), y({ first: true }), y({ way: false }), y({ path: '/privacy' }), y({ path: '/stayed/hive' }), y({ path: '/apps/allow' })], ['way', 'sheet', null, null, null, null, null, 'way']);
+  // (what an assistant asks has nothing round it on the web either, and is a page of the app's own: the page is all that's said, and a sheet over it is a sheet)
+  const its = ways.filter((w) => w.bare && w.at !== '/welcome' && !OPENLY.is(w.at)).map((w) => w.at.replace(/:\w+/g, 'x1')), own = its.filter(isNative); assert.deepEqual(own, ['/ask/job/x1', '/ask/left/x1', '/ask/like/x1', '/ask/more/x1']); for (const path of its) { assert.equal(ASKED(path), own.includes(path), path); assert.equal(y({ path }), own.includes(path) ? null : 'way', path); assert.equal(y({ path, sheet: true }), own.includes(path) ? null : 'sheet', path); assert.equal(x({ path }), 'way', `${path}, with nobody in`); } assert.ok(!ASKED('/ask/plan/x1') && !ASKED('/ask'));
   assert.ok(OPENLY.words.every(OPENLY.is) && OPENLY.is('/contact') && !OPENLY.is('/recover'));
 });
 test('every one the app’s tests draw is one that it takes with nobody signed in', () => {

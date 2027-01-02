@@ -8,12 +8,13 @@ import { inMonth, inWeek, type Cell } from './near-month.ts';
 import { knowing } from './near-over.ts';
 import type { NearAdd } from './parts-near.ts';
 import { deep14 } from './here.ts';
+import { shutting } from './locks.ts';
 import type { Does } from './made.ts';
 import { formOf, ordered } from './near-order.ts';
 import type { Paper } from './paper.ts';
 
 /** One day at a time, and not for long: what's on changes. */
-let kept: { key: string; at: number; there: NearAdd['there'] | null | undefined } | undefined;
+let kept: { key: string; at: number; there: NearAdd['there'] | null | undefined } | undefined; shutting.add(() => { kept = undefined; });
 function inDay(sheet: Omit<Paper, 'at'>, over: Element): Omit<Paper, 'at'> {
   const puts = putsOf(sheet); if (!puts) return sheet; const { zone, now } = nowHere(), { day } = puts, own = over.querySelector('[data-own]')?.getAttribute('data-own'), key = `${day} ${own ?? ''} ${zone}`;
   if (kept?.key !== key || Date.now() - kept.at > 60e3) {

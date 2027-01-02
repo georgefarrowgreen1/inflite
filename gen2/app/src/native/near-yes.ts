@@ -95,7 +95,7 @@ export function donePage(a: DoneAsked): Page {
   ] };
 }
 /** It's been thrown away, or it isn't here. */
-export const noPlan = (thrown: { from?: string } | null): Page => ({ title: 'Ask', look: 'plain', up: UP, parts: [{ id: 'stand:gone', ...(thrown ? { k: 'deepSay', title: 'It’s been thrown away', text: `Nothing in it was done.${thrown.from ? ` You can go back to ${thrown.from}.` : ''}` } : { k: 'deepSay', title: 'That plan isn’t here any more', text: 'If it was made for somebody else, only they can open it.' }) }, ...acts('do', [{ id: 'go', label: 'Go to Ask', kind: 'go', href: '/ask' }])] });
+export const noPlan = (thrown: { from?: string } | null): Page => ({ title: 'Ask', look: 'plain', up: UP, parts: [{ id: 'top', ...(thrown ? { k: 'deepSay', title: 'It’s been thrown away', text: `Nothing in it was done.${thrown.from ? ` You can go back to ${thrown.from}.` : ''}` } : { k: 'deepSay', title: 'That plan isn’t here any more', text: 'If it was made for somebody else, only they can open it.' }) }, ...acts('do', [{ id: 'go', label: 'Go to Ask', kind: 'go', href: '/ask' }])] });
 
 /* ---- a vote ---- */
 export interface VoteAsked {

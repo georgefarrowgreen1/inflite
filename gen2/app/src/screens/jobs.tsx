@@ -17,7 +17,7 @@ import { Gone, NeedsConnection } from '../parts/state.tsx';
 import { count } from '../parts/words.ts';
 import { UNSURE, clashSaid } from '../parts/checked-said.ts';
 import { useClashes } from './ask/clashes.ts';
-import { approveAll, type Came } from './ask/together.ts';
+import { approveAll, inSight, type Came } from './ask/together.ts';
 import { isVote } from './ask/votes.ts';
 import { glyphFor, linesOf } from './jobs-left.ts';
 
@@ -145,7 +145,7 @@ export function Say({ of, onClose, onDone, doing, off }: { of: Job; onClose: () 
 /* ---- what one left ---- */
 /** What one left, which of it is ticked, and what keeping it does. `came`: what's been kept on this page. */
 export function useLeft(id: string) {
-  const jobs = useJobs(), plans = useRoute('plans.list', {}, { hold: true }), clock = useNow(), j = jobs.data?.jobs.find((x) => x.runs.some((r) => r.id === id)), r = j?.runs.find((x) => x.id === id), its = plans.data?.plans.filter((p) => p.run === id), left = its?.filter((p) => p.state === 'proposed') ?? [], /** who one of these is put to is chosen on its own page */ votes = left.filter(isVote), open = left.filter((p) => !isVote(p)), hidden = useClashes(open.filter((p) => p.from)), [unticked, leave] = useState<string[]>([]), shown = useRef<string[] | null>(null), [came, had] = useState<Came[] | null>(null), { doing, off: cut, run } = useDo();
+  const jobs = useJobs(), plans = useRoute('plans.list', {}, { hold: true }), clock = useNow(), j = jobs.data?.jobs.find((x) => x.runs.some((r) => r.id === id)), r = j?.runs.find((x) => x.id === id), its = plans.data?.plans.filter((p) => p.run === id), left = its?.filter((p) => p.state === 'proposed') ?? [], /** who one of these is put to is chosen on its own page */ votes = left.filter(isVote), open = left.filter((p) => !isVote(p)), hidden = useClashes(open.filter((p) => p.from)), [unticked, leave] = useState<string[]>([]), shown = useRef<string[] | null>(null), [gave, had] = useState<Came[] | null>(null), seen = gave && inSight(gave), /** (where all of it's been locked since, it isn't that nothing was kept: the page goes by what the job says) */ came = gave?.length && !seen!.length ? null : seen, { doing, off: cut, run } = useDo();
   const app = j?.app && r ? calledSaid(j.app) : its?.find((p) => p.from)?.from?.name, whose = app ?? 'The assistant', title = 'Left for you', lines = linesOf(open, clock), off = leftOff(lines, shown.current, unticked), on = lines.filter((l) => !l.over && !off.includes(l.id)), lead = byLine({ name: j?.name, app }, r ?? (its?.[0] && { started: its[0].created }), clock), last = { href: j ? at(j.id) : LIST, said: j ? 'See this job' : 'See your jobs' };
   if (!shown.current && jobs.data && plans.data && (lines.length || !plans.stale)) shown.current = lines.map((l) => l.id);
   const renew = () => refresh((_, s) => s === 'core');
@@ -153,7 +153,7 @@ export function useLeft(id: string) {
   const keep = () => run(async () => { const now = await approveAll(open, (p, s) => on.some((l) => l.id === `${p.id}/${s}`), approving, (e) => failed(e).message); for (const p of open) if (!on.some((l) => l.id.startsWith(`${p.id}/`))) await call('plans.dismiss', { params: { id: p.id } }); had(now); await renew(); }, undefined, 'keep');
   const none = () => run(async () => { for (const p of open) await call('plans.dismiss', { params: { id: p.id } }); had([]); await renew(); }, undefined, 'none');
   // (one that couldn't be put back has said why, and is still there to be)
-  const back = () => { const not: Came[] = []; run(async () => { for (const c of came ?? []) if (c.plan && !await undoPlan(c.id, { quiet: true })) not.push(c); had(not); await renew(); }, () => { if (!not.length) say('Put back'); }, 'back'); };
+  const back = () => { const not: Came[] = []; run(async () => { for (const c of came ?? []) if (c.plan && !await undoPlan(c.id, { quiet: true })) not.push(c); had((was) => (was ?? []).filter((c) => not.includes(c) || !came?.includes(c))); await renew(); }, () => { if (!not.length) say('Put back'); }, 'back'); };
   // (what one of these runs into that the assistant can't see, said while it's ticked)
   const heeds = open.flatMap((p) => (hidden.of[p.id] ?? []).flatMap((x) => on.some((l) => l.id === `${p.id}/${x.step}`) ? [{ id: `${p.id}/${x.step}/${x.start}`, text: clashSaid(x, p.steps, p.from!.name, clock) }] : []));
   const tick = (l: string, x: boolean) => { shown.current = lines.map((o) => o.id); leave(kept(lines.filter((o) => !o.over), off, l, x)); };

@@ -1,5 +1,6 @@
 // One assistant that's been let in, and what it sees, for the app to draw. What it may do is changed on the web's own four sheets, by its own rules (../screens/assistant.tsx, ../parts/reach.tsx).
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { sifted } from '@inflite/client';
 import type { AnswerOf, Reach } from '@inflite/contract';
 import { say as pass } from '@inflite/ui';
 import { call, failed, online, useRoute, type CallFailed } from '../data.ts';
@@ -50,7 +51,7 @@ function Its({ at, say, w }: { at: string; say: MakerProps['say']; w: Way }) {
 function SeesPage({ at, say, id }: MakerProps) { const { all, w } = useWay(id!); return w ? <Sees key={w.id} at={at} say={say} w={w} /> : <Without say={say} none={!!all.data} error={all.waiting ? null : all.error} again={() => all.refresh()} what="What it sees" />; }
 type Day = AnswerOf<'day.get'>; type Its = AnswerOf<'access.sees'>;
 function Sees({ at, say, w }: { at: string; say: MakerProps['say']; w: Way }) {
-  const { now: t, today, zone } = useNow(), [next, turn] = useState(false), day = next ? addDays(today, 1) : today, mine = useRoute('day.get', { query: { from: day } }), { spaces } = useShared(), [both, set] = useState<{ day: string; mine: Day; its: Its } | null>(null), [bad, fail] = useState<CallFailed | null>(null), [tries, again] = useState(0), over = useOver(at);
+  const { now: t, today, zone } = useNow(), [next, turn] = useState(false), day = next ? addDays(today, 1) : today, mine = useRoute('day.get', { query: { from: day } }), { spaces } = useShared(), [held, set] = useState<{ day: string; mine: Day; its: Its } | null>(null), /* (the day as it was when it was held against theirs, without what's been locked since) */ both = held && { ...held, mine: sifted('day.get', held.mine), its: sifted('access.sees', held.its) }, [bad, fail] = useState<CallFailed | null>(null), [tries, again] = useState(0), over = useOver(at);
   // (asked as the web's own page asks: as soon as there's one of theirs from now to hold it against, and whenever that changes)
   const from = mine.data && !mine.stale ? mine.data : null, reach = JSON.stringify(w.reach);
   useEffect(() => { if (!from) return; let on = true; fail(null); call('access.sees', { params: { id: w.id }, query: { day } }).then((its) => { if (on) set({ day, mine: from, its }); }, (e) => { if (on) fail(failed(e)); }); return () => { on = false; }; }, [from, day, reach, tries]);
