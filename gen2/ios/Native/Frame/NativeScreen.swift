@@ -10,6 +10,7 @@ struct NativeScreen: View {
   @ObservedObject private var web: Web
   private let native: Native
   private let locks = Locks.shared
+  private let ride = RideGlassState.shared
   private var stage: Stage { Stage.shared }
   /// The app’s own pages have been shown since anyone signed in, so they’re kept ready.
   @State private var began = false
@@ -120,6 +121,10 @@ struct NativeScreen: View {
     ZStack {
       if isUnder { Backdrop(scene: native.papers["/"]?.scene ?? native.lakeIn, look: native.whose == nil && native.lakeIn != nil ? .full : .plain, rests: shows != .web) }
       WebScreen(web: web, isCovered: !isWeb, isClear: isUnder)
+      // (the world’s the web page’s, and what’s over it is the app’s own. Once this isn’t there the page shows the engine’s)
+      if let over = ride.over, RideOverSums.shows(over, isWeb: isWeb, path: native.path, world: FrameSums.world, isCovered: cover != .none) {
+        RideGlass(over: over) { id, value in native.press(ride: id, value: value) }.transition(.opacity)
+      }
       // (with all of it covered none of them’s there at all: hidden, its menu could still be found by whatever reads for somebody)
       if began || covers, cover != .all {
         OwnPages(native: native, shows: covers)

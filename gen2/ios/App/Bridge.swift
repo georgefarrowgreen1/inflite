@@ -229,6 +229,7 @@ import WidgetKit
       NoticeActs.done(ids)
       return NSNull()
     case .tv(let on): return try TVScreen.shared.show(on)
+    case .astraGlass(let over): return ["shown": RideGlassState.shared.say(over)]
 
     case .connectOpen(let url, let back):
       let came = try await connect.open(url, back: back)
@@ -318,7 +319,7 @@ import WidgetKit
       can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: NativePaths.says, trainer: true, pace: true, finds: Finds.can, mind: Mind.size, hears: await Hearing.known(),
         keeps: KeptPages.can, reads: NoticesRead.can, shows: NoticeShow.can, watch: WatchPlans.can, picks: Chooser.can ? true : nil, talk: FootLine.isOn && Mind.size != nil ? true : nil, held: HeldFigure.isOn && FootLine.isOn && Mind.size != nil ? true : nil,
         marks: TalkHold.isOn ? true : nil,
-        inside: InsideRide.isOn ? true : nil, locks: Locks.isOn ? true : nil),
+        inside: InsideRide.isOn ? true : nil, locks: Locks.isOn ? true : nil, glass: true),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,

@@ -34,6 +34,6 @@ function Choose({ role, done }: { role: Role; done: (one: Joined | null) => void
   const doing = useDoing(), [found, set] = useState<Near[]>([]), [n, again] = useState(0), [title, how] = LOOK[role];
   useEffect(() => { let on = true; void (async () => { while (on) { const r = await doing.run(() => near(role), 'find'); if (!on || !r.ok) return; set(r.got); await new Promise((next) => setTimeout(next, 300)); } })(); return () => { on = false; }; }, [n]);
   return <Sheet title={title} onClose={() => done(null)}><Stack gap={4}><Text tone="mut">{how}</Text>
-    <Rows>{found.map((s) => <Row key={s.id} title={s.name} detail={NEAR[s.state]} onOpen={() => done({ id: s.id, name: s.name })} />)}{!doing.error && <Row title={found.length ? 'Looking for others' : 'Looking'} />}</Rows>
+    <div data-shape="c"><Rows>{found.map((s) => <Row key={s.id} title={s.name} detail={NEAR[s.state]} onOpen={() => done({ id: s.id, name: s.name })} />)}{!doing.error && <Row title={found.length ? 'Looking for others' : 'Looking'} />}</Rows></div>
     <Trouble of={doing.error} />{doing.error && <Button onClick={() => again(n + 1)}>Try again</Button>}</Stack></Sheet>;
 }

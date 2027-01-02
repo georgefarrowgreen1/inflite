@@ -314,4 +314,32 @@ final class DeepTests: XCTestCase {
     XCTAssertNil(AstraSums.ink("8d98a8"))
     XCTAssertNil(AstraSums.ink(nil))
   }
+
+  // MARK: - Over a ride in Astra
+
+  /// It’s only there with something to stop the ride by, over the engine’s own picture, and for no longer than the page goes on saying it.
+  func testOverARide() throws {
+    let acts: [[String: Any]] = [["id": "lap", "label": "Lap"], ["id": "pause", "label": "Pause", "kind": "go"]]
+    var given: [String: Any] = ["is": "ride", "place": "Keswick hills", "figs": [[String: Any]](), "acts": acts, "more": [[String: Any]]()]
+    let over = try XCTUnwrap(RideOverSums.read(given))
+    XCTAssertEqual(over.kind, .ride)
+    XCTAssertTrue(RideOverSums.shows(over, isWeb: true, path: FrameSums.world, world: FrameSums.world, isCovered: false))
+    XCTAssertFalse(RideOverSums.shows(over, isWeb: false, path: FrameSums.world, world: FrameSums.world, isCovered: false))
+    XCTAssertFalse(RideOverSums.shows(over, isWeb: true, path: "/astra", world: FrameSums.world, isCovered: false))
+    XCTAssertFalse(RideOverSums.shows(over, isWeb: true, path: FrameSums.world, world: FrameSums.world, isCovered: true))
+    given["acts"] = [acts[0]]
+    XCTAssertNil(RideOverSums.read(given))
+    given["acts"] = [["id": "pause", "label": "Pause", "off": true]]
+    XCTAssertNil(RideOverSums.read(given))
+    given["is"] = "look"
+    given["acts"] = [["id": "done", "label": "Done"]]
+    XCTAssertEqual(RideOverSums.read(given)?.kind, .look)
+    let now = Date()
+    XCTAssertTrue(RideOverSums.isGood(since: now.addingTimeInterval(-3), now: now))
+    XCTAssertFalse(RideOverSums.isGood(since: now.addingTimeInterval(-5), now: now))
+    XCTAssertFalse(RideOverSums.isGood(since: nil, now: now))
+    XCTAssertEqual(RideOverSums.heights([10, 110]), [0.1, 0.95])
+    // (nearly flat stays nearly flat)
+    XCTAssertTrue(try XCTUnwrap(RideOverSums.heights([10, 11]).last) < 0.2)
+  }
 }
