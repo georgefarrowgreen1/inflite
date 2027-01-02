@@ -23,6 +23,7 @@ import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
 import { LOCKS, NATIVE, SINCE14, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
 import { STUDIO } from './engine.ts';
+import { GLASS, overRide } from './over-ride.ts';
 import { goBack, inner, taken as ours } from './ride-studio.ts';
 import { SHEET, reading, studioOpen } from './reads.ts';
 import { worn } from './skin.ts';
@@ -94,7 +95,7 @@ function watch(): void {
 }
 
 /** Something pressed on one of the app's pages, or typed on it. */
-export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } if (path === WAY_IN) return void wayIn.peek()?.does[id]?.(value);
+export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } if (path === GLASS) return void overRide.on?.(id, value); if (path === WAY_IN) return void wayIn.peek()?.does[id]?.(value);
   // (what's read is read again first, unless it's typing: it's what's there now that's pressed)
   if (reads && (path === SHEET || path === held || !made(path))) { /* (one they've come back to is read afresh: what it had before was of what's gone) */ if (path !== SHEET && path !== held && !ready.has(path)) return early.wait(path, id, value); if (!/^(type|slide):/.test(id)) reads.now(); void does.get(path)?.[id]?.(value); /* (the app has put it away already, so if it's still open here it's to be shown again) */ if (path === SHEET && id === 'close') { sheet.again(); reads.soon(); } return; } if (path === plain(at.peek().path) && !ready.has(path)) return early.wait(path, id, value); void does.get(path)?.[id]?.(value); }
 const behind = behindOf(), entry = () => history.state as { n?: number; from?: string } | null;

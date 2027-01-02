@@ -229,6 +229,7 @@ import WidgetKit
       NoticeActs.done(ids)
       return NSNull()
     case .tv(let on): return try TVScreen.shared.show(on)
+    case .astraGlass(let over): return ["shown": RideGlassState.shared.say(over)]
 
     case .connectOpen(let url, let back):
       let came = try await connect.open(url, back: back)

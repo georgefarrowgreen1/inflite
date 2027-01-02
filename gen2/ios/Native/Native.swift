@@ -572,6 +572,8 @@ import UIKit
   func go(_ href: String?, _ id: String?) {
     if let id, over != nil || href == nil { press(id) } else if let href { open(href) }
   }
+  /// On what’s over a ride in Astra, which is at no page of InFlite’s.
+  func press(ride id: String, value: String?) { tell(.press(at: RideOverSums.at, id: id, value: value)) }
   func back() {
     sendWritten()
     tell(.back(to: nil))

@@ -92,6 +92,8 @@ enum PageAsk: Equatable {
   case trainerForget(UUID)
   case trainerAim(TrainerAim)
   case tv(Bool)
+  /// What’s over a ride in Astra, or that nothing is.
+  case astraGlass(RideOver?)
   /// the week’s training for the widgets, or none; and what was pressed on a notification that only the page can do
   case widgetsKeep(account: String, TrainingGiven?)
   /// what the iPhone’s own search can find, in place of what it had
@@ -220,6 +222,10 @@ enum PageAsk: Equatable {
       default: throw BridgeCode.wrong
       }
     case "tv": return .tv(try yes(m, "on"))
+    case "astra.glass":
+      if m["glass"] is NSNull { return .astraGlass(nil) }
+      guard let given = m["glass"], let over = RideOverSums.read(given) else { throw BridgeCode.wrong }
+      return .astraGlass(over)
     case "widgets.keep":
       let account = try text(m, "account", id)
       if m["training"] is NSNull { return .widgetsKeep(account: account, nil) }
@@ -410,6 +416,8 @@ struct HelloAnswer: Codable, Equatable {
     var picks: Bool?
     /// Its pages of Ask’s have a line at the foot to say more in, so the page tells it what that says (Native/Sums/MindFootSums.swift). Left out where they haven’t, and in an app from before.
     var talk: Bool?
+    /// What’s over a ride in Astra is drawn here.
+    var glass: Bool?
     /// A figure on those pages can be held to see where it’s from, so the page tells it of each (Native/Sums/MindHeldSums.swift). Only where there’s the line, and left out in an app from before.
     var held: Bool?
     /// A message in a chat can be held, reacted to and answered where it is, so the page tells it of each (Native/Sums/TalkHoldSums.swift). Left out in an app from before.
