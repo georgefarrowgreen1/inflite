@@ -1,0 +1,2 @@
+tests/e2e/native-doing.test.ts
+tests/e2e/make-plan.test.ts tests/e2e/fitness-pages.test.ts
