@@ -173,7 +173,7 @@ struct ShelfMoneyView: View {
       guard let to = UserDefaults.standard.string(forKey: "IFShow"), let more = page.got?.more else { return }
       var its = ShelfShowing.month
       if to == "year" { its = .year }
-      if to == "try", let tries = more.try { its = .trying(step: min(tries.costs.count - 1, tries.from + 8), day: nil) }
+      if to == "try", let tries = more.try { its = .trying(step: tries.from, day: nil) }
       if to.hasPrefix("sort:") { its = .sort(String(to.dropFirst(5))) }
       showing = its.there(in: more)
     }

@@ -106,7 +106,7 @@ for theme in light dark; do
   # (and Library’s, each as it opens and read to its foot; and the ones that are laid out in another way with something not there, `kept` as it’s opened on before the web page has started. A page that’s been read down has Search and + in the menu’s room)
   for one in mail money files notes lists trips; do near "shelf-$one" shelf $theme -IFOpen $one; near "shelf-$one-foot" shelf $theme -IFOpen $one -IFDown 9000; done
   near shelf-down shelf $theme -IFDown 230; near shelf-foot shelf $theme -IFDown 9000
-  for one in "quiet mail" "first mail" "first money" "first files" "first notes" "first lists" "first trips" "guest files" "hidden money" "sealed notes" "sealed files" "sealed lists" "done lists" "away trips" "half mail" "half trips" "plain money" "few files" "few trips" "kept money" "kept files" "kept notes" "kept lists"; do set -- $one; near "shelf-$1-$2" "shelf-$1" $theme -IFOpen "$2"; done
+  for one in "quiet mail" "first mail" "first money" "first files" "first notes" "first lists" "first trips" "guest files" "hidden money" "sealed notes" "sealed files" "sealed lists" "done lists" "away trips" "half mail" "half trips" "purse money" "purse files" "purse-plain money" "purse-behind money" "purse-waits money" "purse-over money" "purse-loose money" "plain money" "few files" "few trips" "kept money" "kept files" "kept notes" "kept lists"; do set -- $one; near "shelf-$1-$2" "shelf-$1" $theme -IFOpen "$2"; done
 done
 # What’s locked: each of the three under its cover, a face that isn’t theirs, and a phone with no passcode
 for theme in light dark; do
@@ -119,6 +119,12 @@ near fits-half fits dark -IFOpen week -IFSwipe half
 for one in ready shape power ride; do near "fits-$one-held" fits dark -IFOpen $one -IFHold 1; done
 near shelf-half shelf dark -IFOpen money -IFSwipe half; near shelf-whole shelf dark -IFOpen money -IFSwipe whole
 for one in money files; do near "shelf-$one-held" shelf dark -IFOpen $one -IFHold 1; done
+# (what Money’s gone into: a colour, a cost and the year, each as it opens and read to its foot; and a year with a month that wasn’t seen)
+for theme in light dark; do
+  xcrun simctl ui "$phone" appearance $theme
+  for one in sort:food try year; do near "purse-${one%%:*}" shelf-purse $theme -IFOpen money -IFShow $one; near "purse-${one%%:*}-foot" shelf-purse $theme -IFOpen money -IFShow $one -IFDown 9000; done
+done
+near purse-year-gap shelf-purse-year dark -IFOpen money -IFShow year; near purse-year-held shelf-purse dark -IFOpen money -IFShow year -IFHold 1
 near room-half library-front dark -IFOpen money -IFSwipe half
 near room-whole library-front dark -IFOpen money -IFSwipe whole
 near room-first library-front dark -IFSwipe whole
@@ -127,6 +133,7 @@ xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
 near room-top library-front large; for one in money files notes; do near "room-$one" library-front large -IFOpen $one; done
 for one in all ready week shape power race ride; do near "fits-$one" fits large -IFOpen $one; done
 for one in all mail money files notes lists trips; do near "shelf-$one" shelf large -IFOpen $one; done
+near purse-money shelf-purse large -IFOpen money; for one in sort:food try year; do near "purse-${one%%:*}" shelf-purse large -IFOpen money -IFShow $one; done
 near lock-money money large -IFLocks money; near lock-code money large -IFLocks money -IFFace code
 xcrun simctl ui "$phone" content_size large
 [ -n "$quick" ] || {
