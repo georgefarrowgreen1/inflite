@@ -17,16 +17,18 @@ export const imports = {
   'packages/radar': [],
   // (training's sums, from the first generation: nothing of ours in them, the contract included, so that they give the same answers wherever they're run)
   'packages/fit': [],
+  // (Money's sums: no clock, no network and nothing but names, so that the page and core get the same answer)
+  'packages/purse': ['type @inflite/contract'],
   // (Astra's engine. The app may name its types and no more, so that nobody can put it in everyone's first visit by mistake; what a race is judged by is in rules/, for the services too)
   'packages/astra': ['@inflite/fit', '@inflite/fit/'],
   'connectors': ['@inflite/contract', '@inflite/server/smtp.ts'],
   // (old.ts alone is run there as well: a plain table, with nothing imported, fetched only for an old address. And whence.ts, a few plain words, so that a screen says where something's from as the services do)
-  'app': ['type @inflite/contract', '@inflite/contract/old.ts', '@inflite/contract/alone.ts', '@inflite/contract/whence.ts', '@inflite/contract/parted.ts', '@inflite/client', '@inflite/client/', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', '@inflite/fit', '@inflite/fit/', 'type @inflite/astra', '@inflite/astra/rules/', 'preact', 'preact/', '@preact/signals'],
+  'app': ['type @inflite/contract', '@inflite/contract/old.ts', '@inflite/contract/alone.ts', '@inflite/contract/whence.ts', '@inflite/contract/parted.ts', '@inflite/client', '@inflite/client/', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', '@inflite/fit', '@inflite/fit/', '@inflite/purse', '@inflite/purse/', 'type @inflite/astra', '@inflite/astra/rules/', 'preact', 'preact/', '@preact/signals'],
   'services/web': [...all, '@inflite/contract/alone.ts', 'zod', '@cloudflare/workers-oauth-provider'],
   'services/identity': [...all, '@inflite/server/webauthn.ts', '@inflite/crypto', '@inflite/crypto/', 'type zod'],
   // (takes a message apart, and knows nothing of who it's for or where it's kept)
   'services/mail/reader': ['postal-mime'],
-  'services/core': [...all, '@inflite/radar/point.ts', '@inflite/fit', '@inflite/fit/', '@inflite/astra/rules/'], 'services/mail': all, 'services/routes': [...all, '@inflite/fit/route/'],
+  'services/core': [...all, '@inflite/radar/point.ts', '@inflite/fit', '@inflite/fit/', '@inflite/purse', '@inflite/purse/', '@inflite/astra/rules/'], 'services/mail': all, 'services/routes': [...all, '@inflite/fit/route/'],
   'services/live': [...all, '@inflite/server/webpush.ts', '@inflite/connectors', '@inflite/astra/rules/', 'cloudflare:sockets'],
   'services/chat': [...all, '@inflite/crypto', '@inflite/crypto/'],
   // (it has to know the owner and tell browsers by itself, with the same checks and locks as the two that do so for InFlite)
@@ -154,7 +156,7 @@ export function lintRoutes(sources) {
 
 if (import.meta.main) {
   // (Astra's and training's are JavaScript, as they came)
-  const sources = { ...files(['packages/fit', 'packages/astra'].filter((f) => existsSync(join(root, f))), /\.(ts|m?js)$/), ...files(['packages/contract', 'packages/server', 'packages/crypto', 'packages/client', 'packages/hive', 'packages/ui', 'packages/radar', 'connectors', 'app/src', ...Object.keys(calls).map((s) => `services/${s}/src`), 'services/mail/reader', ...(existsSync(join(root, 'services/status/client')) ? ['services/status/client'] : [])], /\.(tsx?|js)$/) }, given = {};
+  const sources = { ...files(['packages/fit', 'packages/astra'].filter((f) => existsSync(join(root, f))), /\.(ts|m?js)$/), ...files(['packages/contract', 'packages/server', 'packages/crypto', 'packages/client', 'packages/hive', 'packages/ui', 'packages/radar', 'packages/purse', 'connectors', 'app/src', ...Object.keys(calls).map((s) => `services/${s}/src`), 'services/mail/reader', ...(existsSync(join(root, 'services/status/client')) ? ['services/status/client'] : [])], /\.(tsx?|js)$/) }, given = {};
   const tests = files([...[...Object.keys(imports), 'tools'].map((p) => `${p}/test`), 'tests/e2e'].filter((p) => existsSync(`${root}/${p}`)), /\.tsx?$/);
   for (const [name, text] of Object.entries(files(['services'], /^wrangler\.jsonc?$/))) given[name.split('/')[1]] = { text, src: Object.entries(sources).filter(([f]) => f.startsWith(`services/${name.split('/')[1]}/src/`) || f.startsWith('packages/server/')).map(([, t]) => t).join('\n') };
   report('Walls', [...lintImports(sources), ...lintLoads(sources), ...lintTests(tests), ...lintBindings(given), ...lintRoutes(files(['services', 'tools'], /^wrangler\.jsonc?$/))]);

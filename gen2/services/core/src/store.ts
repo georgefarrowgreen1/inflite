@@ -232,7 +232,7 @@ export function gen1For(r: Pick<Row, 'type' | 'space' | 'sealed' | 'data' | 'sta
 /** A holding of something with a price, with none left: one that's there already goes on there as followed. Only a new one has no place there. */
 const noneLeft = (r: Row) => { if (r.type !== 'money') return false; const d = dataOf<'money'>(r); return d.kind === 'holding' && !!d.symbol; };
 /** Kept here only: a source that doesn't know of these isn't told, and what it says doesn't clear them. */
-export const OURS: Record<ItemType, string[]> = { person: ['account', 'birthday', 'same'], event: ['leave', 'poll', 'people', 'alerts', 'series', 'except', 'asked'], task: ['list', 'from', 'alert'], place: ['home', 'saved'], document: ['folder', 'expires'], message: [], activity: ['route', 'indoor'], money: ['paid', 'from', 'category', 'split', 'owed', 'order', 'shares', 'pays'], trip: ['packing'] };
+export const OURS: Record<ItemType, string[]> = { person: ['account', 'birthday', 'same'], event: ['leave', 'poll', 'people', 'alerts', 'series', 'except', 'asked'], task: ['list', 'from', 'alert'], place: ['home', 'saved'], document: ['folder', 'expires'], message: [], activity: ['route', 'indoor'], money: ['paid', 'from', 'category', 'split', 'owed', 'order', 'shares', 'pays', 'sort', 'payday'], trip: ['packing'] };
 const STORED = ['file', 'mime', 'size'];
 const without = (json: string, keys: string[]) => JSON.stringify(sorted(Object.fromEntries(Object.entries(JSON.parse(json) as object).filter(([k]) => !keys.includes(k)))));
 const theirs = (r: Row) => without(r.type === 'money' ? JSON.stringify(onlyOwn(dataOf(r), r.owner)) : r.data, OURS[r.type]);

@@ -418,6 +418,8 @@ struct HelloAnswer: Codable, Equatable {
     var inside: Bool?
     /// Money, Mail and Chats can each be locked with Face ID. Left out in an app from before.
     var locks: Bool?
+    /// Library’s Money can be gone into: a colour, a cost to try and the year, so the page tells it of each (Native/Sums/ShelfBits.swift). Left out where that’s off, and in an app from before.
+    var purse: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String

@@ -41,6 +41,8 @@ export const marked = (): boolean => whole() && !!hello.value?.can.marks;
 export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
 /** Whether Library is seven pages side by side, in one paper, with Search and + over the menu. Before that (10 to 12) it's ./rooms.tsx's. */
 export const shelf13 = (): boolean => (hello.value?.can.native ?? 0) >= 13;
+/** Whether Money there can be gone into: a colour, a cost tried, the year, and what Files take up. So it's told of them. It's a word of its own, as Library is still the seven pages it was (ios: `ShelfPurse.isOn`). */
+export const purses = (): boolean => shelf13() && !!hello.value?.can.purse;
 /** Whether Money, Mail and Chats can be put behind Face ID there. An app from before has no such thing, and nothing's said of it. */
 export const locksHere = (): boolean => hello.value?.can.locks === true;
 /** (the week is what Today asks for as well, so it's one question between them) */

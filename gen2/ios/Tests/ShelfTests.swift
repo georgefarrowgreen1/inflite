@@ -86,4 +86,61 @@ final class ShelfTests: XCTestCase {
     XCTAssertEqual(Set(odd.shelf.keys), [.all])
     XCTAssertEqual(odd.shelfIds, [.all, .notes, .lists])
   }
+
+  // MARK: What Money has more of
+
+  private let purse: [String: String] = [
+    "dates": #"["30 November","1 December"]"#,
+    "sorts": #"[{"id":"food","ink":0.33,"value":"£28","says":"on food","about":"£28 on food","days":[0.5],"at":["£28 by 30 November"],"was":[0.2,1],"wasName":"November","rows":[{"id":"itm_a","title":"Market","when":"Yesterday","amount":"£28"}]},{"id":"other","value":"£4","says":"on everything else","about":"£4 on everything else","days":[0,0.1],"at":["£0","£4"],"rows":[]}]"#,
+    "try": #"{"act":"Try a cost","days":["22 December"],"from":0,"costs":[{"cost":"£120","day":"£27","says":"a day, if you spend £120","is":"just","end":-0.2,"title":"Just about. £28 a day is usual.","wait":true}],"wait":"Wait until payday.","or":"Payday’s the 31st.","acts":[{"id":"try:remind","label":"Remind me then"},{"id":"try:no","label":"Never mind"}]}"#,
+    "year": #"{"value":"£1,750","says":"kept this year so far","about":"£1,750 kept","now":1,"row":{"title":"The year","text":"£1,750 kept so far"},"back":"Back to December","months":[{"id":"2026-11","short":"N","part":null,"title":"November","text":"Nothing seen"},{"id":"2026-12","short":"D","part":-1,"title":"December","text":"Not over yet","going":true}]}"#,
+    "offer": #"{"text":"When are you paid?","acts":[{"id":"payday","label":"Tell InFlite"}]}"#,
+    "rows": #"[{"id":"payday","title":"Payday","text":"31 December"}]"#,
+  ]
+  private func money(_ more: String, space: String = "") throws -> ShelfPages {
+    let days = #"[{"label":"30 November","value":"£32","part":1},{"label":"1 December","value":"£28","part":0.9}]"#, spent = #"[{"id":"food","label":"Food","value":"£28","part":0.9,"ink":0.33},{"id":"other","label":"Other","value":"£4","part":0.1}]"#
+    let its = try paper(#"{"id":"money","k":"shelfMoney","label":"Money","says":"Money","got":{"value":"£412","says":"left","about":"£412 left","days":\#(days),"long":36,"bills":[],"spent":\#(spent)\#(more)},\#(add)},{"id":"files","k":"shelfFiles","label":"Files","says":"Files","got":{"items":[{"id":"a","title":"The lake","glyph":"picture","sort":"picture","href":"/file/a"}],"ends":[],"folders":[]\#(space)},\#(add)}"#)
+    return ShelfPages(its.shelf)
+  }
+  private func more(_ changed: [String: String] = [:]) throws -> ShelfPurse? {
+    let all = purse.merging(changed) { $1 }.map { #""\#($0)":\#($1)"# }.joined(separator: ",")
+    return try XCTUnwrap(try money(#","more":{\#(all)}"#).money, "Money itself stays").more
+  }
+
+  func testMoneyIsReadWithWhatThereIsMoreOf() throws {
+    let its = try XCTUnwrap(try more())
+    XCTAssertEqual(its.dates.count, 2)
+    XCTAssertEqual(its.sorts?.map(\.ink), [0.33, nil])
+    XCTAssertEqual(its.try?.costs.first?.is, .just)
+    XCTAssertEqual(its.year?.months.map(\.part), [nil, -1])
+    XCTAssertEqual(its.offer?.acts.map(\.id), ["payday"])
+    XCTAssertEqual(its.rows?.map(\.title), ["Payday"])
+    XCTAssertNil(try XCTUnwrap(try money("").money).more, "an older page says nothing of it")
+    XCTAssertNil(try XCTUnwrap(try money(#","more":7"#).money).more)
+  }
+  func testEachPartOfItIsLostByItself() throws {
+    let wrong: [String: [String]] = [
+      "sorts": [try XCTUnwrap(purse["sorts"]).replacingOccurrences(of: #""days":[0.5]"#, with: #""days":[0.5,0.6]"#), try XCTUnwrap(purse["sorts"]).replacingOccurrences(of: #""id":"food""#, with: #""id":"home""#), "{}"],
+      "try": [try XCTUnwrap(purse["try"]).replacingOccurrences(of: #""from":0"#, with: #""from":1"#), try XCTUnwrap(purse["try"]).replacingOccurrences(of: #""end":-0.2"#, with: #""end":-2"#)],
+      "year": [try XCTUnwrap(purse["year"]).replacingOccurrences(of: #""now":1"#, with: #""now":2"#), "[]"],
+      "offer": [#"{"text":"When are you paid?","acts":[]}"#],
+      "rows": ["4"],
+      "dates": [#"["30 November"]"#, "{}"],
+    ]
+    for (part, all) in wrong {
+      for one in all {
+        let its = try XCTUnwrap(try more([part: one])), there = ["sorts": its.sorts != nil, "try": its.try != nil, "year": its.year != nil, "offer": its.offer != nil, "rows": its.rows != nil, "dates": !its.dates.isEmpty]
+        XCTAssertEqual(there.filter { !$0.value }.map(\.key), [part], one)
+      }
+    }
+    let odd = try XCTUnwrap(try more(["try": try XCTUnwrap(purse["try"]).replacingOccurrences(of: #""is":"just""#, with: #""is":"fine""#)]))
+    XCTAssertEqual(odd.try?.costs.first?.is, .plain, "a word it doesn’t know is no verdict")
+  }
+  func testTheRoomFilesTakeIsLostByItself() throws {
+    let two = #"{"id":"papers","label":"Papers","value":"210 MB","part":0.6},{"id":"photos","label":"Photos","value":"140 MB","part":0.4,"ink":0.33}"#
+    XCTAssertEqual(try money("", space: #","space":{"value":"112 files","says":"350 MB of your 1 GB","sorts":[\#(two)]}"#).files?.space?.sorts?.count, 2)
+    let odd = try XCTUnwrap(try money("", space: #","space":{"value":"112 files","says":"350 MB of your 1 GB","sorts":[]}"#).files)
+    XCTAssertNil(odd.space)
+    XCTAssertEqual(odd.items.count, 1)
+  }
 }

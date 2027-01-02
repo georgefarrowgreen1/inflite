@@ -28,6 +28,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `packages/crypto` | What only your devices can open. [How the keys work](packages/crypto/docs/keys.md). |
 | `packages/hive` | What Ask runs on, on the device: its modules, its two workers, and what its engine is made from. |
 | `packages/fit` | Training's sums: files read and written, load, zones, records and plans. The first generation's own, and it imports nothing. [How it's used](packages/fit/README.md). |
+| `packages/purse` | Money's sums: when you're paid, what's left a day, what it went on and the year. Worked out on the device from what's there already, and core shares some of them. Nothing in it asks for anything or knows what day it is. |
 | `packages/radar` | The rain map, moved from the first generation as it was, and the sums core shares with it (`src/point.ts`). |
 | `app` | The app: a router, a shell, and one file for each screen. |
 | `connectors` | One file for each service that can be connected. |
