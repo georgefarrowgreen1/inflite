@@ -1,17 +1,3 @@
-chat
-group
-chat-held
-chat-answer
-chat-long
-chat-about
-people
-today
-library-front
-money
-settings
 shelf
 shelf-purse
 shelf-purse-year
-inside-on
-weather
-lock
