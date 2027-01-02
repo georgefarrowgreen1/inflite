@@ -1,11 +1,11 @@
 // What's over the engine's picture during a ride, a look along a road and a ride seen again, said to an app that draws it itself (`can.glass`). The engine's own words and buttons are hidden (css/bridge.css, by `data-glass`) only while the
 // app says that its are there to be seen and pressed. Whatever else happens (no answer, a slow one, an error, no picture, something only the engine has) they're back within moments, so that a ride can always be paused.
-import { say as pass } from '@inflite/ui';
+import { effect } from '@preact/signals'; import { say as pass } from '@inflite/ui';
 import { frame, refused, type Frame } from '@inflite/astra/rules/pair.js';
 import { load } from '../data.ts'; import { ask, hello } from '../native.ts';
 import { going, shared } from '../screens/astra/going.ts'; import { files } from '../screens/astra/files.ts'; import { laps, type PhoneSide } from '../screens/astra/phone-say.ts';
 import { wayAsked, wayId } from './astra-paper.ts'; import { knobOf, lookGlass, rideGlass, type Knob } from './glass-paper.ts';
-import { overRide } from './over-ride.ts'; import type { Glass } from './parts-astra.ts'; import { stageOf, studio } from './ride-studio.ts';
+import { overRide } from './over-ride.ts'; import type { Glass } from './parts-astra.ts'; import { stageOf } from './ride-studio.ts';
 
 /** How often it's said; how long the app's word that it's there is good for; how long until it's asked again once it's been sure, and when it isn't there or can't be told. */
 const EVERY = 1000, GOOD = 2600, SOON = 200, AFTER = 5000;
@@ -17,7 +17,8 @@ const DIALS = '.al-tune button', RESTS = '.al-buttons button, .al-racing > butto
 const shows = (b: HTMLElement) => !b.hidden && !b.closest('.al-map-tools[hidden], .as-friend-live-actions[hidden]');
 function knobsOf(hud: Element): Knob[] { const had = new Set<string>(), one = (of: Knob['of']) => (b: HTMLButtonElement): Knob[] => { const name = nameOf(b); if (!name || had.has(name) || OURS.test(name) || !shows(b)) return []; had.add(name); return [{ name, of, ...(isOn(b) ? { on: true } : {}), ...(b.disabled ? { off: true } : {}) }]; }; return [...all(hud, DIALS).flatMap(one('dial')), ...all(hud, RESTS).flatMap(one('more'))]; }
 const press = (root: Element, name: string): boolean => { const b = all(root, 'button').find((x) => nameOf(x) === name && !x.disabled); b?.click(); return !!b; };
-const hudOf = (): HTMLElement | null => studio()?.querySelector<HTMLElement>('.al-hud') ?? null;
+/** (while it's being ridden the engine's screen isn't the one it's set up on, by its names) */
+const ride = (): HTMLElement | null => document.querySelector<HTMLElement>('dialog.rr[open]'), hudOf = (): HTMLElement | null => ride()?.querySelector<HTMLElement>('.al-hud') ?? null;
 const scene = () => document.querySelector<HTMLDialogElement>('dialog.al-theatre[open], dialog.aj-scout[open]');
 /** A road looked along, or a ride seen again, is what's in front. */
 export const looking = (): boolean => !!scene();
@@ -27,13 +28,15 @@ export function overIt(ftp: () => number | undefined): () => void {
   if (!hello.peek()?.can.glass) return () => {};
   let roads: PhoneSide | null = null, said = false, good = 0, rest = 0, n = 0, over = false, asked: { id: string; at: number } | null = null, plain: 'until' | 'riders' | null = null, last: { f: Frame; at: number } | null = null, stage = '', next: ReturnType<typeof setTimeout> | undefined; const lap = laps(), root = document.documentElement;
   const at = files?.phone; if (at) void load.quietly(() => import(at) as Promise<PhoneSide>).then((x) => { roads = x; }, () => {});
+  // (its own are only there until it's next stopped, however short that is)
+  const off = effect(() => { if (going.value?.phase.value !== 'recording') plain = null; });
   const bare = () => { good = 0; delete root.dataset['glass']; };
   const read = () => { try { const f = frame(shared.peek()?.read()); if (f) { last = { f, at: Date.now() }; lap.hear(f, 0); } } catch { /* between two moments of it: the next will do */ } };
   /** What's to be said now, or null: the engine's own is what's to be seen. */
   function made(): { is: string; glass: Glass } | null {
-    const s = scene(); if (s) return sceneOf(s); const now = stageOf() ?? ''; if (now !== stage) { stage = now; plain = null; } const hud = now === 'recording' ? hudOf() : null, race = hud?.querySelector<HTMLElement>('.al-racing'); if (plain === 'riders' && race?.hidden !== false) plain = null;
+    const s = scene(); if (s) return sceneOf(s); const now = stageOf(ride()) ?? ''; if (now !== stage) { stage = now; plain = null; } const hud = now === 'recording' ? hudOf() : null, race = hud?.querySelector<HTMLElement>('.al-racing'); if (plain === 'riders' && race?.hidden !== false) plain = null;
     // (nothing of it's drawn yet, or can't be; something of the engine's is over it; or they've asked for its own)
-    if (!hud || plain || hud.matches('.al-fallback') || going.peek()?.phase.peek() !== 'recording' || [...document.querySelectorAll('dialog[open]')].some((d) => d !== studio())) return null; read(); if (!last || Date.now() - last.at > 4000) return null;
+    if (!hud || plain || hud.matches('.al-fallback') || going.peek()?.phase.peek() !== 'recording' || [...document.querySelectorAll('dialog[open]')].some((d) => d !== ride())) return null; read(); if (!last || Date.now() - last.at > 4000) return null;
     const j = roads?.junction(last.f) ?? null; if (asked && (Date.now() - asked.at > 3000 || j && wayId(j, j.pick) === asked.id)) asked = null; const map = hud.matches('.al-reading'), told = txt(all(hud, '.rh-pulse').at(-1)?.querySelector('b')), more = txt(all(hud, '.rh-pulse').at(-1)?.querySelector('span'));
     return { is: map ? 'map' : 'ride', glass: rideGlass({ frame: last.f, roads, asked: asked?.id, ftp: ftp(), knobs: knobsOf(hud), ...(told ? { told: [told, more].filter(Boolean).join('. ') } : {}), map }) };
   }
@@ -68,7 +71,7 @@ export function overIt(ftp: () => number | undefined): () => void {
     void say();
   };
   overRide.on = on; void say();
-  return () => { over = true; clearTimeout(next); clearInterval(sure); bare(); if (overRide.on === on) delete overRide.on; if (said) void ask('astra.glass', { glass: null }).catch(() => {}); };
+  return () => { over = true; off(); clearTimeout(next); clearInterval(sure); bare(); if (overRide.on === on) delete overRide.on; if (said) void ask('astra.glass', { glass: null }).catch(() => {}); };
 }
 /** (Workers' types are here too, and a list's are another thing there) */
 const lists = (root: Element) => [...root.querySelectorAll('header select')] as unknown as HTMLSelectElement[];
