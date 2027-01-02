@@ -120,12 +120,14 @@ struct OwnPages: View {
 
   private var paper: Paper? { native.papers[front] }
   private func look(_ path: String) -> Paper.Look { native.papers[path]?.look ?? (path == "/" || path.hasPrefix("/day/") || path == "/weather" || path == "/ask" || path.hasPrefix("/astra") ? .full : .plain) }
-  private func isFull(_ path: String) -> Bool { look(path) == .full }
+  private func isFull(_ path: String) -> Bool { !isShut(path) && look(path) == .full }
+  /// It’s locked, and covered whatever’s on it.
+  private func isShut(_ path: String) -> Bool { Locks.shared.isShut(path) }
   private func isSky(_ path: String) -> Bool { path == "/weather" && native.papers[path]?.isSky == true }
   /// Ask has a line at its foot in the menu’s place, which goes up with the keyboard and never away.
   private func hasLine(_ path: String) -> Bool { path == "/ask" && native.papers[path]?.mind?.hasLine == true }
   /// Not over a conversation, whose own box is at the foot.
-  private var hasMenu: Bool { (!typing || hasLine(front)) && !front.hasPrefix("/astra") && !NativePaths.isChat(front) && !isOut(front) && !isAlone(front) }
+  private var hasMenu: Bool { (!typing || hasLine(front)) && !front.hasPrefix("/astra") && (!NativePaths.isChat(front) || isShut(front)) && !isOut(front) && !isAlone(front) }
   /// One workout, planning a route, the rain and the first time in have the whole screen, with what there is to press at their own foot.
   private func isAlone(_ path: String) -> Bool { isWorkout(path) || isPlanner(path) || isRain(path) || path == "/welcome" }
   /// Astra’s garage, events, times and the big screen are as dark as her valley is, where they’re drawn by the app.
@@ -146,6 +148,7 @@ struct OwnPages: View {
   /// Over the lake a page is light by day and dark otherwise. Any other goes by the phone.
   private func tone(_ path: String) -> ColorScheme {
     // (Ask dims the lake, whatever the hour, and the weather’s cards are the colour of the sky)
+    if isShut(path) { return .dark }
     if path == "/ask" || isSky(path) || isWorkout(path) || isRain(path) || isStudio(path) { return .dark }
     if isOut(path), let ride = native.papers[path]?.ride, isFull(path) || ride.dim == true { return .dark }
     guard isFull(path) else { return scheme }
@@ -302,16 +305,27 @@ struct OwnPages: View {
     let edges = space.edges
     let its = native.papers[layer.id], isFront = layer.id == front, hasBack = canGoBack(layer.id)
     let isOut = isOut(layer.id), hasTop = !isOut && (PageTop.has(its, back: hasBack) || !isFull(layer.id))
+    // (it’s covered and not taken away: what’s half written or half planned on it is there as it’s opened again. As something’s shut it’s gone at once, and it comes back softly)
+    let isShut = isShut(layer.id), isHidden = isShut || native.stale.contains(layer.id)
     return ZStack(alignment: .top) {
       ZStack {
-        if let its { OwnPage(paper: its).equatable() } else { ComingPage() }
+        ZStack {
+          if let its { OwnPage(paper: its).equatable() } else if !isShut { ComingPage() }
+        }
+        .opacity(isHidden ? 0 : 1)
+        .allowsHitTesting(!isHidden)
+        .accessibilityHidden(isHidden)
+        .transaction(value: isHidden) { if isHidden { $0.animation = nil } }
+        if isHidden, !isShut, its != nil { ComingPage().transition(.identity) }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .safeAreaPadding(.top, edges.top + (hasTop ? PageTop.tall : 0))
       .safeAreaPadding(.bottom, edges.bottom + (isFull(layer.id) && layer.id.hasPrefix("/astra") ? 0 : menu))
       .safeAreaPadding(.leading, edges.leading)
       .safeAreaPadding(.trailing, edges.trailing)
-      if isShelf(layer.id) {
+      if isShut {
+        LockFace(areas: Locks.shared.shut(on: layer.id), top: edges.top + PageTop.tall, foot: edges.bottom + menu, isFront: isFront && shows).transition(LockFace.goes)
+      } else if isShelf(layer.id) {
         ShelfFade(path: layer.id, menu: Room.menu + edges.bottom - space.down, side: max(20, (space.all.width - CGFloat(ShelfSpots.menu)) / 2), isAside: space.isAside)
           .opacity(menu > 0 ? 1 : 0)
           .frame(maxHeight: .infinity, alignment: .bottom)
@@ -328,7 +342,7 @@ struct OwnPages: View {
       // (one that rests behind another has no buttons of its own: hidden or not, the phone still offers them to whatever reads or presses for somebody)
       // (nor has one that’s only kept, while others move)
       if !isOut, isFront || !isStill && (layer.seen > 0 || layer.id == native.path) {
-        TopBar(paper: its, isFront: isFront, isFull: isFull(layer.id), top: edges.top, back: hasBack ? BackWay(label: backLabel(layer.id), words: backWords(layer.id), go: { goBack() }) : nil)
+        TopBar(paper: isHidden ? nil : its, isFront: isFront, isFull: isFull(layer.id), top: edges.top, back: hasBack ? BackWay(label: backLabel(layer.id), words: backWords(layer.id), go: { goBack() }) : nil)
           .padding(.leading, edges.leading)
           .padding(.trailing, edges.trailing)
       }
@@ -347,6 +361,8 @@ struct OwnPages: View {
     if Trail.near(path) == nil, !Trail.isPlace(path), let before = trail.before, path == front {
       if let name = PageMenu.name(before) { return "Back to \(name)" }
       if before == "/weather" { return "Back to Weather" }
+      // (a chat’s is who it’s with)
+      if isShut(before) { return "Back" }
       let title = native.papers[before]?.title ?? ""
       return title.isEmpty ? "Back" : "Back to \(title)"
     }

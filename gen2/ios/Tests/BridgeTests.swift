@@ -38,7 +38,7 @@ final class BridgeTests: XCTestCase {
       "ride.start", "ride.look", "ride.mark", "ride.rows", "ride.done", "ride.sensors",
       "native.at", "native.paper", "native.none", "native.pic", "native.said", "native.use", "pace", "make.pick", "trainer", "tv",
       "widgets.keep", "finds.keep", "acts.take", "acts.done",
-      "native.keep", "notices.read", "notices.show", "watch.keep", "watch.off",
+      "native.keep", "notices.read", "notices.show", "watch.keep", "watch.off", "locks.known", "locks.open", "locks.set",
       "mind.run", "mind.found", "mind.stop", "mind.ready", "eye.take",
     ]
     func asked(_ name: String) throws -> Set<String> { Set(try list(name).compactMap { ($0["message"] as? [String: Any])?["do"] as? String }) }
@@ -49,6 +49,14 @@ final class BridgeTests: XCTestCase {
   func testWhatIsRead() throws {
     XCTAssertEqual(try PageAsk.read(["v": 1, "do": "hello", "account": NSNull()] as [String: Any]), .hello(account: nil))
     XCTAssertEqual(try PageAsk.read(["v": 1, "do": "hello", "account": "acc_ada"] as [String: Any]), .hello(account: "acc_ada"))
+    // (one that knows what to do about what’s locked says so, with nobody here as well)
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "hello", "account": "acc_ada", "locks": 1] as [String: Any]), .hello(account: "acc_ada", locks: true))
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "hello", "account": NSNull(), "locks": 1] as [String: Any]), .hello(account: nil, locks: true))
+    for odd in [2, "1", true] as [Any] { XCTAssertEqual(try PageAsk.read(["v": 1, "do": "hello", "account": "acc_ada", "locks": odd] as [String: Any]), .hello(account: "acc_ada")) }
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "locks.known", "n": 5] as [String: Any]), .locksKnown(5))
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "locks.open", "area": "money"] as [String: Any]), .locksOpen(.money))
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "locks.set", "area": "mail", "on": false] as [String: Any]), .locksSet(.mail, on: false))
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "locks.set", "again": "closed"] as [String: Any]), .locksAgain(.closed))
     XCTAssertEqual(try PageAsk.read(["v": 1, "do": "look", "theme": "auto"] as [String: Any]), .look(.auto))
     let id = UUID()
     XCTAssertEqual(try PageAsk.read(["v": 1, "do": "shares.done", "ids": [id.uuidString.lowercased()]] as [String: Any]), .sharesDone([id]))
@@ -196,6 +204,7 @@ final class BridgeTests: XCTestCase {
           id: try XCTUnwrap(said["id"] as? String), call: try XCTUnwrap(said["call"] as? String), name: try XCTUnwrap(said["name"] as? String), args: try XCTUnwrap(said["args"] as? String))
       case "wrote": event = .wrote(id: try XCTUnwrap(said["id"] as? String), text: try XCTUnwrap(said["text"] as? String))
       case "asked": event = .asked(text: try XCTUnwrap(said["text"] as? String), on: try XCTUnwrap(said["on"] as? String))
+      case "locks": event = .locks(try JSONDecoder.inflite.decode(LocksSaid.self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(said["locks"]))))
       default: return XCTFail("nothing the app says")
       }
       XCTAssertEqual(event.words as NSDictionary, said as NSDictionary)
