@@ -129,8 +129,11 @@ private struct AskDays: View {
   let id: String
   /// What’s under a finger, or has just been told, until the page says the same.
   @State private var mine: [Int]?
-  @State private var held: Int?
+  @State private var held: Held?
   @State private var last: Int?
+  @State private var spot = SunSpot()
+  @State private var wide: CGFloat = 0
+  @Environment(\.pageShows) private var shows
   @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
@@ -138,19 +141,29 @@ private struct AskDays: View {
   @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 50
   @ScaledMetric(relativeTo: .footnote) private var small: CGFloat = 14
 
+  /// The day a finger has hold of, how far over the foot it took it, and the week as it was.
+  private struct Held: Equatable {
+    var i: Int
+    var up: Double
+    var was: [Int]
+  }
+
   private var said: [Int] { its.items.map(\.n) }
   private var now: [Int] { mine ?? said }
   private var most: Int { its.steps.count - 1 }
   private var tall: CGFloat { high == .compact ? 190 : min(330, (Screen.window?.bounds.height ?? 800) * 0.35) }
   /// The one that’s in hand, or the longest.
-  private var near: Int? { held ?? last ?? now.indices.max { now[$0] < now[$1] }.flatMap { now[$0] > 0 ? $0 : nil } }
+  private var near: Int? { held?.i ?? last ?? now.indices.max { now[$0] < now[$1] }.flatMap { now[$0] > 0 ? $0 : nil } }
 
   var body: some View {
     let all = now, total = all.reduce(0, +), week = its.sums.indices.contains(total) ? its.sums[total] : ""
     VStack(alignment: .leading, spacing: 20) {
       GeometryReader { room in bars(all, room.size.width) }
         .frame(height: tall + 86)
-        .fitsKeeps("days")
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { now in
+          spot.origin = now.origin
+          wide = now.width
+        }
       HStack(alignment: .firstTextBaseline, spacing: 9) {
         Text(week).font(.system(size: min(size, 72), weight: .bold)).tracking(-1.8).monospacedDigit().foregroundStyle(Ink.main).contentTransition(still ? .identity : .numericText()).animation(still ? nil : Animation.small, value: week)
         Text(its.unit).font(.title3.weight(.semibold)).foregroundStyle(Ink.soft)
@@ -162,6 +175,7 @@ private struct AskDays: View {
     }
     .sensoryFeedback(.selection, trigger: all)
     .onChange(of: said) { _, now in if held == nil, now == mine { mine = nil } }
+    .onChange(of: shows) { _, now in if !now, held != nil { ended(false) } }
     .task(id: held == nil ? mine : nil) {
       // (if the page never says so, it’s back to what it does say)
       guard held == nil, mine != nil else { return }
@@ -175,7 +189,7 @@ private struct AskDays: View {
     return HStack(alignment: .bottom, spacing: 0) {
       ForEach(its.items.indices, id: \.self) { i in
         let n = all.indices.contains(i) ? all[i] : 0
-        AskDayBar(name: its.items[i].short, n: n, says: its.steps[min(n, most)], tall: n == 0 ? 0 : max(16, tall * CGFloat(n) / CGFloat(most)), wide: min(40, each - 12), isOn: i == near && n > 0, isHeld: i == held, small: min(small, 20))
+        AskDayBar(name: its.items[i].short, n: n, says: its.steps[min(n, most)], tall: n == 0 ? 0 : max(16, tall * CGFloat(n) / CGFloat(most)), wide: min(40, each - 12), isOn: i == near && n > 0, isHeld: i == held?.i, small: min(small, 20))
           .frame(width: each)
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(its.items[i].name)
@@ -192,18 +206,37 @@ private struct AskDays: View {
     }
     .frame(maxHeight: .infinity, alignment: .bottom)
     .contentShape(Rectangle())
-    .highPriorityGesture(
-      DragGesture(minimumDistance: 0)
-        .onChanged { move in
-          let i = held ?? min(all.count - 1, max(0, Int(move.startLocation.x / max(1, each))))
-          if held == nil { held = i }
-          put(i, LensSums.steps(up: Double(tall + 50 - move.location.y), tall: Double(tall), most: most))
-        }
-        .onEnded { _ in
-          last = held
-          held = nil
-          tell()
-        })
+    .onTapGesture { place in
+      // (pressed over its foot, a day’s made that tall. On its name, nothing: that’d be a way to lose it)
+      guard let i = day(place.x), foot - place.y >= 10 else { return }
+      last = i
+      put(i, LensSums.steps(up: Double(foot - place.y), tall: Double(tall), most: most))
+      tell()
+    }
+    .gesture(HandPull(wants: { from, isAcross in shows && !isAcross && takes(from) != nil }, began: { from, _ in held = takes(from) }, moved: { _, by in pulls(by) }, ended: { ended($0) }))
+  }
+  /// Where the bars stand, from the top of their picture.
+  private var foot: CGFloat { tall + 50 }
+  private func day(_ x: CGFloat) -> Int? {
+    guard !its.items.isEmpty, wide > 0, x >= 0, x < wide else { return nil }
+    return min(its.items.count - 1, Int(x / (wide / CGFloat(its.items.count))))
+  }
+  /// What a finger has hold of there. Anywhere but on a bar and its foot, it’s the page’s: this is most of a phone that’s on its side, and the page would never scroll.
+  private func takes(_ from: CGPoint) -> Held? {
+    let all = now, up = Double(foot - (from.y - spot.origin.y))
+    guard let i = day(from.x - spot.origin.x), all.indices.contains(i), LensSums.holds(all[i], up: up, tall: Double(tall), most: most) else { return nil }
+    return Held(i: i, up: up, was: all)
+  }
+  private func pulls(_ by: CGSize) {
+    guard let held, held.was.indices.contains(held.i) else { return }
+    put(held.i, LensSums.pulled(held.was[held.i], up: held.up, by: Double(-by.height), tall: Double(tall), most: most))
+  }
+  /// (one that’s taken away, by a call or the page going, was never let go of: the week’s as it was)
+  private func ended(_ isLet: Bool) {
+    guard let was = held else { return }
+    last = was.i
+    held = nil
+    if isLet { tell() } else { withAnimation(still ? nil : Animation.small) { mine = was.was == said ? nil : was.was } }
   }
   private func put(_ i: Int, _ n: Int) {
     var all = now
@@ -245,6 +278,23 @@ private struct AskDayBar: View {
 
 // MARK: - The other answers
 
+/// What’s just been chosen stays as it is until the page says the same. What comes back first may be from before it, and would have a wheel turn back by itself; if the page never does say so, it’s as the page has it after all.
+private struct AskSettles<Said: Equatable>: ViewModifier {
+  let said: Said
+  let mine: Said?
+  let clears: () -> Void
+
+  func body(content: Content) -> some View {
+    content
+      .onChange(of: said) { _, now in if now == mine { clears() } }
+      .task(id: mine) {
+        guard mine != nil else { return }
+        try? await Task.sleep(nanoseconds: 5_000_000_000)
+        if !Task.isCancelled { clears() }
+      }
+  }
+}
+
 private struct AskWheel: View {
   let its: AskOnePart.Wheel
   let id: String
@@ -258,7 +308,7 @@ private struct AskWheel: View {
     .pickerStyle(.wheel)
     .labelsHidden()
     .frame(maxWidth: .infinity, minHeight: 210)
-    .onChange(of: its.on) { _, _ in mine = nil }
+    .modifier(AskSettles(said: its.on, mine: mine, clears: { mine = nil }))
   }
   private func pick(_ now: String) {
     guard now != (mine ?? its.on) else { return }
@@ -283,7 +333,7 @@ private struct AskChoice: View {
     }
     .padding(.horizontal, FitsRoom.side - Room.card)
     .sensoryFeedback(.selection, trigger: on)
-    .onChange(of: its.on) { _, _ in mine = nil }
+    .modifier(AskSettles(said: Set(its.on), mine: mine.map { Set($0) }, clears: { mine = nil }))
   }
   private func row(_ item: AskOnePart.Choice.Item, isOn: Bool) -> some View {
     Button { pick(item.id, was: isOn) } label: {
@@ -322,6 +372,8 @@ private struct AskDate: View {
   let its: AskOnePart.When
   let id: String
   @State private var mine: String?
+  /// The day the calendar opens on when none’s been said. It’s ringed as if it had been, and pressing it there tells nothing, so it’s a row of its own as well.
+  @State private var first: String?
   @Environment(Native.self) private var native
 
   private var now: String { mine ?? its.value }
@@ -333,6 +385,7 @@ private struct AskDate: View {
 
   var body: some View {
     VStack(spacing: 8) {
+      if let first, its.quick?.contains(where: { $0.value == first }) != true { quick(AskOnePart.When.Quick(value: first, label: said(first), end: nil)) }
       ForEach(its.quick ?? [], id: \.value) { one in quick(one) }
       DatePicker("The day", selection: Binding(get: { date }, set: { pick(WrittenDate.write($0, "date")) }), in: range, displayedComponents: .date)
         .datePickerStyle(.graphical)
@@ -340,8 +393,13 @@ private struct AskDate: View {
         .tint(Glow.gold)
         .environment(\.locale, Locale(identifier: "en_GB"))
     }
+    .onAppear { if its.value.isEmpty, first == nil { first = WrittenDate.write(date, "date") } }
     .sensoryFeedback(.selection, trigger: now)
-    .onChange(of: its.value) { _, _ in mine = nil }
+    .modifier(AskSettles(said: its.value, mine: mine, clears: { mine = nil }))
+  }
+  private func said(_ day: String) -> String {
+    guard let date = WrittenDate.read(day, "date") else { return day }
+    return Calendar.current.isDateInToday(date) ? "Today" : date.formatted(Date.FormatStyle(locale: Locale(identifier: "en_GB")).weekday(.wide).day().month(.wide))
   }
   private func quick(_ one: AskOnePart.When.Quick) -> some View {
     let isOn = one.value == now

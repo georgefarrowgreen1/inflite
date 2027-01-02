@@ -189,37 +189,52 @@ struct DayHold: UIGestureRecognizerRepresentable {
 
 /// A finger that takes hold of something, whichever way it’s pulled. Whoever asks says whether it does, from where it went down and which way it set off; where it doesn’t, the page scrolls.
 struct HandPull: UIGestureRecognizerRepresentable {
-  let begins: (_ from: CGPoint, _ isAcross: Bool) -> Bool
+  /// (asked more than once of the same finger, and of ones that are nowhere near: it only says)
+  let wants: (_ from: CGPoint, _ isAcross: Bool) -> Bool
+  let began: (_ from: CGPoint, _ isAcross: Bool) -> Void
   /// Where it is, and how far it’s gone.
   let moved: (_ at: CGPoint, _ by: CGSize) -> Void
   /// Whether it was let go, and not taken away.
   let ended: (Bool) -> Void
 
   @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-    var begins: (CGPoint, Bool) -> Bool = { _, _ in false }
+    var wants: (CGPoint, Bool) -> Bool = { _, _ in false }
+    var from = CGPoint.zero
+    var isAcross = false
+    /// All there are, for `takesDown`.
+    static let all = NSHashTable<Coordinator>.weakObjects()
 
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
       guard let pan = gesture as? UIPanGestureRecognizer else { return false }
       let v = pan.velocity(in: nil), at = pan.location(in: nil), by = pan.translation(in: nil)
-      return begins(CGPoint(x: at.x - by.x, y: at.y - by.y), abs(v.x) > abs(v.y))
+      from = CGPoint(x: at.x - by.x, y: at.y - by.y)
+      isAcross = abs(v.x) > abs(v.y)
+      return wants(from, isAcross)
     }
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other is UIPanGestureRecognizer && other.view is UIScrollView }
   }
+  /// Something has hold of a finger that went down there and is going down. The page isn’t pulled away by it then (Frame/Opening.swift, `HoldPull`).
+  @MainActor static func takesDown(_ from: CGPoint) -> Bool { Coordinator.all.allObjects.contains { $0.wants(from, false) } }
+
   func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
   func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
     let pan = UIPanGestureRecognizer()
     pan.maximumNumberOfTouches = 1
-    context.coordinator.begins = begins
+    context.coordinator.wants = wants
+    Coordinator.all.add(context.coordinator)
     pan.delegate = context.coordinator
     return pan
   }
-  func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) { context.coordinator.begins = begins }
+  func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) { context.coordinator.wants = wants }
 
   func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
     let at = recognizer.location(in: nil), by = recognizer.translation(in: nil)
     switch recognizer.state {
-    case .began, .changed: moved(at, CGSize(width: by.x, height: by.y))
+    case .began:
+      began(context.coordinator.from, context.coordinator.isAcross)
+      moved(at, CGSize(width: by.x, height: by.y))
+    case .changed: moved(at, CGSize(width: by.x, height: by.y))
     case .ended: ended(true)
     case .cancelled, .failed: ended(false)
     default: break

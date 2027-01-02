@@ -137,7 +137,8 @@ struct HoldPull: UIGestureRecognizerRepresentable {
       isEdge = edge && from.x < 30 && v.x > abs(v.y)
       if isEdge { return true }
       guard down, v.y > abs(v.x) * 1.3, Stage.shared.isAtTop, !Stage.shared.isTyping else { return false }
-      return !Self.keeps(pan.view?.window?.hitTest(at, with: nil), pan.view?.window)
+      // (a bar that’s being pulled down on a page that hasn’t been scrolled isn’t the page being pulled away)
+      return !HandPull.takesDown(from) && !Self.keeps(pan.view?.window?.hitTest(at, with: nil), pan.view?.window)
     }
     /// Maps and what’s being written go by their own fingers, and a list that’s been scrolled has further up to go.
     static func keeps(_ hit: UIView?, _ window: UIWindow?) -> Bool {
