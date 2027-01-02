@@ -1,0 +1,661 @@
+{
+ "at": "/money/spent/food",
+ "title": "Food",
+ "look": "plain",
+ "up": {
+  "href": "/money/spent",
+  "label": "Where it goes"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "purseTop",
+   "value": "£286",
+   "text": "on food, £24 less than usual"
+  },
+  {
+   "id": "run",
+   "k": "deep",
+   "mark": "curve",
+   "name": "What had gone on Food, day by day",
+   "inks": [
+    0.6,
+    null
+   ],
+   "stops": [
+    {
+     "id": "d0",
+     "at": 0,
+     "values": [
+      0,
+      0.033
+     ],
+     "top": "30 November",
+     "figs": [
+      "£0",
+      "£14.09"
+     ],
+     "title": "£0 by 30 November",
+     "text": "£14.09 by then in November.",
+     "said": "30 November. £0 £14.09 by then in November"
+    },
+    {
+     "id": "d1",
+     "at": 0.033,
+     "values": [
+      0,
+      0.067
+     ],
+     "top": "1 December",
+     "figs": [
+      "£0",
+      "£28.18"
+     ],
+     "title": "£0 by 1 December",
+     "text": "£28.18 by then in November.",
+     "said": "1 December. £0 £28.18 by then in November"
+    },
+    {
+     "id": "d2",
+     "at": 0.067,
+     "values": [
+      0.051,
+      0.1
+     ],
+     "top": "2 December",
+     "figs": [
+      "£21.50",
+      "£42.27"
+     ],
+     "title": "£21.50 by 2 December",
+     "text": "£42.27 by then in November.",
+     "said": "2 December. £21.50 £42.27 by then in November"
+    },
+    {
+     "id": "d3",
+     "at": 0.1,
+     "values": [
+      0.066,
+      0.133
+     ],
+     "top": "3 December",
+     "figs": [
+      "£27.90",
+      "£56.36"
+     ],
+     "title": "£27.90 by 3 December",
+     "text": "£56.36 by then in November.",
+     "said": "3 December. £27.90 £56.36 by then in November"
+    },
+    {
+     "id": "d4",
+     "at": 0.133,
+     "values": [
+      0.066,
+      0.167
+     ],
+     "top": "4 December",
+     "figs": [
+      "£27.90",
+      "£70.45"
+     ],
+     "title": "£27.90 by 4 December",
+     "text": "£70.45 by then in November.",
+     "said": "4 December. £27.90 £70.45 by then in November"
+    },
+    {
+     "id": "d5",
+     "at": 0.167,
+     "values": [
+      0.14,
+      0.2
+     ],
+     "top": "5 December",
+     "figs": [
+      "£59.10",
+      "£84.55"
+     ],
+     "title": "£59.10 by 5 December",
+     "text": "£84.55 by then in November.",
+     "said": "5 December. £59.10 £84.55 by then in November"
+    },
+    {
+     "id": "d6",
+     "at": 0.2,
+     "values": [
+      0.163,
+      0.233
+     ],
+     "top": "6 December",
+     "figs": [
+      "£68.90",
+      "£98.64"
+     ],
+     "title": "£68.90 by 6 December",
+     "text": "£98.64 by then in November.",
+     "said": "6 December. £68.90 £98.64 by then in November"
+    },
+    {
+     "id": "d7",
+     "at": 0.233,
+     "values": [
+      0.163,
+      0.267
+     ],
+     "top": "7 December",
+     "figs": [
+      "£68.90",
+      "£112.73"
+     ],
+     "title": "£68.90 by 7 December",
+     "text": "£112.73 by then in November.",
+     "said": "7 December. £68.90 £112.73 by then in November"
+    },
+    {
+     "id": "d8",
+     "at": 0.267,
+     "values": [
+      0.221,
+      0.3
+     ],
+     "top": "8 December",
+     "figs": [
+      "£93.60",
+      "£126.82"
+     ],
+     "title": "£93.60 by 8 December",
+     "text": "£126.82 by then in November.",
+     "said": "8 December. £93.60 £126.82 by then in November"
+    },
+    {
+     "id": "d9",
+     "at": 0.3,
+     "values": [
+      0.234,
+      0.333
+     ],
+     "top": "9 December",
+     "figs": [
+      "£98.80",
+      "£140.91"
+     ],
+     "title": "£98.80 by 9 December",
+     "text": "£140.91 by then in November.",
+     "said": "9 December. £98.80 £140.91 by then in November"
+    },
+    {
+     "id": "d10",
+     "at": 0.333,
+     "values": [
+      0.234,
+      0.366
+     ],
+     "top": "10 December",
+     "figs": [
+      "£98.80",
+      "£155"
+     ],
+     "title": "£98.80 by 10 December",
+     "text": "£155 by then in November.",
+     "said": "10 December. £98.80 £155 by then in November"
+    },
+    {
+     "id": "d11",
+     "at": 0.367,
+     "values": [
+      0.263,
+      0.4
+     ],
+     "top": "11 December",
+     "figs": [
+      "£111.20",
+      "£169.09"
+     ],
+     "title": "£111.20 by 11 December",
+     "text": "£169.09 by then in November.",
+     "said": "11 December. £111.20 £169.09 by then in November"
+    },
+    {
+     "id": "d12",
+     "at": 0.4,
+     "values": [
+      0.342,
+      0.433
+     ],
+     "top": "12 December",
+     "figs": [
+      "£144.70",
+      "£183.18"
+     ],
+     "title": "£144.70 by 12 December",
+     "text": "£183.18 by then in November.",
+     "said": "12 December. £144.70 £183.18 by then in November"
+    },
+    {
+     "id": "d13",
+     "at": 0.433,
+     "values": [
+      0.342,
+      0.466
+     ],
+     "top": "13 December",
+     "figs": [
+      "£144.70",
+      "£197.27"
+     ],
+     "title": "£144.70 by 13 December",
+     "text": "£197.27 by then in November.",
+     "said": "13 December. £144.70 £197.27 by then in November"
+    },
+    {
+     "id": "d14",
+     "at": 0.467,
+     "values": [
+      0.359,
+      0.5
+     ],
+     "top": "14 December",
+     "figs": [
+      "£151.80",
+      "£211.36"
+     ],
+     "title": "£151.80 by 14 December",
+     "text": "£211.36 by then in November.",
+     "said": "14 December. £151.80 £211.36 by then in November"
+    },
+    {
+     "id": "d15",
+     "at": 0.5,
+     "values": [
+      0.426,
+      0.533
+     ],
+     "top": "15 December",
+     "figs": [
+      "£180.40",
+      "£225.45"
+     ],
+     "title": "£180.40 by 15 December",
+     "text": "£225.45 by then in November.",
+     "said": "15 December. £180.40 £225.45 by then in November"
+    },
+    {
+     "id": "d16",
+     "at": 0.533,
+     "values": [
+      0.426,
+      0.566
+     ],
+     "top": "16 December",
+     "figs": [
+      "£180.40",
+      "£239.55"
+     ],
+     "title": "£180.40 by 16 December",
+     "text": "£239.55 by then in November.",
+     "said": "16 December. £180.40 £239.55 by then in November"
+    },
+    {
+     "id": "d17",
+     "at": 0.567,
+     "values": [
+      0.455,
+      0.6
+     ],
+     "top": "17 December",
+     "figs": [
+      "£192.30",
+      "£253.64"
+     ],
+     "title": "£192.30 by 17 December",
+     "text": "£253.64 by then in November.",
+     "said": "17 December. £192.30 £253.64 by then in November"
+    },
+    {
+     "id": "d18",
+     "at": 0.6,
+     "values": [
+      0.575,
+      0.633
+     ],
+     "top": "18 December",
+     "figs": [
+      "£243.30",
+      "£267.73"
+     ],
+     "title": "£243.30 by 18 December",
+     "text": "£267.73 by then in November.",
+     "said": "18 December. £243.30 £267.73 by then in November"
+    },
+    {
+     "id": "d19",
+     "at": 0.633,
+     "values": [
+      0.575,
+      0.666
+     ],
+     "top": "19 December",
+     "figs": [
+      "£243.30",
+      "£281.82"
+     ],
+     "title": "£243.30 by 19 December",
+     "text": "£281.82 by then in November.",
+     "said": "19 December. £243.30 £281.82 by then in November"
+    },
+    {
+     "id": "d20",
+     "at": 0.667,
+     "values": [
+      0.589,
+      0.7
+     ],
+     "top": "20 December",
+     "figs": [
+      "£249",
+      "£295.91"
+     ],
+     "title": "£249 by 20 December",
+     "text": "£295.91 by then in November.",
+     "said": "20 December. £249 £295.91 by then in November"
+    },
+    {
+     "id": "d21",
+     "at": 0.7,
+     "values": [
+      0.676,
+      0.733
+     ],
+     "top": "21 December",
+     "figs": [
+      "£286",
+      "£310"
+     ],
+     "title": "£286 by 21 December",
+     "text": "£310 by then in November.",
+     "said": "21 December. £286 £310 by then in November"
+    },
+    {
+     "id": "d22",
+     "at": 0.733,
+     "values": [
+      null,
+      0.763
+     ],
+     "top": "22 December",
+     "figs": [
+      "",
+      "£322.56"
+     ],
+     "title": "£322.56 by then in November",
+     "said": "22 December. £322.56 by then in November"
+    },
+    {
+     "id": "d23",
+     "at": 0.767,
+     "values": [
+      null,
+      0.792
+     ],
+     "top": "23 December",
+     "figs": [
+      "",
+      "£335.11"
+     ],
+     "title": "£335.11 by then in November",
+     "said": "23 December. £335.11 by then in November"
+    },
+    {
+     "id": "d24",
+     "at": 0.8,
+     "values": [
+      null,
+      0.822
+     ],
+     "top": "24 December",
+     "figs": [
+      "",
+      "£347.67"
+     ],
+     "title": "£347.67 by then in November",
+     "said": "24 December. £347.67 by then in November"
+    },
+    {
+     "id": "d25",
+     "at": 0.833,
+     "values": [
+      null,
+      0.852
+     ],
+     "top": "25 December",
+     "figs": [
+      "",
+      "£360.22"
+     ],
+     "title": "£360.22 by then in November",
+     "said": "25 December. £360.22 by then in November"
+    },
+    {
+     "id": "d26",
+     "at": 0.867,
+     "values": [
+      null,
+      0.881
+     ],
+     "top": "26 December",
+     "figs": [
+      "",
+      "£372.78"
+     ],
+     "title": "£372.78 by then in November",
+     "said": "26 December. £372.78 by then in November"
+    },
+    {
+     "id": "d27",
+     "at": 0.9,
+     "values": [
+      null,
+      0.911
+     ],
+     "top": "27 December",
+     "figs": [
+      "",
+      "£385.33"
+     ],
+     "title": "£385.33 by then in November",
+     "said": "27 December. £385.33 by then in November"
+    },
+    {
+     "id": "d28",
+     "at": 0.933,
+     "values": [
+      null,
+      0.941
+     ],
+     "top": "28 December",
+     "figs": [
+      "",
+      "£397.89"
+     ],
+     "title": "£397.89 by then in November",
+     "said": "28 December. £397.89 by then in November"
+    },
+    {
+     "id": "d29",
+     "at": 0.967,
+     "values": [
+      null,
+      0.97
+     ],
+     "top": "29 December",
+     "figs": [
+      "",
+      "£410.44"
+     ],
+     "title": "£410.44 by then in November",
+     "said": "29 December. £410.44 by then in November"
+    },
+    {
+     "id": "d30",
+     "at": 1,
+     "values": [
+      null,
+      1
+     ],
+     "top": "30 December",
+     "figs": [
+      "",
+      "£423"
+     ],
+     "title": "£423 by then in November",
+     "said": "30 December. £423 by then in November"
+    }
+   ],
+   "rest": "d21",
+   "axis": [
+    {
+     "at": 0,
+     "label": "30th"
+    },
+    {
+     "at": 0.5,
+     "label": "15th"
+    },
+    {
+     "at": 1,
+     "label": "30th"
+    }
+   ],
+   "figs": [
+    {
+     "id": "now",
+     "label": "December",
+     "ink": 0.6
+    },
+    {
+     "id": "was",
+     "label": "November"
+    }
+   ],
+   "title": "£286 by 21 December",
+   "text": "£310 by then in November.",
+   "tall": 240,
+   "scale": {
+    "low": 0,
+    "high": 423,
+    "unit": "GBP"
+   }
+  },
+  {
+   "id": "pays",
+   "k": "list",
+   "rows": [
+    {
+     "id": "gone:itm_paid17",
+     "title": "Market",
+     "detail": "Yesterday",
+     "end": "£37",
+     "press": "sort:itm_paid17"
+    },
+    {
+     "id": "gone:itm_paid16",
+     "title": "Bakery",
+     "detail": "20 December",
+     "end": "£5.70",
+     "press": "sort:itm_paid16"
+    },
+    {
+     "id": "gone:itm_paid15",
+     "title": "Market",
+     "detail": "18 December",
+     "end": "£51",
+     "press": "sort:itm_paid15"
+    },
+    {
+     "id": "gone:itm_paid14",
+     "title": "Greengrocer",
+     "detail": "17 December",
+     "end": "£11.90",
+     "press": "sort:itm_paid14"
+    },
+    {
+     "id": "gone:itm_paid13",
+     "title": "Market",
+     "detail": "15 December",
+     "end": "£28.60",
+     "press": "sort:itm_paid13"
+    },
+    {
+     "id": "gone:itm_paid12",
+     "title": "Bakery",
+     "detail": "14 December",
+     "end": "£7.10",
+     "press": "sort:itm_paid12"
+    },
+    {
+     "id": "gone:itm_paid11",
+     "title": "Market",
+     "detail": "12 December",
+     "end": "£33.50",
+     "press": "sort:itm_paid11"
+    },
+    {
+     "id": "gone:itm_paid10",
+     "title": "Greengrocer",
+     "detail": "11 December",
+     "end": "£12.40",
+     "press": "sort:itm_paid10"
+    },
+    {
+     "id": "gone:itm_paid9",
+     "title": "Bakery",
+     "detail": "9 December",
+     "end": "£5.20",
+     "press": "sort:itm_paid9"
+    },
+    {
+     "id": "gone:itm_paid8",
+     "title": "Market",
+     "detail": "8 December",
+     "end": "£24.70",
+     "press": "sort:itm_paid8"
+    },
+    {
+     "id": "gone:itm_paid7",
+     "title": "Greengrocer",
+     "detail": "6 December",
+     "end": "£9.80",
+     "press": "sort:itm_paid7"
+    },
+    {
+     "id": "gone:itm_paid6",
+     "title": "Market",
+     "detail": "5 December",
+     "end": "£31.20",
+     "press": "sort:itm_paid6"
+    },
+    {
+     "id": "gone:itm_paid5",
+     "title": "Bakery",
+     "detail": "3 December",
+     "end": "£6.40",
+     "press": "sort:itm_paid5"
+    },
+    {
+     "id": "gone:itm_paid4",
+     "title": "Market",
+     "detail": "2 December",
+     "end": "£21.50",
+     "press": "sort:itm_paid4"
+    }
+   ],
+   "title": "All 14"
+  },
+  {
+   "id": "by",
+   "k": "say",
+   "text": "Some are sorted from their names. Press one to change it.",
+   "quiet": true
+  }
+ ]
+}

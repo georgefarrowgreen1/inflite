@@ -129,4 +129,10 @@ export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ defa
   '/settings/people/:id': () => load.quietly(() => import('./owner-page.tsx').then((m) => ({ default: m.Person }))),
   '/fitness/sources': () => load.quietly(() => import('./sources-page.tsx')),
   '/astra/mac': () => load.quietly(() => import('./mac.tsx')),
+  '/money/bills': () => load.quietly(() => import('./money-in.tsx').then((m) => ({ default: m.Bills }))),
+  '/money/subscriptions': () => load.quietly(() => import('./money-in.tsx').then((m) => ({ default: m.Subscriptions }))),
+  '/money/payments': () => load.quietly(() => import('./money-in.tsx').then((m) => ({ default: m.Payments }))),
+  '/money/accounts': () => load.quietly(() => import('./money-in.tsx').then((m) => ({ default: m.AccountsPage }))),
+  '/money/spent': () => load.quietly(() => import('./money-in.tsx').then((m) => ({ default: m.Spent }))),
+  '/money/spent/:id': () => load.quietly(() => import('./money-in.tsx').then((m) => ({ default: m.Spent }))),
 };

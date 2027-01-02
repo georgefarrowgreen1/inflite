@@ -1,0 +1,14 @@
+{
+ "at": "/~over",
+ "title": "Payments that come round",
+ "look": "plain",
+ "shape": "c",
+ "parts": [
+  {
+   "id": "all",
+   "k": "say",
+   "text": "That’s all of them.",
+   "quiet": true
+  }
+ ]
+}

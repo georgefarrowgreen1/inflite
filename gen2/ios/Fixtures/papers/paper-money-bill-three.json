@@ -1,0 +1,137 @@
+{
+ "at": "/~over",
+ "title": "Northside Broadband",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "bill",
+   "k": "purseBill",
+   "face": {
+    "id": "itm_net",
+    "name": "Northside Broadband"
+   },
+   "text": "Due Sunday 27 December",
+   "value": "£100",
+   "split": {
+    "name": "Split evenly",
+    "change": {
+     "id": "who",
+     "label": "Who shares it"
+    },
+    "people": [
+     {
+      "id": "acc_me",
+      "name": "You",
+      "value": "£33.33",
+      "part": 0.333
+     },
+     {
+      "id": "acc_ben",
+      "name": "Ben Nolan",
+      "value": "£33.34",
+      "part": 0.333
+     },
+     {
+      "id": "acc_jo",
+      "name": "Jo Reyes",
+      "value": "£33.33",
+      "part": 0.333
+     }
+    ]
+   }
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:repeats",
+     "title": "Repeats",
+     "end": "Every month on the 27th",
+     "press": "change"
+    },
+    {
+     "id": "fact:account",
+     "title": "Paid from",
+     "end": "Current account",
+     "press": "change"
+    },
+    {
+     "id": "fact:year",
+     "title": "Over a year",
+     "end": "£1,200"
+    }
+   ]
+  },
+  {
+   "id": "owed",
+   "k": "list",
+   "rows": [
+    {
+     "id": "owed:0",
+     "title": "Ben Nolan owes you",
+     "detail": "Since 27 November",
+     "end": "£33.33"
+    }
+   ],
+   "title": "Still owed"
+  },
+  {
+   "id": "seen",
+   "k": "say",
+   "text": "Shared. You and Ben Nolan can see it.",
+   "quiet": true
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "more",
+     "label": "More",
+     "glyph": "more",
+     "acts": [
+      {
+       "id": "change",
+       "label": "Change",
+       "glyph": "edit"
+      },
+      {
+       "id": "by:acc_ben",
+       "label": "Ben Nolan paid it",
+       "glyph": "check"
+      },
+      {
+       "id": "who",
+       "label": "Who shares it",
+       "glyph": "people"
+      },
+      {
+       "id": "history",
+       "label": "Its history and links",
+       "glyph": "clock",
+       "href": "/item/itm_net"
+      },
+      {
+       "id": "remove",
+       "label": "Remove",
+       "glyph": "bin",
+       "kind": "danger",
+       "sure": {
+        "title": "Remove “Northside Broadband”?",
+        "detail": "“Northside Broadband” goes in the Bin for 30 days, for everyone who shares it. You can put it back until then.",
+        "label": "Remove it"
+       }
+      }
+     ]
+    },
+    {
+     "id": "pay",
+     "label": "I’ve paid it",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

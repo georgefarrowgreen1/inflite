@@ -6,7 +6,7 @@
 import type { WroteLine } from './lines.ts';
 import type { StudioParts } from './parts-studio.ts'; import type { TrustParts } from './parts-trust.ts'; import type { TuneParts } from './parts-tune.ts'; import type { FrontParts } from './parts-front.ts'; import type { RoomParts } from './parts-rooms.ts'; import type { LetterParts } from './parts-letter.ts'; import type { InvestParts } from './parts-invest.ts'; import type { KeptParts } from './parts-kept.ts'; import type { LateParts } from './parts-late.ts';
 import type { DeepParts, Shape } from './parts-deep.ts'; import type { WholeParts } from './parts-whole.ts'; import type { NearParts } from './parts-near.ts'; import type { MindParts } from './parts-mind.ts'; import type { FitsParts } from './parts-fits.ts'; import type { ShelfParts } from './parts-shelf.ts';
-import type { WayParts } from './parts-wayin.ts';
+import type { WayParts } from './parts-wayin.ts'; import type { PurseParts } from './parts-purse.ts';
 import type { AstraParts } from './parts-astra.ts'; import type { DoneParts } from './parts-done.ts'; import type { KitParts } from './parts-kit.ts'; import type { PlanParts } from './parts-plan.ts'; import type { PlannerParts } from './parts-planner.ts';
 type Spot = [lat: number, lon: number];
 export interface Chart {
@@ -138,6 +138,7 @@ export type Part = { id: string } & (
   | DeepParts
   | WholeParts
   | NearParts
+  | PurseParts
   | AstraParts
   | MindParts
   // (and only where it’s 12 or more: Fitness as seven pages side by side, each with parts of its own inside. `fits12()`)
@@ -220,7 +221,8 @@ export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitn
   '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id',
   '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id',
   '/settings/you', '/settings/notifications', '/settings/rules', '/settings/chats', '/settings/spaces', '/settings/invitations', '/settings/moved', '/settings/bring', '/settings/key', '/settings/changes', '/settings/export', '/settings/delete', '/settings/tools', '/settings/shortcuts', '/settings/access', '/settings/access/:id', '/settings/access/:id/sees', '/settings/assistants', '/settings/assistants/everyone', '/settings/connections/:id', '/settings/iphone', '/settings/iphone/ask', '/settings/fitness', '/settings/mail', '/settings/mail/addresses', '/settings/mail/senders', '/settings/mail/who', '/settings/running', '/settings/people', '/settings/people/first', '/settings/:id', '/settings/spaces/:id', '/settings/people/:id', '/fitness/sources',
-  '/astra/mac'] as const;
+  '/astra/mac',
+  '/money/bills', '/money/subscriptions', '/money/payments', '/money/accounts', '/money/spent', '/money/spent/:id'] as const;
 /** Those that came with `can.native` 4. Before that, or where its maker has nothing to say of one as it is, what's on it is read off the web's own. */
 export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
@@ -231,7 +233,8 @@ export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '
   '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id',
   '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id',
   '/settings/you', '/settings/notifications', '/settings/rules', '/settings/chats', '/settings/spaces', '/settings/invitations', '/settings/moved', '/settings/bring', '/settings/key', '/settings/changes', '/settings/export', '/settings/delete', '/settings/tools', '/settings/shortcuts', '/settings/access', '/settings/access/:id', '/settings/access/:id/sees', '/settings/assistants', '/settings/assistants/everyone', '/settings/connections/:id', '/settings/iphone', '/settings/iphone/ask', '/settings/fitness', '/settings/mail', '/settings/mail/addresses', '/settings/mail/senders', '/settings/mail/who', '/settings/running', '/settings/people', '/settings/people/first', '/settings/:id', '/settings/spaces/:id', '/settings/people/:id', '/fitness/sources',
-  '/astra/mac'];
+  '/astra/mac',
+  '/money/bills', '/money/subscriptions', '/money/payments', '/money/accounts', '/money/spent', '/money/spent/:id'];
 /** And of those, only where the app can lock things (`can.locks`), which is a word of its own and not a number. */
 export const LOCKS: readonly string[] = ['/settings/lock'];
 /** And of those, with 6. */
@@ -247,7 +250,8 @@ export const SINCE14: readonly string[] = ['/fitness/progress/training',
   '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id',
   '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id',
   '/settings/you', '/settings/notifications', '/settings/rules', '/settings/chats', '/settings/spaces', '/settings/invitations', '/settings/moved', '/settings/bring', '/settings/key', '/settings/changes', '/settings/export', '/settings/delete', '/settings/tools', '/settings/shortcuts', '/settings/access', '/settings/access/:id', '/settings/access/:id/sees', '/settings/assistants', '/settings/assistants/everyone', '/settings/connections/:id', '/settings/iphone', '/settings/iphone/ask', '/settings/fitness', '/settings/mail', '/settings/mail/addresses', '/settings/mail/senders', '/settings/mail/who', '/settings/running', '/settings/people', '/settings/people/first', '/settings/:id', '/settings/spaces/:id', '/settings/people/:id', '/fitness/sources',
-  '/astra/mac'];
+  '/astra/mac',
+  '/money/bills', '/money/subscriptions', '/money/payments', '/money/accounts', '/money/spent', '/money/spent/:id'];
 export const isNative = (path: string): boolean => { const p = path.split('/'); return NATIVE.some((n) => { const w = n.split('/'); return w.length === p.length && w.every((x, i) => x === p[i] || x === ':id' && /^[\w.:~-]+$/.test(p[i]!) && !['new', 'ask', 'mail'].includes(p[i]!)); }); };
 /** As much as one paper may be, as JSON. */
 export const MOST = 256 * 1024;

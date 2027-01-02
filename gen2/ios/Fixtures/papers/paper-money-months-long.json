@@ -1,0 +1,209 @@
+{
+ "at": "/money/payments",
+ "title": "In and out",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:bill",
+     "label": "A bill",
+     "glyph": "money"
+    },
+    {
+     "id": "add:subscription",
+     "label": "A subscription",
+     "glyph": "repeat"
+    },
+    {
+     "id": "add:payment",
+     "label": "A payment",
+     "glyph": "plus"
+    },
+    {
+     "id": "add:account",
+     "label": "An account",
+     "glyph": "library"
+    },
+    {
+     "id": "add:holding",
+     "label": "An investment",
+     "glyph": "money"
+    },
+    {
+     "id": "statement",
+     "label": "Payments from a statement",
+     "glyph": "file"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "currency",
+   "k": "choose",
+   "label": "Currency",
+   "on": "GBP",
+   "items": [
+    {
+     "id": "GBP",
+     "label": "GBP"
+    },
+    {
+     "id": "EUR",
+     "label": "EUR"
+    }
+   ]
+  },
+  {
+   "id": "months",
+   "k": "purseMonths",
+   "name": "In and out, 4 months",
+   "stops": [
+    {
+     "id": "2026-09",
+     "foot": "Sep",
+     "in": 0,
+     "out": 0,
+     "value": "£0",
+     "unit": "left",
+     "when": "in September",
+     "ins": "£0",
+     "outs": "£0",
+     "title": "Nothing in or out",
+     "said": "September. Nothing in or out"
+    },
+    {
+     "id": "2026-10",
+     "foot": "Oct",
+     "in": 0,
+     "out": 0,
+     "value": "£0",
+     "unit": "left",
+     "when": "in October",
+     "ins": "£0",
+     "outs": "£0",
+     "title": "Nothing in or out",
+     "said": "October. Nothing in or out"
+    },
+    {
+     "id": "2026-11",
+     "foot": "Nov",
+     "in": 0.357,
+     "out": 0.286,
+     "value": "£246,913.57",
+     "unit": "left",
+     "when": "in November",
+     "ins": "£1,234,567.89",
+     "outs": "£987,654.32",
+     "title": "More came in than went out",
+     "said": "November. £1,234,567.89 in, £987,654.32 out: £246,913.57 more came in"
+    },
+    {
+     "id": "2026-12",
+     "foot": "Dec",
+     "in": 0.679,
+     "out": 1,
+     "value": "£1,111,110.21",
+     "unit": "over",
+     "when": "in December, so far",
+     "ins": "£2,345,678.91",
+     "outs": "£3,456,789.12",
+     "title": "More went out than came in",
+     "text": "November left £246,913.57.",
+     "said": "December, so far. £2,345,678.91 in, £3,456,789.12 out: £1,111,110.21 more went out"
+    }
+   ],
+   "rest": "2026-12"
+  },
+  {
+   "id": "went",
+   "k": "purseWent",
+   "title": "What it went on, December",
+   "items": [
+    {
+     "id": "bills",
+     "label": "Bills",
+     "value": "£420",
+     "part": 0.393,
+     "ink": 0.04
+    },
+    {
+     "id": "food",
+     "label": "Food",
+     "value": "£286",
+     "part": 0.268,
+     "ink": 0.33
+    },
+    {
+     "id": "fun",
+     "label": "Fun",
+     "value": "£164",
+     "part": 0.154,
+     "ink": 0.58
+    },
+    {
+     "id": "other",
+     "label": "Other",
+     "value": "£198",
+     "part": 0.185
+    }
+   ]
+  },
+  {
+   "id": "ways",
+   "k": "list",
+   "rows": [
+    {
+     "id": "bills",
+     "title": "Bills",
+     "end": "£1,234,567.89 to pay",
+     "href": "/money/bills"
+    },
+    {
+     "id": "goes",
+     "title": "Where it goes",
+     "href": "/money/spent"
+    },
+    {
+     "id": "round",
+     "title": "2 payments come round, and aren’t written down",
+     "press": "round"
+    },
+    {
+     "id": "read",
+     "title": "Read a statement",
+     "glyph": "file",
+     "press": "statement"
+    }
+   ]
+  },
+  {
+   "id": "in:2026-12",
+   "k": "list",
+   "rows": [
+    {
+     "id": "line:p1",
+     "title": "Llanfairpwllgwyngyll Cycling, Running and Open Water Swimming Association",
+     "detail": "Wednesday 16 December. Llanfairpwllgwyngyll Cycling, Running and Open Water Swimming Association",
+     "end": "£1,234,567.89",
+     "press": "open:p1"
+    }
+   ],
+   "title": "December"
+  },
+  {
+   "id": "older",
+   "k": "say",
+   "text": "These are the latest 60. Older ones are in Library: search for who they were to.",
+   "quiet": true
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "at": "/money/spent",
+ "title": "Where it goes",
+ "look": "plain",
+ "up": {
+  "href": "/money/payments",
+  "label": "In and out"
+ },
+ "parts": [
+  {
+   "id": "adding",
+   "k": "say",
+   "text": "Adding it up",
+   "quiet": true
+  }
+ ],
+ "waiting": true
+}

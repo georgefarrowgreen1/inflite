@@ -1,0 +1,457 @@
+{
+ "at": "/~over",
+ "title": "Northside Broadband",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "bill",
+   "k": "purseBill",
+   "face": {
+    "id": "itm_net",
+    "name": "Northside Broadband"
+   },
+   "text": "Due Sunday 27 December",
+   "value": "£18",
+   "split": {
+    "name": "Split evenly",
+    "hand": {
+     "press": "split",
+     "rest": "900",
+     "stops": [
+      {
+       "id": "50",
+       "part": 0.02778,
+       "values": [
+        "£0.50",
+        "£17.50"
+       ],
+       "said": "You pay £0.50, Ben Nolan pays £17.50"
+      },
+      {
+       "id": "100",
+       "part": 0.05556,
+       "values": [
+        "£1",
+        "£17"
+       ],
+       "said": "You pay £1, Ben Nolan pays £17"
+      },
+      {
+       "id": "150",
+       "part": 0.08333,
+       "values": [
+        "£1.50",
+        "£16.50"
+       ],
+       "said": "You pay £1.50, Ben Nolan pays £16.50"
+      },
+      {
+       "id": "200",
+       "part": 0.11111,
+       "values": [
+        "£2",
+        "£16"
+       ],
+       "said": "You pay £2, Ben Nolan pays £16"
+      },
+      {
+       "id": "250",
+       "part": 0.13889,
+       "values": [
+        "£2.50",
+        "£15.50"
+       ],
+       "said": "You pay £2.50, Ben Nolan pays £15.50"
+      },
+      {
+       "id": "300",
+       "part": 0.16667,
+       "values": [
+        "£3",
+        "£15"
+       ],
+       "said": "You pay £3, Ben Nolan pays £15"
+      },
+      {
+       "id": "350",
+       "part": 0.19444,
+       "values": [
+        "£3.50",
+        "£14.50"
+       ],
+       "said": "You pay £3.50, Ben Nolan pays £14.50"
+      },
+      {
+       "id": "400",
+       "part": 0.22222,
+       "values": [
+        "£4",
+        "£14"
+       ],
+       "said": "You pay £4, Ben Nolan pays £14"
+      },
+      {
+       "id": "450",
+       "part": 0.25,
+       "values": [
+        "£4.50",
+        "£13.50"
+       ],
+       "said": "You pay £4.50, Ben Nolan pays £13.50"
+      },
+      {
+       "id": "500",
+       "part": 0.27778,
+       "values": [
+        "£5",
+        "£13"
+       ],
+       "said": "You pay £5, Ben Nolan pays £13"
+      },
+      {
+       "id": "550",
+       "part": 0.30556,
+       "values": [
+        "£5.50",
+        "£12.50"
+       ],
+       "said": "You pay £5.50, Ben Nolan pays £12.50"
+      },
+      {
+       "id": "600",
+       "part": 0.33333,
+       "values": [
+        "£6",
+        "£12"
+       ],
+       "said": "You pay £6, Ben Nolan pays £12"
+      },
+      {
+       "id": "650",
+       "part": 0.36111,
+       "values": [
+        "£6.50",
+        "£11.50"
+       ],
+       "said": "You pay £6.50, Ben Nolan pays £11.50"
+      },
+      {
+       "id": "700",
+       "part": 0.38889,
+       "values": [
+        "£7",
+        "£11"
+       ],
+       "said": "You pay £7, Ben Nolan pays £11"
+      },
+      {
+       "id": "750",
+       "part": 0.41667,
+       "values": [
+        "£7.50",
+        "£10.50"
+       ],
+       "said": "You pay £7.50, Ben Nolan pays £10.50"
+      },
+      {
+       "id": "800",
+       "part": 0.44444,
+       "values": [
+        "£8",
+        "£10"
+       ],
+       "said": "You pay £8, Ben Nolan pays £10"
+      },
+      {
+       "id": "850",
+       "part": 0.47222,
+       "values": [
+        "£8.50",
+        "£9.50"
+       ],
+       "said": "You pay £8.50, Ben Nolan pays £9.50"
+      },
+      {
+       "id": "900",
+       "part": 0.5,
+       "values": [
+        "£9",
+        "£9"
+       ],
+       "said": "You pay £9, Ben Nolan pays £9",
+       "even": true
+      },
+      {
+       "id": "950",
+       "part": 0.52778,
+       "values": [
+        "£9.50",
+        "£8.50"
+       ],
+       "said": "You pay £9.50, Ben Nolan pays £8.50"
+      },
+      {
+       "id": "1000",
+       "part": 0.55556,
+       "values": [
+        "£10",
+        "£8"
+       ],
+       "said": "You pay £10, Ben Nolan pays £8"
+      },
+      {
+       "id": "1050",
+       "part": 0.58333,
+       "values": [
+        "£10.50",
+        "£7.50"
+       ],
+       "said": "You pay £10.50, Ben Nolan pays £7.50"
+      },
+      {
+       "id": "1100",
+       "part": 0.61111,
+       "values": [
+        "£11",
+        "£7"
+       ],
+       "said": "You pay £11, Ben Nolan pays £7"
+      },
+      {
+       "id": "1150",
+       "part": 0.63889,
+       "values": [
+        "£11.50",
+        "£6.50"
+       ],
+       "said": "You pay £11.50, Ben Nolan pays £6.50"
+      },
+      {
+       "id": "1200",
+       "part": 0.66667,
+       "values": [
+        "£12",
+        "£6"
+       ],
+       "said": "You pay £12, Ben Nolan pays £6"
+      },
+      {
+       "id": "1250",
+       "part": 0.69444,
+       "values": [
+        "£12.50",
+        "£5.50"
+       ],
+       "said": "You pay £12.50, Ben Nolan pays £5.50"
+      },
+      {
+       "id": "1300",
+       "part": 0.72222,
+       "values": [
+        "£13",
+        "£5"
+       ],
+       "said": "You pay £13, Ben Nolan pays £5"
+      },
+      {
+       "id": "1350",
+       "part": 0.75,
+       "values": [
+        "£13.50",
+        "£4.50"
+       ],
+       "said": "You pay £13.50, Ben Nolan pays £4.50"
+      },
+      {
+       "id": "1400",
+       "part": 0.77778,
+       "values": [
+        "£14",
+        "£4"
+       ],
+       "said": "You pay £14, Ben Nolan pays £4"
+      },
+      {
+       "id": "1450",
+       "part": 0.80556,
+       "values": [
+        "£14.50",
+        "£3.50"
+       ],
+       "said": "You pay £14.50, Ben Nolan pays £3.50"
+      },
+      {
+       "id": "1500",
+       "part": 0.83333,
+       "values": [
+        "£15",
+        "£3"
+       ],
+       "said": "You pay £15, Ben Nolan pays £3"
+      },
+      {
+       "id": "1550",
+       "part": 0.86111,
+       "values": [
+        "£15.50",
+        "£2.50"
+       ],
+       "said": "You pay £15.50, Ben Nolan pays £2.50"
+      },
+      {
+       "id": "1600",
+       "part": 0.88889,
+       "values": [
+        "£16",
+        "£2"
+       ],
+       "said": "You pay £16, Ben Nolan pays £2"
+      },
+      {
+       "id": "1650",
+       "part": 0.91667,
+       "values": [
+        "£16.50",
+        "£1.50"
+       ],
+       "said": "You pay £16.50, Ben Nolan pays £1.50"
+      },
+      {
+       "id": "1700",
+       "part": 0.94444,
+       "values": [
+        "£17",
+        "£1"
+       ],
+       "said": "You pay £17, Ben Nolan pays £1"
+      },
+      {
+       "id": "1750",
+       "part": 0.97222,
+       "values": [
+        "£17.50",
+        "£0.50"
+       ],
+       "said": "You pay £17.50, Ben Nolan pays £0.50"
+      }
+     ]
+    },
+    "change": {
+     "id": "who",
+     "label": "Who shares it"
+    },
+    "people": [
+     {
+      "id": "acc_me",
+      "name": "You",
+      "value": "£9",
+      "part": 0.5
+     },
+     {
+      "id": "acc_ben",
+      "name": "Ben Nolan",
+      "value": "£9",
+      "part": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:repeats",
+     "title": "Repeats",
+     "end": "Never",
+     "press": "change"
+    },
+    {
+     "id": "fact:account",
+     "title": "Paid from",
+     "end": "Current account",
+     "press": "change"
+    }
+   ]
+  },
+  {
+   "id": "past",
+   "k": "list",
+   "rows": [
+    {
+     "id": "past:a",
+     "title": "27 November",
+     "detail": "Northside Broadband",
+     "end": "£18",
+     "href": "/item/a"
+    },
+    {
+     "id": "past:b",
+     "title": "27 October",
+     "detail": "Northside Broadband",
+     "end": "£16",
+     "href": "/item/b"
+    }
+   ],
+   "title": "Earlier payments",
+   "fold": "Paid twice. £18 last time, £16 on 27 October."
+  },
+  {
+   "id": "seen",
+   "k": "say",
+   "text": "Shared. You and Ben Nolan can see it.",
+   "quiet": true
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "more",
+     "label": "More",
+     "glyph": "more",
+     "acts": [
+      {
+       "id": "change",
+       "label": "Change",
+       "glyph": "edit"
+      },
+      {
+       "id": "by:acc_ben",
+       "label": "Ben Nolan paid it",
+       "glyph": "check"
+      },
+      {
+       "id": "who",
+       "label": "Who shares it",
+       "glyph": "people"
+      },
+      {
+       "id": "history",
+       "label": "Its history and links",
+       "glyph": "clock",
+       "href": "/item/itm_net"
+      },
+      {
+       "id": "remove",
+       "label": "Remove",
+       "glyph": "bin",
+       "kind": "danger",
+       "sure": {
+        "title": "Remove “Northside Broadband”?",
+        "detail": "“Northside Broadband” goes in the Bin for 30 days, for everyone who shares it. You can put it back until then.",
+        "label": "Remove it"
+       }
+      }
+     ]
+    },
+    {
+     "id": "pay",
+     "label": "I’ve paid it",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

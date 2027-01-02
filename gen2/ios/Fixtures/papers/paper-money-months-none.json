@@ -1,0 +1,63 @@
+{
+ "at": "/money/payments",
+ "title": "In and out",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:bill",
+     "label": "A bill",
+     "glyph": "money"
+    },
+    {
+     "id": "add:subscription",
+     "label": "A subscription",
+     "glyph": "repeat"
+    },
+    {
+     "id": "add:payment",
+     "label": "A payment",
+     "glyph": "plus"
+    },
+    {
+     "id": "add:account",
+     "label": "An account",
+     "glyph": "library"
+    },
+    {
+     "id": "add:holding",
+     "label": "An investment",
+     "glyph": "money"
+    },
+    {
+     "id": "statement",
+     "label": "Payments from a statement",
+     "glyph": "file"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "No payments yet",
+   "text": "A statement from your bank fills this in. Nothing’s added twice, however often you read one.",
+   "acts": [
+    {
+     "id": "statement",
+     "label": "Read a statement",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

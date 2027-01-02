@@ -1,0 +1,77 @@
+{
+ "at": "/~over",
+ "title": "Savings",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "bill",
+   "k": "purseBill",
+   "face": {
+    "id": "itm_net",
+    "name": "Northside Broadband"
+   },
+   "text": "As of 20 December",
+   "value": "−£2,500"
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:saves:0",
+     "title": "Interest",
+     "detail": "4.25% interest. About £106 a year",
+     "press": "change"
+    },
+    {
+     "id": "fact:saves:1",
+     "title": "Held in",
+     "end": "ISA",
+     "press": "change"
+    }
+   ]
+  },
+  {
+   "id": "seen",
+   "k": "say",
+   "text": "Shared. You and Ben Nolan can see it.",
+   "quiet": true
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "more",
+     "label": "More",
+     "glyph": "more",
+     "acts": [
+      {
+       "id": "history",
+       "label": "Its history and links",
+       "glyph": "clock",
+       "href": "/item/itm_net"
+      },
+      {
+       "id": "remove",
+       "label": "Remove",
+       "glyph": "bin",
+       "kind": "danger",
+       "sure": {
+        "title": "Remove “Savings”?",
+        "detail": "“Northside Broadband” goes in the Bin for 30 days, for everyone who shares it. You can put it back until then.",
+        "label": "Remove it"
+       }
+      }
+     ]
+    },
+    {
+     "id": "change",
+     "label": "Change the balance",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

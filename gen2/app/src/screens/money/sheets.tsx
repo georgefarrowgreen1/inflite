@@ -1,5 +1,5 @@
 // Money's sheets: one line of it whole, writing one down by hand, and reading a statement.
-import { useEffect, useState } from 'preact/hooks';
+import type { ComponentType } from 'preact'; import { useEffect, useState } from 'preact/hooks';
 import { Button, Card, Choice, Facts, Field, FileButton, Label, Line, Progress, Row, Rows, Select, Sheet, Stack, Text, say } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
 import { call, did, failed, items, me, online, refresh, useItem, useRoute } from '../../data.ts'; import { asks } from '../../router.ts';
@@ -11,7 +11,12 @@ import { ageSaid, costOf, isCash, newSaid, passedSaid, signed, unitsSaid, type A
 export type Open = { is: 'item'; id: string; /** straight to its earlier payments */ past?: boolean } | { is: 'add'; form: Form | 'bill' | 'subscription' } | { is: 'follow' } | { /** how many, and what's known of them: one that's followed is then theirs */ is: 'own'; id: string } | { is: 'hand' } | { is: 'between'; who: string; currency: string } | { is: 'statement' };
 
 /* ---- one bill, subscription, payment or account, whole ---- */
-export function LineSheet({ item, paid, past, onClose }: { item: Cash; past?: boolean; /** says someone paid it; none when it can't be, or already is */ paid?: (who: string) => void; onClose: () => void }) {
+export interface Lines { item: Cash; past?: boolean; /** says someone paid it; none when it can't be, or already is */ paid?: (who: string) => void; onClose: () => void }
+/** What the iPhone app has in its place, where it draws its own (../../native/money-sheets.tsx). */
+let own: ComponentType<Lines> | null = null;
+export const linesAs = (made: ComponentType<Lines>): void => { own = made; };
+export function LineSheet(x: Lines) { const [Own] = useState(() => own); return Own ? <Own {...x} /> : <WholeLine {...x} />; }
+function WholeLine({ item, paid, past, onClose }: Lines) {
   const { zone, now, today } = useNow(), fixed = useWhyNot(item), names = useNames(), mine = me.value?.account ?? '', [doing, set] = useState<'' | 'change' | 'split' | 'share' | 'remove' | 'past' | 'sort'>(past ? 'past' : ''), d = item.data, form = formOf(item), people = names.members(item.space), cost = costOf(item), split = d.split ?? [], off = split.length ? offSaid(d) : '', { is: sort } = useSort(form === 'payment' ? item : null);
   if (doing === 'change') return form ? <FormSheet form={form} item={item} onClose={onClose} /> : <AddSheet kind="bill" item={item} onClose={onClose} />;
   if (doing === 'split') return <SplitSheet item={item} people={people} onClose={onClose} />; if (doing === 'share') return <MoveSheet item={item} onClose={onClose} />; if (doing === 'past') return <PastSheet item={item} onClose={onClose} />; if (doing === 'sort') return <SortSheet id={item.id} onClose={onClose} />;
@@ -31,15 +36,19 @@ export function LineSheet({ item, paid, past, onClose }: { item: Cash; past?: bo
       {paid && split.length > 0 && <div><Label>{d.amount > 0 ? 'Who got it?' : 'Who paid it?'}</Label><Rows>{people.map((p) => <Row key={p} wrap title={names.full(p)} detail={(() => { const all = owedAfter(item, p, today).length > (d.owed ?? []).length || (d.owed ?? []).length >= 200; return all ? d.amount > 0 ? `${p === mine ? 'You owe' : withName(names.of(p), 'owes')} the others their share` : `${p === mine ? 'The others owe you' : `The others owe ${withName(names.of(p), '').trim()}`} their share` : undefined; })()} end={<Button label={`${names.full(p)} ${d.amount > 0 ? 'got it' : 'paid it'}`} onClick={() => { paid(p); onClose(); }}>{d.amount > 0 ? 'Got it' : 'Paid it'}</Button>} />)}</Rows></div>}
       <Past item={item} onSee={() => set('past')} /><LookOnly item={item} /><Kept item={item} /><Button kind="plain" href={`/item/${encodeURIComponent(item.id)}`}>Its history and what it’s linked to</Button></>}</Stack></Sheet>;
 }
+/** What it came to last time, where that's something else. */
+export const cameTo = (item: Cash, kept: readonly { payment: unknown }[] | undefined): number | null => { const d = item.data; return d.split?.length ? null : lastTime(d.amount, (kept ?? []).map((k) => (k.payment as Cash).data).filter((x) => x.currency === d.currency).map((x) => x.amount)); };
+export const nowOn = (item: Cash, n: number): void => { try { did(`“${item.title}” is ${money(n, item.data.currency)} from now on`, items.change(item.id, { data: { amount: n } })); } catch (e) { say(failed(e).message); } };
 /** One that came to something else last time says so, and it's for them to say that it will from now on. Not one that's different every time, nor one that's shared out. */
 function Raised({ item }: { item: Cash }) {
-  const { data } = usePast(item), d = item.data, n = d.split?.length ? null : lastTime(d.amount, (data?.kept ?? []).map((k) => (k.payment as Cash).data).filter((x) => x.currency === d.currency).map((x) => x.amount)); if (n === null) return null; const now = money(n, d.currency);
-  return <Rows><Row wrap title={`It was ${now} last time`} end={<Button onClick={() => { try { did(`“${item.title}” is ${now} from now on`, items.change(item.id, { data: { amount: n } })); } catch (e) { say(failed(e).message); } }}>{`Use ${now} from now on`}</Button>} /></Rows>;
+  const { data } = usePast(item), n = cameTo(item, data?.kept); if (n === null) return null; const now = money(n, item.data.currency);
+  return <Rows><Row wrap title={`It was ${now} last time`} end={<Button onClick={() => nowOn(item, n)}>{`Use ${now} from now on`}</Button>} /></Rows>;
 }
 /** How far putting by has got, with its Stop, or the offer of it. */
 export function PutBy({ p, b = p.by }: { p: Purse; b?: Purse['by'] }) { return b && <Card><Stack gap={3}><Text>{bySaid(b, p.currency)}</Text><Line gap={2}>{putting(b) ? <Button onClick={() => stopBy(p, b.id)}>Stop</Button> : <Button onClick={() => putBy(p, b.id)}>Do that</Button>}</Line></Stack></Card>; }
 /** Putting by for it: how far that's got, or the offer of it. */
-function ByFor({ id }: { id: string }) { const { purse } = usePurse2(true); if (!purse) return null; if (purse.by?.id === id) return <PutBy p={purse} />; const a = purse.ahead.find((x) => x.id === id); return a?.by ? <PutBy p={purse} b={{ id, title: a.title, ...a.by, tasks: [], done: 0 }} /> : null; }
+export const byOf = (purse: Purse | null | undefined, id: string): Purse['by'] => { if (!purse) return null; if (purse.by?.id === id) return purse.by; const a = purse.ahead.find((x) => x.id === id); return a?.by ? { id, title: a.title, ...a.by, tasks: [], done: 0 } : null; };
+function ByFor({ id }: { id: string }) { const { purse } = usePurse2(true), b = byOf(purse, id); return purse && b ? <PutBy p={purse} b={b} /> : null; }
 /** One of Money's lines over whatever's here, by its id alone. */
 export const lineSheet = (id: string): void => { asks.value = <LineOf id={id} />; };
 const shut = () => { asks.value = null; };
@@ -82,7 +91,7 @@ export function StatementSheet({ accounts, onClose }: { accounts: string[]; onCl
     catch (e) { setError(failed(e).message); setSaving(false); }
   };
   const f = ready, had = f ? f.found - f.fresh : 0;
-  return <Sheet of="money" title="Read a statement" onClose={onClose} footer={f && f.fresh + f.matched > 0 ? <Button kind="go" disabled={saving || !connected} onClick={() => { void save(); }}>{f.fresh ? saving ? 'Adding' : `Add ${count(f.fresh, 'payment')}` : saving ? 'Marking' : `Mark ${count(f.matched, 'bill')} paid`}</Button> : undefined}><Stack>
+  return <Sheet of="money" title="Read a statement" onClose={onClose} footer={f && f.fresh + f.matched > 0 ? <Button kind="go" disabled={saving || !connected} onClick={() => { void save(); }}>{f.fresh ? saving ? 'Adding' : `Add ${count(f.fresh, 'payment')}` : saving ? 'Marking' : `Mark ${count(f.matched, 'bill')} paid`}</Button> : undefined}><Stack><span hidden data-shape="d" />
     {!file && <Text>Download a file from your bank’s website: CSV, OFX or QIF. You’ll see what’s in it before anything’s added.</Text>}
     <FileButton onPick={(x) => { void pick(x); }} accept=".csv,.ofx,.qfx,.qif,.txt,text/csv,application/x-ofx" glyph="file" kind={file ? undefined : 'go'} wide disabled={saving}>{file ? 'Choose another file' : 'Choose a file'}</FileButton>
     {file && <Text size={2} tone="mut">{file.name}</Text>}

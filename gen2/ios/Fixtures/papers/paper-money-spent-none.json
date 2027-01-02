@@ -1,0 +1,24 @@
+{
+ "at": "/money/spent",
+ "title": "Where it goes",
+ "look": "plain",
+ "up": {
+  "href": "/money/payments",
+  "label": "In and out"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "Not all of it is here yet",
+   "text": "This is added up on this phone, from every payment. It’s here once they all are.",
+   "acts": [
+    {
+     "id": "see",
+     "label": "See what’s gone in and out",
+     "href": "/money/payments"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,235 @@
+{
+ "at": "/money/spent",
+ "title": "Where it goes",
+ "look": "plain",
+ "up": {
+  "href": "/money/payments",
+  "label": "In and out"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "purseTop",
+   "value": "£412",
+   "text": "about £40 a day after bills"
+  },
+  {
+   "id": "went",
+   "k": "purseWent",
+   "title": "What it went on, December",
+   "items": [
+    {
+     "id": "bills",
+     "label": "Bills",
+     "value": "£512",
+     "part": 0.479,
+     "ink": 0.04,
+     "href": "/money/spent/bills"
+    },
+    {
+     "id": "food",
+     "label": "Food",
+     "value": "£286",
+     "part": 0.268,
+     "ink": 0.33,
+     "href": "/money/spent/food"
+    },
+    {
+     "id": "bikes",
+     "label": "Bikes",
+     "value": "£190",
+     "part": 0.178,
+     "ink": 0.18,
+     "href": "/money/spent/bikes"
+    },
+    {
+     "id": "other",
+     "label": "Other",
+     "value": "£80",
+     "part": 0.075,
+     "href": "/money/spent"
+    }
+   ]
+  },
+  {
+   "id": "sorts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "sort:bills",
+     "title": "Bills",
+     "detail": "About the same as usual",
+     "end": "£512",
+     "href": "/money/spent/bills"
+    },
+    {
+     "id": "sort:food",
+     "title": "Food",
+     "detail": "£24 less than usual",
+     "end": "£286",
+     "href": "/money/spent/food"
+    },
+    {
+     "id": "sort:bikes",
+     "title": "Bikes",
+     "end": "£190",
+     "href": "/money/spent/bikes"
+    },
+    {
+     "id": "sort:home",
+     "title": "Home",
+     "end": "£80",
+     "href": "/money/spent/home"
+    }
+   ]
+  },
+  {
+   "id": "off",
+   "k": "list",
+   "rows": [
+    {
+     "id": "off:0:itm_visit",
+     "title": "Hollin Plumbing",
+     "detail": "Due Sunday",
+     "end": "£18",
+     "press": "open:itm_visit"
+    },
+    {
+     "id": "off:1:itm_gym",
+     "title": "Gym",
+     "detail": "Due 29 December",
+     "end": "£32",
+     "press": "open:itm_gym"
+    }
+   ],
+   "title": "Still to go before the 31st"
+  },
+  {
+   "id": "cost",
+   "k": "input",
+   "label": "If you spent",
+   "kind": "text",
+   "keys": "decimal",
+   "value": "",
+   "holds": "£120"
+  },
+  {
+   "id": "year",
+   "k": "deepSay",
+   "title": "£1,750 kept this year so far",
+   "small": true
+  },
+  {
+   "id": "months",
+   "k": "list",
+   "rows": [
+    {
+     "id": "month:2026-12",
+     "title": "December",
+     "detail": "Not over yet. £412 left so far"
+    },
+    {
+     "id": "month:2026-11",
+     "title": "November",
+     "detail": "£240 kept"
+    },
+    {
+     "id": "month:2026-10",
+     "title": "October",
+     "detail": "£190 kept"
+    },
+    {
+     "id": "month:2026-09",
+     "title": "September",
+     "detail": "£265 kept"
+    },
+    {
+     "id": "month:2026-08",
+     "title": "August",
+     "detail": "£40 kept"
+    },
+    {
+     "id": "month:2026-07",
+     "title": "July",
+     "detail": "£100 more out than in"
+    },
+    {
+     "id": "month:2026-06",
+     "title": "June",
+     "detail": "£120 kept"
+    },
+    {
+     "id": "month:2026-05",
+     "title": "May",
+     "detail": "£315 kept"
+    },
+    {
+     "id": "month:2026-04",
+     "title": "April",
+     "detail": "£240 kept"
+    },
+    {
+     "id": "month:2026-03",
+     "title": "March",
+     "detail": "£55 kept"
+    },
+    {
+     "id": "month:2026-02",
+     "title": "February",
+     "detail": "£180 kept"
+    },
+    {
+     "id": "month:2026-01",
+     "title": "January",
+     "detail": "£205 kept"
+    }
+   ],
+   "title": "The year",
+   "fold": "What was left of each month"
+  },
+  {
+   "id": "ahead",
+   "k": "list",
+   "rows": [
+    {
+     "id": "ahead:itm_bikes",
+     "title": "Bike insurance",
+     "detail": "14 March, once a year",
+     "end": "£340",
+     "press": "open:itm_bikes"
+    },
+    {
+     "id": "ahead:itm_sweep",
+     "title": "Chimney sweep",
+     "detail": "4 May",
+     "end": "£65",
+     "press": "open:itm_sweep"
+    },
+    {
+     "id": "by",
+     "title": "Put £115 by from each of the next three paydays and Bike insurance would be covered.",
+     "acts": [
+      {
+       "id": "by:do",
+       "label": "Do that"
+      }
+     ]
+    }
+   ],
+   "title": "Coming up"
+  },
+  {
+   "id": "payday",
+   "k": "list",
+   "rows": [
+    {
+     "id": "payday",
+     "title": "Payday",
+     "detail": "31 December, from Alder Dental. The last working day",
+     "glyph": "calendar",
+     "press": "payday"
+    }
+   ]
+  }
+ ]
+}

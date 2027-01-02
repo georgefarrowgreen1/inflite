@@ -18,7 +18,7 @@ export function SplitSheet({ item, people, onClose }: { item: Cash; people: stri
     try { const c = items.change(item.id, { data: { split: split ? on : null, ...(split && sums ? { shares: sums } : d.shares ? { shares: null } : {}) } }); did(split ? `“${item.title}” is split ${sums ? how === 'parts' ? 'by parts ' : 'by amount ' : ''}between ${listOf(on.map(called))}` : `“${item.title}” isn’t split any more`, c); } catch (e) { say(failed(e).message); } onClose();
   };
   return <Sheet of="money" title="Who shares it?" onClose={onClose} footer={<Button kind="go" disabled={same || on.length === 1 || placed?.ok === false} onClick={save}>{split ? 'Split it' : 'Don’t split it'}</Button>}><Stack>
-    <Text>{`“${item.title}” is ${cost(d.amount)}. InFlite keeps count of who owes whom.`}</Text>
+    <span hidden data-shape="p" /><Text>{`“${item.title}” is ${cost(d.amount)}. InFlite keeps count of who owes whom.`}</Text>
     <Rows>{people.map((p) => <TickRow key={p} label={names.full(p)} detail={!on.includes(p) ? 'Not in it' : placed?.ok === false ? '' : how === 'parts' && split ? `${count(parts[p] ?? 1, 'part')}, ${cost(of(p))}` : cost(of(p))} on={on.includes(p)} onChange={(v) => set((x) => people.filter((q) => q === p ? v : x.includes(q)))} />)}</Rows>
     {split && <Choice label="How it’s split" value={how} onChange={setHow} options={[{ value: 'even', label: 'Evenly' }, { value: 'parts', label: 'By parts' }, { value: 'amount', label: 'By amount' }]} />}
     {split && how === 'parts' && <Rows>{on.map((p) => <Row key={p} wrap title={names.full(p)} end={<Stepper label={`${names.full(p)}, parts`} value={parts[p] ?? 1} onChange={(n) => setParts((x) => ({ ...x, [p]: n }))} step={1} min={1} max={1000} unit={['part', 'parts']} />} />)}</Rows>}
@@ -33,7 +33,7 @@ export const standing = (name: string, of: Pick<Between, 'amount' | 'currency'>)
 export function BetweenSheet({ of, onClose }: { of: Between; onClose: () => void }) {
   const names = useNames(), { may } = useSpaces(), mine = me.value?.account ?? '', name = names.of(of.who), open = of.bills.filter((b) => !b.bill.readonly && may(b.bill.space));
   const settle = () => { try { const all = open.map((b) => items.change(b.bill.id, { data: { owed: (() => { const left = settledUp(b.bill, mine, of.who); return left.length ? left : null; })() } })); say(withName(`You and ${name}`, 'are settled up'), () => { void (async () => { for (const c of all) await items.undo(c); })(); }); } catch (e) { say(failed(e).message); } onClose(); };
-  return <Sheet of="money" title={standing(name, of)} onClose={onClose} footer={open.length > 0 ? <Button kind="go" onClick={settle}>Settled up</Button> : undefined}><Stack>
+  return <Sheet of="money" title={standing(name, of)} onClose={onClose} footer={open.length > 0 ? <Button kind="go" onClick={settle}>Settled up</Button> : undefined}><Stack><span hidden data-shape="c" />
     <Rows>{of.bills.map((b) => <Row key={b.bill.id} wrap title={b.bill.title} detail={`${b.amount > 0 ? name.includes(',') ? 'Their' : `${name}’s` : 'Your'} share: ${withName((b.amount > 0) === (b.bill.data.amount < 0) ? 'you' : name, b.bill.data.amount > 0 ? 'got it' : 'paid')}`} end={<Text as="span" size={2} num>{money(b.amount, of.currency)}</Text>} />)}</Rows>
     <Text size={2} tone="mut">{open.length < of.bills.length ? 'Some of these are in a space you can only look at, so someone else there has to settle them.' : 'InFlite doesn’t move money. Pay each other however you usually do, then say it’s settled.'}</Text></Stack></Sheet>;
 }

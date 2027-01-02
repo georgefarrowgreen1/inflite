@@ -1,0 +1,58 @@
+{
+ "at": "/~over",
+ "title": "Payments that come round",
+ "look": "plain",
+ "shape": "c",
+ "parts": [
+  {
+   "id": "round",
+   "k": "list",
+   "rows": [
+    {
+     "id": "round:film club GBP out",
+     "title": "Film club, £7.99 a month",
+     "detail": "4 payments so far. The next looks like 27 December.",
+     "acts": [
+      {
+       "id": "auto:film club GBP out",
+       "label": "Subscription"
+      },
+      {
+       "id": "bill:film club GBP out",
+       "label": "Bill"
+      },
+      {
+       "id": "not:film club GBP out",
+       "label": "Not this"
+      }
+     ]
+    },
+    {
+     "id": "round:x",
+     "title": "Llanfairpwllgwyngyll Cycling, Running and Open Water Swimming Association, £1,234.56 every 2 weeks",
+     "detail": "3 payments so far. The next looks like 2 January.",
+     "acts": [
+      {
+       "id": "auto:x",
+       "label": "Subscription"
+      },
+      {
+       "id": "bill:x",
+       "label": "Bill"
+      },
+      {
+       "id": "not:x",
+       "label": "Not this"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "from",
+   "k": "say",
+   "text": "These are worked out from the payments you’ve read in from statements.",
+   "quiet": true
+  }
+ ]
+}

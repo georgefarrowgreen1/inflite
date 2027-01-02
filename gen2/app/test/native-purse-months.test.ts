@@ -1,0 +1,28 @@
+// In and out, a month at a time (../src/native/money-months.ts), and the page it's on. All of it's made up. WRITE=1 writes the app's own examples.
+import assert from 'node:assert/strict'; import { test } from 'node:test';
+import { monthsOf } from '../src/screens/money/sums.ts'; import { money } from '../src/parts/words.ts'; import { monthsPart } from '../src/native/money-months.ts'; import { paymentsPaper, type Lined, type PaymentsIn } from '../src/native/money-inner.ts'; import { kept } from './native-purse-good.ts';
+const TODAY = '2026-12-22', gbp = (month: string, i: number, o: number, currency = 'GBP') => ({ month, in: i, out: o, currency }), m = (...all: ReturnType<typeof gbp>[]) => ({ months: all });
+const HALF = m(gbp('2026-07', 210000, 158000), gbp('2026-08', 148000, 153000), gbp('2026-09', 148000, 121000), gbp('2026-10', 152000, 139000), gbp('2026-11', 148000, 139200), gbp('2026-12', 148000, 106800)), part = (x = HALF, today = TODAY, currency = 'GBP') => monthsPart(monthsOf(x, currency, today), currency, today);
+const pay = (id: string, title: string, detail: string, amount: string): Lined => ({ id, title, detail, amount });
+const page = (o: Partial<PaymentsIn> = {}) => ({ at: '/money/payments', ...paymentsPaper({ guest: false, notes: [], currencies: ['GBP'], currency: 'GBP', months: part(), went: { title: 'What it went on, December', items: [{ id: 'bills', label: 'Bills', value: '£420', part: .393, ink: .04 }, { id: 'food', label: 'Food', value: '£286', part: .268, ink: .33 }, { id: 'fun', label: 'Fun', value: '£164', part: .154, ink: .58 }, { id: 'other', label: 'Other', value: '£198', part: .185 }] }, goes: '', toPay: '£50', round: '2 payments come round, and aren’t written down',
+  all: [{ id: '2026-12', name: 'December', rows: [pay('p1', 'Hollin Lettings', 'Yesterday. Current account', '£420'), pay('p2', 'Northside Cycles', 'Friday. Current account', '£24.50'), pay('p3', 'Harbour Studio', 'Monday 7 December', '+£1,480')] }, { id: '2026-11', name: 'November', rows: [pay('p4', 'Fell Hundred', 'Saturday 28 November', '£35')] }], more: false, ...o }) });
+
+test('each month says what’s drawn of it, to the penny', () => {
+  const p = part()!, last = p.stops.at(-1)!; assert.equal(p.stops.length, 6); assert.equal(p.rest, '2026-12'); assert.deepEqual([last.value, last.unit, last.when, last.ins, last.outs, last.title, last.text], ['£412', 'left', 'in December, so far', '£1,480', '£1,068', '£324 more left than in November', 'November left £88.']);
+  for (const [i, x] of monthsOf(HALF, 'GBP', TODAY).entries()) { const s = p.stops[i]!; assert.equal(s.value, money(Math.abs(x.in - x.out), 'GBP')); assert.ok(Math.abs(s.in / (s.out || 1) - x.in / (x.out || 1)) < .01); }
+  assert.deepEqual(p.stops.map((s) => s.foot), ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']); assert.equal(p.stops[0]!.title, 'More came in than went out'); assert.equal(p.stops[1]!.unit, 'over'); assert.equal(p.stops[1]!.title, 'More went out than came in'); assert.equal(p.stops[1]!.text, 'July left £520.'); assert.equal(p.stops[2]!.text, 'August went £50 over.');
+  assert.deepEqual(p.rows, [{ id: 'over:2026-08', title: 'August went £50 over', stop: '2026-08' }]); kept('money-months', page());
+});
+test('pennies, the same as the month before, and even', () => {
+  const p = part(m(gbp('2026-10', 1000, 1000), gbp('2026-11', 5010, 2005), gbp('2026-12', 5010, 2005)))!; assert.equal(p.stops.at(-1)!.title, 'The same as November'); assert.equal(p.stops.at(-1)!.value, '£30.05'); assert.equal(p.stops.find((s) => s.id === '2026-10')!.title, 'As much in as out'); assert.equal(p.stops.find((s) => s.id === '2026-11')!.text, 'October came out even.');
+});
+test('none, one month, a month with nothing, and last year', () => {
+  assert.equal(part(m()), null); const one = part(m(gbp('2026-12', 0, 1250)))!; assert.equal(one.stops.length, 4); assert.deepEqual([one.stops[0]!.title, one.stops[0]!.value], ['Nothing in or out', '£0']); assert.deepEqual([one.stops[3]!.unit, one.stops[3]!.title, one.rows], ['over', 'More went out than came in', undefined]);
+  const jan = part(HALF, '2027-01-02')!; assert.equal(jan.stops.at(-1)!.title, 'Nothing in or out yet'); assert.equal(jan.stops.at(-1)!.text, 'December 2026 left £412.'); assert.equal(jan.stops.at(-2)!.when, 'in December 2026'); assert.equal(part(m(...Array.from({ length: 24 }, (_, i) => gbp(`${2025 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`, 100, 50))))!.stops.length, 12);
+  kept('money-months-jan', page({ months: jan, went: null, goes: '£412 left this month', toPay: '', round: '' })); kept('money-months-one', page({ months: one, went: null, toPay: '', round: '', all: [{ id: '2026-12', name: 'December', rows: [pay('p1', 'Hollin Plumbing', 'Today', '£12.50')] }] }));
+});
+test('nothing yet, a guest’s, two currencies, and names as long as they come', () => {
+  kept('money-months-none', page({ months: null, went: null, toPay: '', round: '', all: [], currencies: [] })); const guest = page({ guest: true, months: null, went: null, toPay: '', round: '', all: [], currencies: [] }); assert.doesNotMatch(JSON.stringify(guest), /statement/i);
+  const long = 'Llanfairpwllgwyngyll Cycling, Running and Open Water Swimming Association'; kept('money-months-long', page({ currencies: ['GBP', 'EUR'], months: part(m(gbp('2026-11', 123456789, 98765432), gbp('2026-12', 234567891, 345678912))), toPay: '£1,234,567.89', all: [{ id: '2026-12', name: 'December', rows: [pay('p1', long, `Wednesday 16 December. ${long}`, '£1,234,567.89')] }], more: true }));
+  assert.ok(JSON.stringify(page({ all: [{ id: 'x', name: 'December', rows: Array.from({ length: 60 }, (_, i) => pay(`p${i}`, long, long, '£1,234,567.89')) }] })).length < 40_000, 'sixty of them are still small');
+});

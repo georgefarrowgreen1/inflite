@@ -1,0 +1,97 @@
+{
+ "at": "/~over",
+ "title": "Film club",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "bill",
+   "k": "purseBill",
+   "face": {
+    "id": "itm_net",
+    "name": "Northside Broadband"
+   },
+   "text": "Next taken Sunday 27 December",
+   "value": "£7.99"
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:repeats",
+     "title": "Repeats",
+     "end": "Every month on the 27th",
+     "press": "change"
+    },
+    {
+     "id": "fact:account",
+     "title": "Paid from",
+     "end": "Current account",
+     "press": "change"
+    },
+    {
+     "id": "fact:how",
+     "title": "Paid how",
+     "end": "Taken by itself"
+    },
+    {
+     "id": "fact:year",
+     "title": "Over a year",
+     "end": "£95.88"
+    },
+    {
+     "id": "fact:payee",
+     "title": "To",
+     "detail": "Northside Broadband"
+    },
+    {
+     "id": "fact:split",
+     "title": "Split it between you",
+     "press": "split:who"
+    }
+   ]
+  },
+  {
+   "id": "seen",
+   "k": "say",
+   "text": "Shared. You and Ben Nolan can see it.",
+   "quiet": true
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "more",
+     "label": "More",
+     "glyph": "more",
+     "acts": [
+      {
+       "id": "history",
+       "label": "Its history and links",
+       "glyph": "clock",
+       "href": "/item/itm_net"
+      },
+      {
+       "id": "remove",
+       "label": "Remove",
+       "glyph": "bin",
+       "kind": "danger",
+       "sure": {
+        "title": "Remove “Film club”?",
+        "detail": "“Northside Broadband” goes in the Bin for 30 days, for everyone who shares it. You can put it back until then.",
+        "label": "Remove it"
+       }
+      }
+     ]
+    },
+    {
+     "id": "change",
+     "label": "Change",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

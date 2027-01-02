@@ -1,0 +1,63 @@
+{
+ "at": "/money/bills",
+ "title": "Bills",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:bill",
+     "label": "A bill",
+     "glyph": "money"
+    },
+    {
+     "id": "add:subscription",
+     "label": "A subscription",
+     "glyph": "repeat"
+    },
+    {
+     "id": "add:payment",
+     "label": "A payment",
+     "glyph": "plus"
+    },
+    {
+     "id": "add:account",
+     "label": "An account",
+     "glyph": "library"
+    },
+    {
+     "id": "add:holding",
+     "label": "An investment",
+     "glyph": "money"
+    },
+    {
+     "id": "statement",
+     "label": "Payments from a statement",
+     "glyph": "file"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "Nothing’s due",
+   "text": "Bills you add, or that come in your mail, are here until they’re paid.",
+   "acts": [
+    {
+     "id": "add:bill",
+     "label": "Add a bill",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

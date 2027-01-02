@@ -1,0 +1,222 @@
+{
+ "at": "/money/payments",
+ "title": "In and out",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:bill",
+     "label": "A bill",
+     "glyph": "money"
+    },
+    {
+     "id": "add:subscription",
+     "label": "A subscription",
+     "glyph": "repeat"
+    },
+    {
+     "id": "add:payment",
+     "label": "A payment",
+     "glyph": "plus"
+    },
+    {
+     "id": "add:account",
+     "label": "An account",
+     "glyph": "library"
+    },
+    {
+     "id": "add:holding",
+     "label": "An investment",
+     "glyph": "money"
+    },
+    {
+     "id": "statement",
+     "label": "Payments from a statement",
+     "glyph": "file"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "months",
+   "k": "purseMonths",
+   "name": "In and out, 7 months",
+   "stops": [
+    {
+     "id": "2026-07",
+     "foot": "Jul",
+     "in": 1,
+     "out": 0.752,
+     "value": "£520",
+     "unit": "left",
+     "when": "in July 2026",
+     "ins": "£2,100",
+     "outs": "£1,580",
+     "title": "More came in than went out",
+     "said": "July 2026. £2,100 in, £1,580 out: £520 more came in"
+    },
+    {
+     "id": "2026-08",
+     "foot": "Aug",
+     "in": 0.705,
+     "out": 0.729,
+     "value": "£50",
+     "unit": "over",
+     "when": "in August 2026",
+     "ins": "£1,480",
+     "outs": "£1,530",
+     "title": "More went out than came in",
+     "text": "July 2026 left £520.",
+     "said": "August 2026. £1,480 in, £1,530 out: £50 more went out"
+    },
+    {
+     "id": "2026-09",
+     "foot": "Sep",
+     "in": 0.705,
+     "out": 0.576,
+     "value": "£270",
+     "unit": "left",
+     "when": "in September 2026",
+     "ins": "£1,480",
+     "outs": "£1,210",
+     "title": "More came in than went out",
+     "text": "August 2026 went £50 over.",
+     "said": "September 2026. £1,480 in, £1,210 out: £270 more came in"
+    },
+    {
+     "id": "2026-10",
+     "foot": "Oct",
+     "in": 0.724,
+     "out": 0.662,
+     "value": "£130",
+     "unit": "left",
+     "when": "in October 2026",
+     "ins": "£1,520",
+     "outs": "£1,390",
+     "title": "£140 less left than in September 2026",
+     "text": "September 2026 left £270.",
+     "said": "October 2026. £1,520 in, £1,390 out: £130 more came in"
+    },
+    {
+     "id": "2026-11",
+     "foot": "Nov",
+     "in": 0.705,
+     "out": 0.663,
+     "value": "£88",
+     "unit": "left",
+     "when": "in November 2026",
+     "ins": "£1,480",
+     "outs": "£1,392",
+     "title": "£42 less left than in October 2026",
+     "text": "October 2026 left £130.",
+     "said": "November 2026. £1,480 in, £1,392 out: £88 more came in"
+    },
+    {
+     "id": "2026-12",
+     "foot": "Dec",
+     "in": 0.705,
+     "out": 0.509,
+     "value": "£412",
+     "unit": "left",
+     "when": "in December 2026",
+     "ins": "£1,480",
+     "outs": "£1,068",
+     "title": "£324 more left than in November 2026",
+     "text": "November 2026 left £88.",
+     "said": "December 2026. £1,480 in, £1,068 out: £412 more came in"
+    },
+    {
+     "id": "2027-01",
+     "foot": "Jan",
+     "in": 0,
+     "out": 0,
+     "value": "£0",
+     "unit": "left",
+     "when": "in January, so far",
+     "ins": "£0",
+     "outs": "£0",
+     "title": "Nothing in or out yet",
+     "text": "December 2026 left £412.",
+     "said": "January, so far. Nothing in or out"
+    }
+   ],
+   "rest": "2027-01",
+   "rows": [
+    {
+     "id": "over:2026-08",
+     "title": "August 2026 went £50 over",
+     "stop": "2026-08"
+    }
+   ]
+  },
+  {
+   "id": "ways",
+   "k": "list",
+   "rows": [
+    {
+     "id": "goes",
+     "title": "Where it goes",
+     "detail": "£412 left this month",
+     "href": "/money/spent"
+    },
+    {
+     "id": "read",
+     "title": "Read a statement",
+     "glyph": "file",
+     "press": "statement"
+    }
+   ]
+  },
+  {
+   "id": "in:2026-12",
+   "k": "list",
+   "rows": [
+    {
+     "id": "line:p1",
+     "title": "Hollin Lettings",
+     "detail": "Yesterday. Current account",
+     "end": "£420",
+     "press": "open:p1"
+    },
+    {
+     "id": "line:p2",
+     "title": "Northside Cycles",
+     "detail": "Friday. Current account",
+     "end": "£24.50",
+     "press": "open:p2"
+    },
+    {
+     "id": "line:p3",
+     "title": "Harbour Studio",
+     "detail": "Monday 7 December",
+     "end": "+£1,480",
+     "press": "open:p3"
+    }
+   ],
+   "title": "December"
+  },
+  {
+   "id": "in:2026-11",
+   "k": "list",
+   "rows": [
+    {
+     "id": "line:p4",
+     "title": "Fell Hundred",
+     "detail": "Saturday 28 November",
+     "end": "£35",
+     "press": "open:p4"
+    }
+   ],
+   "title": "November"
+  }
+ ]
+}

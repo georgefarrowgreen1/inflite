@@ -1,0 +1,63 @@
+{
+ "at": "/money/subscriptions",
+ "title": "Subscriptions",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:bill",
+     "label": "A bill",
+     "glyph": "money"
+    },
+    {
+     "id": "add:subscription",
+     "label": "A subscription",
+     "glyph": "repeat"
+    },
+    {
+     "id": "add:payment",
+     "label": "A payment",
+     "glyph": "plus"
+    },
+    {
+     "id": "add:account",
+     "label": "An account",
+     "glyph": "library"
+    },
+    {
+     "id": "add:holding",
+     "label": "An investment",
+     "glyph": "money"
+    },
+    {
+     "id": "statement",
+     "label": "Payments from a statement",
+     "glyph": "file"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "No subscriptions yet",
+   "text": "Add what’s taken by itself, and see what it all comes to over a year.",
+   "acts": [
+    {
+     "id": "add:subscription",
+     "label": "Add a subscription",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,91 @@
+{
+ "at": "/money/subscriptions",
+ "title": "Subscriptions",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:bill",
+     "label": "A bill",
+     "glyph": "money"
+    },
+    {
+     "id": "add:subscription",
+     "label": "A subscription",
+     "glyph": "repeat"
+    },
+    {
+     "id": "add:payment",
+     "label": "A payment",
+     "glyph": "plus"
+    },
+    {
+     "id": "add:account",
+     "label": "An account",
+     "glyph": "library"
+    },
+    {
+     "id": "add:holding",
+     "label": "An investment",
+     "glyph": "money"
+    },
+    {
+     "id": "statement",
+     "label": "Payments from a statement",
+     "glyph": "file"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "top",
+   "k": "purseTop",
+   "value": "£9.99",
+   "unit": "a month",
+   "text": "£119.88 a year"
+  },
+  {
+   "id": "all",
+   "k": "list",
+   "rows": [
+    {
+     "id": "line:f",
+     "title": "Film club",
+     "detail": "Taken in 5 days. £95.88 a year",
+     "end": "£7.99 a month",
+     "face": {
+      "id": "f",
+      "name": "Film club"
+     },
+     "press": "open:f"
+    },
+    {
+     "id": "line:m",
+     "title": "Maps",
+     "detail": "Taken 14 March",
+     "end": "£24 a year",
+     "face": {
+      "id": "m",
+      "name": "Maps"
+     },
+     "press": "open:m"
+    }
+   ]
+  },
+  {
+   "id": "unsaid",
+   "k": "say",
+   "text": "One doesn’t say how often, so it isn’t in that.",
+   "quiet": true
+  }
+ ]
+}

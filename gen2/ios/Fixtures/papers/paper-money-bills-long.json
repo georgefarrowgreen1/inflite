@@ -1,0 +1,96 @@
+{
+ "at": "/money/bills",
+ "title": "Bills",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:bill",
+     "label": "A bill",
+     "glyph": "money"
+    },
+    {
+     "id": "add:subscription",
+     "label": "A subscription",
+     "glyph": "repeat"
+    },
+    {
+     "id": "add:payment",
+     "label": "A payment",
+     "glyph": "plus"
+    },
+    {
+     "id": "add:account",
+     "label": "An account",
+     "glyph": "library"
+    },
+    {
+     "id": "add:holding",
+     "label": "An investment",
+     "glyph": "money"
+    },
+    {
+     "id": "statement",
+     "label": "Payments from a statement",
+     "glyph": "file"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "top",
+   "k": "purseTop",
+   "value": "£50",
+   "unit": "to pay",
+   "text": "before the month ends"
+  },
+  {
+   "id": "due",
+   "k": "list",
+   "rows": [
+    {
+     "id": "line:a",
+     "title": "Llanfairpwllgwyngyll Cycling, Running and Open Water Swimming Association",
+     "detail": "In 5 days. Llanfairpwllgwyngyll Cycling, Running and Open Water Swimming Association",
+     "end": "£1,234,567.89",
+     "face": {
+      "id": "a",
+      "name": "Llanfairpwllgwyngyll Cycling, Running and Open Water Swimming Association"
+     },
+     "press": "open:a",
+     "right": {
+      "id": "pay:a",
+      "label": "Mark as paid",
+      "glyph": "check"
+     }
+    }
+   ]
+  },
+  {
+   "id": "between",
+   "k": "list",
+   "rows": [
+    {
+     "id": "between:acc_ben GBP",
+     "title": "Ben Nolan owes you £12",
+     "detail": "For Hollin Plumbing",
+     "face": {
+      "id": "acc_ben",
+      "name": "Ben Nolan"
+     },
+     "press": "see:acc_ben GBP"
+    }
+   ],
+   "title": "Between you"
+  }
+ ]
+}

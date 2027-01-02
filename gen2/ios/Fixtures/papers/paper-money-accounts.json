@@ -1,0 +1,122 @@
+{
+ "at": "/money/accounts",
+ "title": "Accounts",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:bill",
+     "label": "A bill",
+     "glyph": "money"
+    },
+    {
+     "id": "add:subscription",
+     "label": "A subscription",
+     "glyph": "repeat"
+    },
+    {
+     "id": "add:payment",
+     "label": "A payment",
+     "glyph": "plus"
+    },
+    {
+     "id": "add:account",
+     "label": "An account",
+     "glyph": "library"
+    },
+    {
+     "id": "add:holding",
+     "label": "An investment",
+     "glyph": "money"
+    },
+    {
+     "id": "statement",
+     "label": "Payments from a statement",
+     "glyph": "file"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "top",
+   "k": "purseTop",
+   "value": "£4,310",
+   "text": "in your accounts",
+   "side": [
+    {
+     "id": "earns",
+     "value": "About £106",
+     "label": "interest a year"
+    }
+   ]
+  },
+  {
+   "id": "asked",
+   "k": "list",
+   "rows": [
+    {
+     "id": "asked:s",
+     "title": "Savings",
+     "detail": "Interest was due on 1 January. Has it come?",
+     "glyph": "clock",
+     "acts": [
+      {
+       "id": "balance:s",
+       "label": "Change the balance"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "all",
+   "k": "list",
+   "rows": [
+    {
+     "id": "line:c",
+     "title": "Current account",
+     "detail": "As of yesterday",
+     "end": "£1,810",
+     "face": {
+      "id": "c",
+      "name": "Current account"
+     },
+     "press": "open:c"
+    },
+    {
+     "id": "line:s",
+     "title": "Savings",
+     "detail": "As of 20 December. 4.25% interest. ISA",
+     "end": "£2,500",
+     "face": {
+      "id": "s",
+      "name": "Savings"
+     },
+     "press": "open:s"
+    }
+   ]
+  },
+  {
+   "id": "isa",
+   "k": "list",
+   "rows": [
+    {
+     "id": "isa",
+     "title": "ISA",
+     "detail": "£1,000 of £20,000 paid in, 2026 to 2027",
+     "glyph": "library",
+     "href": "/money/isa"
+    }
+   ]
+  }
+ ]
+}

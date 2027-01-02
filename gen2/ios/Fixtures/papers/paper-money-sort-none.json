@@ -1,0 +1,24 @@
+{
+ "at": "/money/spent/fishing",
+ "title": "Where it goes",
+ "look": "plain",
+ "up": {
+  "href": "/money/spent",
+  "label": "Where it goes"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "Nothing on this",
+   "text": "Nothing’s gone on it in December.",
+   "acts": [
+    {
+     "id": "see",
+     "label": "See where it goes",
+     "href": "/money/spent"
+    }
+   ]
+  }
+ ]
+}

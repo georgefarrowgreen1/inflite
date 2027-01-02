@@ -1,0 +1,19 @@
+// What has to be so of the parts Money's own pages are made of (../src/native/parts-purse.ts), whoever makes one. ios/Native/Sums/PurseBits.swift is held to the same (`sound`). And where the made-up ones are kept.
+import assert from 'node:assert/strict'; import { readFileSync, writeFileSync } from 'node:fs';
+import { MOST, type Paper } from '../src/native/paper.ts'; import { HANDS, type PurseParts } from '../src/native/parts-purse.ts'; import { isPaper } from './native-good.ts'; import { isDeep } from './native-deep-good.ts';
+const one = (n: number, what: string) => assert.ok(Number.isFinite(n) && n >= 0 && n <= 1, `${what}: ${n}`), said = (t: string | undefined, what: string) => assert.ok(t?.trim() && t === t.trim(), `${what}: “${t}”`), only = (ids: string[], what: string) => assert.equal(new Set(ids).size, ids.length, `${what}: ${ids.join(' ')}`);
+export const isPurse = (x: { k: string }): x is PurseParts => /^purse[A-Z]/.test(x.k);
+export function goodPurse(p: Paper): Paper {
+  isPaper(p, p.at === '/~over'); isDeep(p); const text = JSON.stringify(p); assert.ok(new TextEncoder().encode(text).length < MOST, `${p.at}: ${text.length}`); assert.doesNotMatch(text, /undefined|\bNaN\b|\[object|Invalid Date|whole=1|"(?:title|label|name|unit)":""/);
+  for (const x of (p.parts as { k: string; id: string }[]).filter(isPurse)) switch (x.k) {
+    case 'purseTop': said(x.value, x.id); assert.ok((x.side ?? []).length <= 2); only((x.side ?? []).map((s) => s.id), x.id); for (const s of x.side ?? []) { said(s.value, s.id); said(s.label, s.id); } break;
+    case 'purseMonths': assert.ok(x.stops.length && x.stops.length <= 12, `${x.stops.length} months`); only(x.stops.map((s) => s.id), x.id); assert.ok(x.stops.some((s) => s.id === x.rest), x.rest); assert.ok(x.stops.every((s, i) => !i || s.id > x.stops[i - 1]!.id), 'out of order'); assert.equal(Math.max(...x.stops.flatMap((s) => [s.in, s.out])), 1, 'nothing’s as tall as there’s room for');
+      for (const s of x.stops) { one(s.in, s.id); one(s.out, s.id); for (const t of [s.foot, s.value, s.when, s.ins, s.outs, s.title, s.said]) said(t, s.id); } for (const r of x.rows ?? []) { said(r.title, r.id); assert.ok(x.stops.some((s) => s.id === r.stop), r.id); } break;
+    case 'purseWent': said(x.title, x.id); assert.ok(x.items.length > 1); only(x.items.map((i) => i.id), x.id); for (const i of x.items) { one(i.part, i.id); said(i.label, i.id); said(i.value, i.id); if (i.ink !== undefined) one(i.ink, i.id); } assert.ok(Math.abs(x.items.reduce((n, i) => n + i.part, 0) - 1) < .005, 'they don’t make it up'); break;
+    case 'purseBill': said(x.text, x.id); said(x.value, x.id); said(x.face.name, x.id); if (x.split) { const { people, hand, name } = x.split; said(name, x.id); assert.ok(people.length > 1); only(people.map((q) => q.id), x.id); for (const q of people) { one(q.part, q.id); said(q.name, q.id); said(q.value, q.id); } assert.ok(Math.abs(people.reduce((n, q) => n + q.part, 0) - 1) < .005, 'they don’t make it up');
+      if (hand) { assert.equal(people.length, 2); assert.ok(hand.stops.length > 1 && hand.stops.length <= HANDS, `${hand.stops.length} places`); only(hand.stops.map((s) => s.id), x.id); assert.ok(hand.stops.some((s) => s.id === hand.rest)); assert.ok(hand.stops.every((s, i) => !i || s.part > hand.stops[i - 1]!.part), 'out of order'); for (const s of hand.stops) { one(s.part, s.id); said(s.said, s.id); s.values.forEach((v) => said(v, s.id)); } } } break;
+  }
+  return p;
+}
+/** The app's own example of it. With WRITE=1 it's written. */
+export function kept(name: string, p: Paper): void { goodPurse(p); const text = `${JSON.stringify(p, null, 1)}\n`, file = new URL(`../../ios/Fixtures/papers/paper-${name}.json`, import.meta.url); if (process.env.WRITE) writeFileSync(file, text); assert.equal(readFileSync(file, 'utf8'), text, name); }

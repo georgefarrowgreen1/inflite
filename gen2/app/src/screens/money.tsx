@@ -47,6 +47,8 @@ function Body({ m, of, at: { part, own, rest }, open, see, statement }: { m: Ans
 function payAs(m: Answer, i: Cash, who: string, today: string): Action | null { const a = m.pay[i.id]; if (!a) return null; const body = a.body as { version: number; data: object }; return i.data.split?.length ? { ...a, body: { ...body, data: { ...body.data, owed: owedAfter(i, who, today) } } } : a; }
 /** The same by whoever's here, called what it is on its line. */
 export function payHere(m: Answer, i: Cash, today: string): Action | null { const a = payAs(m, i, me.value?.account ?? '', today), n = i.data.split?.length ?? 0; return a && { ...a, label: i.data.amount > 0 ? n > 1 ? 'I got it' : 'It came' : n > 1 ? 'I paid it' : a.label }; }
+/** Says who paid it, where that's still to be said. */
+export const payer = (m: Answer, i: Cash, today: string): ((who: string) => void) | undefined => m.pay[i.id] && dueNow(m).some((x) => x.id === i.id) ? (who) => { const a = payAs(m, i, who, today), { version: _, ...patch } = a!.body as { version: number } & Patch; try { did(`“${i.title}” ${i.data.amount > 0 ? 'has come' : 'is paid'}`, items.change(i.id, patch)); } catch (e) { say(failed(e).message); } } : undefined;
 function Due({ m, open, acts, end, bills }: { m: Answer; open: (o: Open) => void; acts: (i: Cash) => ComponentChildren; end: string; bills: Sum[] }) {
   const { today } = useNow(), { spaces } = useSpaces(), mail = useMayMail(), due = dueNow(m); if (!due.length) return <Empty title="Nothing’s due" action={<Button onClick={() => open({ is: 'add', form: 'bill' })}>Add a bill</Button>}>{`Bills you add${mail ? ', or that come in your mail,' : ''} are here until they’re paid.`}</Empty>;
   return <Stack gap={3}><Figures><Figure main value={sumsSaid(bills, '£0')}>{`to pay by ${dateName(end, today)}`}</Figure></Figures><DueRows label="Bills" rows={[...due].sort((a, b) => (a.data.due ?? '9').localeCompare(b.data.due ?? '9')).map((i) => dueRow(i, today, open, { act: acts(i), from: sourceOf(i, spaces) }))} /></Stack>;
@@ -63,7 +65,7 @@ function Subscriptions({ all, open }: { all: Cash[]; open: (o: Open) => void }) 
     <DueRows label="Subscriptions" rows={all.map((i) => { const c = costOf(i); return dueRow(i, today, open, { taken: true, often: often(i), from: under(c && i.data.repeat!.every !== 'year' ? `${c.about ? 'About ' : ''}${money(c.year, i.data.currency)} a year` : null, sourceOf(i, spaces)) }); })} />
     {cost.unsaid > 0 && <Text size={2} tone="mut">{`${cost.unsaid === 1 ? 'One doesn’t' : `${cost.unsaid} don’t`} say how often, so ${cost.unsaid === 1 ? 'it isn’t' : 'they aren’t'} in that.`}</Text>}</Stack>;
 }
-const often = (i: Cash) => { const r = i.data.repeat; if (!r) return ''; const n = r.interval ?? 1; return n === 1 ? r.every === 'week' && (r.on?.length ?? 0) > 1 ? 'each time' : `a ${r.every}` : `every ${n} ${r.every}s`; };
+export const often = (i: Cash) => { const r = i.data.repeat; if (!r) return ''; const n = r.interval ?? 1; return n === 1 ? r.every === 'week' && (r.on?.length ?? 0) > 1 ? 'each time' : `a ${r.every}` : `every ${n} ${r.every}s`; };
 
 /* ---- in and out ---- */
 function Months({ m, statement }: { m: Answer; statement: ComponentChildren }) {
@@ -85,7 +87,7 @@ export function Opened({ open, m, set, see }: { open: Open; m: Answer | undefine
   if (!m) return null; if (open.is === 'own') { const h = [...watchingOf(m), ...holdingsOf(m)].find((x) => x.item?.id === open.id); return h ? <HoldingSheet item={h.item} now={h.price} sells={h.quoted} onClose={shut} /> : null; }
   if (open.is === 'between') { const b = between(shared(m), mine).find((x) => x.who === open.who && x.currency === open.currency); return b ? <BetweenSheet of={b} onClose={shut} /> : null; }
   const i = [...m.due, ...m.subscriptions, ...m.payments, ...m.kept, ...m.owing].filter(isCash).find((x) => x.id === open.id); if (!i) return null;
-  const paid = m.pay[i.id] && dueNow(m).some((x) => x.id === i.id) ? (who: string) => { const a = payAs(m, i, who, today), { version: _, ...patch } = a!.body as { version: number } & Patch; try { did(`“${i.title}” ${i.data.amount > 0 ? 'has come' : 'is paid'}`, items.change(i.id, patch)); } catch (e) { say(failed(e).message); } } : undefined;
+  const paid = payer(m, i, today);
   return <LineSheet item={i} paid={paid} past={open.past} onClose={shut} />;
 }
 /** Finding something to add or to follow, and then what's theirs of it. */

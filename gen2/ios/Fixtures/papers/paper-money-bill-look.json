@@ -1,0 +1,82 @@
+{
+ "at": "/~over",
+ "title": "Northside Broadband",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "bill",
+   "k": "purseBill",
+   "face": {
+    "id": "itm_net",
+    "name": "Northside Broadband"
+   },
+   "text": "Due Sunday 27 December",
+   "value": "£18",
+   "split": {
+    "name": "Split evenly",
+    "people": [
+     {
+      "id": "acc_me",
+      "name": "You",
+      "value": "£9",
+      "part": 0.5
+     },
+     {
+      "id": "acc_ben",
+      "name": "Ben Nolan",
+      "value": "£9",
+      "part": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:repeats",
+     "title": "Repeats",
+     "end": "Never"
+    },
+    {
+     "id": "fact:account",
+     "title": "Paid from",
+     "end": "Current account"
+    }
+   ]
+  },
+  {
+   "id": "fixed",
+   "k": "say",
+   "text": "You can look at what’s in Hollin House, but not change it.",
+   "quiet": true
+  },
+  {
+   "id": "seen",
+   "k": "say",
+   "text": "Shared. You and Ben Nolan can see it.",
+   "quiet": true
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "more",
+     "label": "More",
+     "glyph": "more",
+     "acts": [
+      {
+       "id": "history",
+       "label": "Its history and links",
+       "glyph": "clock",
+       "href": "/item/itm_net"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

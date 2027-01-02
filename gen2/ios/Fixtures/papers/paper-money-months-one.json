@@ -1,0 +1,136 @@
+{
+ "at": "/money/payments",
+ "title": "In and out",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:bill",
+     "label": "A bill",
+     "glyph": "money"
+    },
+    {
+     "id": "add:subscription",
+     "label": "A subscription",
+     "glyph": "repeat"
+    },
+    {
+     "id": "add:payment",
+     "label": "A payment",
+     "glyph": "plus"
+    },
+    {
+     "id": "add:account",
+     "label": "An account",
+     "glyph": "library"
+    },
+    {
+     "id": "add:holding",
+     "label": "An investment",
+     "glyph": "money"
+    },
+    {
+     "id": "statement",
+     "label": "Payments from a statement",
+     "glyph": "file"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "months",
+   "k": "purseMonths",
+   "name": "In and out, 4 months",
+   "stops": [
+    {
+     "id": "2026-09",
+     "foot": "Sep",
+     "in": 0,
+     "out": 0,
+     "value": "£0",
+     "unit": "left",
+     "when": "in September",
+     "ins": "£0",
+     "outs": "£0",
+     "title": "Nothing in or out",
+     "said": "September. Nothing in or out"
+    },
+    {
+     "id": "2026-10",
+     "foot": "Oct",
+     "in": 0,
+     "out": 0,
+     "value": "£0",
+     "unit": "left",
+     "when": "in October",
+     "ins": "£0",
+     "outs": "£0",
+     "title": "Nothing in or out",
+     "said": "October. Nothing in or out"
+    },
+    {
+     "id": "2026-11",
+     "foot": "Nov",
+     "in": 0,
+     "out": 0,
+     "value": "£0",
+     "unit": "left",
+     "when": "in November",
+     "ins": "£0",
+     "outs": "£0",
+     "title": "Nothing in or out",
+     "said": "November. Nothing in or out"
+    },
+    {
+     "id": "2026-12",
+     "foot": "Dec",
+     "in": 0,
+     "out": 1,
+     "value": "£12.50",
+     "unit": "over",
+     "when": "in December, so far",
+     "ins": "£0",
+     "outs": "£12.50",
+     "title": "More went out than came in",
+     "said": "December, so far. £0 in, £12.50 out"
+    }
+   ],
+   "rest": "2026-12"
+  },
+  {
+   "id": "ways",
+   "k": "list",
+   "rows": [
+    {
+     "id": "read",
+     "title": "Read a statement",
+     "glyph": "file",
+     "press": "statement"
+    }
+   ]
+  },
+  {
+   "id": "in:2026-12",
+   "k": "list",
+   "rows": [
+    {
+     "id": "line:p1",
+     "title": "Hollin Plumbing",
+     "detail": "Today",
+     "end": "£12.50",
+     "press": "open:p1"
+    }
+   ],
+   "title": "December"
+  }
+ ]
+}

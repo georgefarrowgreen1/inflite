@@ -1,0 +1,129 @@
+{
+ "at": "/~over",
+ "title": "A very long name for a bill, which goes on to a second line and then to a third",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "bill",
+   "k": "purseBill",
+   "face": {
+    "id": "itm_net",
+    "name": "Northside Broadband"
+   },
+   "text": "Was due Tuesday 1 December",
+   "late": true,
+   "value": "£18"
+  },
+  {
+   "id": "asks",
+   "k": "list",
+   "rows": [
+    {
+     "id": "last",
+     "title": "It was £19.50 last time",
+     "acts": [
+      {
+       "id": "last:use",
+       "label": "Use £19.50 from now on"
+      }
+     ]
+    },
+    {
+     "id": "by",
+     "title": "Put £6 by from each of the next three paydays and Northside Broadband would be covered.",
+     "acts": [
+      {
+       "id": "by:do",
+       "label": "Do that"
+      }
+     ]
+    },
+    {
+     "id": "maybe",
+     "title": "2 earlier payments look like this bill",
+     "acts": [
+      {
+       "id": "past",
+       "label": "See them"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:repeats",
+     "title": "Repeats",
+     "end": "Never",
+     "press": "change"
+    },
+    {
+     "id": "fact:account",
+     "title": "Paid from",
+     "end": "Current account",
+     "press": "change"
+    },
+    {
+     "id": "fact:payee",
+     "title": "To",
+     "detail": "Hollin Plumbing and Heating of Whitby, York and Keswick"
+    },
+    {
+     "id": "fact:split",
+     "title": "Share it, to split it",
+     "press": "share"
+    }
+   ]
+  },
+  {
+   "id": "seen",
+   "k": "say",
+   "text": "Private. Only you can see it.",
+   "quiet": true
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "more",
+     "label": "More",
+     "glyph": "more",
+     "acts": [
+      {
+       "id": "change",
+       "label": "Change",
+       "glyph": "edit"
+      },
+      {
+       "id": "history",
+       "label": "Its history and links",
+       "glyph": "clock",
+       "href": "/item/itm_net"
+      },
+      {
+       "id": "remove",
+       "label": "Remove",
+       "glyph": "bin",
+       "kind": "danger",
+       "sure": {
+        "title": "Remove “A very long name for a bill, which goes on to a second line and then to a third”?",
+        "detail": "“Northside Broadband” goes in the Bin for 30 days, for everyone who shares it. You can put it back until then.",
+        "label": "Remove it"
+       }
+      }
+     ]
+    },
+    {
+     "id": "pay",
+     "label": "I’ve paid it",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

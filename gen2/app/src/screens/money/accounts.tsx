@@ -18,11 +18,12 @@ export function Accounts({ m, open, statement }: { m: Answer; open: (o: Open) =>
     <Rows>{all.map((i) => <Row key={i.id} wrap lead={<WorthMark of={i.data.amount < 0 ? 'owed' : 'water'} glyph="money" />} title={i.title} detail={under(ageSaid(i.allDay ? `${i.allDay}T12:00:00.000Z` : i.updated, now, zone), i.data.interest && i.data.amount >= 0 && ratesSaid(i.data), i.data.held && i.data.held !== 'gia' && HELD[i.data.held], sourceOf(i, spaces))} onOpen={() => open({ is: 'item', id: i.id })} end={<Valued value={signed(i.data.amount, i.data.currency)} />} />)}</Rows>
     <IsaLine m={m} />{it && <AccountForm item={it} day={today} onClose={() => change('')} />}</Stack>;
 }
-/** A way to this year's ISA for someone with savings alone: with investments, it's among theirs. */
-function IsaLine({ m }: { m: Answer }) {
-  const { now } = useNow(), today = dayAt('Europe/London', now), kept = m.kept.filter(isCash).filter((i) => i.owner === me.value?.account); if (kept.some((i) => i.data.kind === 'holding') || !kept.some((i) => i.data.kind === 'isa' || i.data.held === 'isa')) return null;
-  const year = taxYearOf(today), paid = kept.some((i) => i.data.kind === 'isa') && m.isa?.from === year.from ? `${pounds(m.isa.paid)}${m.isa.allowance === null ? '' : ` of ${pounds(m.isa.allowance)}`} paid in, ${year.name}` : 'What you’ve paid in, and what’s left of the allowance'; return <Rows><Row wrap title="ISA" detail={paid} href="/money/isa" /></Rows>;
+/** A way to this year's ISA for someone with savings alone: with investments, it's among theirs. Null: there's none to go to. */
+export function isaSaid(m: Answer, now: number): string | null {
+  const today = dayAt('Europe/London', now), kept = m.kept.filter(isCash).filter((i) => i.owner === me.value?.account); if (kept.some((i) => i.data.kind === 'holding') || !kept.some((i) => i.data.kind === 'isa' || i.data.held === 'isa')) return null;
+  const year = taxYearOf(today); return kept.some((i) => i.data.kind === 'isa') && m.isa?.from === year.from ? `${pounds(m.isa.paid)}${m.isa.allowance === null ? '' : ` of ${pounds(m.isa.allowance)}`} paid in, ${year.name}` : 'What you’ve paid in, and what’s left of the allowance';
 }
+function IsaLine({ m }: { m: Answer }) { const { now } = useNow(), said = isaSaid(m, now); return said === null ? null : <Rows><Row wrap title="ISA" detail={said} href="/money/isa" /></Rows>; }
 
 /** "4.25% interest", "4.25% interest up to £1,000, then 1.1%" */
 export const ratesSaid = ({ interest: n, currency }: Pick<Cash['data'], 'interest' | 'currency'>): string => !n ? '' : `${rateSaid(n.rate)} interest${n.above ? ` up to ${money(n.above.limit, currency)}, then ${rateSaid(n.above.rate)}` : ''}`;

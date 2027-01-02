@@ -1,0 +1,78 @@
+{
+ "at": "/~over",
+ "title": "Harbour Studio",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "bill",
+   "k": "purseBill",
+   "face": {
+    "id": "itm_net",
+    "name": "Northside Broadband"
+   },
+   "text": "Yesterday",
+   "value": "£1,480",
+   "unit": "in"
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:account",
+     "title": "Account",
+     "end": "Current account",
+     "press": "change"
+    },
+    {
+     "id": "fact:kind",
+     "title": "What it was for",
+     "end": "Food",
+     "press": "sort"
+    }
+   ]
+  },
+  {
+   "id": "seen",
+   "k": "say",
+   "text": "Private. Only you can see it.",
+   "quiet": true
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "more",
+     "label": "More",
+     "glyph": "more",
+     "acts": [
+      {
+       "id": "history",
+       "label": "Its history and links",
+       "glyph": "clock",
+       "href": "/item/itm_net"
+      },
+      {
+       "id": "remove",
+       "label": "Remove",
+       "glyph": "bin",
+       "kind": "danger",
+       "sure": {
+        "title": "Remove “Harbour Studio”?",
+        "detail": "“Northside Broadband” goes in the Bin for 30 days, for everyone who shares it. You can put it back until then.",
+        "label": "Remove it"
+       }
+      }
+     ]
+    },
+    {
+     "id": "change",
+     "label": "Change",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}
