@@ -1,0 +1,7 @@
+{
+ "at": "/weather/map",
+ "title": "Rain",
+ "look": "plain",
+ "waiting": true,
+ "parts": []
+}

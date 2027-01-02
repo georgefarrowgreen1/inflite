@@ -13,3 +13,13 @@ shelf
 inside-on
 weather
 lock
+stand-waits
+stand-slow
+stand-late
+stand-silent
+stand-off
+stand-cannot
+stand-gone
+stand-never
+stand-broken
+kept-off

@@ -131,7 +131,7 @@ struct FitsPiece<Got: FitsGot>: Decodable, Equatable, FitsSaid {
   }
 
   /// (one with a word this app hasn’t got is left out by itself, even where it’s the only one: there’s still the page. One that the page would mislead without takes this page with
-  /// it and no other: its place in the bar stays. The foot says “See all of it” for either)
+  /// it and no other: its place in the bar stays. What’s missing is said for either: at the foot, or in its place)
   private static func inside(_ c: KeyedDecodingContainer<Keys>, _ key: Keys) throws -> [Part] {
     guard c.contains(key) else { return [] }
     do { return try c.parts(key, mayBeBare: true) } catch { throw DecodingError.dataCorruptedError(forKey: key, in: c, debugDescription: "\(error)") }

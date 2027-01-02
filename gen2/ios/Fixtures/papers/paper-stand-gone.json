@@ -1,0 +1,23 @@
+{
+ "at": "/people/chat/cht_made",
+ "title": "Jo Reyes",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "stand:gone",
+   "k": "say",
+   "text": "That’s gone. It was deleted, or isn’t shared with you now."
+  },
+  {
+   "id": "stand:acts",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "stand:back",
+     "label": "Go to People",
+     "href": "/people"
+    }
+   ]
+  }
+ ]
+}

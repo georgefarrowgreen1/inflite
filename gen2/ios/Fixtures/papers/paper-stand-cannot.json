@@ -1,0 +1,28 @@
+{
+ "at": "/mail/new",
+ "title": "New email",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "stand",
+   "k": "say",
+   "text": "This couldn’t be shown here."
+  },
+  {
+   "id": "stand:acts",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "stand:back",
+     "label": "Go to Library",
+     "href": "/library"
+    },
+    {
+     "id": "stand:again",
+     "label": "Try again",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "at": "/trip/trp_made",
+ "title": "",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "stand:never",
+   "k": "say",
+   "text": "There’s nothing here. The address may be wrong."
+  },
+  {
+   "id": "stand:acts",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "stand:back",
+     "label": "Go to Library",
+     "href": "/library"
+    }
+   ]
+  }
+ ]
+}

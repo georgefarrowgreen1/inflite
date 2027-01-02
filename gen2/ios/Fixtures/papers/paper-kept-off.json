@@ -1,0 +1,42 @@
+{
+ "at": "/library",
+ "title": "Library",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "rows",
+   "k": "list",
+   "title": "Lately",
+   "rows": [
+    {
+     "id": "boiler",
+     "title": "Boiler guarantee",
+     "detail": "Paper, runs out in March",
+     "glyph": "file",
+     "href": "/file/fil_boiler"
+    },
+    {
+     "id": "whitby",
+     "title": "Whitby",
+     "detail": "Trip, 12 to 14 June",
+     "glyph": "trip",
+     "href": "/trip/trp_whitby"
+    },
+    {
+     "id": "kitchen",
+     "title": "Kitchen",
+     "detail": "List, 4 left",
+     "glyph": "list",
+     "href": "/list/lst_kitchen"
+    },
+    {
+     "id": "loop",
+     "title": "River loop",
+     "detail": "Note, Tuesday",
+     "glyph": "note",
+     "href": "/note/nte_loop"
+    }
+   ]
+  }
+ ]
+}
