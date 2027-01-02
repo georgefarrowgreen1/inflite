@@ -23,6 +23,8 @@ struct ChatPage: View {
   @State private var place = ThreadPlace()
   /// The rest of what can be sent is showing, over the box.
   @State private var isAdding = false
+  /// How tall the box is, with whatever’s over it.
+  @State private var footTall: CGFloat = 0
   @Environment(Native.self) private var native
   @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
@@ -61,7 +63,7 @@ struct ChatPage: View {
 
   var body: some View {
     thread
-      .safeAreaInset(edge: .bottom, spacing: 6) { foot }
+      .safeAreaInset(edge: .bottom, spacing: 6) { measured }
       .environment(\.paperLook, paper.look == .plain ? .plain : .strip)
       .task {
         try? await Task.sleep(nanoseconds: 700_000_000)
@@ -74,6 +76,7 @@ struct ChatPage: View {
       .onChange(of: stage.toTop) { _, _ in if shows { toFoot() } }
       .onChange(of: shows, initial: true) { _, _ in
         tell()
+        if shows { stage.boxTall = footTall }
         // (it’s taken to be at its foot, unless it’s said not to be)
         if shows, !isAtFoot { native.press("foot", value: "off") }
       }
@@ -84,6 +87,12 @@ struct ChatPage: View {
   /// The message it’s opened at, once it’s here.
   private var aim: String? { talk?.at.flatMap { at in items.contains { $0.id == at } ? at : nil } }
 
+  private var measured: some View {
+    foot.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { now in
+      footTall = now
+      if shows { stage.boxTall = now }
+    }
+  }
   @ViewBuilder private var foot: some View {
     if let instead {
       // (what’s wrong, and what to do about it, where they’d have written)

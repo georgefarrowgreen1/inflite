@@ -410,11 +410,10 @@ struct OwnPages: View {
     return CGFloat(row) + MindTalk.shared.grown
   }
 
-  /// Clear of the box in a chat, which is taller with what’s being answered over it.
+  /// Clear of the box in a chat, and of whatever’s over it.
   private var overBox: CGFloat {
     guard NativePaths.isChat(front) else { return 10 }
-    let isAnswering: Bool = native.papers[front]?.parts.contains { if case .field(let box) = $0.what { box.re != nil } else { false } } ?? false
-    return isAnswering ? 128 : 72
+    return CGFloat(paper?.overBox(Double(stage.boxTall)) ?? 72)
   }
 
   private func foot(_ space: Space) -> some View {
@@ -751,7 +750,7 @@ private struct TopBar: View {
   private var named: Bool { (!isFull || isSky) && veil > 0.55 }
   /// Its own bar’s there.
   private var isBarred: Bool { stage.barred != nil && stage.barred == paper?.at }
-  private var isChat: Bool { paper.map { NativePaths.isChat($0.at) } ?? false }
+  private var isChat: Bool { paper?.isTalk == true }
 
   var body: some View {
     ZStack(alignment: .top) {
