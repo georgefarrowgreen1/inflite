@@ -15,15 +15,20 @@ import { listOf } from './words.ts';
 const again = () => refresh((n) => n === 'access.list' || n === 'me.get' || n.startsWith('keys.'));
 type Kept = session.EarlierKey;
 
-/** For Ways back in: nothing at all unless there's one. `quiet`: something else there is what to press now. */
-export function EarlierKey({ quiet }: { quiet?: boolean }) {
-  const has = !!me.value?.has.earlier, { data } = useRoute('keys.earlier', has ? {} : null, { keep: false }), { now, zone } = useNow(), [open, set] = useState(false), [mine, know] = useState(false), can = toOpen(data), e = can ?? data?.earlier, until = e?.until;
+/** Whether there's one that can be opened, and by when. The iPhone app's own page says it too (../native/signing.tsx). */
+export function useEarlier() {
+  const has = !!me.value?.has.earlier, { data } = useRoute('keys.earlier', has ? {} : null, { keep: false }), { now, zone } = useNow(), [mine, know] = useState(false), can = toOpen(data), e = can ?? data?.earlier, until = e?.until;
   // (or this device may have it open, whatever else does)
   useEffect(() => { if (!e || can) return; let on = true; void session.earlierKey().then((k) => { if (on) know(!!k?.open); }, () => {}); return () => { on = false; }; }, [e?.epoch, !!can]);
-  if (!open && !(has && e && (can || mine))) return null;
-  const days = until && earlierDays(until, now, zone);
+  return { is: has && !!e && (!!can || mine), days: until ? earlierDays(until, now, zone) : undefined };
+}
+/** The steps, on a sheet. */
+export const EarlierSheet = ({ onClose }: { onClose: () => void }) => <Sheet of="" title="Your earlier key" onClose={onClose}><EarlierSteps onClose={onClose} onDone={() => { onClose(); say('Everything your earlier key opens is open again'); }} /></Sheet>;
+/** For Ways back in: nothing at all unless there's one. `quiet`: something else there is what to press now. */
+export function EarlierKey({ quiet }: { quiet?: boolean }) {
+  const { is, days } = useEarlier(), [open, set] = useState(false); if (!open && !is) return null; const has = is;
   return <>{has && days && <Card title={`Your earlier key is still here, until ${days.until}`} actions={<Button kind={quiet ? undefined : 'go'} disabled={!online.value} onClick={() => set(true)}>Use it</Button>}>{`It opens what was sealed before there was a new one, on ${days.began}.`}</Card>}
-    {open && <Sheet of="" title="Your earlier key" onClose={() => set(false)}><EarlierSteps onClose={() => set(false)} onDone={() => { set(false); say('Everything your earlier key opens is open again'); }} /></Sheet>}</>;
+    {open && <EarlierSheet onClose={() => set(false)} />}</>;
 }
 /** Opened here, then asked whose doing it was, and what that means. `onDone`: it was theirs, and it's beside the one they have. `onEnd`: whether it's
  *  come to its last words, which have a Done of their own, so whatever else would leave it isn't wanted. */

@@ -1,0 +1,118 @@
+{
+ "at": "/settings/connections/apple-health",
+ "title": "Apple Health",
+ "says": "Your sleep and your heart",
+ "look": "plain",
+ "up": {
+  "href": "/settings/connections",
+  "label": "Connections"
+ },
+ "parts": [
+  {
+   "id": "facts",
+   "k": "set",
+   "rows": [
+    {
+     "id": "last",
+     "title": "Last sent",
+     "end": "At 09:30"
+    },
+    {
+     "id": "far",
+     "title": "So far",
+     "detail": "212 things read"
+    },
+    {
+     "id": "since",
+     "title": "Connected",
+     "end": "4 September"
+    }
+   ]
+  },
+  {
+   "id": "may",
+   "k": "set",
+   "title": "What it may do",
+   "rows": [
+    {
+     "id": "may:0",
+     "title": "Sends ride."
+    },
+    {
+     "id": "may:1",
+     "title": "Never changes anything there."
+    }
+   ]
+  },
+  {
+   "id": "phone",
+   "k": "set",
+   "rows": [
+    {
+     "id": "phone",
+     "title": "This iPhone sends it",
+     "detail": "Your sleep, heart and workouts, as Health gets them",
+     "press": "phone"
+    }
+   ]
+  },
+  {
+   "id": "log",
+   "k": "set",
+   "title": "What it’s done",
+   "rows": [
+    {
+     "id": "log:0",
+     "title": "Read 1 rides",
+     "detail": "30 min ago"
+    },
+    {
+     "id": "log:1",
+     "title": "Read 2 rides",
+     "detail": "30 min ago"
+    },
+    {
+     "id": "log:2",
+     "title": "Read 3 rides",
+     "detail": "30 min ago"
+    },
+    {
+     "id": "log:3",
+     "title": "Read 4 rides",
+     "detail": "30 min ago"
+    },
+    {
+     "id": "log:4",
+     "title": "Read 5 rides",
+     "detail": "30 min ago"
+    }
+   ],
+   "ends": [
+    {
+     "id": "all",
+     "label": "Show all 7"
+    }
+   ]
+  },
+  {
+   "id": "does",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "pause",
+     "label": "Pause it"
+    },
+    {
+     "id": "anew",
+     "label": "Get a new prompt"
+    },
+    {
+     "id": "end",
+     "label": "Disconnect",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

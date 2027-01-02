@@ -1,0 +1,36 @@
+{
+ "at": "/settings/invitations",
+ "title": "Invitations",
+ "says": "InFlite is joined by invitation. Each one’s a link that works once.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "say",
+   "text": "Inviting someone needs a connection.",
+   "quiet": true
+  },
+  {
+   "id": "ask",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "invite",
+     "label": "Invite someone",
+     "off": true
+    }
+   ]
+  },
+  {
+   "id": "few",
+   "k": "say",
+   "text": "The ones you send show here until they’re used.",
+   "quiet": true
+  }
+ ]
+}

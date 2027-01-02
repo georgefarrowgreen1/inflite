@@ -962,6 +962,10 @@ enum NativePaths {
     "/fitness/progress/power", "/fitness/progress/engine", "/fitness/progress/explore", "/fitness/progress/heart", "/fitness/progress/year/:id", "/fitness/activities/:id/review", "/fitness/you", "/fitness/ride",
     "/weather/day/:id", "/ask/plan/:id", "/ask/earlier", "/ask/memory", "/ask/device", "/ask/job/new", "/ask/job/:id", "/ask/left/:id", "/ask/like/:id", "/ask/more/:id", "/ask/:id",
     "/library/folder/:id", "/mail/box/:id", "/people/mail/:id", "/people/ask", "/fitness/friends/:id",
+    "/settings/you", "/settings/notifications", "/settings/rules", "/settings/chats", "/settings/spaces", "/settings/invitations", "/settings/moved", "/settings/bring", "/settings/key",
+    "/settings/changes", "/settings/export", "/settings/delete", "/settings/tools", "/settings/shortcuts", "/settings/access", "/settings/access/:id", "/settings/access/:id/sees", "/settings/assistants",
+    "/settings/assistants/everyone", "/settings/connections/:id", "/settings/iphone", "/settings/iphone/ask", "/settings/fitness", "/settings/mail", "/settings/mail/addresses", "/settings/mail/senders", "/settings/mail/who",
+    "/settings/running", "/settings/people", "/settings/people/first", "/settings/:id", "/settings/spaces/:id", "/settings/people/:id", "/fitness/sources",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"

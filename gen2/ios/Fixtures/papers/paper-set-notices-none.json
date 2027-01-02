@@ -1,0 +1,127 @@
+{
+ "at": "/settings/notifications",
+ "title": "Notifications",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "here",
+   "k": "set",
+   "rows": [
+    {
+     "id": "here",
+     "title": "On this iPhone",
+     "detail": "Turned off for InFlite in this iPhone’s Settings. Allow them there, then come back.",
+     "act": {
+      "id": "phone",
+      "label": "Settings"
+     }
+    },
+    {
+     "id": "quiet",
+     "title": "Quiet hours",
+     "end": "Off",
+     "press": "quiet"
+    },
+    {
+     "id": "morning",
+     "title": "Morning summary",
+     "end": "Off",
+     "press": "morning"
+    },
+    {
+     "id": "row:ride",
+     "title": "While you’re out",
+     "pick": {
+      "id": "ride",
+      "on": "all",
+      "items": [
+       {
+        "id": "all",
+        "label": "Hold everything"
+       },
+       {
+        "id": "apps",
+        "label": "All but messages"
+       },
+       {
+        "id": "none",
+        "label": "Hold nothing"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "kinds",
+   "k": "set",
+   "title": "What for",
+   "says": "Reminders you set, your morning summary and anything about your account’s safety always come.",
+   "rows": [
+    {
+     "id": "row:kind:chat",
+     "title": "Messages",
+     "turn": {
+      "id": "kind:chat",
+      "on": true
+     }
+    },
+    {
+     "id": "row:kind:mail",
+     "title": "Mail",
+     "detail": "What’s worth it, and any that couldn’t be sent",
+     "turn": {
+      "id": "kind:mail",
+      "on": true
+     }
+    },
+    {
+     "id": "row:kind:weather",
+     "title": "Weather",
+     "detail": "Rain on its way, and warnings",
+     "turn": {
+      "id": "kind:weather",
+      "on": false
+     }
+    },
+    {
+     "id": "row:kind:money",
+     "title": "Money",
+     "detail": "Prices you asked about, and each evening if you want it",
+     "turn": {
+      "id": "kind:money",
+      "on": false
+     }
+    },
+    {
+     "id": "row:kind:fitness",
+     "title": "Fitness",
+     "detail": "When a session moves",
+     "turn": {
+      "id": "kind:fitness",
+      "on": true
+     }
+    },
+    {
+     "id": "row:kind:space",
+     "title": "Things you share",
+     "detail": "Votes, new spaces, and people joining",
+     "turn": {
+      "id": "kind:space",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "none",
+   "k": "say",
+   "text": "No device gets notifications yet.",
+   "quiet": true
+  }
+ ]
+}

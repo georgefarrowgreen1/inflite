@@ -100,7 +100,7 @@ private struct OwnPageOfLast: View {
     case "/settings/storage": StoragePage(paper)
     case "/settings/look", "/settings/lock": LookPage(paper)
     default:
-      if paper.at.hasPrefix("/astra/event/") { EventPage(paper) } else if paper.at.hasPrefix("/settings/jobs/") { JobPage(paper) } else if paper.at.hasPrefix("/ask/checked/") { CheckedPage(paper) } else { OwnPageOfOne(paper: paper) }
+      if paper.at.hasPrefix("/astra/event/") { EventPage(paper) } else if paper.at.hasPrefix("/settings/jobs/") { JobPage(paper) } else if paper.at.hasPrefix("/settings/") || paper.at == "/fitness/sources" { SettledPage(paper) } else if paper.at.hasPrefix("/ask/checked/") { CheckedPage(paper) } else { OwnPageOfOne(paper: paper) }
     }
   }
 }

@@ -1,0 +1,102 @@
+{
+ "at": "/fitness/sources",
+ "title": "Where it comes from",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "bad:garmin",
+   "k": "note",
+   "text": "Garmin needs you to sign in again. Everything it gave is here.",
+   "bad": true,
+   "acts": [
+    {
+     "id": "mend:garmin",
+     "label": "Sign in again",
+     "href": "/settings/connections/garmin"
+    }
+   ]
+  },
+  {
+   "id": "history",
+   "k": "going",
+   "label": "Reading your history. Activities",
+   "part": 0.25249169435215946,
+   "said": "304 of 1,204"
+  },
+  {
+   "id": "carries",
+   "k": "say",
+   "text": "It carries on when InFlite’s closed.",
+   "quiet": true
+  },
+  {
+   "id": "on",
+   "k": "set",
+   "title": "Connected",
+   "rows": [
+    {
+     "id": "garmin",
+     "title": "Garmin",
+     "detail": "Signed out. 1,204 activities, the last one today. Rides, runs, swims and nights from your Garmin.",
+     "href": "/settings/connections/garmin"
+    },
+    {
+     "id": "strava",
+     "title": "Strava",
+     "detail": "Connected. Its first read is on its way. Rides and runs from your Strava.",
+     "href": "/settings/connections/strava"
+    }
+   ]
+  },
+  {
+   "id": "files",
+   "k": "set",
+   "title": "Files",
+   "rows": [
+    {
+     "id": "files",
+     "title": "Add files",
+     "detail": "FIT, GPX or TCX, from a watch, a bike computer or another app",
+     "press": "files"
+    }
+   ]
+  },
+  {
+   "id": "sleep",
+   "k": "set",
+   "title": "Sleep",
+   "rows": [
+    {
+     "id": "row:nights",
+     "title": "Sleep comes from",
+     "pick": {
+      "id": "nights",
+      "on": "garmin",
+      "items": [
+       {
+        "id": "auto",
+        "label": "Whichever has most"
+       },
+       {
+        "id": "garmin",
+        "label": "Garmin"
+       },
+       {
+        "id": "apple-health",
+        "label": "Apple Health"
+       },
+       {
+        "id": "you",
+        "label": "What I type"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

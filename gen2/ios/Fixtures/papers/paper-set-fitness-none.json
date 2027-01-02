@@ -1,0 +1,123 @@
+{
+ "at": "/settings/fitness",
+ "title": "Fitness",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "say",
+   "text": "Changing your goals, maps and what’s asked needs a connection.",
+   "quiet": true
+  },
+  {
+   "id": "ways",
+   "k": "set",
+   "rows": [
+    {
+     "id": "numbers",
+     "title": "Your numbers",
+     "detail": "What you can hold, your heart and your weight. Everything else is worked out from them.",
+     "href": "/fitness/numbers"
+    },
+    {
+     "id": "sources",
+     "title": "Where it comes from",
+     "detail": "What sends it, and whose word goes for your sleep",
+     "href": "/fitness/sources"
+    },
+    {
+     "id": "gear",
+     "title": "Bikes and shoes",
+     "detail": "How far each has been, and what wants seeing to",
+     "href": "/fitness/gear"
+    },
+    {
+     "id": "units",
+     "title": "Units",
+     "end": "Kilometres",
+     "href": "/settings/look"
+    }
+   ]
+  },
+  {
+   "id": "goals",
+   "k": "set",
+   "title": "Goal",
+   "says": "So far a week, so many times a month, or a figure by a day. InFlite says how it’s going, and when you’d be there.",
+   "rows": [],
+   "ends": [
+    {
+     "id": "goal",
+     "label": "Set a goal",
+     "off": true
+    }
+   ]
+  },
+  {
+   "id": "maps",
+   "k": "set",
+   "title": "Maps",
+   "says": "Maps come from OpenFreeMap, which sees roughly where you’re looking. Routes are planned by InFlite, and nobody else is told.",
+   "rows": [
+    {
+     "id": "row:maps",
+     "title": "Show a map",
+     "pick": {
+      "id": "maps",
+      "on": "now",
+      "items": [
+       {
+        "id": "now",
+        "label": "Straight away"
+       },
+       {
+        "id": "ask",
+        "label": "When I ask"
+       }
+      ],
+      "off": true
+     }
+    },
+    {
+     "id": "whose",
+     "title": "Where maps and routes come from",
+     "press": "whose"
+    }
+   ]
+  },
+  {
+   "id": "feel",
+   "k": "set",
+   "title": "How you feel",
+   "rows": [
+    {
+     "id": "row:ask",
+     "title": "Ask how I feel",
+     "detail": "On a morning with no sleep from a watch, Fitness asks how you slept and how your legs are, and your plan goes by it.",
+     "turn": {
+      "id": "ask",
+      "on": true,
+      "off": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "record",
+   "k": "set",
+   "title": "Recording",
+   "rows": [
+    {
+     "id": "record",
+     "title": "Record",
+     "detail": "A ride, a run or a walk, with your sensors",
+     "href": "/fitness/record"
+    }
+   ]
+  }
+ ]
+}

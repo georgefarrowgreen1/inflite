@@ -62,7 +62,7 @@ function Here({ c, now, zone, doing, go }: { c: Crossing; now: number; zone: str
     {!c.told && (slow || !titled) && <Stack gap={2}>{!titled && <Text>Your calendar is still catching up.</Text>}{slow && <Line><Button disabled={off} onClick={() => go('again', 'Trying again')}>{doing.busy === 'again' ? 'Starting' : 'Try again'}</Button></Line>}</Stack>}</>;
 }
 function GoBack({ left, doing, onGo, onClose }: { left: string[]; doing: Doing; onGo: () => void; onClose: () => void }) {
-  const [ready, set] = useState(false); return <Sheet title="Go back to the older InFlite?" onClose={onClose} footer={<><Button onClick={onClose}>Stay</Button><Button kind="bad" disabled={!ready || !!doing.busy || !online.value} onClick={onGo}>{doing.busy === 'back' ? 'Going back' : 'Go back'}</Button></>}>
+  const [ready, set] = useState(false); return <Sheet of="mail" title="Go back to the older InFlite?" onClose={onClose} footer={<><Button onClick={onClose}>Stay</Button><Button kind="bad" disabled={!ready || !!doing.busy || !online.value} onClick={onGo}>{doing.busy === 'back' ? 'Going back' : 'Go back'}</Button></>}>
     <Steps>{['In Cloudflare, send the catch-all back to inflite-email.', 'Press Go back.']}</Steps><Text>Everything that’s come or been sent since goes there too. Half-written drafts stay here.</Text>{left.map((s) => <Text key={s} tone="mut">{s}</Text>)}
     <WholeTick label="The catch-all is back" detail="Or you never changed it" on={ready} onChange={set} /><NeedsConnection /><Trouble of={doing.error} /></Sheet>;
 }

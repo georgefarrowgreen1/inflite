@@ -1,0 +1,162 @@
+{
+ "at": "/settings/notifications",
+ "title": "Notifications",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "here",
+   "k": "set",
+   "rows": [
+    {
+     "id": "row:here",
+     "title": "On this iPhone",
+     "turn": {
+      "id": "here",
+      "on": true
+     }
+    },
+    {
+     "id": "quiet",
+     "title": "Quiet hours",
+     "end": "22:00 to 7:00",
+     "press": "quiet"
+    },
+    {
+     "id": "morning",
+     "title": "Morning summary",
+     "end": "7:15",
+     "press": "morning"
+    },
+    {
+     "id": "row:ride",
+     "title": "While you’re out",
+     "pick": {
+      "id": "ride",
+      "on": "all",
+      "items": [
+       {
+        "id": "all",
+        "label": "Hold everything"
+       },
+       {
+        "id": "apps",
+        "label": "All but messages"
+       },
+       {
+        "id": "none",
+        "label": "Hold nothing"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "kinds",
+   "k": "set",
+   "title": "What for",
+   "says": "Reminders you set, your morning summary and anything about your account’s safety always come. Amber and red warnings come in quiet hours too.",
+   "rows": [
+    {
+     "id": "row:kind:chat",
+     "title": "Messages",
+     "turn": {
+      "id": "kind:chat",
+      "on": true
+     }
+    },
+    {
+     "id": "row:kind:mail",
+     "title": "Mail",
+     "detail": "What’s worth it, and any that couldn’t be sent",
+     "turn": {
+      "id": "kind:mail",
+      "on": true
+     }
+    },
+    {
+     "id": "row:kind:weather",
+     "title": "Weather",
+     "detail": "Rain on its way, and warnings",
+     "turn": {
+      "id": "kind:weather",
+      "on": true
+     }
+    },
+    {
+     "id": "where",
+     "title": "Rain and warnings",
+     "detail": "Home and Whitby",
+     "press": "where"
+    },
+    {
+     "id": "row:kind:money",
+     "title": "Money",
+     "detail": "Prices you asked about, and each evening if you want it",
+     "turn": {
+      "id": "kind:money",
+      "on": true
+     }
+    },
+    {
+     "id": "row:amounts",
+     "title": "Amounts in notifications",
+     "detail": "Off. The evening summary doesn’t say how your investments did.",
+     "turn": {
+      "id": "amounts",
+      "on": false
+     }
+    },
+    {
+     "id": "row:kind:fitness",
+     "title": "Fitness",
+     "detail": "When a session moves",
+     "turn": {
+      "id": "kind:fitness",
+      "on": true
+     }
+    },
+    {
+     "id": "row:kind:space",
+     "title": "Things you share",
+     "detail": "Votes, new spaces, and people joining",
+     "turn": {
+      "id": "kind:space",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "devices",
+   "k": "set",
+   "title": "Your devices",
+   "rows": [
+    {
+     "id": "device:dev_1",
+     "title": "iPhone",
+     "detail": "This iPhone. The last one got through yesterday"
+    },
+    {
+     "id": "device:dev_2",
+     "title": "Mac",
+     "detail": "Stopped on 24 December",
+     "act": {
+      "id": "gone:dev_2",
+      "label": "Remove"
+     }
+    }
+   ],
+   "ends": [
+    {
+     "id": "test",
+     "label": "Send me one now"
+    }
+   ]
+  }
+ ]
+}

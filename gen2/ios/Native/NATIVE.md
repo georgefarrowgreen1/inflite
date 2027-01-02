@@ -162,6 +162,17 @@ Theirs are the parts whose kinds begin `near` (`app/src/native/parts-near.ts`, `
 - **The map’s other layers** (`/weather/map?whole=1`): the `rain` part again, each step with its own `ink`, and a `choose` for which. The pictures are made by `native/layer-frames.ts` from what the web’s map asks for.
 - **A part over a sheet that’s read**: a sheet says `data-near="NAME"` on something inside it, with `keepOwn` in `native/near-over.ts`, or `native/near-adds.ts` knows it by what’s on it. The rest of the sheet is read as any other is, so nothing that can be done in it is lost.
 
+### Settings’ pages
+
+Every `/settings/…` path is one of its own with 14, and all of them are drawn by `Pages/SettledPage.swift`: a name, plain rows on the ground with hairlines between them, and quiet lines. Nothing’s on a card, and nothing has a tile, a figure or a picture. They’re made of `settled()` in `app/src/native/settled-bits.ts`, and each says for itself what needs a connection.
+
+- **A row that’s on or off** has `turn` (a `Flag`) and not a `pick` of two: the switch at its end turns it, and it shows so at once. If nothing says it was kept, it goes back; turned again before the page has answered, it stays as it was last put. A row never both turns and opens.
+- **Whose page it is** is said with `settledAs(Page, may)`. Somebody it isn’t for is told “That setting isn’t here”, and so is anybody at an address there’s no page for (`/settings/:id`).
+- **Whatever’s typed, chosen or can’t be undone is on the web’s own sheet**, which says with `of` what it’s locked with, or `of=""` for nothing. A paper of Settings never has a token, a secret, an invitation’s link or a recovery key on it: each is shown once, in a sheet. All but the link are a `CopyBox` that’s `secret`; the link’s to be sent, so it’s one to copy, with its code for a camera.
+- **What’s still on its way** is `waits` (`coming()` in `settled.tsx`): the page says `waiting`, or nothing until then, and never that there’s none. A long list opens `MORE` at a time.
+- **A space and a person** have paths of their own (`/settings/spaces/:id`, `/settings/people/:id`), as the trail goes by the path: Back from one is to its list. The website’s addresses for them (`?space=`, `?person=`) lead there. `/fitness/sources` is drawn as these are, and is Fitness’s.
+- Ways back in (`/settings/recovery`) says what’s out of the usual over the rest of it: a key that’s locked, that isn’t made, that may not have been kept, or that’s from before, and anybody being let in (`amissParts`). An app from before 14 is given the web’s page then, as it was.
+
 ### The way in
 
 Signing in shows at whatever address somebody was going to, so it isn’t one of the paths. While it’s there and `can.native` is 2, the page says a paper at

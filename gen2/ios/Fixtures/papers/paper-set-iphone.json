@@ -1,0 +1,121 @@
+{
+ "at": "/settings/iphone",
+ "title": "This iPhone",
+ "says": "What the app adds on this iPhone. Everything else is the same wherever you sign in.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "widgets",
+   "k": "set",
+   "says": "Signing out here ends them. So does ending “Widgets and sharing, iPhone” in What can get in, which also stops this iPhone sending Health.",
+   "rows": [
+    {
+     "id": "widgets",
+     "title": "Widgets and sharing",
+     "detail": "Your day and the weather on your Home Screen, and InFlite in every app’s Share menu. They can only read those two, add things and tick off what’s to do, until 2 April.",
+     "end": "On"
+    }
+   ]
+  },
+  {
+   "id": "told",
+   "k": "set",
+   "rows": [
+    {
+     "id": "notices",
+     "title": "Notifications",
+     "detail": "On",
+     "href": "/settings/notifications"
+    },
+    {
+     "id": "lock",
+     "title": "Lock with Face ID",
+     "end": "On",
+     "href": "/settings/lock"
+    }
+   ]
+  },
+  {
+   "id": "health",
+   "k": "set",
+   "title": "Health",
+   "rows": [
+    {
+     "id": "health",
+     "title": "Apple Health",
+     "detail": "This iPhone sends your sleep, heart and workouts.",
+     "href": "/settings/connections/apple-health"
+    },
+    {
+     "id": "row:watch",
+     "title": "Sessions on Apple Watch",
+     "detail": "The next 7 days’ rides and runs, in its Workout app.",
+     "turn": {
+      "id": "watch",
+      "on": true
+     }
+    }
+   ],
+   "ends": [
+    {
+     "id": "send",
+     "label": "Send it now"
+    }
+   ]
+  },
+  {
+   "id": "ask",
+   "k": "set",
+   "title": "Ask",
+   "rows": [
+    {
+     "id": "row:offers",
+     "title": "Offer things itself",
+     "detail": "Once a day at most, on Today.",
+     "turn": {
+      "id": "offers",
+      "on": true
+     }
+    },
+    {
+     "id": "row:knows",
+     "title": "Use what Ask remembers",
+     "detail": "Off, it answers without it. Nothing’s forgotten.",
+     "turn": {
+      "id": "knows",
+      "on": false
+     }
+    },
+    {
+     "id": "try",
+     "title": "Try Ask out",
+     "detail": "Questions about a made-up life, each marked, so you can see how good it is.",
+     "href": "/settings/iphone/ask"
+    }
+   ]
+  },
+  {
+   "id": "app",
+   "k": "set",
+   "title": "The app",
+   "says": "Your days, People, Fitness and Library’s front page are kept on this iPhone, so they open at once. Of Library, that’s only the names of notes, lists and files, and the day a file came. These pages can’t be read while it’s locked, and go when you sign out.",
+   "rows": [
+    {
+     "id": "version",
+     "title": "Version",
+     "end": "3.80.1"
+    }
+   ],
+   "ends": [
+    {
+     "id": "phone",
+     "label": "Open iPhone Settings"
+    }
+   ]
+  }
+ ]
+}

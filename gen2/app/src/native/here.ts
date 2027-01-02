@@ -1,4 +1,5 @@
 // The valley where they live, for any page the app draws: today's own forecast, which is on this device already, and none at all when they've hidden the weather.
+import { onceIf } from '../parts/once.ts';
 import { me } from '../data.ts';
 import { hello } from '../native.ts';
 import { mondayOf } from '../parts/days.ts';
@@ -42,9 +43,11 @@ export const marked = (): boolean => whole() && !!hello.value?.can.marks;
 export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
 /** Whether Library is seven pages side by side, in one paper, with Search and + over the menu. Before that (10 to 12) it's ./rooms.tsx's. */
 export const shelf13 = (): boolean => (hello.value?.can.native ?? 0) >= 13;
+/** Whether something after the ? in an address makes it another page than the app has: with 14 only “Look at it” does (`whole`), and an app from before is given the web's own for any. */
+export const astray = (query: Record<string, string>): boolean => deep14() ? 'whole' in query : Object.keys(query).length > 0;
 /** Whether it has the rebuilt pages' own parts (parts-deep.ts), the eight shapes of a sheet, and pages for what was still the web's, signing in among them. What's made only of those says it has nothing to an app from before, which reads the web's own as it did. */
 export const deep14 = (): boolean => (hello.value?.can.native ?? 0) >= 14;
-shapesIf(deep14);
+shapesIf(deep14); onceIf(deep14);
 /** Whether Money, Mail and Chats can be put behind Face ID there. An app from before has no such thing, and nothing's said of it. */
 export const locksHere = (): boolean => hello.value?.can.locks === true;
 /** (the week is what Today asks for as well, so it's one question between them) */

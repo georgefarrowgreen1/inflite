@@ -1,0 +1,140 @@
+{
+ "at": "/settings/running",
+ "title": "How InFlite is running",
+ "says": "One thing needs you. Looked at just now.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "set",
+   "title": "Needs you",
+   "rows": [
+    {
+     "id": "need:jobs",
+     "title": "A job has given up",
+     "detail": "Reading a calendar, since 8:10",
+     "press": "need:jobs",
+     "act": {
+      "id": "retry:jobs",
+      "label": "Try again"
+     }
+    }
+   ]
+  },
+  {
+   "id": "reports",
+   "k": "set",
+   "title": "Reports",
+   "rows": [
+    {
+     "id": "report:rep_1",
+     "title": "The map was blank",
+     "detail": "Ben Nolan, yesterday",
+     "press": "report:rep_1"
+    }
+   ],
+   "ends": [
+    {
+     "id": "done",
+     "label": "Those done"
+    }
+   ]
+  },
+  {
+   "id": "parts",
+   "k": "set",
+   "title": "Each part",
+   "rows": [
+    {
+     "id": "parts:0",
+     "title": "Web",
+     "detail": "Answers in 40 ms",
+     "end": "Working"
+    },
+    {
+     "id": "parts:1",
+     "title": "Mail",
+     "detail": "Answers in 40 ms",
+     "end": "Not working"
+    }
+   ],
+   "ends": [
+    {
+     "id": "look",
+     "label": "Look again"
+    }
+   ]
+  },
+  {
+   "id": "jobs",
+   "k": "set",
+   "title": "Jobs",
+   "rows": [
+    {
+     "id": "jobs:0",
+     "title": "Calendars",
+     "detail": "Answers in 40 ms",
+     "end": "Working"
+    }
+   ]
+  },
+  {
+   "id": "checks",
+   "k": "set",
+   "title": "Checks",
+   "rows": [
+    {
+     "id": "checks:0",
+     "title": "A copy was made",
+     "detail": "Answers in 40 ms",
+     "end": "Working"
+    }
+   ]
+  },
+  {
+   "id": "lately",
+   "k": "set",
+   "title": "Lately",
+   "rows": [
+    {
+     "id": "lately:0",
+     "title": "Something put right, 1"
+    },
+    {
+     "id": "lately:1",
+     "title": "Something put right, 2"
+    },
+    {
+     "id": "lately:2",
+     "title": "Something put right, 3"
+    },
+    {
+     "id": "lately:3",
+     "title": "Something put right, 4"
+    }
+   ],
+   "ends": [
+    {
+     "id": "all",
+     "label": "Show all 6"
+    }
+   ]
+  },
+  {
+   "id": "numbers",
+   "k": "set",
+   "title": "In numbers",
+   "rows": [
+    {
+     "id": "number:0",
+     "title": "People",
+     "end": "1,204"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,120 @@
+{
+ "at": "/settings/access",
+ "title": "What can get in",
+ "says": "Everything that can reach your account. If you don’t know what something is, end it.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "ways:0",
+   "k": "set",
+   "title": "Assistants",
+   "rows": [
+    {
+     "id": "app:app_1",
+     "title": "Claude",
+     "detail": "Your day and training",
+     "href": "/settings/access/app_1"
+    }
+   ]
+  },
+  {
+   "id": "ways:1",
+   "k": "set",
+   "title": "Devices",
+   "rows": [
+    {
+     "id": "way:ses_1",
+     "title": "iPhone",
+     "detail": "InFlite for iPhone. This device",
+     "press": "end:ses_1"
+    },
+    {
+     "id": "way:ses_2",
+     "title": "Mac",
+     "detail": "Safari on a Mac. Used at 08:30",
+     "press": "end:ses_2"
+    }
+   ],
+   "ends": [
+    {
+     "id": "others",
+     "label": "Sign out the others"
+    }
+   ]
+  },
+  {
+   "id": "ways:2",
+   "k": "set",
+   "title": "Keys",
+   "rows": [
+    {
+     "id": "way:key_1",
+     "title": "iPhone",
+     "detail": "Used at 08:30",
+     "press": "end:key_1"
+    }
+   ]
+  },
+  {
+   "id": "notme",
+   "k": "set",
+   "title": "Something you don’t recognise?",
+   "says": "End everything but this device in one go, then replace your account key.",
+   "rows": [],
+   "ends": [
+    {
+     "id": "notme",
+     "label": "This wasn’t me",
+     "kind": "danger"
+    }
+   ]
+  },
+  {
+   "id": "lately",
+   "k": "set",
+   "title": "Lately",
+   "rows": [
+    {
+     "id": "lately:0",
+     "title": "Signed in on iPhone 1",
+     "detail": "Yesterday at 18:00, near York"
+    },
+    {
+     "id": "lately:1",
+     "title": "Signed in on iPhone 2",
+     "detail": "Yesterday at 18:00"
+    },
+    {
+     "id": "lately:2",
+     "title": "Signed in on iPhone 3",
+     "detail": "Yesterday at 18:00"
+    },
+    {
+     "id": "lately:3",
+     "title": "Signed in on iPhone 4",
+     "detail": "Yesterday at 18:00"
+    },
+    {
+     "id": "lately:4",
+     "title": "Signed in on iPhone 5",
+     "detail": "Yesterday at 18:00"
+    },
+    {
+     "id": "lately:5",
+     "title": "Signed in on iPhone 6",
+     "detail": "Yesterday at 18:00"
+    }
+   ],
+   "ends": [
+    {
+     "id": "all",
+     "label": "Show all 8"
+    }
+   ]
+  }
+ ]
+}

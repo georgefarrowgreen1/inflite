@@ -1,0 +1,31 @@
+{
+ "at": "/settings/spaces",
+ "title": "Spaces",
+ "says": "Anything you put in a space is shared with everyone in it. Everything else is only yours.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "say",
+   "text": "Changing a space needs a connection.",
+   "quiet": true
+  },
+  {
+   "id": "none",
+   "k": "none",
+   "title": "You don’t share anything yet",
+   "text": "Make a space for your household, or for a group like a club or a trip.",
+   "acts": [
+    {
+     "id": "make",
+     "label": "Make a space",
+     "off": true
+    }
+   ]
+  }
+ ]
+}

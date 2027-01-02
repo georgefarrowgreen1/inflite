@@ -1,0 +1,160 @@
+{
+ "at": "/settings/connections/strava",
+ "title": "Strava",
+ "says": "Ada Lind",
+ "look": "plain",
+ "up": {
+  "href": "/settings/connections",
+  "label": "Connections"
+ },
+ "parts": [
+  {
+   "id": "facts",
+   "k": "set",
+   "rows": [
+    {
+     "id": "last",
+     "title": "Last read",
+     "end": "At 09:30"
+    },
+    {
+     "id": "next",
+     "title": "Next",
+     "end": "At 10:30"
+    },
+    {
+     "id": "far",
+     "title": "So far",
+     "detail": "212 things read"
+    },
+    {
+     "id": "since",
+     "title": "Connected",
+     "end": "4 September"
+    }
+   ]
+  },
+  {
+   "id": "may",
+   "k": "set",
+   "title": "What it may do",
+   "rows": [
+    {
+     "id": "may:0",
+     "title": "Reads ride."
+    },
+    {
+     "id": "may:1",
+     "title": "Never changes anything there."
+    }
+   ]
+  },
+  {
+   "id": "recordings",
+   "k": "set",
+   "rows": [
+    {
+     "id": "still",
+     "title": "Recordings",
+     "detail": "12 still to come"
+    },
+    {
+     "id": "missed",
+     "title": "Couldn’t be read",
+     "detail": "One couldn’t be read",
+     "press": "missed"
+    }
+   ]
+  },
+  {
+   "id": "sends",
+   "k": "set",
+   "title": "What goes there",
+   "says": "Strava has to have agreed. If one doesn’t arrive, sign in to Strava again and leave “Upload your activities” ticked.",
+   "rows": [
+    {
+     "id": "row:strava",
+     "title": "Send what I record here to Strava",
+     "detail": "Each one goes once it’s saved, with its name. What comes from anywhere else doesn’t.",
+     "turn": {
+      "id": "strava",
+      "on": true
+     }
+    },
+    {
+     "id": "row:notes",
+     "title": "Send my notes too",
+     "detail": "What you write about one stays in InFlite.",
+     "turn": {
+      "id": "notes",
+      "on": false
+     }
+    }
+   ],
+   "ends": [
+    {
+     "id": "strava-again",
+     "label": "Sign in to Strava again"
+    }
+   ]
+  },
+  {
+   "id": "log",
+   "k": "set",
+   "title": "What it’s done",
+   "rows": [
+    {
+     "id": "log:0",
+     "title": "Read 1 rides",
+     "detail": "30 min ago"
+    },
+    {
+     "id": "log:1",
+     "title": "Read 2 rides",
+     "detail": "30 min ago"
+    },
+    {
+     "id": "log:2",
+     "title": "Read 3 rides",
+     "detail": "30 min ago"
+    },
+    {
+     "id": "log:3",
+     "title": "Read 4 rides",
+     "detail": "30 min ago"
+    },
+    {
+     "id": "log:4",
+     "title": "Read 5 rides",
+     "detail": "30 min ago"
+    }
+   ],
+   "ends": [
+    {
+     "id": "all",
+     "label": "Show all 7"
+    }
+   ]
+  },
+  {
+   "id": "does",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "sync",
+     "label": "Read it now"
+    },
+    {
+     "id": "pause",
+     "label": "Pause it"
+    },
+    {
+     "id": "end",
+     "label": "Disconnect",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

@@ -27,14 +27,14 @@ export function Spaces() {
 export function OneSpace({ id }: { id: string }) {
   const all = useRoute('spaces.list', {}); return <Ready of={all} what="That space">{({ spaces }) => { const s = spaces.find((x) => x.id === id && x.kind !== 'private'); return s ? <Detail title={s.name} lead={whoIsIn(s, me.value!.account)}><Line gap={2}><Button href="/settings/spaces" glyph="back">All spaces</Button><Button href={`/space/${s.id}`}>{`Open ${s.name}`}</Button></Line><Members key={s.id} of={s} all={spaces} onLeft={() => go('/settings/spaces', { replace: true })} /></Detail> : <Gone what="That space" href="/settings/spaces" back="See your spaces" />; }}</Ready>;
 }
-function Make({ onClose }: { onClose: () => void }) {
+export function Make({ onClose }: { onClose: () => void }) {
   const [name, set] = useState(''), [kind, choose] = useState<'household' | 'group'>('household'), doing = useDoing();
   const make = async () => { if (!name.trim()) return; const r = await doing.run(() => call('spaces.make', { body: { name: name.trim(), kind } })); if (!r.ok) return; void again(); onClose(); say(`${name.trim()} is made. Now ask someone in.`); go(`/settings/spaces?space=${r.got.space.id}`); };
-  return <Sheet title="Make a space" onClose={onClose} footer={<Button kind="go" disabled={!name.trim() || !!doing.busy} onClick={() => { void make(); }}>Make it</Button>}><Field label="What’s it called?" value={name} onInput={set} maxLength={80} autoFocus placeholder={kind === 'household' ? 'Home' : 'Ride club'} onEnter={() => { void make(); }} />
+  return <Sheet of="" title="Make a space" onClose={onClose} footer={<Button kind="go" disabled={!name.trim() || !!doing.busy} onClick={() => { void make(); }}>Make it</Button>}><Field label="What’s it called?" value={name} onInput={set} maxLength={80} autoFocus placeholder={kind === 'household' ? 'Home' : 'Ride club'} onEnter={() => { void make(); }} />
     <Choice label="What kind of space it is" value={kind} onChange={choose} options={[{ value: 'household', label: 'Household' }, { value: 'group', label: 'Group' }]} /><Text size={2} tone="mut">{kind === 'household' ? 'For the people you live with: meals, bins, bills and trips.' : 'For a club, a team, a class or a trip.'}</Text><Trouble of={doing.error} /></Sheet>;
 }
 /* ---- invitations ---- */
-const STATE = { open: 'Waiting', used: 'Joined', expired: 'Ran out' };
+export const STATE = { open: 'Waiting', used: 'Joined', expired: 'Ran out' };
 export function Invitations({ query }: Query) {
   const guest = me.value?.role === 'guest', all = useRoute('invite.list', guest ? null : {}), { now, zone } = useNow(), [asking, ask] = useState(!!query.space && !guest), [back, take] = useState<{ id: string; name?: string; expires: string } | null>(null), doing = useDoing(), { spaces } = useSpaces();
   if (guest) return <Empty title="Guests can’t invite people">Ask whoever invited you to ask someone else in.</Empty>;

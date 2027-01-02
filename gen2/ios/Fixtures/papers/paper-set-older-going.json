@@ -1,0 +1,92 @@
+{
+ "at": "/settings/people/first",
+ "title": "The older InFlite",
+ "says": "People still come from it, and what they had there comes with them.",
+ "look": "plain",
+ "up": {
+  "href": "/settings/people",
+  "label": "People"
+ },
+ "parts": [
+  {
+   "id": "bring-says",
+   "k": "say",
+   "text": "Bringing them."
+  },
+  {
+   "id": "going",
+   "k": "going",
+   "label": "Bringing 1 of 3",
+   "part": 0.3333333333333333,
+   "said": "1 of 3"
+  },
+  {
+   "id": "left",
+   "k": "set",
+   "title": "What’s left",
+   "rows": [
+    {
+     "id": "left:people",
+     "title": "3 people haven’t come across",
+     "detail": "Ben Nolan, Jo Reyes and Sam",
+     "press": "left:people"
+    },
+    {
+     "id": "left:mail",
+     "title": "Mail goes there first",
+     "href": "/settings/moved"
+    }
+   ],
+   "ends": [
+    {
+     "id": "look",
+     "label": "Look again"
+    }
+   ]
+  },
+  {
+   "id": "quiet:0",
+   "k": "say",
+   "text": "It was last used on 30 December.",
+   "quiet": true
+  },
+  {
+   "id": "done",
+   "k": "set",
+   "title": "Done",
+   "rows": [
+    {
+     "id": "done:0",
+     "title": "Routes are made here",
+     "end": "Done"
+    }
+   ]
+  },
+  {
+   "id": "address",
+   "k": "set",
+   "title": "The address",
+   "rows": [
+    {
+     "id": "address",
+     "title": "inflite.example",
+     "detail": "It comes here"
+    }
+   ]
+  },
+  {
+   "id": "stop",
+   "k": "set",
+   "title": "Stop using it",
+   "says": "People are still to come.",
+   "rows": [],
+   "ends": [
+    {
+     "id": "shut",
+     "label": "Stop using it",
+     "off": true
+    }
+   ]
+  }
+ ]
+}

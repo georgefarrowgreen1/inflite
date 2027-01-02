@@ -16,7 +16,7 @@ import type { Section } from '../settings.tsx';
 export type All = AnswerOf<'mail.addresses'>; type Mine = All['addresses'][number];
 export const mainFirst = (all: Mine[]) => [...all].sort((a, b) => Number(b.main) - Number(a.main)), again = () => refresh((_, s) => s === 'mail'), siteOf = (address: string) => address.split('@').at(-1)!, firstLine = (s: string) => plain(s.trim().split(/\r?\n/)[0]!);
 /** Kept by the first InFlite until their mail has moved: it's one of theirs, but not at any domain Mail here looks after. */
-const elsewhere = (a: Mine, all: All) => a.kind === 'inflite' && !a.home && siteOf(a.address) !== all.domain;
+export const elsewhere = (a: Mine, all: All) => a.kind === 'inflite' && !a.home && siteOf(a.address) !== all.domain;
 /** What's out of the ordinary about one, if anything is. */
 export const stateSaid = (a: Mine, all: All) => a.state === 'signed-out' ? 'signed out' : elsewhere(a, all) ? 'kept in the older InFlite' : '';
 const SERVICES: Record<string, string> = { 'gmail.com': 'Gmail', 'googlemail.com': 'Gmail', 'icloud.com': 'iCloud', 'me.com': 'iCloud', 'mac.com': 'iCloud', 'outlook.com': 'Outlook', 'hotmail.com': 'Outlook', 'live.com': 'Outlook' }, serviceOf = (address: string) => SERVICES[siteOf(address).toLowerCase()] ?? plain(siteOf(address));
@@ -35,10 +35,10 @@ function List({ all }: { all: All }) {
     {adding && home && <Another domain={home.domain} had={all.addresses.map((x) => x.address)} onClose={() => add(false)} />}{a && <AddressSheet key={a.address} of={a} all={all} onClose={() => setOpen(null)} />}</SettingPage>;
 }
 /** Another name at a domain that's all theirs. */
-function Another({ domain, had, onClose }: { domain: string; had: string[]; onClose: () => void }) {
+export function Another({ domain, had, onClose }: { domain: string; had: string[]; onClose: () => void }) {
   const [name, setName] = useState(''), [wrong, setWrong] = useState(''), doing = useDoing(), box = useRef<HTMLDivElement>(null), as = homeName(name, domain); useEffect(() => { box.current?.querySelector('input')?.focus(); }, []);
   const add = async () => { const bad = homeWrong(as, domain, had); setWrong(bad); if (bad) return; const r = await doing.run(() => call('mail.address.make', { body: { name: as } })); if (!r.ok) return; onClose(); say(`${r.got.address} is yours`); void again(); };
-  return <Sheet title="Add an address" onClose={onClose}><NeedsConnection>Adding one needs a connection.</NeedsConnection><div ref={box}><BeforeAt label="Choose a name" domain={domain} value={name} onInput={(v) => { setName(v.endsWith(`@${domain}`) ? homeName(v, domain) : v); setWrong(''); doing.clear(); }} onEnter={() => { void add(); }} error={wrong || doing.error?.message} hint="Mail to it will come straight here." /></div>
+  return <Sheet of="mail" title="Add an address" onClose={onClose}><NeedsConnection>Adding one needs a connection.</NeedsConnection><div ref={box}><BeforeAt label="Choose a name" domain={domain} value={name} onInput={(v) => { setName(v.endsWith(`@${domain}`) ? homeName(v, domain) : v); setWrong(''); doing.clear(); }} onEnter={() => { void add(); }} error={wrong || doing.error?.message} hint="Mail to it will come straight here." /></div>
     <Button kind="sun" wide disabled={!!doing.busy || !online.value} onClick={() => { void add(); }}>{doing.busy ? 'Adding' : as && !homeWrong(as, domain, []) ? `Add ${as}@${domain}` : 'Add'}</Button></Sheet>;
 }
 
@@ -48,10 +48,10 @@ export function AddressSheet({ of: a, all, onClose }: { of: Mine; all: All; onCl
   const first = async () => { if ((await doing.run(() => set({ main: true }))).ok) say(`${name} is your main address`); }, remove = async () => { if ((await doing.run(() => call('mail.address.remove', { body: { address: a.address } }))).ok) { say(`${name} is removed`); onClose(); void again(); } };
   // (the older one says which of its own comes first, so only it can change that)
   const main = !a.main && !(away && all.addresses.some((x) => x.main && elsewhere(x, all))) && <Button wide disabled={!!doing.busy || !online.value} onClick={() => { void first(); }}>Make it my main address</Button>;
-  if (on === 'leave') return <Sheet title={`Remove ${name}?`} onClose={() => turn('')} footer={<><Button onClick={() => turn('')}>Keep it</Button><Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void remove(); }}>{doing.busy ? 'Removing' : 'Remove it'}</Button></>}>
+  if (on === 'leave') return <Sheet of="mail" title={`Remove ${name}?`} onClose={() => turn('')} footer={<><Button onClick={() => turn('')}>Keep it</Button><Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void remove(); }}>{doing.busy ? 'Removing' : 'Remove it'}</Button></>}>
     <Text>{`${a.count ? `${a.count === 1 ? 'The message' : `The ${count(a.count, 'message')}`} that came to it ${a.count === 1 ? 'stays' : 'stay'} here. ` : ''}What’s sent to it from now on is ${all.home?.others === 'away' ? 'turned away' : 'kept'}, like mail to any other name at ${all.home?.domain ?? siteOf(a.address)}.`}</Text><NeedsConnection /><Trouble of={doing.error} /></Sheet>;
-  if (on === 'sign') return <Sheet title={`Signature for ${name}`} onClose={() => turn('')} footer={<Button onClick={() => turn('')}>Done</Button>}><NeedsConnection>Changing it needs a connection.</NeedsConnection><Typed what={`The signature for ${name}`} label="Signature" hint="Used instead of the one for every address." rows={4} had={a.signature} maxLength={5000} save={(v) => set({ signature: v })} /></Sheet>;
-  return <Sheet title={name} onClose={onClose}><NeedsConnection>Changing these needs a connection.</NeedsConnection>
+  if (on === 'sign') return <Sheet of="mail" title={`Signature for ${name}`} onClose={() => turn('')} footer={<Button onClick={() => turn('')}>Done</Button>}><NeedsConnection>Changing it needs a connection.</NeedsConnection><Typed what={`The signature for ${name}`} label="Signature" hint="Used instead of the one for every address." rows={4} had={a.signature} maxLength={5000} save={(v) => set({ signature: v })} /></Sheet>;
+  return <Sheet of="mail" title={name} onClose={onClose}><NeedsConnection>Changing these needs a connection.</NeedsConnection>
     {away ? <><Text>The older InFlite still looks after this one, with its name and signature. You can change them here once your mail has moved.</Text>{main}</> : <>
       {a.state === 'signed-out' && <Banner tone="bad" action={<Button href="/settings/connections">Sign in</Button>}>{`${service} needs you to sign in again. Until then nothing new comes from it, and nothing can be sent.`}</Banner>}
       <Typed what={`The name for ${name}`} label="Name people see" had={a.name} maxLength={200} autoComplete="off" save={(v) => set({ name: v })} />

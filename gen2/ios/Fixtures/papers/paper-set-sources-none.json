@@ -1,0 +1,40 @@
+{
+ "at": "/fitness/sources",
+ "title": "Where it comes from",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "none",
+   "title": "Bring your training in",
+   "text": "Garmin has your recordings and your sleep, so it’s a good one to start with. What you’ve done before comes too, and nothing’s changed there.",
+   "acts": [
+    {
+     "id": "add:garmin",
+     "label": "Connect Garmin",
+     "href": "/settings/connections/garmin",
+     "kind": "go"
+    },
+    {
+     "id": "add:strava",
+     "label": "Connect Strava",
+     "href": "/settings/connections/strava"
+    },
+    {
+     "id": "files",
+     "label": "Add files"
+    }
+   ]
+  },
+  {
+   "id": "here",
+   "k": "say",
+   "text": "What’s here already came from files, or was recorded here.",
+   "quiet": true
+  }
+ ]
+}

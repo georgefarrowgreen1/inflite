@@ -1,0 +1,148 @@
+{
+ "at": "/settings/people",
+ "title": "People",
+ "says": "Who’s in InFlite and how they’d get back in. What they’ve put in isn’t shown here.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "set",
+   "title": "Needs you",
+   "rows": [
+    {
+     "id": "need:acc_ben",
+     "title": "Ben Nolan can’t get back in",
+     "detail": "He has one passkey and no recovery key",
+     "href": "/settings/people/acc_ben"
+    }
+   ]
+  },
+  {
+   "id": "people",
+   "k": "list",
+   "rows": [
+    {
+     "id": "acc_ada",
+     "title": "Ada Lind",
+     "detail": "You",
+     "href": "/settings/people?person=acc_ada",
+     "face": {
+      "id": "acc_ada",
+      "name": "Ada Lind"
+     }
+    },
+    {
+     "id": "acc_ben",
+     "title": "Ben Nolan",
+     "detail": "Here today",
+     "href": "/settings/people/acc_ben",
+     "face": {
+      "id": "acc_ben",
+      "name": "Ben Nolan",
+      "pic": "pic:ben"
+     }
+    }
+   ],
+   "title": "People"
+  },
+  {
+   "id": "invite",
+   "k": "set",
+   "rows": [
+    {
+     "id": "invite",
+     "title": "Invite someone",
+     "href": "/settings/invitations"
+    }
+   ]
+  },
+  {
+   "id": "invited",
+   "k": "set",
+   "title": "Invited",
+   "rows": [
+    {
+     "id": "invite:inv_1",
+     "title": "Jo Reyes",
+     "detail": "Six days left",
+     "act": {
+      "id": "back:inv_1",
+      "label": "Take it back"
+     }
+    }
+   ]
+  },
+  {
+   "id": "letters",
+   "k": "set",
+   "title": "Messages",
+   "rows": [
+    {
+     "id": "letter:ltr_0",
+     "title": "Someone 0",
+     "detail": "Can’t sign in",
+     "end": "New",
+     "press": "letter:ltr_0"
+    },
+    {
+     "id": "letter:ltr_1",
+     "title": "Someone 1",
+     "detail": "Can’t sign in",
+     "press": "letter:ltr_1"
+    },
+    {
+     "id": "letter:ltr_2",
+     "title": "Someone 2",
+     "detail": "Can’t sign in",
+     "press": "letter:ltr_2"
+    },
+    {
+     "id": "letter:ltr_3",
+     "title": "Someone 3",
+     "detail": "Can’t sign in",
+     "press": "letter:ltr_3"
+    },
+    {
+     "id": "letter:ltr_4",
+     "title": "Someone 4",
+     "detail": "Can’t sign in",
+     "press": "letter:ltr_4"
+    }
+   ],
+   "ends": [
+    {
+     "id": "post",
+     "label": "Show all 7"
+    }
+   ]
+  },
+  {
+   "id": "older",
+   "k": "set",
+   "rows": [
+    {
+     "id": "older",
+     "title": "The older InFlite",
+     "detail": "Bringing people across, what’s left there, and when to stop using it",
+     "href": "/settings/people/first"
+    }
+   ]
+  },
+  {
+   "id": "log",
+   "k": "set",
+   "title": "What you’ve done",
+   "rows": [
+    {
+     "id": "log:0",
+     "title": "Invited Jo Reyes",
+     "detail": "Yesterday"
+    }
+   ]
+  }
+ ]
+}

@@ -217,7 +217,8 @@ export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitn
   '/fitness/progress/training',
   '/fitness/progress/power', '/fitness/progress/engine', '/fitness/progress/explore', '/fitness/progress/heart', '/fitness/progress/year/:id', '/fitness/activities/:id/review', '/fitness/you', '/fitness/ride',
   '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id',
-  '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id'] as const;
+  '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id',
+  '/settings/you', '/settings/notifications', '/settings/rules', '/settings/chats', '/settings/spaces', '/settings/invitations', '/settings/moved', '/settings/bring', '/settings/key', '/settings/changes', '/settings/export', '/settings/delete', '/settings/tools', '/settings/shortcuts', '/settings/access', '/settings/access/:id', '/settings/access/:id/sees', '/settings/assistants', '/settings/assistants/everyone', '/settings/connections/:id', '/settings/iphone', '/settings/iphone/ask', '/settings/fitness', '/settings/mail', '/settings/mail/addresses', '/settings/mail/senders', '/settings/mail/who', '/settings/running', '/settings/people', '/settings/people/first', '/settings/:id', '/settings/spaces/:id', '/settings/people/:id', '/fitness/sources'] as const;
 /** Those that came with `can.native` 4. Before that, or where its maker has nothing to say of one as it is, what's on it is read off the web's own. */
 export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
@@ -226,7 +227,8 @@ export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '
   '/fitness/progress/training',
   '/fitness/progress/power', '/fitness/progress/engine', '/fitness/progress/explore', '/fitness/progress/heart', '/fitness/progress/year/:id', '/fitness/activities/:id/review', '/fitness/you', '/fitness/ride',
   '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id',
-  '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id'];
+  '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id',
+  '/settings/you', '/settings/notifications', '/settings/rules', '/settings/chats', '/settings/spaces', '/settings/invitations', '/settings/moved', '/settings/bring', '/settings/key', '/settings/changes', '/settings/export', '/settings/delete', '/settings/tools', '/settings/shortcuts', '/settings/access', '/settings/access/:id', '/settings/access/:id/sees', '/settings/assistants', '/settings/assistants/everyone', '/settings/connections/:id', '/settings/iphone', '/settings/iphone/ask', '/settings/fitness', '/settings/mail', '/settings/mail/addresses', '/settings/mail/senders', '/settings/mail/who', '/settings/running', '/settings/people', '/settings/people/first', '/settings/:id', '/settings/spaces/:id', '/settings/people/:id', '/fitness/sources'];
 /** And of those, only where the app can lock things (`can.locks`), which is a word of its own and not a number. */
 export const LOCKS: readonly string[] = ['/settings/lock'];
 /** And of those, with 6. */
@@ -240,7 +242,8 @@ export const SINCE8: readonly string[] = ['/mail/new', '/money/held/:id', '/mone
 export const SINCE14: readonly string[] = ['/fitness/progress/training',
   '/fitness/progress/power', '/fitness/progress/engine', '/fitness/progress/explore', '/fitness/progress/heart', '/fitness/progress/year/:id', '/fitness/activities/:id/review', '/fitness/you', '/fitness/ride',
   '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id',
-  '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id'];
+  '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id',
+  '/settings/you', '/settings/notifications', '/settings/rules', '/settings/chats', '/settings/spaces', '/settings/invitations', '/settings/moved', '/settings/bring', '/settings/key', '/settings/changes', '/settings/export', '/settings/delete', '/settings/tools', '/settings/shortcuts', '/settings/access', '/settings/access/:id', '/settings/access/:id/sees', '/settings/assistants', '/settings/assistants/everyone', '/settings/connections/:id', '/settings/iphone', '/settings/iphone/ask', '/settings/fitness', '/settings/mail', '/settings/mail/addresses', '/settings/mail/senders', '/settings/mail/who', '/settings/running', '/settings/people', '/settings/people/first', '/settings/:id', '/settings/spaces/:id', '/settings/people/:id', '/fitness/sources'];
 export const isNative = (path: string): boolean => { const p = path.split('/'); return NATIVE.some((n) => { const w = n.split('/'); return w.length === p.length && w.every((x, i) => x === p[i] || x === ':id' && /^[\w.:~-]+$/.test(p[i]!) && !['new', 'ask', 'mail'].includes(p[i]!)); }); };
 /** As much as one paper may be, as JSON. */
 export const MOST = 256 * 1024;

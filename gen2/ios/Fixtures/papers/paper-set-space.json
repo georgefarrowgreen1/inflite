@@ -1,0 +1,84 @@
+{
+ "at": "/settings/spaces/spc_home",
+ "title": "Home",
+ "says": "Household. You, Ben and Sam",
+ "look": "plain",
+ "up": {
+  "href": "/settings/spaces",
+  "label": "Spaces"
+ },
+ "parts": [
+  {
+   "id": "open",
+   "k": "set",
+   "rows": [
+    {
+     "id": "into",
+     "title": "See what’s in it",
+     "href": "/space/spc_home"
+    }
+   ]
+  },
+  {
+   "id": "who",
+   "k": "list",
+   "rows": [
+    {
+     "id": "acc_ada",
+     "title": "Ada Lind (you)",
+     "detail": "Runs it",
+     "face": {
+      "id": "acc_ada",
+      "name": "Ada Lind"
+     }
+    },
+    {
+     "id": "acc_ben",
+     "title": "Ben Nolan",
+     "detail": "Can change things",
+     "face": {
+      "id": "acc_ben",
+      "name": "Ben Nolan",
+      "pic": "pic:ben"
+     },
+     "press": "who:acc_ben"
+    },
+    {
+     "id": "acc_sam",
+     "title": "Sam",
+     "detail": "Can only look",
+     "face": {
+      "id": "acc_sam",
+      "name": "Sam"
+     },
+     "press": "who:acc_sam"
+    }
+   ],
+   "title": "3 people"
+  },
+  {
+   "id": "does",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "invite",
+     "label": "Invite someone"
+    },
+    {
+     "id": "rename",
+     "label": "Rename"
+    },
+    {
+     "id": "leave",
+     "label": "Leave it"
+    },
+    {
+     "id": "close",
+     "label": "Close it for everyone",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

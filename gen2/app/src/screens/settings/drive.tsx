@@ -22,7 +22,7 @@ export function Places({ r, is }: { r: Room; is: Stands }) {
 }
 
 /** Off to Google, and no further than its button until they're there. `gone`: this page is on its way out. */
-function useGoogle() {
+export function useGoogle() {
   const doing = useDoing(), [gone, go] = useState(false);
   // (Back from Google shows this page just as it was left, with its button still saying it's opening)
   useEffect(() => { const back = (e: PageTransitionEvent) => { if (e.persisted) { go(false); void again(); } }; addEventListener('pageshow', back); return () => removeEventListener('pageshow', back); }, []);
@@ -42,28 +42,28 @@ const Off = ({ of, children }: { of: ReturnType<typeof useGoogle>; children: str
 /** What it means, before Google's own page. `why`: it was tried, and this is what came of it. */
 export function Ask({ why, onClose }: { why?: string; onClose: () => void }) {
   const google = useGoogle();
-  return <Sheet title="Keep files in Google Drive" onClose={onClose} footer={<Off of={google}>{why ? 'Try again' : 'Continue to Google'}</Off>}><Stack gap={3}>
+  return <Sheet of="" title="Keep files in Google Drive" onClose={onClose} footer={<Off of={google}>{why ? 'Try again' : 'Continue to Google'}</Off>}><div data-shape="d"><Stack gap={3}>
     {why && !google.busy && !google.error && <Banner tone="bad">{why}</Banner>}<Trouble of={google.error} />
     <Rows><Thing wrap glyph="folder" title="In a folder called InFlite" detail="It’s made in your Drive, and it’s yours" /><Thing wrap glyph="lock" title="InFlite can’t see the rest" detail="Only what it puts there" /><Thing wrap glyph="people" title="Sharing still works" detail="People in your spaces open them as now" /></Rows>
-    <Text size={2} tone="mut">You sign in on Google’s own page. InFlite never sees your password.</Text><NeedsConnection>You need to be online to connect it.</NeedsConnection></Stack></Sheet>;
+    <Text size={2} tone="mut">You sign in on Google’s own page. InFlite never sees your password.</Text><NeedsConnection>You need to be online to connect it.</NeedsConnection></Stack></div></Sheet>;
 }
 /** They're back, and it's theirs. */
 function Yes({ r, d, onClose }: { r: Room; d: Its; onClose: () => void }) {
   const doing = useDoing(), some = d.here.count > 0, { ask, tight, go } = moveSaid(r, d);
   const move = async () => { if ((await doing.run(() => call('drive.set', { body: { do: 'all' } }))).ok) { onClose(); await again(); } };
-  return <Sheet title="Your Drive’s connected" onClose={onClose} footer={some ? <Button kind="sun" wide disabled={!!doing.busy || !online.value} onClick={() => { void move(); }}>{go}</Button> : <Button kind="sun" wide onClick={onClose}>Done</Button>}><Stack gap={3}>
+  return <Sheet of="" title="Your Drive’s connected" onClose={onClose} footer={some ? <Button kind="sun" wide disabled={!!doing.busy || !online.value} onClick={() => { void move(); }}>{go}</Button> : <Button kind="sun" wide onClick={onClose}>Done</Button>}><div data-shape="d"><Stack gap={3}>
     <Well wide warm on name={d.who} used={d.used !== undefined && d.limit !== undefined ? sizeName(Math.max(0, d.limit - d.used)) : undefined} of={d.used !== undefined && d.limit !== undefined ? 'free' : 'Ready for your files'} share={d.used !== undefined && d.limit ? d.used / d.limit : .3} />
-    <Text>New files go to your Drive from now on.</Text>{some && <><Text>{ask}</Text>{tight && <Text size={2} tone="mut">{tight}</Text>}<Trouble of={doing.error} /><NeedsConnection /><Button wide disabled={!!doing.busy} onClick={onClose}>{d.here.count === 1 ? 'Leave it here' : 'Leave them here'}</Button></>}</Stack></Sheet>;
+    <Text>New files go to your Drive from now on.</Text>{some && <><Text>{ask}</Text>{tight && <Text size={2} tone="mut">{tight}</Text>}<Trouble of={doing.error} /><NeedsConnection /><Button wide disabled={!!doing.busy} onClick={onClose}>{d.here.count === 1 ? 'Leave it here' : 'Leave them here'}</Button></>}</Stack></div></Sheet>;
 }
 export function End({ r, d, is, onClose }: { r: Room; d: Its; is: Stands; onClose: () => void }) {
   const doing = useDoing(), off = !!doing.busy || !online.value, { fits, say: room } = backSaid(r, d);
   const back = async () => { if ((await doing.run(() => call('drive.set', { body: { do: 'back' } }), 'back')).ok) { onClose(); await again(); } };
   const end = async () => { if ((await doing.run(() => confirmThen(() => call('connections.end', { params: { id: DRIVE }, query: { keep: '1' } as never })), 'end')).ok) { onClose(); say('Google Drive is disconnected'); await again(); } };
-  return <Sheet title="Disconnect Google Drive?" onClose={onClose} footer={<Button onClick={onClose}>Stay connected</Button>}><Stack gap={3}><Text>Nothing in your Drive is deleted.</Text>
+  return <Sheet of="" title="Disconnect Google Drive?" onClose={onClose} footer={<Button onClick={onClose}>Stay connected</Button>}><div data-shape="d"><Stack gap={3}><Text>Nothing in your Drive is deleted.</Text>
     {!d.count ? <Button kind="bad" wide disabled={off} onClick={() => { void end(); }}>Disconnect</Button> : <>
       {is !== 'out' && <><Button wide disabled={off || !fits} onClick={() => { void back(); }}>Bring them back here first</Button><Text size={2} tone="mut">{room}</Text></>}
       <Button kind="bad" wide disabled={off} onClick={() => { void end(); }}>{doing.busy === 'end' ? 'Disconnecting' : 'Leave them in Drive'}</Button><Text size={2} tone="mut">They stop opening in InFlite until you connect it again.</Text></>}
-    <Trouble of={doing.error} /><NeedsConnection /></Stack></Sheet>;
+    <Trouble of={doing.error} /><NeedsConnection /></Stack></div></Sheet>;
 }
 
 /** Everything under the two of them. `came`: what's come of signing in, once. */
@@ -95,5 +95,5 @@ export function Drive({ r, is, came, onSeen }: { r: Room; is: Stands; came: Reco
 }
 export function Move({ r, d, onClose }: { r: Room; d: Its; onClose: () => void }) {
   const doing = useDoing(), { ask, tight, go } = moveSaid(r, d), move = async () => { if ((await doing.run(() => call('drive.set', { body: { do: 'all' } }))).ok) { onClose(); await again(); } };
-  return <Sheet title="Move them to your Drive?" onClose={onClose} footer={<Button kind="sun" wide disabled={!!doing.busy || !online.value} onClick={() => { void move(); }}>{go}</Button>}><Stack gap={3}><Text>{ask.replace(/^.*?\? /, '')}</Text>{tight && <Text size={2} tone="mut">{tight}</Text>}<Text size={2} tone="mut">Each one is checked there before it leaves here.</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></Sheet>;
+  return <Sheet of="" title="Move them to your Drive?" onClose={onClose} footer={<Button kind="sun" wide disabled={!!doing.busy || !online.value} onClick={() => { void move(); }}>{go}</Button>}><div data-shape="d"><Stack gap={3}><Text>{ask.replace(/^.*?\? /, '')}</Text>{tight && <Text size={2} tone="mut">{tight}</Text>}<Text size={2} tone="mut">Each one is checked there before it leaves here.</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></div></Sheet>;
 }

@@ -1,0 +1,196 @@
+{
+ "at": "/settings/chats",
+ "title": "Chats",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "say",
+   "text": "Changing these needs a connection.",
+   "quiet": true
+  },
+  {
+   "id": "away",
+   "k": "note",
+   "text": "Your chats are locked here. Open them with your passkey.",
+   "acts": [
+    {
+     "id": "mend",
+     "label": "Open them"
+    }
+   ]
+  },
+  {
+   "id": "you",
+   "k": "set",
+   "rows": [
+    {
+     "id": "name",
+     "title": "Your name in Chat",
+     "detail": "People who don’t know you here can ask to chat with it.",
+     "end": "None yet",
+     "press": "name",
+     "off": true
+    },
+    {
+     "id": "photo",
+     "title": "Your photo",
+     "detail": "People you chat with see it. Change it in You.",
+     "href": "/settings/you"
+    }
+   ]
+  },
+  {
+   "id": "seen",
+   "k": "set",
+   "title": "What others see",
+   "rows": [
+    {
+     "id": "row:receipts",
+     "title": "Read receipts",
+     "detail": "You see theirs only if they see yours.",
+     "turn": {
+      "id": "receipts",
+      "on": true,
+      "off": true
+     }
+    },
+    {
+     "id": "row:about",
+     "title": "Show when I’m here",
+     "detail": "And when you last were. You see theirs only if they see yours.",
+     "turn": {
+      "id": "about",
+      "on": true,
+      "off": true
+     }
+    },
+    {
+     "id": "row:typing",
+     "title": "Show when I’m typing",
+     "turn": {
+      "id": "typing",
+      "on": false,
+      "off": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "notices",
+   "k": "set",
+   "title": "Notices",
+   "rows": [
+    {
+     "id": "row:marks",
+     "title": "Marks and answers",
+     "detail": "When someone puts a mark on what you said, or answers a plan.",
+     "turn": {
+      "id": "marks",
+      "on": true,
+      "off": true
+     }
+    },
+    {
+     "id": "row:asks",
+     "title": "People asking to chat",
+     "turn": {
+      "id": "asks",
+      "on": true,
+      "off": true
+     }
+    },
+    {
+     "id": "row:names",
+     "title": "Say who it’s from",
+     "detail": "Off, no notice names anyone, on any of your devices.",
+     "turn": {
+      "id": "names",
+      "on": true,
+      "off": true
+     }
+    },
+    {
+     "id": "quiet",
+     "title": "Quiet hours",
+     "detail": "Quiet from 22:00 to 7:00",
+     "href": "/settings/notifications"
+    }
+   ]
+  },
+  {
+   "id": "here",
+   "k": "set",
+   "title": "This iPhone",
+   "rows": [
+    {
+     "id": "row:enter",
+     "title": "Enter sends",
+     "detail": "When it’s off, Enter starts a new line.",
+     "turn": {
+      "id": "enter",
+      "on": false
+     }
+    },
+    {
+     "id": "kept",
+     "title": "Kept here",
+     "detail": "412 messages, 18 MB of photos and files"
+    }
+   ]
+  },
+  {
+   "id": "blocked",
+   "k": "say",
+   "text": "Connect to see whom you’ve blocked.",
+   "quiet": true
+  },
+  {
+   "id": "old",
+   "k": "list",
+   "rows": [
+    {
+     "id": "old:0",
+     "title": "412 of 420 messages from the older Chat open here."
+    }
+   ],
+   "title": "Old messages"
+  },
+  {
+   "id": "old-why",
+   "k": "say",
+   "text": "Eight were sealed on a phone you no longer have.",
+   "quiet": true
+  },
+  {
+   "id": "old-left",
+   "k": "say",
+   "text": "This iPhone still has 2 things you were writing."
+  },
+  {
+   "id": "old-do",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "look",
+     "label": "Look again"
+    },
+    {
+     "id": "add",
+     "label": "Add what this iPhone still has",
+     "off": true
+    },
+    {
+     "id": "more",
+     "label": "More about it",
+     "href": "/settings/moved"
+    }
+   ]
+  }
+ ]
+}

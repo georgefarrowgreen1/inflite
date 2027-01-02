@@ -24,13 +24,26 @@ const later = async (areas: MoveId[]) => {
   await Promise.race([here ? sent.catch(() => {}) : sent, new Promise((ok) => setTimeout(ok, SLOW))]);
 };
 
-/** As they first come in: what its last button says, and going on. */
-export interface First { next: string; onDone(): void }
-export default function BringAll({ first }: { first?: First }) {
+/** What can come and how it stands, newer than the list until that's been read again. */
+export function useComing() {
   const has = !!me.value?.has.gen1, came = has && me.value!.has.older === 'here', list = useRoute('moves.list', has ? {} : null), [got, set] = useState<{ moves: Move[]; at: number } | null>(null), data = has ? list.data : NOTHING;
   // (what was answered to the press is newer than the list until that's been read again: what's begun is never shown as if it weren't)
   const l = data && plainly(got && list.at < got.at ? { ...data, moves: data.moves.map((m) => got.moves.find((x) => x.id === m.id) ?? m) } : data, canSignIn(), came);
-  return l ? <Whole of={l} older={came} away={came && !!data?.must?.sign && !canSignIn()} first={first} onBegun={(moves) => set({ moves, at: Date.now() })} top={list.error && list.error.code !== 'offline' && <Older of={list} />} /> : <Frame first={first} title={came ? 'From the older InFlite' : 'Bring everything here'} says={[]} acts={first && <Button wide onClick={first.onDone}>{first.next}</Button>}><Ready of={list} what="What can come" lines={4}>{() => null}</Ready></Frame>;
+  return { l, came, list, away: came && !!data?.must?.sign && !canSignIn(), onBegun: (moves: Move[]) => set({ moves, at: Date.now() }) };
+}
+/** Beginning it, or leaving it. The iPhone app's own page does both too (../native/bring-page.tsx). `first`: what to do instead of going back to where they were. */
+export function useWhole(l: List, older: boolean, onBegun: (moves: Move[]) => void, first?: () => void) {
+  const post = useRoute('connections.list', l.moves.some((m) => m.id === 'fitness' && m.state === 'moved') ? {} : null, { fresh: 60e3 }).data?.connections, s = standsOf(l, linksOf(post), older), doing = useDoing(), areas = s.offer.map((m) => m.id);
+  // (those on the page, and no others. When it can't be told whether it was begun, the list says)
+  const begin = (these: MoveId[], name: string) => void doing.run(async () => { try { onBegun((await confirmThen(() => call('moves.begin', { body: { areas: these } }))).moves); void kept.set(NOT, null).catch(() => {}); } finally { await look(); } }, name);
+  const notNow = () => void doing.run(() => later(areas), 'later').then((r) => { /* (there are no receipts as they come in, so it's said on the page before it's pressed) */ if (first) return first(); if (!r.ok) return; say(LATER_SAID); go(l.offer?.show ? '/' : '/settings/moved'); });
+  return { s, doing, areas, begin, notNow };
+}
+/** As they first come in: what its last button says, and going on. */
+export interface First { next: string; onDone(): void }
+export default function BringAll({ first }: { first?: First }) {
+  const { l, came, list, away, onBegun } = useComing();
+  return l ? <Whole of={l} older={came} away={away} first={first} onBegun={onBegun} top={list.error && list.error.code !== 'offline' && <Older of={list} />} /> : <Frame first={first} title={came ? 'From the older InFlite' : 'Bring everything here'} says={[]} acts={first && <Button wide onClick={first.onDone}>{first.next}</Button>}><Ready of={list} what="What can come" lines={4}>{() => null}</Ready></Frame>;
 }
 const NOTHING: List = { moves: [] };
 
@@ -42,11 +55,8 @@ function Frame({ first, title, says, acts, children }: { first?: First; title: s
 }
 
 function Whole({ of: l, older, away, first, onBegun, top }: { of: List; older: boolean; /** nobody could sign them in there from here, and InFlite keeps trying */ away: boolean; first?: First; onBegun: (moves: Move[]) => void; top: ComponentChildren }) {
-  const post = useRoute('connections.list', l.moves.some((m) => m.id === 'fitness' && m.state === 'moved') ? {} : null, { fresh: 60e3 }).data?.connections, s = standsOf(l, linksOf(post), older), doing = useDoing(), off = !!doing.busy || !online.value, wide = !!first, offered = s.at === 'offer', going = s.at === 'going' || s.at === 'needs', areas = s.offer.map((m) => m.id);
+  const { s, doing, areas, begin, notNow } = useWhole(l, older, onBegun, first?.onDone), off = !!doing.busy || !online.value, wide = !!first, offered = s.at === 'offer', going = s.at === 'going' || s.at === 'needs';
   const was = useRef(new Map<string, Is>()), [told, tell] = useState(''); useEffect(() => { const t = toldOf(was.current, s.lines); was.current = new Map(s.lines.map((x) => [x.id, x.is])); if (t) tell(t); }, [s.lines.map((x) => `${x.id} ${x.is}`).join()]);
-  // (those on the page, and no others. When it can't be told whether it was begun, the list says)
-  const begin = (these: MoveId[], name: string) => void doing.run(async () => { try { onBegun((await confirmThen(() => call('moves.begin', { body: { areas: these } }))).moves); void kept.set(NOT, null).catch(() => {}); } finally { await look(); } }, name);
-  const notNow = () => void doing.run(() => later(areas), 'later').then((r) => { /* (there are no receipts as they come in, so it's said on the page before it's pressed) */ if (first) return first.onDone(); if (!r.ok) return; say(LATER_SAID); go(l.offer?.show ? '/' : '/settings/moved'); });
   // (one lime button: what needs them, or else what can be begun, or else the way on)
   const lime = s.at === 'needs' || s.at === 'put' ? 'needs' : s.offer.length ? 'go' : 'on', start = <Button kind={lime === 'go' ? 'go' : undefined} wide={wide && offered} disabled={off} onClick={() => begin(areas, 'go')}>{doing.busy === 'go' ? 'Starting' : goOf(s.offer, going)}</Button>, on = lime === 'on' ? 'go' : undefined;
   const acts = offered ? <>{start}<Button wide={wide} disabled={!!doing.busy} onClick={notNow}>Not now</Button></> : first ? <Button kind={on} wide onClick={first.onDone}>{first.next}</Button> : s.at === 'none' ? <Button href="/settings">All settings</Button> : <Button kind={on} href="/">Go to Today</Button>;
@@ -67,9 +77,11 @@ function Lines({ title, of, lime, busy, off, onAgain }: { title: string; of: One
   return <Checklist title={title} items={of.map(({ id, title, state, detail, act }): Step => { const kind = id === main ? 'go' as const : undefined; return { id, title, /* (what's beside it to press says that it needs them, and on a phone the words need the room) */ ...act ? {} : { state }, detail, end: act === 'again' ? <Button kind={kind} disabled={off} label={`Try again: ${title}`} onClick={() => onAgain(id)}>{busy === id ? 'Starting' : 'Try again'}</Button> : act && <Button kind={kind} href="/settings/moved" label={`Look: ${title}`}>Look</Button> }; })} />;
 }
 /** Their sign-in there has ended. It's the one thing, however many wait for it, and they go on by themselves once they're back. */
+export const useSignIn = () => { const site = olderSite(location.host, inApp(), true), [went, set] = useState(false); useBack(() => { if (went) void look(); }); return site ? () => { openThere(site); set(true); } : undefined; };
+export const SIGN = 'The older InFlite needs you to sign in once, so your things can come. It opens on a page of its own. Come back here after.';
 export function SignIn() {
-  const site = olderSite(location.host, inApp(), true), [went, set] = useState(false); useBack(() => { if (went) void look(); }); if (!site) return <Banner>{KEEPS}</Banner>;
-  return <Banner action={<Button kind="go" disabled={!online.value} onClick={() => { openThere(site); set(true); }}>Sign in to the older InFlite</Button>}>The older InFlite needs you to sign in once, so your things can come. It opens on a page of its own. Come back here after.</Banner>;
+  const open = useSignIn(); if (!open) return <Banner>{KEEPS}</Banner>;
+  return <Banner action={<Button kind="go" disabled={!online.value} onClick={open}>Sign in to the older InFlite</Button>}>{SIGN}</Banner>;
 }
 
 /* ---- before it's begun ---- */
@@ -82,14 +94,15 @@ function Before({ of, put, apart, more = false }: { of: Move[]; put: One[]; apar
     <Behind label="What stays behind" of={behindOf(of)} /></Stack>;
 }
 /** Asked beside the page and never before it, and kept nowhere. No answer: no number, and nothing said of it. */
-function useMuch(ids: MoveId[]): Partial<Record<MoveId, Look>> {
+export function useMuch(ids: MoveId[]): Partial<Record<MoveId, Look>> {
   const asked = useRef(new Set<MoveId>()), [had, set] = useState<Partial<Record<MoveId, AnswerOf<'moves.look'>>>>({});
   useEffect(() => { if (online.value) for (const id of ids) if (!asked.current.has(id)) { asked.current.add(id); void call('moves.look', { params: { id } }).then((x) => set((was) => ({ ...was, [id]: x })), () => { if (!online.peek()) asked.current.delete(id); }); } }, [ids.join(), online.value]);
   return had;
 }
 /** Reminders wait until a device of theirs can be told, and then come by themselves. So it's asked for here, and leaving it is fine. */
+export const useUntold = (): boolean => { const { data } = useRoute('push.list', {}, { fresh: 60e3 }); return !!data && !data.devices.some((d) => d.state === 'ok'); };
 export function Notified() {
-  const { data } = useRoute('push.list', {}, { fresh: 60e3 }), { state, turn } = useNotifying(), doing = useDoing(); if (!data || data.devices.some((d) => d.state === 'ok')) return null; const can = state === 'on' || state === 'off' || state === 'lost';
+  const untold = useUntold(), { state, turn } = useNotifying(), doing = useDoing(); if (!untold) return null; const can = state === 'on' || state === 'off' || state === 'lost';
   return <Stack gap={2}><Rows><Row wrap title="Turn on notifications" detail={STAYS_THERE} end={can && <Button disabled={!!doing.busy || !online.value} label="Turn on notifications here" onClick={() => { void doing.run(() => turn(true)); }}>{doing.busy ? 'Turning on' : 'Turn on'}</Button>} /></Rows>{state && !can && <Text size={2} tone="mut">{notifyingSaid(state)}</Text>}<Trouble of={doing.error} /></Stack>;
 }
 function Behind({ label, of }: { label: string; of: { id: string; title: string; says: string[] }[] }) {

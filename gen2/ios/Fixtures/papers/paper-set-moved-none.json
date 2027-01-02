@@ -1,0 +1,23 @@
+{
+ "at": "/settings/moved",
+ "title": "Moving here",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "say",
+   "text": "Connect to move anything, or to go back.",
+   "quiet": true
+  },
+  {
+   "id": "none",
+   "k": "none",
+   "title": "Nothing to move",
+   "text": "Everything you have is here."
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "at": "/settings/iphone/ask",
+ "title": "Try Ask out",
+ "look": "plain",
+ "up": {
+  "href": "/settings/iphone",
+  "label": "This iPhone"
+ },
+ "parts": [
+  {
+   "id": "on",
+   "k": "going",
+   "label": "12 of 40",
+   "part": 0.3
+  },
+  {
+   "id": "asks",
+   "k": "say",
+   "text": "“When’s my next ride?”"
+  },
+  {
+   "id": "far",
+   "k": "say",
+   "text": "11 right and 1 wrong so far. You can look at something else in InFlite, but keep it open.",
+   "quiet": true
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "stop",
+     "label": "Stop"
+    }
+   ]
+  }
+ ]
+}

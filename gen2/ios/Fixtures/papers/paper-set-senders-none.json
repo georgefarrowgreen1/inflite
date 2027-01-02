@@ -1,0 +1,17 @@
+{
+ "at": "/settings/mail/senders",
+ "title": "Senders you’ve sorted",
+ "look": "plain",
+ "up": {
+  "href": "/settings/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "none",
+   "title": "Nobody yet",
+   "text": "Press a sender’s name on any message."
+  }
+ ]
+}

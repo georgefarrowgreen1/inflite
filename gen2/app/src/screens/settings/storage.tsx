@@ -38,7 +38,7 @@ export function ClearEarlier({ r, of, onClose }: { r: Room; of: Read<Room>; onCl
   const doing = useDoing();
   // (only what was there when it was looked at, by InFlite's clock and not this device's: a file replaced since keeps what it was before)
   const clear = async () => { const got = await doing.run(() => call('versions.empty', { body: { before: r.now } })); if (!got.ok) return; onClose(); say(got.got.count ? 'Earlier versions are cleared' : 'There was nothing to clear'); await of.refresh(); refresh((name) => name === 'file.versions'); };
-  return <Sheet title="Clear earlier versions?" onClose={onClose} footer={<Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void clear(); }}>{doing.busy ? 'Clearing them' : 'Clear them'}</Button>}><Stack><Text>{`You get ${sizeName(r.versions)} back. Your files stay as they are now, but nobody can bring back what they were before.`}</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></Sheet>;
+  return <Sheet of="" title="Clear earlier versions?" onClose={onClose} footer={<Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void clear(); }}>{doing.busy ? 'Clearing them' : 'Clear them'}</Button>}><Stack><Text>{`You get ${sizeName(r.versions)} back. Your files stay as they are now, but nobody can bring back what they were before.`}</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></Sheet>;
 }
 function InAll({ r, of }: { r: Room; of: Read<Room> }) {
   const [asking, ask] = useState(false), files = Math.max(0, r.used - r.versions - r.bin), near = nearlySaid(r), share = (n: number) => r.limit > 0 ? n / r.limit : 0;

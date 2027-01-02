@@ -21,7 +21,7 @@ import { OldMessages } from './moved-chats.tsx';
 
 type Chat = typeof import('../../chat/index.ts');
 /** You, as Chat has you here. (The older one's own `mine` says none of this.) */
-const you = (): Me | null => { const m = mine.value; return home.value === 'here' && m && 'receipts' in m ? m as Me : null; };
+export const you = (): Me | null => { const m = mine.value; return home.value === 'here' && m && 'receipts' in m ? m as Me : null; };
 /** For its row in Settings. What others see: 'They see when you’ve read things'. Null while chats aren't here, and then there's no row. */
 export const useChats = (on: boolean): Told => { if (!on || home.value !== 'here') return null; const m = you(); return m ? m.receipts ? 'They see when you’ve read things' : 'They don’t see when you’ve read things' : undefined; };
 
@@ -39,7 +39,7 @@ function Here() {
 type Of = { m: Me; chat: Chat };
 
 /* ---- you ---- */
-const NAME = /^[a-z0-9_]{3,20}$/;
+export const NAME = /^[a-z0-9_]{3,20}$/;
 /** As it's kept: somebody may write it with the @ it's shown with, or with capitals and spaces. */
 export const nameFrom = (typed: string) => typed.trim().replace(/^@/, '').toLowerCase().replace(/\s+/g, '_');
 function Called({ m, chat }: Of) {
@@ -60,11 +60,11 @@ function Seen({ m, chat }: Of) {
 /* ---- what you're told ---- */
 /** What a notice says on this device. Kept as `chat.show`, where the page that draws them reads it; nothing kept is only names. */
 export type Show = 'words' | 'names' | 'none';
-const SHOWS: Record<Show, string> = { words: 'Notices here say who it’s from and what they said. This device opens it: InFlite still can’t read it.', names: 'Notices here say who it’s from, and not what they said.', none: 'Notices here say only that there’s a message.' };
-const CHOICES: { value: Show; label: string }[] = [{ value: 'words', label: 'Names and words' }, { value: 'names', label: 'Names only' }, { value: 'none', label: 'Neither' }];
+export const SHOWS: Record<Show, string> = { words: 'Notices here say who it’s from and what they said. This device opens it: InFlite still can’t read it.', names: 'Notices here say who it’s from, and not what they said.', none: 'Notices here say only that there’s a message.' };
+export const CHOICES: { value: Show; label: string }[] = [{ value: 'words', label: 'Names and words' }, { value: 'names', label: 'Names only' }, { value: 'none', label: 'Neither' }];
 /** The iPhone app this is in: null in a browser, undefined until it's here. */
-type App = typeof import('../../native.ts');
-function useApp(): App | null | undefined { const [app, set] = useState<App | null | undefined>(inApp() ? undefined : null); useEffect(() => { let on = true; if (inApp()) load.quietly(() => import('../../native.ts')).then((n) => { if (on) set(n); }, () => {}); return () => { on = false; }; }, []); return app; }
+export type App = typeof import('../../native.ts');
+export function useApp(): App | null | undefined { const [app, set] = useState<App | null | undefined>(inApp() ? undefined : null); useEffect(() => { let on = true; if (inApp()) load.quietly(() => import('../../native.ts')).then((n) => { if (on) set(n); }, () => {}); return () => { on = false; }; }, []); return app; }
 function Notices({ m, chat }: Of) {
   // (the app's notices never have what was said, and one from before it could heed this isn't offered it: whatever was chosen would be nothing but words)
   const app = useApp(), heeds = app === null || !!app?.hello.value?.can.shows, [kept, keep] = useKept<Show>('chat.show'), show = app ? app.showOf(kept) : kept ?? 'names', choose = (to: Show) => { keep(to); void app?.tellShow(app.showOf(to)).catch(() => {}); }, hours = hoursOf(me.value?.quiet), put = (notices: NonNullable<SendBody<'chat.set'>['notices']>) => chat.setMe({ notices });
@@ -75,7 +75,7 @@ function Notices({ m, chat }: Of) {
 
 /* ---- this device ---- */
 /** With only a finger to write with, Enter makes a line until they say otherwise (`chat.enter`; ../chat/compose.tsx reads it the same way). */
-const byFinger = () => matchMedia('(pointer: coarse)').matches;
+export const byFinger = () => matchMedia('(pointer: coarse)').matches;
 function OnThisDevice({ chat }: { chat: Chat }) {
   const [enter, keep] = useKept<boolean>('chat.enter'), [has, set] = useState<{ messages: number; files: number } | null>(null), [lost, lose] = useState(false), doing = useDoing(), look = () => chat.onDevice().then((x) => { set(x); lose(false); }, () => lose(true)); useEffect(() => { void look(); }, []);
   const clear = () => void doing.run(async () => { await chat.clearFiles(); await look(); }).then((r) => { if (r.ok) say('Cleared. Each comes back when you next look at it'); });

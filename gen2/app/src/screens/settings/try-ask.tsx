@@ -23,7 +23,7 @@ function Going({ at: r, asks, how }: { at: Result; asks?: string; how?: { read: 
   return <Stack gap={4}><Progress label={how ? `Reading ${Math.min(how.of, how.read + 1)} of ${how.of}` : `Question ${n} of ${r.of}`} value={how ? how.read / how.of : r.rows.length / r.of} />{asks && <Text>{`“${asks}”`}</Text>}<Text tone="mut">{`${r.rows.length ? `${right(r)} right and ${wrong} wrong so far. ` : ''}You can look at something else in InFlite, but keep it open.`}</Text><Line><Button onClick={stop}>Stop</Button></Line></Stack>;
 }
 /** The day it was, the hour, and what answered. */
-const whenOf = (r: Result, zone: string, today: string) => `${dateName(dayAt(zone, r.at), today)} at ${timeAt(zone, new Date(r.at).toISOString())}`;
+export const whenOf = (r: Result, zone: string, today: string) => `${dateName(dayAt(zone, r.at), today)} at ${timeAt(zone, new Date(r.at).toISOString())}`;
 function Came({ of: r }: { of: Result }) {
   const { zone, today } = useNow(), when = whenOf(r, zone, today), bad = r.rows.filter((x) => x.wrong.length), copy = async () => { try { await navigator.clipboard.writeText(asText(r, when)); say('Copied'); } catch { say('It couldn’t be copied. Try once more.'); } };
   return <Stack gap={4}><Card title={`${right(r)} of ${r.rows.length} right`} actions={<Button onClick={() => { void copy(); }}>Copy</Button>}><Stack gap={2}><Text>{`${when}${r.stopped ? `. Stopped before the other ${r.of - r.rows.length}` : ''}. ${pace(r)}`}</Text><Text size={2}>{`${r.model}, iOS ${r.ios}`}</Text></Stack></Card>

@@ -32,22 +32,38 @@ const look = () => refresh((n) => n === 'moves.list' || n === 'connections.list'
 /** For its row in Settings. How it stands: 'Ready to move'. Null until it's known that there's something to move, as most people never have a row. */
 export const useMoved = (on: boolean): Told => {
   const here = useHere(), h = how.value, { data } = useRoute('moves.list', on ? {} : null, { fresh: 60e3 }), { now, zone } = useNow(), unsent = useNotSent(); if (!on) return null; const said = unsent ? 'Some messages weren’t sent' : data ? movedSaid(data.moves, now, zone, data.offer?.areas, data.must?.areas) : null; if (!here || !h) return said;
-  // (what this device still has comes first, as it's nowhere else)
-  return h.waiting ? `${count(h.waiting, 'thing')} still to send from this device` : h.open || h.unread ? `${count(h.open || h.unread, 'thing')} on this device couldn’t be ${h.open ? 'saved' : 'read'}` : said ?? (h.found ? 'Everything on this device has come across' : 'Another person’s things are on this device');
+  return hereSaid(h) ?? said ?? (h.found ? 'Everything on this device has come across' : 'Another person’s things are on this device');
 };
+/** What this device still has of it that isn't over. (It comes first, as it's nowhere else) */
+export const hereSaid = (h: NonNullable<typeof how.value>): string | undefined => h.waiting ? `${count(h.waiting, 'thing')} still to send from this device` : h.open || h.unread ? `${count(h.open || h.unread, 'thing')} on this device couldn’t be ${h.open ? 'saved' : 'read'}` : undefined;
 
-/** What this device still had of it is above the rest. */
-export const Moved: Section | null = () => {
+/** What there is to say of it, and why there's nothing when there isn't. The iPhone app's own page says it too (../../native/moved-page.tsx). */
+export function useMoving() {
   const here = useHere(), of = useRoute('moves.list', {}), unknown = !early() && (found.value === undefined || !!found.value && !how.value), came = !!me.value?.has.older;
   // (somebody new here who has nothing there may never have heard of it)
-  const title = came || here || !of.data || of.data.moves.length ? 'From the older InFlite' : 'Moving here'; useTitle(title);
-  const none = here ? null : unknown ? online.value ? <Waiting label="Looking at what’s on this device" /> : <Empty title="You’re offline">What the older InFlite left on this device is shown once you’re back online.</Empty>
-    : <Empty title="Nothing to move" action={<Button href="/settings">All settings</Button>}>{!came ? of.data?.unsaid ? JUST_NOW : 'Everything you have is here.' : me.value?.has.gen1 ? 'What you keep in the older InFlite shows here when it’s ready to move.' : 'Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.'}</Empty>;
+  const title = came || here || !of.data || of.data.moves.length ? 'From the older InFlite' : 'Moving here', none = here || unknown && online.value ? null : unknown ? { title: 'You’re offline', says: 'What the older InFlite left on this device is shown once you’re back online.' }
+    : { title: 'Nothing to move', says: !came ? of.data?.unsaid ? JUST_NOW : 'Everything you have is here.' : me.value?.has.gen1 ? 'What you keep in the older InFlite shows here when it’s ready to move.' : 'Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.' };
+  return { here, of, title, looking: unknown && online.value, none, settings: !unknown };
+}
+/** What this device still had of it is above the rest. */
+export const Moved: Section | null = () => {
+  const { here, of, title, looking, none: no, settings } = useMoving(); useTitle(title);
+  const none = no ? <Empty title={no.title} action={settings && <Button href="/settings">All settings</Button>}>{no.says}</Empty> : looking && !here ? <Waiting label="Looking at what’s on this device" /> : null;
   const moves = <Ready of={of} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={none}>{(list) => <All of={list} />}</Ready>; return <Detail title={title}><Stack gap={7}>{here && <OnThisDevice />}<NotSent />{moves}</Stack></Detail>;
 };
-function All({ of }: { of: List }) {
+/** Those there are, in their order, and which of them has the page's one button. */
+export function useMoves(of: List) {
   const list = plainly(of, canSignIn(), me.value?.has.older === 'here'), { moves } = list, must = list.must?.areas, may = list.offer?.areas, links = useRoute('connections.list', moves.some((m) => m.id === 'fitness' && m.state === 'moved') ? {} : null, { fresh: 60e3 }).data?.connections, whole = blockOf(list, linksOf(links));
   const order = useRef<MoveId[] | undefined>(undefined); order.current = inOrder(moves, order.current); const all = order.current.map((id) => moves.find((m) => m.id === id)!), main = mainOf(all, shutOut.value.length > 0 || !!whole?.main, may), first = all.find((m) => m.state === 'offered' && !OWN[m.id])?.id;
+  return { all, must, may, whole, main, first };
+}
+/** One of them by itself, with all there is to say of it and to press. */
+export function OneMove({ id, of }: { id: MoveId; of: List }) {
+  const { all, must, may, whole } = useMoves(of), m = all.find((x) => x.id === id), Own = OWN[id]; if (!m) return <Text>It isn’t here any more.</Text>;
+  return Own ? <Own of={m} main must={must?.includes(id)} said={whole?.says} /> : <Block of={m} may={may} main full must={must?.includes(id)} said={whole?.says} />;
+}
+function All({ of }: { of: List }) {
+  const { all, must, may, whole, main, first } = useMoves(of), moves = all;
   return <Stack gap={7}>{whole && <Stack gap={4}><Stack gap={2}><Text size={4} strong as="h2">{whole.title}</Text><Text tone="mut">{whole.says}</Text></Stack><Line><Button kind={whole.main && !shutOut.value.length ? 'go' : undefined} href="/settings/bring">{whole.go}</Button></Line></Stack>}
     {all.map((m) => { const { id } = m, Own = OWN[id]; return Own ? <Own key={id} of={m} main={main === id} must={must?.includes(id)} said={whole?.says} /> : <section key={id} aria-label={titleOf(m, keepsTrying(m, !!must?.includes(id)))}><Block of={m} may={may} main={main === id} full={first === id} must={must?.includes(id)} said={whole?.says} /></section>; })}
     <NeedsConnection>{moves.some((m) => m.canGoBack) ? 'Connect to move anything, or to go back.' : 'Connect to change anything here.'}</NeedsConnection><Morning going={moves.some((m) => m.state === 'moving' || m.state === 'returning')} /></Stack>;
@@ -78,8 +94,8 @@ function Block({ of: m, may, main, full, must = false, said = '' }: { of: Move; 
     {act === 'switch' && w.use && <Line gap={2}><Button kind={kind} disabled={off} onClick={() => start({ step: 'switch' }, 'switch')}>{doing.busy === 'switch' ? 'Starting' : w.use}</Button>{m.canGoBack && <Button disabled={!!doing.busy} onClick={() => { doing.clear(); leave(true); }}>Not now</Button>}</Line>}
     {!leaving && <Trouble of={doing.error} />}
     {m.canGoBack && (m.state === 'moved' || m.state !== 'returning' && needsYou(m)) && <Line><Button kind="plain" disabled={!!doing.busy} label={here ? `Go back to the older InFlite with ${w.name}` : `Stop moving ${w.name}`} onClick={() => { doing.clear(); leave(true); }}>{here ? 'Go back to the older InFlite' : 'Stop moving'}</Button></Line>}
-    {leaving && act === 'switch' ? <Sheet title={`Leave ${w.name} where it is?`} onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>Keep the copy</Button><Button kind="bad" disabled={off} onClick={() => { void back(); }}>{doing.busy === 'back' ? 'Deleting it' : 'Delete the copy'}</Button></>}><Stack gap={3}>{notNow(m).map((s) => <Text key={s}>{s}</Text>)}</Stack><NeedsConnection /><Trouble of={doing.error} /></Sheet>
-      : leaving && <Sheet title={here ? 'Go back to the older InFlite?' : `Stop moving ${w.name}?`} onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>{here ? 'Stay' : 'Carry on'}</Button><Button kind="bad" disabled={off} onClick={() => { void back(); }}>{here ? doing.busy === 'back' ? 'Going back' : 'Go back' : doing.busy === 'back' ? 'Stopping' : 'Stop'}</Button></>}><Stack gap={3}>{(here ? [...w.back, ...m.parts.flatMap(leavesSaid)] : ['Nothing has moved yet, so everything stays in the older InFlite. You can move again later.']).map((s) => <Text key={s}>{s}</Text>)}</Stack><NeedsConnection /><Trouble of={doing.error} /></Sheet>}</Stack>;
+    {leaving && act === 'switch' ? <Sheet of={m.id === 'money' ? 'money' : ''} title={`Leave ${w.name} where it is?`} onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>Keep the copy</Button><Button kind="bad" disabled={off} onClick={() => { void back(); }}>{doing.busy === 'back' ? 'Deleting it' : 'Delete the copy'}</Button></>}><Stack gap={3}>{notNow(m).map((s) => <Text key={s}>{s}</Text>)}</Stack><NeedsConnection /><Trouble of={doing.error} /></Sheet>
+      : leaving && <Sheet of={m.id === 'money' ? 'money' : ''} title={here ? 'Go back to the older InFlite?' : `Stop moving ${w.name}?`} onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>{here ? 'Stay' : 'Carry on'}</Button><Button kind="bad" disabled={off} onClick={() => { void back(); }}>{here ? doing.busy === 'back' ? 'Going back' : 'Go back' : doing.busy === 'back' ? 'Stopping' : 'Stop'}</Button></>}><Stack gap={3}>{(here ? [...w.back, ...m.parts.flatMap(leavesSaid)] : ['Nothing has moved yet, so everything stays in the older InFlite. You can move again later.']).map((s) => <Text key={s}>{s}</Text>)}</Stack><NeedsConnection /><Trouble of={doing.error} /></Sheet>}</Stack>;
 }
 /** `main`: what's to be put right first is the page's one thing to press. */
 function First({ of: m, main }: { of: Move; main: boolean }) {
@@ -102,10 +118,11 @@ function Calendars({ of: m, busy, onAgain }: { of: Move; busy: string; onAgain: 
   const need = calendarsOf(m), all = useRoute('connections.list', need ? {} : null, { fresh: 60e3 }), [open, set] = useState<{ name: string; id: string } | null>(null), [done, add] = useState<string[]>([]); if (!need) return null; const by = kindOf({ id: 'calendar-link' }, all.data?.connections ?? []), each = need.all.map((c, i) => ({ ...c, id: `${c.name}:${need.all.slice(0, i).filter((x) => x.name === c.name).length}` }));
   return <Stack gap={2}><div><Label>Calendars to connect again</Label><Rows>{each.map(({ id, name, again }) => <Thing key={id} wrap glyph="link" title={name || 'A calendar by its link'} detail={again && 'Couldn’t be read directly'} end={again ? <Button disabled={!online.value || !!busy} label={`Try again: ${name}`} onClick={() => onAgain(id)}>Try again</Button> : done.includes(id) ? <Text as="span" size={2} tone="mut">Connected</Text> : <Button disabled={!online.value || !by} label={`Connect ${name || 'a calendar'}`} onClick={() => set({ name, id })}>Connect</Button>} />)}</Rows></div>
     <Text size={2} tone="mut">{need.until}</Text>
-    {open && by && <Sheet title={`Connect ${open.name || 'a calendar'}`} onClose={() => set(null)}><Text tone="mut">Its address is where you first got it: in the calendar app or on the website it came from.</Text><Connect of={by} called={open.name || undefined} onDone={() => { add((x) => [...x, open.id]); set(null); say(`${open.name || 'That calendar'} is connected`); void look(); }} /></Sheet>}</Stack>;
+    {open && by && <Sheet of="" title={`Connect ${open.name || 'a calendar'}`} onClose={() => set(null)}><Text tone="mut">Its address is where you first got it: in the calendar app or on the website it came from.</Text><Connect of={by} called={open.name || undefined} onDone={() => { add((x) => [...x, open.id]); set(null); say(`${open.name || 'That calendar'} is connected`); void look(); }} /></Sheet>}</Stack>;
 }
 /** The morning summary isn't in the list of what moves: it's brought with a tap, where notifications are, or comes by itself where it has to be here. The older one is asked each time, so not at every step of a move. */
+export const useMorning = (going: boolean): string | undefined => { const it = useRoute('notices.older', me.value?.has.gen1 && !going ? {} : null, { fresh: 60e3, hold: true }).data?.morning; return it && !it.brought ? `The older InFlite sends it at ${it.at}. ${it.self ? 'It comes from here by itself, once notifications are on here.' : 'You can bring it here in Notifications.'}` : undefined; };
 function Morning({ going }: { going: boolean }) {
-  const it = useRoute('notices.older', me.value?.has.gen1 && !going ? {} : null, { fresh: 60e3, hold: true }).data?.morning; if (!it || it.brought) return null;
-  return <div><Label>Moved separately</Label><Rows><Thing wrap glyph="bell" title="Your morning summary" detail={`The older InFlite sends it at ${it.at}. ${it.self ? 'It comes from here by itself, once notifications are on here.' : 'You can bring it here in Notifications.'}`} href="/settings/notifications" /></Rows></div>;
+  const says = useMorning(going); if (!says) return null;
+  return <div><Label>Moved separately</Label><Rows><Thing wrap glyph="bell" title="Your morning summary" detail={says} href="/settings/notifications" /></Rows></div>;
 }

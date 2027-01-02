@@ -61,6 +61,8 @@ struct TuneRow: Codable, Equatable, Identifiable {
   var off: Bool?
   var on: Bool?
   var pick: Pick?
+  /// Whether it’s on, at its end.
+  var turn: Flag?
 
   var opens: Bool { href != nil || press != nil }
   var isDot: Bool { tile.map { $0.text == nil && $0.glyph == nil } ?? false }

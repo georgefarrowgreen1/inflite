@@ -1,0 +1,38 @@
+{
+ "at": "/settings/spaces",
+ "title": "Spaces",
+ "says": "Anything you put in a space is shared with everyone in it. Everything else is only yours.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "spaces",
+   "k": "set",
+   "rows": [
+    {
+     "id": "spc_home",
+     "title": "Home",
+     "detail": "Household. You, Ben and Sam",
+     "end": "You run it",
+     "href": "/settings/spaces/spc_home"
+    },
+    {
+     "id": "spc_club",
+     "title": "Fell Hundred",
+     "detail": "Group. You, Ben and Sam",
+     "end": "Can only look",
+     "href": "/settings/spaces/spc_club"
+    }
+   ],
+   "ends": [
+    {
+     "id": "make",
+     "label": "Make a space"
+    }
+   ]
+  }
+ ]
+}

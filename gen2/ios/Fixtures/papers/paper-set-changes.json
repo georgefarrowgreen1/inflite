@@ -1,0 +1,72 @@
+{
+ "at": "/settings/changes",
+ "title": "Changes",
+ "says": "Whoever or whatever made a change, it’s here with the reason, and you can put it back.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "show",
+   "k": "set",
+   "rows": [
+    {
+     "id": "which",
+     "title": "Show",
+     "pick": {
+      "id": "space",
+      "on": "",
+      "items": [
+       {
+        "id": "",
+        "label": "Everything"
+       },
+       {
+        "id": "me",
+        "label": "Only yours"
+       },
+       {
+        "id": "spc_home",
+        "label": "Home"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "changes",
+   "k": "set",
+   "rows": [
+    {
+     "id": "past:a",
+     "title": "Moved River loop, a",
+     "detail": "Rides and the weather, at 09:00. Rain from two.",
+     "act": {
+      "id": "undo:a",
+      "label": "Undo"
+     }
+    },
+    {
+     "id": "past:b",
+     "title": "Moved River loop, b",
+     "detail": "Rides and the weather, at 09:00. Rain from two.",
+     "end": "Undone"
+    },
+    {
+     "id": "past:c",
+     "title": "Moved River loop, c",
+     "detail": "Rides and the weather, at 09:00. Rain from two. It’s been changed since."
+    }
+   ],
+   "ends": [
+    {
+     "id": "more",
+     "label": "Show more"
+    }
+   ]
+  }
+ ]
+}

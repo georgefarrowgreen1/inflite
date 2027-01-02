@@ -1,0 +1,106 @@
+{
+ "at": "/settings/access/app_1",
+ "title": "Claude",
+ "says": "Joined on 2 November 2026.",
+ "look": "plain",
+ "up": {
+  "href": "/settings/access",
+  "label": "What can get in"
+ },
+ "parts": [
+  {
+   "id": "held:0",
+   "k": "set",
+   "title": "InFlite paused it",
+   "says": "In an hour it opened far more emails than anyone reads.",
+   "rows": [],
+   "ends": [
+    {
+     "id": "go-on",
+     "label": "Let it go on"
+    }
+   ]
+  },
+  {
+   "id": "then:0",
+   "k": "set",
+   "rows": [
+    {
+     "id": "when",
+     "title": "It began on Friday at 18:00"
+    },
+    {
+     "id": "unchanged",
+     "title": "Nothing was changed"
+    }
+   ]
+  },
+  {
+   "id": "reach",
+   "k": "set",
+   "says": "Less is at once. More needs your passkey.",
+   "rows": [
+    {
+     "id": "see",
+     "title": "It can see",
+     "detail": "Your day, people and library",
+     "press": "see"
+    },
+    {
+     "id": "whose",
+     "title": "Whose",
+     "detail": "Only yours",
+     "press": "whose"
+    },
+    {
+     "id": "acts",
+     "title": "Changes",
+     "detail": "It puts changes forward, and you say yes",
+     "press": "acts"
+    },
+    {
+     "id": "time",
+     "title": "It lasts",
+     "detail": "Until you end it",
+     "press": "time"
+    }
+   ]
+  },
+  {
+   "id": "sees",
+   "k": "set",
+   "rows": [
+    {
+     "id": "sees",
+     "title": "See what Claude sees",
+     "detail": "Your day, as it gets it",
+     "href": "/settings/access/app_1/sees"
+    }
+   ]
+  },
+  {
+   "id": "did",
+   "k": "say",
+   "text": "It hasn’t done anything in the last thirty days.",
+   "quiet": true
+  },
+  {
+   "id": "kept-for",
+   "k": "say",
+   "text": "Kept for thirty days. What it searched for, and what it read, never is.",
+   "quiet": true
+  },
+  {
+   "id": "stop",
+   "k": "set",
+   "rows": [],
+   "ends": [
+    {
+     "id": "end",
+     "label": "End its access",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

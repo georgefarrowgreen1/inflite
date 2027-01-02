@@ -70,7 +70,7 @@ struct KeptPlace: Codable, Equatable {
   }
 
   /// What’s being done there wouldn’t be there any more, or it says nothing without what was asked of it.
-  private static let never: Set<String> = [NativePaths.record, "/welcome", "/mail/new", "/fitness/routes/new", "/settings/recovery", "/money/company"]
+  private static let never: Set<String> = [NativePaths.record, "/welcome", "/mail/new", "/fitness/routes/new", "/settings/recovery", "/settings/key", "/settings/delete", "/money/company"]
   static func opens(_ path: String) -> Bool {
     NativePaths.isMade(path) && path != "/astra" && !path.hasPrefix("/astra/") && !never.contains(path)
   }

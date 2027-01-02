@@ -48,14 +48,14 @@ function More({ all }: { all?: All }) {
     <Rows><Setting title="What InFlite takes from mail" href="/settings/rules" />{move && <Setting title="From the older InFlite" detail={crossing && crossingShort(crossing, move, zone, now)} href="/settings/moved" />}{owner && <Setting title="Who can use Mail" value={others === undefined ? undefined : others ? `You and ${count(others, 'other')}` : 'Only you'} href="/settings/mail/who" />}</Rows>
     {signing && all && <Signature all={all} onClose={() => sign(false)} />}</>;
 }
-function Signature({ all, onClose }: { all: All; onClose: () => void }) {
+export function Signature({ all, onClose }: { all: All; onClose: () => void }) {
   const [typed, setTyped] = useState<string | null>(null), signature = signatureOf(undefined, typed ?? all.signature);
-  return <Sheet title="Signature" onClose={onClose}><NeedsConnection>Changing it needs a connection.</NeedsConnection><Typed what="Your signature" label="Under what you write, from every address" rows={4} maxLength={5000} had={all.signature} save={(v) => call('mail.settings', { body: { signature: v } }).then(again)} onType={setTyped} />{signature && <PenSign>{signature}</PenSign>}</Sheet>;
+  return <Sheet of="mail" title="Signature" onClose={onClose}><NeedsConnection>Changing it needs a connection.</NeedsConnection><Typed what="Your signature" label="Under what you write, from every address" rows={4} maxLength={5000} had={all.signature} save={(v) => call('mail.settings', { body: { signature: v } }).then(again)} onType={setTyped} />{signature && <PenSign>{signature}</PenSign>}</Sheet>;
 }
 
 /* ---- who can use Mail: the owner's ---- */
 type Given = AnswerOf<'mail.people'>['people'][number];
-const boxesSaid = (n: number) => n ? `${count(n, 'mailbox', 'mailboxes')} connected` : '', chosenSaid = (p: Given, wait: string | null) => p.address ?? (wait ? 'Can’t choose an address yet' : 'Hasn’t chosen yet');
+export const boxesSaid = (n: number) => n ? `${count(n, 'mailbox', 'mailboxes')} connected` : '', chosenSaid = (p: Given, wait: string | null) => p.address ?? (wait ? 'Can’t choose an address yet' : 'Hasn’t chosen yet');
 /** The same in a line, for someone's own page. */
 export const mailSaid = (p: Given, wait: string | null) => p.mail ? `On. ${chosenSaid(p, wait)}` : p.address ? `Off. Had ${p.address}` : 'Off';
 const BACK = { href: '/settings/mail', label: 'Mail' };
@@ -68,10 +68,10 @@ function WhoCan({ person }: { person?: string }) {
       {of && <OneCan key={of.account} of={of} domain={domain} wait={wait} onClose={close} />}</Stack>; }}</Ready>;
 }
 /** One person, with what turning it on or off would do said before it's done. */
-function OneCan({ of: p, domain, wait, onClose }: { of: Given; domain: string; wait: string | null; onClose: () => void }) {
+export function OneCan({ of: p, domain, wait, onClose }: { of: Given; domain: string; wait: string | null; onClose: () => void }) {
   const doing = useDoing(), guest = p.role === 'guest', stuck = p.role === 'owner' || guest && !p.mail;
   const set = async (mail: boolean) => { if (!(await doing.run(() => confirmThen(() => call('mail.give', { params: { id: p.account }, body: { mail } })))).ok) return; say(`Mail is ${mail ? 'on' : 'off'} for ${p.name}`); onClose(); void refresh((n) => n === 'mail.people'); };
-  return <Sheet title={`Mail for ${p.name}`} onClose={onClose} footer={stuck ? undefined : <><Button onClick={onClose}>{p.mail ? 'Leave it on' : 'Not now'}</Button><Button kind={p.mail ? 'bad' : 'go'} disabled={!!doing.busy || !online.value} onClick={() => { void set(!p.mail); }}>{doing.busy ? p.mail ? 'Turning it off' : 'Turning it on' : p.mail ? 'Turn it off' : 'Turn it on'}</Button></>}>
+  return <Sheet of="mail" title={`Mail for ${p.name}`} onClose={onClose} footer={stuck ? undefined : <><Button onClick={onClose}>{p.mail ? 'Leave it on' : 'Not now'}</Button><Button kind={p.mail ? 'bad' : 'go'} disabled={!!doing.busy || !online.value} onClick={() => { void set(!p.mail); }}>{doing.busy ? p.mail ? 'Turning it off' : 'Turning it on' : p.mail ? 'Turn it off' : 'Turn it on'}</Button></>}>
     {(p.mail || p.address) && <Facts items={[['Mail', p.mail ? 'On' : 'Off'], ['Address', p.address ? <Address>{p.address}</Address> : chosenSaid(p, wait)], ...(p.boxes ? [['Their own', boxesSaid(p.boxes)] as [string, string]] : [])]} />}
     {p.role === 'owner' ? <Text>Mail is always on for you.</Text> : guest && !p.mail ? <Text>A guest can’t have Mail. It’s for members.</Text> : p.mail ? <Stack gap={2}><Text strong>If you turn it off</Text>
       {p.address && <Text>{`New mail to ${p.address} is refused, as if there were no such address, and whoever sent it is told.`}</Text>}<Text>Anything they’ve written that’s waiting to go doesn’t go, and they’re told.</Text>{p.boxes > 0 && <Text>{p.boxes === 1 ? 'InFlite stops looking at the mailbox they connected.' : 'InFlite stops looking at the mailboxes they connected.'}</Text>}
@@ -81,8 +81,8 @@ function OneCan({ of: p, domain, wait, onClose }: { of: Given; domain: string; w
 }
 
 /* ---- who writes to them ---- */
-const FEW = 20, decidedSaid = (d: Omit<Decision, 'address'>) => d.unwanted ? 'Sent to Spam' : [d.sort && `In ${d.sort === 'people' ? 'People' : 'Updates'}`, d.pictures && (d.sort ? 'pictures shown' : 'Pictures shown')].filter(Boolean).join(', ');
-const decidedOf = (people: Person[]) => people.map((p) => ({ p, now: decidedNow(p, p.address) })).filter(({ now }) => decidedSaid(now));
+export const FEW = 20, decidedSaid = (d: Omit<Decision, 'address'>) => d.unwanted ? 'Sent to Spam' : [d.sort && `In ${d.sort === 'people' ? 'People' : 'Updates'}`, d.pictures && (d.sort ? 'pictures shown' : 'Pictures shown')].filter(Boolean).join(', ');
+export const decidedOf = (people: Person[]) => people.map((p) => ({ p, now: decidedNow(p, p.address) })).filter(({ now }) => decidedSaid(now));
 export const Senders: Section | null = () => {
   const { may } = useMailAccess(), route = useRoute('mail.known', may ? { query: { decided: '1' } } : null, { fresh: 5000 }), [open, setOpen] = useState<Person | null>(null), [every, setEvery] = useState(false); if (may === false) return <NoMail />;
   return <SettingPage back={BACK}><Ready of={route} what="What you’ve decided" lines={2}>{({ people }) => { const all = decidedOf(people); return !all.length ? <Text tone="mut">Nobody yet. Press a sender’s name on any message.</Text> : <Stack gap={2}><Rows>{(every ? all : all.slice(0, FEW)).map(({ p, now }) => { const name = plain(p.name) || plain(p.address); return <Row key={p.address} wrap title={name} detail={<>{decidedSaid(now)}{name !== plain(p.address) && <><br /><Address>{plain(p.address)}</Address></>}</>} onOpen={() => setOpen(p)} end={now.unwanted ? <Button label={`Let their mail in: ${name}`} onClick={() => decide({ address: p.address, unwanted: false }, `Mail from ${name} is let in again`)}>Let their mail in</Button> : undefined} />; })}</Rows>

@@ -6,5 +6,5 @@ struct SigningPage: View {
 
   init(_ paper: Paper) { self.paper = paper }
 
-  var body: some View { PaperPage(paper) }
+  var body: some View { SettledPage(paper) }
 }

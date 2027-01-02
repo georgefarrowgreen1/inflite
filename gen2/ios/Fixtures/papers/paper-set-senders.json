@@ -1,0 +1,183 @@
+{
+ "at": "/settings/mail/senders",
+ "title": "Senders you’ve sorted",
+ "look": "plain",
+ "up": {
+  "href": "/settings/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "all",
+   "k": "set",
+   "rows": [
+    {
+     "id": "shop0@example.com",
+     "title": "shop0@example.com",
+     "detail": "Turned away",
+     "press": "sender:shop0@example.com",
+     "act": {
+      "id": "in:shop0@example.com",
+      "label": "Let their mail in"
+     }
+    },
+    {
+     "id": "shop1@example.com",
+     "title": "Shop 1",
+     "detail": "In News. shop1@example.com",
+     "press": "sender:shop1@example.com"
+    },
+    {
+     "id": "shop2@example.com",
+     "title": "Shop 2",
+     "detail": "Turned away. shop2@example.com",
+     "press": "sender:shop2@example.com",
+     "act": {
+      "id": "in:shop2@example.com",
+      "label": "Let their mail in"
+     }
+    },
+    {
+     "id": "shop3@example.com",
+     "title": "Shop 3",
+     "detail": "In News. shop3@example.com",
+     "press": "sender:shop3@example.com"
+    },
+    {
+     "id": "shop4@example.com",
+     "title": "Shop 4",
+     "detail": "Turned away. shop4@example.com",
+     "press": "sender:shop4@example.com",
+     "act": {
+      "id": "in:shop4@example.com",
+      "label": "Let their mail in"
+     }
+    },
+    {
+     "id": "shop5@example.com",
+     "title": "Shop 5",
+     "detail": "In News. shop5@example.com",
+     "press": "sender:shop5@example.com"
+    },
+    {
+     "id": "shop6@example.com",
+     "title": "Shop 6",
+     "detail": "Turned away. shop6@example.com",
+     "press": "sender:shop6@example.com",
+     "act": {
+      "id": "in:shop6@example.com",
+      "label": "Let their mail in"
+     }
+    },
+    {
+     "id": "shop7@example.com",
+     "title": "Shop 7",
+     "detail": "In News. shop7@example.com",
+     "press": "sender:shop7@example.com"
+    },
+    {
+     "id": "shop8@example.com",
+     "title": "Shop 8",
+     "detail": "Turned away. shop8@example.com",
+     "press": "sender:shop8@example.com",
+     "act": {
+      "id": "in:shop8@example.com",
+      "label": "Let their mail in"
+     }
+    },
+    {
+     "id": "shop9@example.com",
+     "title": "Shop 9",
+     "detail": "In News. shop9@example.com",
+     "press": "sender:shop9@example.com"
+    },
+    {
+     "id": "shop10@example.com",
+     "title": "Shop 10",
+     "detail": "Turned away. shop10@example.com",
+     "press": "sender:shop10@example.com",
+     "act": {
+      "id": "in:shop10@example.com",
+      "label": "Let their mail in"
+     }
+    },
+    {
+     "id": "shop11@example.com",
+     "title": "Shop 11",
+     "detail": "In News. shop11@example.com",
+     "press": "sender:shop11@example.com"
+    },
+    {
+     "id": "shop12@example.com",
+     "title": "Shop 12",
+     "detail": "Turned away. shop12@example.com",
+     "press": "sender:shop12@example.com",
+     "act": {
+      "id": "in:shop12@example.com",
+      "label": "Let their mail in"
+     }
+    },
+    {
+     "id": "shop13@example.com",
+     "title": "Shop 13",
+     "detail": "In News. shop13@example.com",
+     "press": "sender:shop13@example.com"
+    },
+    {
+     "id": "shop14@example.com",
+     "title": "Shop 14",
+     "detail": "Turned away. shop14@example.com",
+     "press": "sender:shop14@example.com",
+     "act": {
+      "id": "in:shop14@example.com",
+      "label": "Let their mail in"
+     }
+    },
+    {
+     "id": "shop15@example.com",
+     "title": "Shop 15",
+     "detail": "In News. shop15@example.com",
+     "press": "sender:shop15@example.com"
+    },
+    {
+     "id": "shop16@example.com",
+     "title": "Shop 16",
+     "detail": "Turned away. shop16@example.com",
+     "press": "sender:shop16@example.com",
+     "act": {
+      "id": "in:shop16@example.com",
+      "label": "Let their mail in"
+     }
+    },
+    {
+     "id": "shop17@example.com",
+     "title": "Shop 17",
+     "detail": "In News. shop17@example.com",
+     "press": "sender:shop17@example.com"
+    },
+    {
+     "id": "shop18@example.com",
+     "title": "Shop 18",
+     "detail": "Turned away. shop18@example.com",
+     "press": "sender:shop18@example.com",
+     "act": {
+      "id": "in:shop18@example.com",
+      "label": "Let their mail in"
+     }
+    },
+    {
+     "id": "shop19@example.com",
+     "title": "Shop 19",
+     "detail": "In News. shop19@example.com",
+     "press": "sender:shop19@example.com"
+    }
+   ],
+   "ends": [
+    {
+     "id": "every",
+     "label": "Show all 30"
+    }
+   ]
+  }
+ ]
+}

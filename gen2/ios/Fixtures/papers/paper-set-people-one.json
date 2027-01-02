@@ -1,0 +1,75 @@
+{
+ "at": "/settings/people",
+ "title": "People",
+ "says": "Who’s in InFlite and how they’d get back in. What they’ve put in isn’t shown here.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "say",
+   "text": "Looking after people needs a connection.",
+   "quiet": true
+  },
+  {
+   "id": "people",
+   "k": "list",
+   "rows": [
+    {
+     "id": "acc_ada",
+     "title": "Maximiliana Featherstonehaugh-Cholmondeley",
+     "detail": "You",
+     "href": "/settings/people?person=acc_ada",
+     "face": {
+      "id": "acc_ada",
+      "name": "Maximiliana Featherstonehaugh-Cholmondeley"
+     }
+    }
+   ],
+   "title": "People"
+  },
+  {
+   "id": "only",
+   "k": "say",
+   "text": "It’s only you.",
+   "quiet": true
+  },
+  {
+   "id": "invite",
+   "k": "set",
+   "rows": [
+    {
+     "id": "invite",
+     "title": "Invite someone",
+     "href": "/settings/invitations"
+    }
+   ]
+  },
+  {
+   "id": "letters-lost",
+   "k": "note",
+   "text": "The messages couldn’t be read.",
+   "acts": [
+    {
+     "id": "letters:again",
+     "label": "Try again"
+    }
+   ]
+  },
+  {
+   "id": "older",
+   "k": "set",
+   "rows": [
+    {
+     "id": "older",
+     "title": "The older InFlite",
+     "detail": "Bringing people across, what’s left there, and when to stop using it",
+     "href": "/settings/people/first"
+    }
+   ]
+  }
+ ]
+}

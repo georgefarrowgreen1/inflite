@@ -1,0 +1,28 @@
+{
+ "at": "/settings/export",
+ "title": "Take a copy",
+ "says": "One file with everything InFlite holds about you: your account, your days, notes, people, mail, connections and every change. It’s JSON, which other tools can read.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "about",
+   "k": "say",
+   "text": "Sealed notes stay sealed in it, because InFlite can’t read them. What’s in your Bin is there too, kept apart. Files in your Library are listed, and you can save each one from there."
+  },
+  {
+   "id": "copy",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "get",
+     "label": "Make a copy",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

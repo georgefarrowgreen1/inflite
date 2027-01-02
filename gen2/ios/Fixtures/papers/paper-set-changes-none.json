@@ -1,0 +1,18 @@
+{
+ "at": "/settings/changes",
+ "title": "Changes",
+ "says": "Whoever or whatever made a change, it’s here with the reason, and you can put it back.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "none",
+   "title": "Nothing’s changed yet",
+   "text": "When you, someone you share with, a rule or Ask changes something, it’s written down here."
+  }
+ ]
+}
