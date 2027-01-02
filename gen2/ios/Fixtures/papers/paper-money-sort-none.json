@@ -6,6 +6,45 @@
   "href": "/money/spent",
   "label": "Where it goes"
  },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:bill",
+     "label": "A bill",
+     "glyph": "money"
+    },
+    {
+     "id": "add:subscription",
+     "label": "A subscription",
+     "glyph": "repeat"
+    },
+    {
+     "id": "add:payment",
+     "label": "A payment",
+     "glyph": "plus"
+    },
+    {
+     "id": "add:account",
+     "label": "An account",
+     "glyph": "library"
+    },
+    {
+     "id": "add:holding",
+     "label": "An investment",
+     "glyph": "money"
+    },
+    {
+     "id": "statement",
+     "label": "Payments from a statement",
+     "glyph": "file"
+    }
+   ]
+  }
+ ],
  "parts": [
   {
    "id": "none",

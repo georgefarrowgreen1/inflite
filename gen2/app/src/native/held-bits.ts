@@ -1,23 +1,13 @@
-// What the app's own pages of Investments, Dividends, Looking ahead and the ISA share (deep-held.ts, deep-income.ts, deep-ahead.ts, deep-isa.ts): the way back, a long list a piece at a time, and Money that's hidden. Pure.
+// What the app's own pages of Investments, Dividends, Looking ahead and the ISA share (deep-held.ts, deep-income.ts, deep-ahead.ts, deep-isa.ts): a long list a piece at a time, and how things are set out along a picture. Pure.
 import { INK } from './deep-bits.ts';
-import type { Act, Part } from './paper.ts';
-import type { Page } from './page-bits.ts';
+import type { Act } from './paper.ts';
 import type { Deep, DeepInk } from './parts-deep.ts';
-import { hushed } from './shelf-hush.ts';
 
-export const MONEY = { href: '/money', label: 'Money' }, INVESTED = { href: '/money/held', label: 'Investments' };
 /** The largest first, and what's left over pale: the colours of one bar in parts. */
 export const SHARED: (DeepInk | undefined)[] = [INK.easy, INK.middle, INK.heart, INK.hard, INK.gold];
-/** What's said of anything here, and never more: nothing of InFlite's is advice. */
-export const ADVICE = 'InFlite shows prices. It doesn’t give advice, and never buys or sells.';
 
-/** With Money hidden, every amount is dots: in what's written, and in what's read out. What 0 and 1 of the picture are goes as well, as the phone says those itself. */
-export function veiled(page: Page, hidden: boolean): Page {
-  if (!hidden) return page; const p = hushed(page); return { ...p, parts: p.parts.map((x): Part => x.k === 'deep' && x.scale.unit === POUNDS ? { ...x, scale: { low: 0, high: 100, unit: 'per cent of the most' } } : x) };
-}
-const POUNDS = 'pounds';
 /** What 0 and 1 of a picture of money are, for the phone's own sound of it. */
-export const inPounds = (low: number, high: number): Deep['scale'] => ({ low: Math.round(low) / 100, high: Math.round(Math.max(high, low + 1)) / 100, unit: POUNDS });
+export const inPounds = (low: number, high: number): Deep['scale'] => ({ low: Math.round(low) / 100, high: Math.round(Math.max(high, low + 1)) / 100, unit: 'pounds' });
 
 /** How many rows there are of a long list at first, how many more each time, and the most there ever are at once: the oldest shown go as more come, with the way back to them. */
 export const FIRST = 20, MORE = 40, MOST_ROWS = 240;

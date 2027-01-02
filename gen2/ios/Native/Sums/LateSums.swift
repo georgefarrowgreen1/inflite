@@ -133,7 +133,7 @@ enum LateSums {
   }
   /// A rebuilt page’s name is beside Back, and so it is before the page is there (Frame/PageMenu.swift, `DeepTitle`).
   static func isBeside(_ path: String) -> Bool {
-    path.hasPrefix("/fitness/progress/") || path.hasPrefix("/money/") && !path.hasPrefix("/money/held/") || path == "/fitness/heart" || path == "/fitness/season/what-if" || path.hasPrefix("/fitness/session/") || path.hasPrefix("/fitness/activities/") && path.hasSuffix("/review")
+    path.hasPrefix("/fitness/progress/") || path.hasPrefix("/money/") && !path.hasPrefix("/money/held/") && path != "/money/company" || path == "/fitness/heart" || path == "/fitness/season/what-if" || path.hasPrefix("/fitness/session/") || path.hasPrefix("/fitness/activities/") && path.hasSuffix("/review")
   }
   private static let names = [
     "/": "Today", "/people": "People", "/fitness": "Fitness", "/library": "Library", "/ask": "Ask", "/week": "Your week", "/month": "Month", "/weather": "Weather", "/weather/map": "Rain",

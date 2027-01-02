@@ -37,6 +37,7 @@ import { older } from './bits.ts';
 import { deep14, whole } from './here.ts';
 import { areaOf, isShut } from './locks.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
+import { hidden } from './money-hid.ts';
 import { only } from './near-ask.ts';
 import { AGAIN, hoursOf, lost } from './page-bits.ts';
 import type { Act, Face } from './paper.ts';
@@ -86,12 +87,13 @@ function One({ at, say, item, on, linked, weather, history, notes, again }: Make
     ...Object.fromEntries(facts.flatMap((f) => (f.ways ?? []).flatMap((w, i) => w.out ? [[`way:${f.name}:${i}`, () => { openOut(f.name === 'Where' && event?.data.location && !webOf(event.data.location) ? wayTo(event.data.location) : f.name === 'Where' && event?.data.location ? placeWay(event.data.location).href : w.href); }]] : []))),
     ...Object.fromEntries(votes.map((o) => [`vote:${o.id}`, () => act({ kind: 'vote', label: o.mine ? 'I can’t' : 'I can', route: 'items.vote', params: { id: item.id }, body: { option: o.id, yes: !o.mine } }, o.when)])), ...Object.fromEntries(votes.map((o) => [`settle:${o.id}`, () => act({ kind: 'approve', label: 'Settle', route: 'items.settle', params: { id: item.id }, body: { option: o.id, version: item.version } }, item.title)])),
   };
-  usePaper(say, planPaper({
+  // (a bill's amounts are as hidden here as in Money)
+  const page = planPaper({
     item, clock: a, leaf: leafOf(item, a, on), lead: item.type === 'task' && !item.data.due && !item.data.done ? '' : leadOf(item, a, { on, linked, told, drawn: !item.sealed }), facts, people: faces, first, changes: !fixed && !!(kind || changesHere(item)), menu, figures: figuresOf(item, way?.item.data), ...(way ? { line: keepable(way.line, 400) } : {}),
     ...(session && steps.length ? { shape: { says: shapeSaid(session.workout.name, sizeOf(session.is, session.sport), steps, levelsFor(session.sport)), steps: steps.map((s) => ({ ...s, label: `${Math.round(s.minutes)} min` })) } } : {}), hours: outside && its?.weather ? hoursOf(its.weather.hours.filter((h) => Date.parse(h.at) + 36e5 > now), its.zone, day!).filter((h) => h.at >= 0 && h.at < 24) : [],
     ...(sky ? { there: { hours: hoursOf(sky.hours.filter((h) => Date.parse(h.at) + 36e5 > now).slice(0, 24), sky.zone, today), says: sky.say } } : {}), ...(weather && !told ? { weather: weatherSaid(weather) } : {}), ...(open ? { votes: { all: votes, name: names.of, me: own, may: !fixed, off: !online.value } } : {}), asks, others, history, ...(because ? { because: { text: changedSaid(because, zone, now, whose), undo: !!because.undo && !!because.journal && !whyNot } } : {}),
     ...(fixed && (ready || item.readonly) ? { fixed: { says: fixed, ...(elsewhere ? { act: elsewhere } : {}) } } : {}), foot: footOf(item, spaces, own), up: item.type === 'money' ? { href: '/money', label: 'Money' } : item.type === 'place' ? { href: '/library', label: 'Library' } : !day || day === today ? { href: '/', label: 'Today' } : { href: `/day/${day}`, label: near! }, over: [...shell, ...notes],
-  }), does);
+  }); usePaper(say, ...(bill ? hidden(page, does) : [page, does] as const));
   return <>{out.sheet}{chat.sheet}</>;
 }
 export default Page;

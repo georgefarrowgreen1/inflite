@@ -8,6 +8,12 @@
  },
  "parts": [
   {
+   "id": "top",
+   "k": "purseTop",
+   "value": "£6,400",
+   "text": "left to pay in until 5 April"
+  },
+  {
    "id": "isa",
    "k": "deep",
    "mark": "steps",
@@ -99,10 +105,6 @@
      "label": "Mar"
     }
    ],
-   "lead": {
-    "value": "£6,400",
-    "text": "left to pay in until 5 April"
-   },
    "figs": [],
    "tall": 240,
    "title": "£13,600 of £20,000 paid in",
@@ -208,7 +210,6 @@
     {
      "id": "add",
      "label": "Add a payment in",
-     "glyph": "plus",
      "kind": "go"
     }
    ]

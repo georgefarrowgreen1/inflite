@@ -60,9 +60,9 @@
  ],
  "parts": [
   {
-   "id": "worth",
-   "k": "deepSay",
-   "title": "£15,186.50",
+   "id": "top",
+   "k": "purseTop",
+   "value": "£15,186.50",
    "text": "Up £42.10 today, 0.3%. Priced at 14:18. Since you bought: up £2,286.50, with £310 of dividends"
   },
   {
@@ -102,6 +102,10 @@
     {
      "id": "held:itm_fell",
      "title": "Fell Hundred Index Fund",
+     "face": {
+      "id": "itm_fell",
+      "name": "Fell Hundred Index Fund"
+     },
      "detail": "Up 0.2%. 310 shares. Broker",
      "end": "£12,402.50",
      "href": "/money/held/itm_fell"
@@ -109,6 +113,10 @@
     {
      "id": "held:itm_north",
      "title": "Northlake Energy",
+     "face": {
+      "id": "itm_north",
+      "name": "Northlake Energy"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£1,863.60",
      "href": "/money/held/itm_north"
@@ -116,6 +124,10 @@
     {
      "id": "held:itm_lake",
      "title": "Lakeland Water",
+     "face": {
+      "id": "itm_lake",
+      "name": "Lakeland Water"
+     },
      "detail": "Down 1.3%. 85 shares. Hollin",
      "end": "£920.40",
      "href": "/money/held/itm_lake"
@@ -123,6 +135,10 @@
     {
      "id": "held:itm_new",
      "title": "Whitby Harbour",
+     "face": {
+      "id": "itm_new",
+      "name": "Whitby Harbour"
+     },
      "detail": "40 shares. Broker",
      "end": "Getting its price",
      "href": "/money/held/itm_new"
@@ -201,6 +217,10 @@
     {
      "id": "watch:itm_york",
      "title": "York Rail",
+     "face": {
+      "id": "itm_york",
+      "name": "York Rail"
+     },
      "detail": "Up 1.1%. YORK.L",
      "end": "£8.42",
      "href": "/money/held/itm_york",
@@ -224,6 +244,10 @@
     {
      "id": "sold:itm_kes",
      "title": "Keswick Mills",
+     "face": {
+      "id": "itm_kes",
+      "name": "Keswick Mills"
+     },
      "detail": "Sold 3 March. Paid you £18.20 while you had it",
      "end": "Up £120",
      "href": "/money/held/itm_kes"
@@ -249,7 +273,7 @@
     },
     {
      "id": "isa",
-     "title": "Your ISA",
+     "title": "ISA",
      "detail": "What you’ve paid in this year, and what’s left",
      "href": "/money/isa"
     }

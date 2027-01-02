@@ -28,6 +28,13 @@
    "on": "coming"
   },
   {
+   "id": "top",
+   "k": "purseTop",
+   "before": "About",
+   "value": "£129",
+   "text": "a year, if they pay what they did last year"
+  },
+  {
    "id": "coming",
    "k": "deep",
    "mark": "bars",
@@ -56,10 +63,6 @@
      "label": "Sep"
     }
    ],
-   "lead": {
-    "value": "About £129",
-    "text": "a year, if they pay what they did last year"
-   },
    "title": "None of it is promised",
    "text": "Each is what it paid last year, a year on. The money comes a few weeks after the day.",
    "scale": {
@@ -244,6 +247,10 @@
     {
      "id": "due:0:itm_north",
      "title": "Northlake Energy",
+     "face": {
+      "id": "itm_north",
+      "name": "Northlake Energy"
+     },
      "detail": "About 12 February. 120 shares. ISA",
      "end": "£16.80",
      "href": "/money/held/itm_north"
@@ -251,6 +258,10 @@
     {
      "id": "due:1:itm_lake",
      "title": "Lakeland Water",
+     "face": {
+      "id": "itm_lake",
+      "name": "Lakeland Water"
+     },
      "detail": "About 26 February. 120 shares",
      "end": "£24.10",
      "href": "/money/held/itm_lake"
@@ -258,6 +269,10 @@
     {
      "id": "due:2:itm_north",
      "title": "Northlake Energy",
+     "face": {
+      "id": "itm_north",
+      "name": "Northlake Energy"
+     },
      "detail": "About 14 May. 120 shares. ISA",
      "end": "£16.80",
      "href": "/money/held/itm_north"
@@ -265,6 +280,10 @@
     {
      "id": "due:3:itm_lake",
      "title": "Lakeland Water",
+     "face": {
+      "id": "itm_lake",
+      "name": "Lakeland Water"
+     },
      "detail": "About 27 August 2027. 120 shares",
      "end": "£11.90",
      "href": "/money/held/itm_lake"
@@ -272,6 +291,10 @@
     {
      "id": "due:4:itm_fell",
      "title": "Fell Hundred Index Fund",
+     "face": {
+      "id": "itm_fell",
+      "name": "Fell Hundred Index Fund"
+     },
      "detail": "About 10 September 2027. 120 shares. Pension",
      "end": "£42",
      "href": "/money/held/itm_fell"
@@ -279,6 +302,10 @@
     {
      "id": "due:5:itm_ada",
      "title": "Ada’s fund",
+     "face": {
+      "id": "itm_ada",
+      "name": "Ada’s fund"
+     },
      "detail": "About 1 October 2027. 120 shares. Shared with you, so it isn’t counted",
      "end": "£99",
      "href": "/money/held/itm_ada"
@@ -287,7 +314,7 @@
    "title": "Expected",
    "end": {
     "id": "every",
-    "label": "See all"
+    "label": "All 7"
    }
   },
   {
@@ -297,6 +324,10 @@
     {
      "id": "payer:itm_lake",
      "title": "Lakeland Water",
+     "face": {
+      "id": "itm_lake",
+      "name": "Lakeland Water"
+     },
      "detail": "3.9% of what it’s worth, 4.4% of what you paid. Paid in 9 of the last 9 years. Raised it in 3 running. Paid less in 2020",
      "end": "£36",
      "href": "/money/held/itm_lake"
@@ -304,6 +335,10 @@
     {
      "id": "payer:itm_north",
      "title": "Northlake Energy",
+     "face": {
+      "id": "itm_north",
+      "name": "Northlake Energy"
+     },
      "detail": "2.7% of what it’s worth, 3.1% of what you paid",
      "end": "£51",
      "href": "/money/held/itm_north"
@@ -311,6 +346,10 @@
     {
      "id": "payer:itm_fell",
      "title": "Fell Hundred Index Fund",
+     "face": {
+      "id": "itm_fell",
+      "name": "Fell Hundred Index Fund"
+     },
      "detail": "0.3% of what it’s worth. Paid last year too",
      "end": "£42",
      "href": "/money/held/itm_fell"

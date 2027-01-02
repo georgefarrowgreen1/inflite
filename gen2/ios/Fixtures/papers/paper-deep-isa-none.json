@@ -20,7 +20,6 @@
     {
      "id": "add",
      "label": "Add a payment in",
-     "glyph": "plus",
      "kind": "go"
     }
    ]

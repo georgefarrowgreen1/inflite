@@ -31,6 +31,15 @@ final class PurseTests: XCTestCase {
     }
   }
 
+  func testEveryPageOfMoneyBeginsWithItsOneLargeFigure() throws {
+    for name in ["deep-held", "deep-income", "deep-income-paid", "deep-income-tax", "deep-ahead", "deep-ahead-goal", "deep-isa", "money-bills", "money-accounts", "money-spent"] {
+      let one = try paper(name), tops = one.parts.filter { if case .purse(.top) = $0.what { true } else { false } }
+      XCTAssertEqual(tops.map(\.id), ["top"], name)
+      // (which of three it is goes over it, where there are three)
+      XCTAssertEqual(one.parts.first { if case .choose = $0.what { false } else { true } }?.id, "top", name)
+    }
+  }
+
   func testAMonthIsWhereAFingerWouldLookForIt() throws {
     for name in ["money-months", "money-months-long", "money-months-one"] {
       let one = try XCTUnwrap(try paper(name).parts.compactMap { part -> PurseMonthsPart? in if case .purse(.months(let its)) = part.what { return its } else { return nil } }.first, name)

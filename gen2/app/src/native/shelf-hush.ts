@@ -33,7 +33,7 @@ export function hush(s: string, short = false): string {
 }
 
 /** What's never read out is left as it is, for what's opened and pressed goes by those. */
-const PLAINLY = new Set(['id', 'href', 'k', 'pic', 'glyph']);
+const PLAINLY = new Set(['id', 'href', 'k', 'pic', 'glyph', 'press']);
 /** Every word of a paper, hushed. */
 export const hushed = <T>(x: T, key = ''): T => typeof x === 'string' ? PLAINLY.has(key) ? x : hush(x) as T : Array.isArray(x) ? x.map((y: unknown) => hushed(y, key)) as T : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, hushed(y, k)])) as T : x;
 /** And of what it's to be made of: what's looked up, gone by or sent is as it was. (A note's body isn't words until it's been read out of its page, and is hushed there.) */

@@ -26,7 +26,6 @@ import { SplitSheet } from '../screens/money/split.tsx';
 import { ageSaid, isCash, type Answer, type Cash } from '../screens/money/sums.ts';
 import { deep14 } from './here.ts';
 import type { Does } from './made.ts';
-import { hides, hiding, showing } from './money-bits.ts';
 import { roundPaper } from './money-inner.ts';
 import { letGo, linePaper, pairOf } from './money-line.ts';
 import { keepOwn } from './near-over.ts';
@@ -35,8 +34,8 @@ import { picOf } from './wires.tsx';
 
 /** What the app draws of a sheet that's all its own. Counted, so that it's looked at again once any of it has changed. */
 function Kept({ name, page, does }: { name: string; page: Page; does: Does }) {
-  const paper = hides() ? hiding(page) : page, text = JSON.stringify(paper), n = useRef({ text, is: 0 }); if (n.current.text !== text) n.current = { text, is: n.current.is + 1 };
-  useLayoutEffect(() => keepOwn(name, { set: () => paper, does: { ...does, ...showing } })); return <span data-near={name} data-n={n.current.is} hidden />;
+  const text = JSON.stringify(page), n = useRef({ text, is: 0 }); if (n.current.text !== text) n.current = { text, is: n.current.is + 1 };
+  useLayoutEffect(() => keepOwn(name, { set: () => page, does })); return <span data-near={name} data-n={n.current.is} hidden />;
 }
 /** A change, and what went wrong with it. */
 const tries = (f: () => void) => { try { f(); } catch (e) { pass(failed(e).message); } };

@@ -11,7 +11,7 @@ import { closeOver, coverOver } from './locks-over.tsx';
 import { inked, read as readAll, type Eyes, type Read } from './reader.ts';
 import { deep14, whole } from './here.ts';
 import { added } from './letter-add.ts';
-import './near-adds.ts';
+import './near-adds.ts'; import './money-hid.ts';
 import { overDoes } from './near-over.ts';
 import { seers } from './seers.ts';
 import { signed, tidied } from './tidy.ts';

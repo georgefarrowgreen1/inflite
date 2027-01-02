@@ -60,6 +60,12 @@
  ],
  "parts": [
   {
+   "id": "top",
+   "k": "purseTop",
+   "value": "£15,186.50",
+   "text": "Up £42.10 today, 0.3%. Priced at 14:18"
+  },
+  {
    "id": "worth",
    "k": "deep",
    "mark": "curve",
@@ -538,10 +544,6 @@
      "label": "30 Dec"
     }
    ],
-   "lead": {
-    "value": "£15,186.50",
-    "text": "Up £42.10 today, 0.3%. Priced at 14:18"
-   },
    "figs": [
     {
      "id": "yours",
@@ -722,6 +724,10 @@
     {
      "id": "watch:itm_york",
      "title": "York Rail",
+     "face": {
+      "id": "itm_york",
+      "name": "York Rail"
+     },
      "detail": "Up 1.1%. YORK.L",
      "end": "£8.42",
      "href": "/money/held/itm_york",
@@ -745,6 +751,10 @@
     {
      "id": "sold:itm_kes",
      "title": "Keswick Mills",
+     "face": {
+      "id": "itm_kes",
+      "name": "Keswick Mills"
+     },
      "detail": "Sold 3 March. Paid you £18.20 while you had it",
      "end": "Up £120",
      "href": "/money/held/itm_kes"
@@ -770,7 +780,7 @@
     },
     {
      "id": "isa",
-     "title": "Your ISA",
+     "title": "ISA",
      "detail": "What you’ve paid in this year, and what’s left",
      "href": "/money/isa"
     }

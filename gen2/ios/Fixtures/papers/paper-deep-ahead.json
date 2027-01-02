@@ -8,6 +8,13 @@
  },
  "parts": [
   {
+   "id": "top",
+   "k": "purseTop",
+   "before": "About",
+   "value": "£11",
+   "text": "a month now, if they pay what they did last year"
+  },
+  {
    "id": "ahead",
    "k": "deep",
    "mark": "dots",
@@ -40,10 +47,6 @@
     }
    ],
    "figs": [],
-   "lead": {
-    "value": "About £11",
-    "text": "a month now, if they pay what they did last year"
-   },
    "stops": [
     {
      "id": "Now",

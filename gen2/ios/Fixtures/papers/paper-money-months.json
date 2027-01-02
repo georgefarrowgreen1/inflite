@@ -201,7 +201,6 @@
     {
      "id": "read",
      "title": "Read a statement",
-     "glyph": "file",
      "press": "statement"
     }
    ]

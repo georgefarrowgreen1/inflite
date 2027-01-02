@@ -8,6 +8,13 @@
  },
  "parts": [
   {
+   "id": "top",
+   "k": "purseTop",
+   "before": "About",
+   "value": "12 years",
+   "text": "until £50 a month, on these sums"
+  },
+  {
    "id": "ahead",
    "k": "deep",
    "mark": "dots",
@@ -40,10 +47,6 @@
     }
    ],
    "figs": [],
-   "lead": {
-    "value": "About 12 years",
-    "text": "until £50 a month, on these sums"
-   },
    "stops": [
     {
      "id": "Now",

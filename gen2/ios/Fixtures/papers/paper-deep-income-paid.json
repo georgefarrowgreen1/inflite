@@ -28,6 +28,12 @@
    "on": "paid"
   },
   {
+   "id": "top",
+   "k": "purseTop",
+   "value": "£104.35",
+   "text": "since August 2025, worked out from what you held"
+  },
+  {
    "id": "paid",
    "k": "deep",
    "mark": "bars",
@@ -56,10 +62,6 @@
      "label": "Oct"
     }
    ],
-   "lead": {
-    "value": "£104.35",
-    "text": "since August 2025, worked out from what you held"
-   },
    "title": "£93.30 was paid over the last twelve months",
    "scale": {
     "low": 0,
@@ -243,6 +245,10 @@
     {
      "id": "got:0:itm_north",
      "title": "Northlake Energy",
+     "face": {
+      "id": "itm_north",
+      "name": "Northlake Energy"
+     },
      "detail": "13 November. 120 shares. ISA",
      "end": "£16.80",
      "href": "/money/held/itm_north"
@@ -250,6 +256,10 @@
     {
      "id": "got:1:itm_fell",
      "title": "Fell Hundred Index Fund",
+     "face": {
+      "id": "itm_fell",
+      "name": "Fell Hundred Index Fund"
+     },
      "detail": "11 September. 120 shares. Pension",
      "end": "£41.10",
      "href": "/money/held/itm_fell"
@@ -257,6 +267,10 @@
     {
      "id": "got:2:itm_lake",
      "title": "Lakeland Water",
+     "face": {
+      "id": "itm_lake",
+      "name": "Lakeland Water"
+     },
      "detail": "28 August. 120 shares",
      "end": "£11.90",
      "href": "/money/held/itm_lake"
@@ -264,6 +278,10 @@
     {
      "id": "got:3:itm_lake",
      "title": "Lakeland Water",
+     "face": {
+      "id": "itm_lake",
+      "name": "Lakeland Water"
+     },
      "detail": "27 February. 120 shares",
      "end": "£23.50",
      "href": "/money/held/itm_lake"
@@ -271,6 +289,10 @@
     {
      "id": "got:4:itm_lake",
      "title": "Lakeland Water",
+     "face": {
+      "id": "itm_lake",
+      "name": "Lakeland Water"
+     },
      "detail": "29 August 2025. 120 shares. A one-off, so not expected again",
      "end": "£11.05",
      "href": "/money/held/itm_lake"

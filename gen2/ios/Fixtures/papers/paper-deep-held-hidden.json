@@ -60,6 +60,12 @@
  ],
  "parts": [
   {
+   "id": "top",
+   "k": "purseTop",
+   "value": "•••",
+   "text": "Up ••• today, 0.3%. Priced at 14:18"
+  },
+  {
    "id": "worth",
    "k": "deep",
    "mark": "curve",
@@ -538,10 +544,6 @@
      "label": "30 Dec"
     }
    ],
-   "lead": {
-    "value": "•••",
-    "text": "Up ••• today, 0.3%. Priced at 14:18"
-   },
    "figs": [
     {
      "id": "yours",
@@ -620,6 +622,10 @@
     {
      "id": "held:itm_fell",
      "title": "Fell Hundred Index Fund",
+     "face": {
+      "id": "itm_fell",
+      "name": "Fell Hundred Index Fund"
+     },
      "detail": "Up 0.2%. 310 shares. Broker",
      "end": "•••",
      "href": "/money/held/itm_fell"
@@ -627,6 +633,10 @@
     {
      "id": "held:itm_north",
      "title": "Northlake Energy",
+     "face": {
+      "id": "itm_north",
+      "name": "Northlake Energy"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "•••",
      "href": "/money/held/itm_north"
@@ -634,6 +644,10 @@
     {
      "id": "held:itm_lake",
      "title": "Lakeland Water",
+     "face": {
+      "id": "itm_lake",
+      "name": "Lakeland Water"
+     },
      "detail": "Down 1.3%. 85 shares. Hollin",
      "end": "•••",
      "href": "/money/held/itm_lake"
@@ -712,6 +726,10 @@
     {
      "id": "watch:itm_york",
      "title": "York Rail",
+     "face": {
+      "id": "itm_york",
+      "name": "York Rail"
+     },
      "detail": "Up 1.1%. YORK.L",
      "end": "•••",
      "href": "/money/held/itm_york",
@@ -735,6 +753,10 @@
     {
      "id": "sold:itm_kes",
      "title": "Keswick Mills",
+     "face": {
+      "id": "itm_kes",
+      "name": "Keswick Mills"
+     },
      "detail": "Sold 3 March. Paid you ••• while you had it",
      "end": "Up •••",
      "href": "/money/held/itm_kes"
@@ -760,7 +782,7 @@
     },
     {
      "id": "isa",
-     "title": "Your ISA",
+     "title": "ISA",
      "detail": "What you’ve paid in this year, and what’s left",
      "href": "/money/isa"
     }
@@ -771,6 +793,16 @@
    "k": "say",
    "text": "Prices are made up. Exchange rates are from 29 December. Some prices are minutes behind. InFlite shows prices. It doesn’t give advice, and never buys or sells.",
    "quiet": true
+  },
+  {
+   "id": "amounts",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "amounts",
+     "label": "Show the amounts"
+    }
+   ]
   }
  ]
 }

@@ -38,6 +38,8 @@ final class LateTests: XCTestCase {
     }
     XCTAssertFalse(LateSums.isBeside("/fitness/plan"))
     XCTAssertFalse(LateSums.isBeside("/library"))
+    // (one investment’s name comes with it, whichever of its two addresses it’s at)
+    for path in ["/money/held/itm_1", "/money/company"] { XCTAssertFalse(LateSums.isBeside(path), path) }
   }
   func testEachHasSomethingToSayAndSomewhereToGo() {
     for one in LateWhy.allCases where one != .waits {

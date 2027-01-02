@@ -13,8 +13,13 @@ export const first = (part: Part) => (sheet: Omit<Paper, 'at'>): Omit<Paper, 'at
 type Knows = (sheet: Omit<Paper, 'at'>, over: Element) => { sheet: Omit<Paper, 'at'>; does?: Does };
 let knows: Knows | undefined, known: { over: Element; does: Does } | undefined;
 export const knowing = (f: Knows): void => { knows = f; };
+/** What's done to a sheet last, whatever drew it or read it, and what that adds to press: Money's amounts are hidden so (./money-bits.ts). */
+interface Veil { sheet: (sheet: Omit<Paper, 'at'>, over: Element) => Omit<Paper, 'at'>; does: Does }
+let veil: Veil | undefined;
+export const veiling = (v: Veil): void => { veil = v; };
+export const veiled = (sheet: Omit<Paper, 'at'>, over: Element): Omit<Paper, 'at'> => veil?.sheet(sheet, over) ?? sheet;
 export function nearOver(sheet: Omit<Paper, 'at'>, over: Element): Omit<Paper, 'at'> {
   const own = owns.get(nameIn(over)); if (own) return own.set(sheet); const its = knows?.(sheet, over); known = its?.does && { over, does: its.does }; return its?.sheet ?? sheet;
 }
 /** What's pressed in it, once it's been put in. */
-export const overDoes = (over: Element): Does => owns.get(nameIn(over))?.does ?? (known?.over === over ? known.does : {});
+export const overDoes = (over: Element): Does => ({ ...veil?.does, ...(owns.get(nameIn(over))?.does ?? (known?.over === over ? known.does : {})) });

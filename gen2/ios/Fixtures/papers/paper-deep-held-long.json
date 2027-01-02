@@ -60,6 +60,12 @@
  ],
  "parts": [
   {
+   "id": "top",
+   "k": "purseTop",
+   "value": "£15,186.50",
+   "text": "Up £42.10 today, 0.3%. Priced at 14:18"
+  },
+  {
    "id": "worth",
    "k": "deep",
    "mark": "curve",
@@ -3688,10 +3694,6 @@
      "label": "2026"
     }
    ],
-   "lead": {
-    "value": "£15,186.50",
-    "text": "Up £42.10 today, 0.3%. Priced at 14:18"
-   },
    "figs": [
     {
      "id": "yours",
@@ -3770,6 +3772,10 @@
     {
      "id": "held:itm_n0",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 0",
+     "face": {
+      "id": "itm_n0",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 0"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10",
      "href": "/money/held/itm_n0"
@@ -3777,6 +3783,10 @@
     {
      "id": "held:itm_n1",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 1",
+     "face": {
+      "id": "itm_n1",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 1"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.01",
      "href": "/money/held/itm_n1"
@@ -3784,6 +3794,10 @@
     {
      "id": "held:itm_n2",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 2",
+     "face": {
+      "id": "itm_n2",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 2"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.02",
      "href": "/money/held/itm_n2"
@@ -3791,6 +3805,10 @@
     {
      "id": "held:itm_n3",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 3",
+     "face": {
+      "id": "itm_n3",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 3"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.03",
      "href": "/money/held/itm_n3"
@@ -3798,6 +3816,10 @@
     {
      "id": "held:itm_n4",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 4",
+     "face": {
+      "id": "itm_n4",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 4"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.04",
      "href": "/money/held/itm_n4"
@@ -3805,6 +3827,10 @@
     {
      "id": "held:itm_n5",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 5",
+     "face": {
+      "id": "itm_n5",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 5"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.05",
      "href": "/money/held/itm_n5"
@@ -3812,6 +3838,10 @@
     {
      "id": "held:itm_n6",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 6",
+     "face": {
+      "id": "itm_n6",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 6"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.06",
      "href": "/money/held/itm_n6"
@@ -3819,6 +3849,10 @@
     {
      "id": "held:itm_n7",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 7",
+     "face": {
+      "id": "itm_n7",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 7"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.07",
      "href": "/money/held/itm_n7"
@@ -3826,6 +3860,10 @@
     {
      "id": "held:itm_n8",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 8",
+     "face": {
+      "id": "itm_n8",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 8"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.08",
      "href": "/money/held/itm_n8"
@@ -3833,6 +3871,10 @@
     {
      "id": "held:itm_n9",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 9",
+     "face": {
+      "id": "itm_n9",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 9"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.09",
      "href": "/money/held/itm_n9"
@@ -3840,6 +3882,10 @@
     {
      "id": "held:itm_n10",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 10",
+     "face": {
+      "id": "itm_n10",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 10"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.10",
      "href": "/money/held/itm_n10"
@@ -3847,6 +3893,10 @@
     {
      "id": "held:itm_n11",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 11",
+     "face": {
+      "id": "itm_n11",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 11"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.11",
      "href": "/money/held/itm_n11"
@@ -3854,6 +3904,10 @@
     {
      "id": "held:itm_n12",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 12",
+     "face": {
+      "id": "itm_n12",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 12"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.12",
      "href": "/money/held/itm_n12"
@@ -3861,6 +3915,10 @@
     {
      "id": "held:itm_n13",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 13",
+     "face": {
+      "id": "itm_n13",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 13"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.13",
      "href": "/money/held/itm_n13"
@@ -3868,6 +3926,10 @@
     {
      "id": "held:itm_n14",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 14",
+     "face": {
+      "id": "itm_n14",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 14"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.14",
      "href": "/money/held/itm_n14"
@@ -3875,6 +3937,10 @@
     {
      "id": "held:itm_n15",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 15",
+     "face": {
+      "id": "itm_n15",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 15"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.15",
      "href": "/money/held/itm_n15"
@@ -3882,6 +3948,10 @@
     {
      "id": "held:itm_n16",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 16",
+     "face": {
+      "id": "itm_n16",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 16"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.16",
      "href": "/money/held/itm_n16"
@@ -3889,6 +3959,10 @@
     {
      "id": "held:itm_n17",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 17",
+     "face": {
+      "id": "itm_n17",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 17"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.17",
      "href": "/money/held/itm_n17"
@@ -3896,6 +3970,10 @@
     {
      "id": "held:itm_n18",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 18",
+     "face": {
+      "id": "itm_n18",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 18"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.18",
      "href": "/money/held/itm_n18"
@@ -3903,6 +3981,10 @@
     {
      "id": "held:itm_n19",
      "title": "The Long and Winding Fell Hundred Income and Growth Trust 19",
+     "face": {
+      "id": "itm_n19",
+      "name": "The Long and Winding Fell Hundred Income and Growth Trust 19"
+     },
      "detail": "Up 0.7%. 120 shares. Broker",
      "end": "£10.19",
      "href": "/money/held/itm_n19"
@@ -3989,6 +4071,10 @@
     {
      "id": "watch:itm_york",
      "title": "York Rail",
+     "face": {
+      "id": "itm_york",
+      "name": "York Rail"
+     },
      "detail": "Up 1.1%. YORK.L",
      "end": "£8.42",
      "href": "/money/held/itm_york",
@@ -4012,6 +4098,10 @@
     {
      "id": "sold:itm_kes",
      "title": "Keswick Mills",
+     "face": {
+      "id": "itm_kes",
+      "name": "Keswick Mills"
+     },
      "detail": "Sold 3 March. Paid you £18.20 while you had it",
      "end": "Up £120",
      "href": "/money/held/itm_kes"
@@ -4037,7 +4127,7 @@
     },
     {
      "id": "isa",
-     "title": "Your ISA",
+     "title": "ISA",
      "detail": "What you’ve paid in this year, and what’s left",
      "href": "/money/isa"
     }

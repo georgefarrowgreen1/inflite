@@ -1,11 +1,12 @@
 // What's on the front of Money, in the app's own page for it (money.tsx): what the web's says (../screens/money/front.tsx), in the same order. Every amount in it
 // has been put into words by the web's own sums before it gets here, so nothing's added up twice. Pure.
 import { list, onward, quietly } from './bits.ts';
+import { faced } from './money-alike.ts';
 import type { Act, Paper, Part, Row } from './paper.ts';
 
 /** A bill, a subscription or a payment on its line. `pay`: what says it's paid, or has come. */
 export interface Due { id: string; title: string; detail: string; amount: string; late: boolean; pay?: string }
-export interface Had { id: string; name: string; detail: string; value: string; /** one of their own accounts, whose sheet it has */ item?: string; href: string }
+export interface Had { id: string; name: string; detail: string; value: string; /** one of their own accounts, whose sheet it has */ item?: string; /** whose face it has, where that isn't its own id */ its?: string; href: string }
 export interface MoneyIn {
   /** it draws every page (`whole()`): what was the web's own page is a sheet over this one */ opens?: boolean; /** a line of it opens its own sheet, over whichever page it's on (from 14) */ lines?: boolean;
   at: string; whole: { value: string; land?: { name: string; value?: string; said?: string }; water?: { name: string; value?: string; detail?: string }; but: string | null; label: string; ridge?: { day: string; said: string; value: number }[] } | null;
@@ -34,7 +35,7 @@ export function monthFor(m: { currency: string; x: { in: number; out: number }; 
 }
 /** What can be added to Money, from any page of it. */
 export const addsOf = (guest: boolean): Act[] => [{ id: 'add:bill', label: 'A bill', glyph: 'money' }, { id: 'add:subscription', label: 'A subscription', glyph: 'repeat' }, { id: 'add:payment', label: 'A payment', glyph: 'plus' }, { id: 'add:account', label: 'An account', glyph: 'library' }, { id: 'add:holding', label: 'An investment', glyph: 'money' }, ...(guest ? [] : [{ id: 'statement', label: 'Payments from a statement', glyph: 'file' }])];
-const itemHref = (id: string) => `/item/${encodeURIComponent(id)}`, itsOwn = (id: string, lines?: boolean) => lines ? { press: `open:${id}` } : { href: itemHref(id) };
+const itemHref = (id: string) => `/item/${encodeURIComponent(id)}`, itsOwn = (id: string, lines?: boolean) => lines ? { press: `open:${id}` } : { href: itemHref(id) }, face = (id: string, name: string, lines?: boolean) => lines ? faced(id, name) : {};
 export function moneyPaper(o: MoneyIn): Omit<Paper, 'at'> {
   const w = o.whole, ridge = w?.ridge ?? [], shown = o.every || o.due.length <= o.few + 1 ? o.due : o.due.slice(0, o.few), m = o.month;
   const adds = addsOf(o.guest);
@@ -49,12 +50,12 @@ export function moneyPaper(o: MoneyIn): Omit<Paper, 'at'> {
     ...(g ? [...(track.length && (only || !w) ? [] : large), ...(held ? [...track, ...but] : [...but, ...track])] : w ? [{ id: 'whole', k: 'figures', items: [{ label: 'Altogether', value: w.value }, ...(w.land?.value ? [{ label: w.land.name, value: w.land.value }] : []), ...(w.water?.value ? [{ label: w.water.name, value: w.water.value }] : [])] } satisfies Part, ...but] : []),
     ...(ridge.length > 1 && !track.length ? [{ id: 'ridge', k: 'line', title: w!.label, points: ridge.map((p) => p.value), says: `${w!.label}. ${ridge[0]!.day}: ${ridge[0]!.said}. ${ridge.at(-1)!.day}: ${ridge.at(-1)!.said}.`, ends: [ridge[0]!.day, ridge.at(-1)!.day] } satisfies Part] : []), ...(g ? shape : []),
     ...list('asked', o.asked.map((a) => ({ id: `asked:${a.id}`, title: a.title, detail: a.ask, acts: [{ id: `balance:${a.id}`, label: 'Change the balance' }] }))),
-    ...list('due', shown.map((d): Row => ({ id: `due:${d.id}`, title: d.title, detail: d.detail, end: d.amount, ...(d.late ? { tone: 'late' } : {}), ...itsOwn(d.id, o.lines), ...(d.pay ? { acts: [{ id: `pay:${d.id}`, label: d.pay }] } : {}) })), { title: 'Coming up', ...(o.due.length > o.few + 1 ? { end: { id: 'every', label: o.every ? 'Show fewer' : `All ${o.due.length}` } } : {}) }), ...quietly('due:all', o.toPay && o.due.length > 1 ? `${o.toPay} to pay` : ''),
+    ...list('due', shown.map((d): Row => ({ id: `due:${d.id}`, title: d.title, ...face(d.id, d.title, o.lines), detail: d.detail, end: d.amount, ...(d.late ? { tone: 'late' } : {}), ...itsOwn(d.id, o.lines), ...(d.pay ? { acts: [{ id: `pay:${d.id}`, label: d.pay }] } : {}) })), { title: 'Coming up', ...(o.due.length > o.few + 1 ? { end: { id: 'every', label: o.every ? 'Show fewer' : `All ${o.due.length}` } } : {}) }), ...quietly('due:all', o.toPay && o.due.length > 1 ? `${o.toPay} to pay` : ''),
     ...list('between', o.between.map((b) => ({ id: `between:${b.id}`, title: b.title, detail: b.detail, acts: [{ id: `see:${b.id}`, label: 'See what it’s for' }] })), { title: 'Between you' }),
-    ...(m ? [...(g ? [] : shape), ...list('latest', m.latest.map((p) => ({ id: `paid:${p.id}`, title: p.title, ...(p.detail ? { detail: p.detail } : {}), end: p.amount, ...itsOwn(p.id, o.lines) })), { title: m.none ? 'In and out' : 'Latest', end: { id: 'payments', label: 'See all', href: '/money/payments' } })] : []),
+    ...(m ? [...(g ? [] : shape), ...list('latest', m.latest.map((p) => ({ id: `paid:${p.id}`, title: p.title, ...face(p.id, p.title, o.lines), ...(p.detail ? { detail: p.detail } : {}), end: p.amount, ...itsOwn(p.id, o.lines) })), { title: m.none ? 'In and out' : 'Latest', end: { id: 'payments', label: 'See all', href: '/money/payments' } })] : []),
     ...(o.sums ? list('sums', [{ id: 'spent', title: 'Where it goes', detail: o.sums.says, glyph: 'list', href: '/money/spent' }, ...(o.sums.payday ? [{ id: 'payday', title: 'Payday', detail: o.sums.payday, glyph: 'calendar', press: 'payday' }] : [])]) : []),
     ...(o.round ? list('round', [{ id: 'round', title: o.round, glyph: 'repeat', ...onward(o.at, 'round', o.opens) }]) : []),
-    ...list('had', [...o.had.map((h) => ({ id: `had:${h.id}`, title: h.name, ...(h.detail ? { detail: h.detail } : {}), end: h.value, ...(h.item ? itsOwn(h.item, o.lines) : { href: h.href }) })), ...(o.more ? [{ id: 'had:all', title: `All ${o.more} of your investments`, href: '/money/held' }] : [])], { title: 'What you have' }),
+    ...list('had', [...o.had.map((h) => ({ id: `had:${h.id}`, title: h.name, ...face(h.its ?? h.id, h.name, o.lines), ...(h.detail ? { detail: h.detail } : {}), end: h.value, ...(h.item ? itsOwn(h.item, o.lines) : { href: h.href }) })), ...(o.more ? [{ id: 'had:all', title: `All ${o.more} of your investments`, href: '/money/held' }] : [])], { title: 'What you have' }),
     ...(o.earns ? [{ id: 'earns', k: 'bars', title: `${o.earns.value} ${o.earns.name}`, rows: o.earns.parts.map((p) => ({ name: p.name, value: p.value, part: p.share })) } satisfies Part] : []), ...list('glances', o.glances.map((g) => ({ id: `glance:${g.id}`, title: g.value, detail: g.name, href: g.href }))),
     ...(g ? [] : [{ id: 'add', k: 'acts', acts: adds } satisfies Part]),
     ...list('rest', [['bills', 'Bills'], ['subscriptions', 'Subscriptions'], ['payments', 'In and out'], ['held', 'Investments'], ['accounts', 'Accounts']].map(([id, title]) => ({ id: `part:${id}`, title: title!, ...(g ? { glyph: GLYPHS[id!]! } : {}), href: `/money/${id}` })).concat([{ id: 'part:bin', title: 'Bin', ...(g ? { glyph: 'bin' } : {}), href: '/bin?kind=money' }]), { title: 'Everything in Money' })] };

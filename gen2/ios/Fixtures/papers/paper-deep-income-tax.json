@@ -46,6 +46,12 @@
    "on": "tax"
   },
   {
+   "id": "top",
+   "k": "purseTop",
+   "value": "£11.90",
+   "text": "of the £500 dividend allowance for 2026–27"
+  },
+  {
    "id": "tax",
    "k": "deep",
    "mark": "bars",
@@ -74,10 +80,6 @@
      "label": "Jan"
     }
    ],
-   "lead": {
-    "value": "£11.90",
-    "text": "of the £500 dividend allowance for 2026–27"
-   },
    "title": "£69.80 was paid in 2026–27",
    "scale": {
     "low": 0,

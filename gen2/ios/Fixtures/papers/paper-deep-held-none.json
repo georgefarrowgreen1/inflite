@@ -12,11 +12,7 @@
    "id": "none",
    "k": "deepSay",
    "title": "No investments yet",
-   "text": "Add what you hold, and see what it’s worth. Or follow something without owning it."
-  },
-  {
-   "id": "begin",
-   "k": "acts",
+   "text": "Add what you hold, and see what it’s worth. Or follow something without owning it.",
    "acts": [
     {
      "id": "follow",

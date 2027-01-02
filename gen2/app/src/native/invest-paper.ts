@@ -1,5 +1,6 @@
 // One investment or company, for the app to draw: what it's worth, what its price has done, what's theirs of it, and what's known of it (../screens/money/company.tsx).
 // Every price, sum and word is the web page's own. Pure.
+import { ADVICE, INVESTED } from './money-alike.ts';
 import type { AnswerOf } from '@inflite/contract';
 import { ago, coins, count, dateName, dayAt, money } from '../parts/words.ts';
 import { EXPLAINED, KIND_NAME, accountOf, boughtIn, gainOf, manySaid, moveSaid, partOf, priceLine, pricedSaid, type Over } from '../screens/money/held.ts';
@@ -30,7 +31,6 @@ export function drawnOf(c: Pick<AnswerOf<'money.chart'>, 'points' | 'before' | '
   return { says: line.summary, points: line.points.map((p) => ({ at: p.at, value: p.said, part: part(p.value) })), ...(marks.length ? { marks } : {}), ...(close === undefined ? {} : { close: { part: part(close), text: `${priceSaid(close, c.quoted)} at the last close` } }) };
 }
 const toned = (text: string, by: number): Told => ({ text, ...(by > 0 ? { tone: 'up' as const } : by < 0 ? { tone: 'down' as const } : {}) });
-const UP = { href: '/money/held', label: 'Investments' }, ADVICE = 'InFlite shows prices. It doesn’t give advice, and never buys or sells.';
 
 /** What can be done with one that's kept, in the corner. */
 function menuOf(o: InvestIn): Act[] {
@@ -71,12 +71,12 @@ export function investPaper(o: InvestIn): Page {
   const begin = !owned && !fixed ? acts('begin', [buyable && { id: 'own', label: 'I own this' }, !item && { id: 'follow', label: 'Keep an eye on it', kind: 'go', glyph: 'eye' }]) : [];
   const notes: Part[] = [...o.notes, ...(o.split ? [{ id: 'split', k: 'note', text: o.split, acts: [{ id: 'split:no', label: 'No' }, { id: 'split:yes', label: 'Yes' }] } satisfies Part] : []), ...(wrong ? [{ id: 'askew', k: 'note', text: askew(wrong, today), bad: true } satisfies Part] : [])];
   const moving = older && !fixed ? 'This is still kept in the older InFlite. How many you have and what they cost can be changed here, and the rest of it once your investments have moved.' : !item && of ? 'This comes from the older InFlite, and is changed there until your investments have moved.' : '';
-  const corner = menuOf(o); return { title: name, look: 'plain', up: UP, ...(corner.length ? { acts: corner } : {}), parts: [...notes, stock, ...(owned ? [...yours, ...news, ...bought, ...acts('trade', can), ...quietly('moving', moving), ...range, ...about, ...paying, ...told] : [...range, ...about, ...begin, ...quietly('moving', moving), ...told, ...paying, ...news]), ...keptParts(o), ...quietly('advice', [c?.credit, ADVICE].filter(Boolean).join(' '))] };
+  const corner = menuOf(o); return { title: name, look: 'plain', up: INVESTED, ...(corner.length ? { acts: corner } : {}), parts: [...notes, stock, ...(owned ? [...yours, ...news, ...bought, ...acts('trade', can), ...quietly('moving', moving), ...range, ...about, ...paying, ...told] : [...range, ...about, ...begin, ...quietly('moving', moving), ...told, ...paying, ...news]), ...keptParts(o), ...quietly('advice', [c?.credit, ADVICE].filter(Boolean).join(' '))] };
 }
 
 /** One that was only written down: it's worth what they last wrote. */
 function writtenPaper(o: InvestIn): Page {
   const { of, now, zone } = o, item = o.item!, d = item.data, gain = of ? gainOf(of, null) : null, share = partOf(of, o.every), corner = menuOf(o), at = ageSaid(of?.at ?? null, now, zone, 'As you wrote it down');
-  return { title: o.name, look: 'plain', up: UP, ...(corner.length ? { acts: corner } : {}), parts: [...o.notes, { id: 'stock', k: 'stock', name: o.name, letter: letterOf(o.name), ink: inkOf(item.id), detail: [manySaid(d.units ?? 0, ''), accountOf(d)].filter(Boolean).join('. '), big: money(of?.value ?? d.amount, d.currency), ...(gain ? { under: toned(gain.by ? `${gain.said}, since you bought it` : gain.said, gain.by) } : {}), more: at },
+  return { title: o.name, look: 'plain', up: INVESTED, ...(corner.length ? { acts: corner } : {}), parts: [...o.notes, { id: 'stock', k: 'stock', name: o.name, letter: letterOf(o.name), ink: inkOf(item.id), detail: [manySaid(d.units ?? 0, ''), accountOf(d)].filter(Boolean).join('. '), big: money(of?.value ?? d.amount, d.currency), ...(gain ? { under: toned(gain.by ? `${gain.said}, since you bought it` : gain.said, gain.by) } : {}), more: at },
     ...list('facts', [...(share ? [{ id: 'fact:part', title: 'Of all you hold', end: share }] : []), ...(d.cost !== undefined ? [{ id: 'fact:cost', title: 'Cost', end: money(d.cost, d.currency) }] : [])]), ...(o.fixed ? [] : [...acts('trade', [{ id: 'change', label: 'Change', glyph: 'edit' }]), ...quietly('written', 'It has no price of its own, so it’s worth what you last wrote. If it’s traded, change it and give its symbol, and InFlite follows its price.')]), ...keptParts(o)] };
 }

@@ -1,7 +1,7 @@
 {
  "at": "/money/held",
  "title": "You’re offline",
- "says": "Your investments hasn’t been opened on this device before. Connect once and it’ll be here after that.",
+ "says": "Investments hasn’t been opened on this device before. Connect once and it’ll be here after that.",
  "look": "plain",
  "parts": [
   {
