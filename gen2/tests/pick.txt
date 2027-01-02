@@ -1,0 +1,4 @@
+tests/e2e/motion.test.ts
+--test-reporter=spec tests/e2e/motion.test.ts
+--test-timeout=600000 tests/e2e/motion.test.ts
+tests/e2e/motion-all.test.ts
