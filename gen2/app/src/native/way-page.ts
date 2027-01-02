@@ -14,7 +14,8 @@ export interface WayEyes { /** the name of a glyph, by its drawing */ glyph: (in
 
 const PRESS = 'a[href], button', TYPED = 'input:not([type="checkbox"], [type="radio"], [type="file"]), textarea', HOLDS = `.i-field, .i-b1-options, .i-b1-loud, .i-b1-qr, .i-b1-copy, .i-answers, .i-verdict, .i-banner, .i-reach-heed, .i-ls, .i-li, .i-checks, .i-empty, .i-skel, .i-card, .i-day-links, ol, ul, h1, h2, h3, p, ${PRESS}, ${TYPED}`;
 /** (out of its page, or not to be seen on it) */
-const unseen = (e: Element): boolean => e.matches('.i-sr') || e.hasAttribute('hidden') || e.matches('[aria-hidden="true"]:not(svg)') || !e.getClientRects().length && getComputedStyle(e).display !== 'contents' || getComputedStyle(e).visibility === 'hidden';
+/** (what the app has marked only so that it isn’t read out from under its own page, `data-unread`, is still to be read here: ios/Native/Sums/QuietPage.swift) */
+const unseen = (e: Element): boolean => e.matches('.i-sr') || e.hasAttribute('hidden') || e.matches('[aria-hidden="true"]:not(svg, [data-unread])') || !e.getClientRects().length && getComputedStyle(e).display !== 'contents' || getComputedStyle(e).visibility === 'hidden';
 const tidy = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim(), called = (e: Element): string => tidy(e.getAttribute('aria-label')) || said(e) || tidy(e.textContent);
 
 /** What each button said when it could last be pressed: one that can't be, and says something else, is doing it. */
