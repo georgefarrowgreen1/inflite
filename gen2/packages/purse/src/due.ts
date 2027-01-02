@@ -54,7 +54,7 @@ function unpaid(all: Once[]): Once[] {
 export function roundOf(f: Facts, currency: string, bills: Bill[]): Found[] {
   // (once a year takes more than two years to see, and is only for who's seldom paid: everybody else's last year is enough)
   const since = f.end - 800, its = f.all.slice(at(f.all, since)).filter((p) => p.currency === currency && p.amount < 0 && !f.pair.has(p)), n = new Map<string, number>(); for (const p of its) n.set(p.key, (n.get(p.key) ?? 0) + 1);
-  return regular(its.filter((p) => p.day > f.end - 400 || n.get(p.key)! < 9).map((p) => ({ id: p.id, on: p.on, payee: p.payee, amount: p.amount, currency: p.currency, ...(p.pays ? { pays: p.pays } : {}) })), bills.filter((b) => b.x.data.amount < 0).map((b) => ({ title: b.x.title, data: b.x.data })), str(Math.min(f.seen, f.end)));
+  return regular(its.filter((p) => p.day > f.end - 400 || n.get(p.key)! < 9).map((p) => ({ id: p.id, on: p.on, payee: p.payee, amount: p.amount, currency: p.currency, ...(p.pays ? { pays: p.pays } : {}) })), bills.filter((b) => b.x.data.amount < 0).map((b) => ({ title: b.x.title, data: b.x.data })), str(f.end));
 }
 /** The days of one of those that are still to come, from a few before what's been seen: one may be a day or two late. */
 export function comesOn(r: Found, last: number, seen: number, to: number): string[] {
@@ -80,6 +80,6 @@ export function dueOf(f: Facts, { from, to }: Pick<Span, 'from' | 'to'>, currenc
 }
 /** Money that usually comes in, besides their pay and what's written down. */
 export function comesIn(f: Facts, currency: string, bills: Bill[], pay: ReadonlySet<string>, to: number): Purse['also'] {
-  const mine = f.all.slice(at(f.all, f.end - 400)).filter((p) => p.amount > 0 && p.currency === currency && !p.pays && !f.isMoved(p) && !pay.has(p.key)), found = regular(mine.map((p) => ({ id: p.id, on: p.on, payee: p.payee, amount: -p.amount, currency })), bills.filter((b) => b.x.data.amount > 0).map((b) => ({ title: b.x.title, data: { ...b.x.data, amount: -b.x.data.amount } })), str(Math.min(f.seen, f.end)));
+  const mine = f.all.slice(at(f.all, f.end - 400)).filter((p) => p.amount > 0 && p.currency === currency && !p.pays && !f.isMoved(p) && !pay.has(p.key)), found = regular(mine.map((p) => ({ id: p.id, on: p.on, payee: p.payee, amount: -p.amount, currency })), bills.filter((b) => b.x.data.amount > 0).map((b) => ({ title: b.x.title, data: { ...b.x.data, amount: -b.x.data.amount } })), str(f.end));
   return found.flatMap((r) => { const last = f.one(r.payments[0]!)!; return comesOn(r, last.day, f.seen, to).map((on) => ({ title: last.title, on, amount: -r.amount, currency, is: 'income' as const })); });
 }

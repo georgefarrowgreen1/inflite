@@ -1,7 +1,9 @@
 // Lives that were said wrong once: each of these was made to catch one fault.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { bill, monthly, paid, pays, steady, sum } from './life.ts';
+import { balance, bill, monthly, paid, pays, steady, sum } from './life.ts';
 
+/** The same, with the card read to two days ago. */
+const near = (pay: ReturnType<typeof pays>) => [...two('2026-12-22', '2026-12-20', pay), balance('2026-12-20', -5000, 'Card')];
 /** The current account's read to today, and the card's only to a week ago. */
 const two = (joint: string, card: string, pay: ReturnType<typeof pays>) => [...pay, ...steady('2026-05-01', joint, 1500), ...steady('2026-05-01', card, 2500, { in: 'Card', title: 'Hardware shop' })];
 test('pay that’s on one account’s statement isn’t waited for because another’s is behind', () => {
@@ -26,4 +28,12 @@ test('a payment that only went between their own accounts is known to have, so i
   const out = paid('2026-12-10', 'To card', -25000), into = paid('2026-12-11', 'Payment received', 25000, { in: 'Card' }), all = [...two('2026-12-21', '2026-12-21', pays('2026-05-01', '2026-11-30')), out, into], p = sum('2026-12-22', all); assert.deepEqual(p.between?.toSorted(), [out.id, into.id].sort());
   // (what they've said of it, or the bank has, is what it is: and with none there's nothing to say)
   const said = { ...out, data: { ...out.data, sort: { as: 'Gifts', at: '2026-12-12T09:00:00.000Z' } } }; assert.deepEqual(sum('2026-12-22', [...all.slice(0, -2), said, into]).between, [into.id]); assert.equal(sum('2026-12-22', all.slice(0, -2)).between, undefined);
+});
+test('rent that’s gone is off once, and not again because another account is a day or two behind', () => {
+  const rent = ['2026-08-21', '2026-09-21', '2026-10-21', '2026-11-21', '2026-12-21'].map((d) => paid(d, 'Hollin Lettings', -60000)), pay = pays('2026-05-01', '2026-11-30'), one = sum('2026-12-22', [...two('2026-12-22', '2026-12-22', pay), ...rent]), p = sum('2026-12-22', [...near(pay), ...rent]); assert.deepEqual(one.due, []); assert.equal(p.behind, 2); assert.deepEqual(p.due, []);
+  // (and where it hasn't gone, it's still to go)
+  assert.deepEqual(sum('2026-12-22', [...near(pay), ...rent.slice(0, -1)]).due.map((d) => [d.title, d.on, d.is]), [['Hollin Lettings', '2026-12-21', 'regular']]);
+});
+test('what usually comes in and has come isn’t still to come, for the same reason', () => {
+  const lodger = ['2026-08-21', '2026-09-21', '2026-10-21', '2026-11-21', '2026-12-21'].map((d) => paid(d, 'Ben Nolan', 30000)), p = sum('2026-12-22', [...near(pays('2026-05-01', '2026-11-30')), ...lodger]); assert.deepEqual(p.also, []);
 });
