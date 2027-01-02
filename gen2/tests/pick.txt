@@ -1,0 +1,5 @@
+tests/e2e/money.test.ts
+tests/e2e/money-two.test.ts
+tests/e2e/native-shelf.test.ts
+tests/e2e/ask-money.test.ts
+packages/purse/test/*.test.ts app/test/*.test.ts
