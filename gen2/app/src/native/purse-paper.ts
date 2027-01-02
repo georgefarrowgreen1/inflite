@@ -2,9 +2,9 @@
 // thing that's offered or asked. Nothing's added up here but what the strip puts together as Other: every figure is the sums' own, put into words the app can show as they are, and wherever the web says the same
 // thing it's in the web's words (../screens/money/said.ts). Pure.
 import type { ItemData } from '@inflite/contract';
-import { costsFor, tried as triedOf, type Due as Owed, type Offer, type Pay, type Purse, type Sort, type Tried } from '../parts/purse.ts';
+import { costsFor, opensAt, stripOf as foldOf, tried, type Due as Owed, type Offer, type Pay, type Purse, type Sort } from '@inflite/purse';
 import { addDays, cap, dateName, dayShort, daysFrom, listOf, money, weekdayName, within } from '../parts/words.ts';
-import { aDay, aheadSaid, bySaid, monthKept, nth, paydaySaid, offerSaid as asked, putting, sortSaid, upSaid, yearSaid } from '../screens/money/said.ts';
+import { aDay, aheadSaid, asAt, bySaid, dayNear, endOf, headSaid, monthKept, nth, offerSaid as asked, onDay, orSaid, paydaySaid, putting, sortSaid, triedSaid, upSaid, waitSaid, yearSaid } from '../screens/money/said.ts';
 import type { Act } from './paper.ts';
 import type { Due } from './parts-rooms.ts';
 import type { ShelfMoney, ShelfPurse, ShelfSort, ShelfTry, ShelfYear } from './parts-shelf.ts';
@@ -15,47 +15,26 @@ import type { MoneyIn } from './shelf-paper.ts';
 export interface Bill { id: string; title: string; data: Pick<ItemData['money'], 'amount' | 'currency' | 'due' | 'split'> }
 export interface PurseOf {
   purse: Purse; today: string; /** every bill and subscription there is, whenever it's due */ bills: Bill[]; guest: boolean; online: boolean; /** some of what went out this time was written down by hand, and isn't a bank's word for it */ byHand?: boolean;
-  /** the sums a cost is tried with: the package's own, but where a test has some made up */ cost?: { costsFor(p: Purse): number[]; tried(p: Purse, cost: number): Tried | null };
 }
-const TITLE = 120, LINE = 36, SAID = 140, SAYS = 200, BILLS = 6, TOP = 3, ROWS = 6, LATE = 4, FEW = 3, AHEAD = 5, UPS = 2, NEAR = 60, SPENT = '/money/spent';
+const TITLE = 120, LINE = 36, SAID = 140, SAYS = 200, BILLS = 6, TOP = 3, ROWS = 6, LATE = 4, AHEAD = 5, UPS = 2, NEAR = 60, SPENT = '/money/spent';
 const sum = (l: number[]) => l.reduce((n, x) => n + x, 0), three = (n: number) => Math.round(n * 1000) / 1000;
-const SUMS: NonNullable<PurseOf['cost']> = { costsFor, tried: triedOf };
 const itemHref = (id: string) => `/item/${encodeURIComponent(id)}`, go = (id: string, label: string): Act => ({ id, label, kind: 'go' }), act = (id: string, label: string): Act => ({ id, label });
-/** “the 31st”, for a day that's near enough for that to be only one; “24 January” after that. */
-export const theDay = (day: string, today: string): string => Math.abs(daysFrom(today, day)) < 28 ? nth(day) : dateName(day, today);
-/** “tomorrow”, “Thursday”, “the 31st”. */
-const dayNear = (day: string, today: string) => { const n = daysFrom(today, day); return n < 7 && n > -2 ? dayShort(day, today) : theDay(day, today); }, onDay = (day: string, today: string) => { const s = dayNear(day, today); return /^(?:today|tomorrow|yesterday)$/.test(s) ? s : `on ${s}`; };
 /** In thousandths, and all of them come to a thousand: what's lost by leaving off the rest goes to whichever lost most. */
 export function shares(all: readonly number[]): number[] {
   const whole = sum([...all]), of = all.map((x) => x * 1000 / whole), low = of.map(Math.floor), short = 1000 - sum(low); for (const [, i] of of.map((x, i) => [x - low[i]!, i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, short)) low[i]!++; return low.map((n) => n / 1000);
 }
 
 /* ---- the figure, and the line under it ---- */
-/** When payday is, or the first day after this time. */
-const nextOf = (p: Purse) => p.payday?.next ?? addDays(p.span.to, 1);
-/** Payments stop short of today, or the pay's day has come and it isn't here: it's all as it was at the end of that day. */
-const asAt = (p: Purse): string | undefined => p.behind >= LATE || p.span.waits ? [p.seen, p.span.to].sort()[0]! : undefined;
-/** What's left once all that's known to be still to leave has: the least that either the payments or the accounts say. */
-const endOf = (p: Purse) => (p.have && !p.have.under ? Math.min(p.left, p.have.amount) : p.left) - sum(p.due.map((d) => d.amount)) - p.aside, byBalance = (p: Purse) => !!p.have && !p.have.under && p.have.amount < p.left;
 /** What's due before then in another currency, and what else usually comes in: said after the rest, and never added in. One of each. */
 function alsoSaid(p: Purse, today: string): string { const all = p.also.flatMap((x) => { const on = onDay(x.on, today); return [[x.is, x.is === 'currency' ? `${money(Math.abs(x.amount), x.currency)} ${on}` : `${money(Math.abs(x.amount), x.currency)} usually comes ${on}`]] as const; }), one = (is: string) => all.find((x) => x[0] === is)?.[1]; return listOf([one('currency'), one('income')].filter((s): s is string => !!s)); }
-/** Under the figure. `bills`: there are some in Money at all. */
-function saysOf(p: Purse, today: string, bills: boolean): string {
-  const cash = (n: number) => money(n, p.currency), at = asAt(p), until = nextOf(p), pays = p.span.is === 'pay', owed = sum(p.due.map((d) => d.amount));
-  if (p.left < 0) return at ? `more out than in by ${dateName(at, today)}` : pays ? `more out than in since ${theDay(p.span.from, today)}` : 'more out than in'; if (at) return `left on ${dateName(at, today)}`; if (!pays) return 'left this month';
-  if (p.have?.under) return `left, but ${clip(p.have.under.account, 40) || 'an account'} is ${cash(p.have.under.amount)} overdrawn`;
-  const less = (word: string) => listOf([...(owed || bills ? [word] : []), ...(p.aside ? [`${cash(p.aside)} put by`] : [])]), also = alsoSaid(p, today), often = p.due.find((d) => d.is === 'regular'), and = also ? `, and ${also}` : '';
-  if (!p.rate) return endOf(p) < 0 ? `left, with ${listOf([...(owed ? [`${cash(owed)} of bills`] : []), ...(p.aside ? [`${cash(p.aside)} to put by`] : [])])} before ${dayNear(until, today)}${byBalance(p) ? `, and ${cash(p.have!.amount)} in your accounts` : ''}` : `left until ${dayNear(until, today)}${and}`;
-  const after = less('bills'), after_ = after ? ` after ${after}` : '', by = byBalance(p) ? ', going by your balance' : '';
-  if (p.rate.days <= FEW) return after || by ? `${cash(p.rate.free)}${after_}, until ${dayNear(until, today)}${by}${and}` : `left until ${dayNear(until, today)}${and}`;
-  return `about ${aDay(p.rate.day, p.currency)} a day${after_}${often ? `, and ${cash(often.amount)} that usually goes ${onDay(often.on, today)}` : ''}${by}${and}`;
-}
+/** Under the figure: the web's own words (../screens/money/said.ts), and with them what the web has a line of its own for. */
+const saysOf = (p: Purse, today: string): string => headSaid(p, today, alsoSaid(p, today)).says;
 /** The line: what was left at the end of each day, and where what's still to leave leaves it. Between the least and the most of all of those, and nothing. */
 function lineOf(p: Purse) { const last = endOf(p), all = [...p.days.map((d) => d.left), last, 0], low = Math.min(...all), tall = Math.max(...all) - low || 1, of = (n: number) => three((n - low) / tall); return { of, last: of(last), ...(low < 0 ? { zero: of(0) } : {}), /* how far down a cost takes the end of it: under nothing where it's more than there is */ to: (n: number) => Math.max(-1, of(n)) }; }
 
 /** What Money's own page in the app says of the same time (./money-paper.ts): its name, what the large figure is, what's come in and gone out, and each day of it. Null where it's had nothing in it yet. */
 export function spanSaid(p: Purse, today: string): { name: string; label: string; left: number; in: number; out: number; days: { on: string; left: number }[]; currency: string; says: string; payday?: string } | null {
-  if (!p.days.length || !p.in && !p.out) return null; const at = asAt(p), { payday: pay } = p; return { name: p.span.name, label: p.left < 0 ? 'More out than in' : at ? `Left on ${dateName(at, today)}` : p.span.is === 'pay' ? 'Left until payday' : 'Left this month', left: p.left, in: p.in, out: p.out, days: p.days, currency: p.currency, says: saysOf(p, today, p.due.length > 0), ...(pay ? { payday: p.span.waits ? `Not seen yet, from ${clip(pay.title, 60)}` : paydaySaid(pay, today) } : {}) };
+  if (!p.days.length || !p.in && !p.out) return null; const at = asAt(p), { payday: pay } = p; return { name: p.span.name, label: p.left < 0 ? 'More out than in' : at ? `Left on ${dateName(at, today)}` : p.span.is === 'pay' ? 'Left until payday' : 'Left this month', left: p.left, in: p.in, out: p.out, days: p.days, currency: p.currency, says: saysOf(p, today), ...(pay ? { payday: p.span.waits ? `Not seen yet, from ${clip(pay.title, 60)}` : paydaySaid(pay, today) } : {}) };
 }
 
 /* ---- bills ---- */
@@ -70,13 +49,9 @@ function billsOf(o: PurseOf): { bills: Due[]; soon?: MoneyIn['soon'] } {
 }
 
 /* ---- the strip, and each colour of it ---- */
-/** The three that most went on, and the rest of all that went as Other, in grey. Null: fewer than two, which says nothing. */
+/** The three that most went on, and the rest of all that went as Other, in grey, as the sums put it together. Null: fewer than two, which says nothing. */
 export function stripOf(sorts: readonly Sort[] | null): (Sort & { /** there's a sort of its own in it */ many?: true })[] | null {
-  if (!sorts) return null; const all = sorts.filter((s) => s.out > 0), own = all.filter((s) => s.id !== 'other').toSorted((a, b) => b.out - a.out), rest = [...own.slice(TOP), ...all.filter((s) => s.id === 'other')], strip = [...own.slice(0, TOP), ...(rest.length ? [together(rest)] : [])]; return strip.length < 2 ? null : strip;
-}
-function together(all: Sort[]): Sort & { many?: true } {
-  const long = Math.max(...all.map((s) => s.days.length)), was = all.every((s) => s.was) ? all.map((s) => s.was!) : [], most = Math.max(0, ...was.map((w) => w.days.length)), on = (l: number[], i: number) => l[Math.min(i, l.length - 1)] ?? 0;
-  return { id: 'other', label: 'Other', ink: null, out: sum(all.map((s) => s.out)), count: sum(all.map((s) => s.count)), days: Array.from({ length: long }, (_, i) => sum(all.map((s) => on(s.days, i)))), ...(most ? { was: { name: was[0]!.name, days: Array.from({ length: most }, (_, i) => sum(was.map((w) => on(w.days, i)))) } } : {}), pays: all.flatMap((s) => s.pays).sort((a, b) => b.on.localeCompare(a.on)), ...(all.some((s) => s.id !== 'other') ? { many: true as const } : {}) };
+  const all = sorts?.filter((s) => s.out > 0) ?? [], strip = foldOf(all); return strip.length < 2 ? null : strip.map((s) => s.id === 'other' && all.filter((x) => x.id !== 'other').length > strip.length - 1 ? { ...s, many: true as const } : s);
 }
 function sortOne(s: Sort & { many?: true }, o: PurseOf): ShelfSort {
   const { purse: p, today } = o, cash = (n: number) => money(n, p.currency), top = Math.max(1, ...s.days, ...(s.was?.days ?? [])), high = (l: number[]) => l.map((n) => three(Math.max(0, n) / top)), { value, says } = sortSaid(p, s, today), pays = s.pays.slice(0, ROWS), when = (x: Pay) => cap(dayShort(x.on, today));
@@ -92,15 +67,14 @@ function sortOne(s: Sort & { many?: true }, o: PurseOf): ShelfSort {
 /** A day to put it on: “Today”, “Tomorrow”, “Sunday 27th”. */
 const dayFor = (day: string, today: string) => daysFrom(today, day) < 2 ? cap(dayShort(day, today)) : `${weekdayName(day)} ${nth(day).slice(4)}`;
 function tryOf(o: PurseOf, to: (n: number) => number): ShelfTry | undefined {
-  const { purse: p, today } = o, { rate } = p; if (!rate || p.span.is !== 'pay' || !p.payday) return; const cash = (n: number) => money(n, p.currency), sums = o.cost ?? SUMS, steps = sums.costsFor(p).slice(0, 30).flatMap((n) => { const t = sums.tried(p, n); return t ? [t] : []; }); if (!steps.length) return;
-  const { next } = p.payday, few = rate.days <= FEW, pay = `payday ${onDay(next, today)}`, usual = p.usual === null ? '' : ` ${aDay(Math.round(p.usual / 100) * 100, p.currency)} a day is usual.`, also = p.also.map((x) => x.is === 'currency' ? `${money(Math.abs(x.amount), x.currency)} is due ${onDay(x.on, today)} as well.` : `${money(Math.abs(x.amount), x.currency)} usually comes ${onDay(x.on, today)}.`).slice(0, 2);
-  const said = (t: (typeof steps)[number]) => { const free = rate.free - t.cost; if (free < 0) return `That’s ${cash(-free)} more than there is after bills.`; return t.is === 'easy' ? `Comfortable.${usual}` : t.is === 'just' ? `Just about.${usual}` : t.is === 'tight' ? `That’s tight.${usual}` : few ? `That leaves ${cash(free)} until ${pay}.` : `That leaves ${aDay(t.day, p.currency)} a day until ${dayNear(next, today)}.`; };
+  const { purse: p, today } = o, { rate } = p; if (!rate || p.span.is !== 'pay' || !p.payday) return; const cash = (n: number) => money(n, p.currency), steps = costsFor(p).slice(0, 30).flatMap((n) => { const t = tried(p, n); return t ? [{ t, said: triedSaid(p, t, today) }] : []; }); if (!steps.length) return;
+  const { next } = p.payday, also = p.also.map((x) => x.is === 'currency' ? `${money(Math.abs(x.amount), x.currency)} is due ${onDay(x.on, today)} as well.` : `${money(Math.abs(x.amount), x.currency)} usually comes ${onDay(x.on, today)}.`).slice(0, 2);
   // (said once, under them all: what else there is before then, which isn't in any of it, and what it goes by where there's no balance to check it with)
-  const note = [...also, p.have ? '' : `This goes by what’s come in and gone out since ${theDay(p.span.from, today)}. There’s no balance to check it with.`].filter(Boolean).join(' '), third = steps.findLastIndex((t) => t.cost <= rate.free / 3);
+  const note = [...also, steps[0]!.said.note].filter(Boolean).join(' ');
   return {
-    act: 'Try a cost', days: Array.from({ length: Math.min(50, rate.days) }, (_, i) => dayFor(addDays(today, i), today)), from: Math.max(0, third),
-    costs: steps.map((t) => ({ cost: cash(t.cost), day: few ? cash(Math.max(0, rate.free - t.cost)) : aDay(Math.max(0, t.day), p.currency), says: `${few ? 'left' : 'a day'}, if you spend ${cash(t.cost)}`, is: t.is, end: to(rate.free - t.cost), title: said(t), ...(t.wait ? { wait: true as const } : {}) })),
-    wait: `Wait until ${pay} and it’s easy.`, or: `Payday’s ${dayNear(next, today)}.`, ...(note ? { note } : {}), acts: [go('try:remind', 'Remind me then'), act('try:no', 'Never mind')],
+    act: 'Try a cost', days: Array.from({ length: Math.min(50, rate.days) }, (_, i) => dayFor(addDays(today, i), today)), from: opensAt(p),
+    costs: steps.map(({ t, said }) => ({ cost: cash(t.cost), day: said.value, says: said.says, is: t.is, end: to(rate.free - t.cost), title: said.title, ...(t.wait ? { wait: true as const } : {}) })),
+    wait: waitSaid(next, today), or: orSaid(next, today), ...(note ? { note } : {}), acts: [go('try:remind', 'Remind me then'), act('try:no', 'Never mind')],
   };
 }
 
@@ -127,8 +101,7 @@ function yearOf(o: PurseOf): ShelfYear | undefined {
 export const OFFER: Readonly<Record<Offer['is'], [yes: string, no?: string]>> = { today: ['today:done'], statement: ['statement', 'statement:no'], came: ['came', 'came:no'], payday: ['payday', 'payday:no'], by: ['by:do', 'by:no'], moved: ['moved:yes', 'moved:no'], yearly: ['yearly:yes', 'yearly:no'] };
 export function offerSaid(o: PurseOf): (NonNullable<ShelfPurse['offer']> & { is: Offer['is'] }) | undefined {
   const { purse: p, today, guest, online } = o, f = p.offer; if (!f || guest || f.is === 'statement' && !online) return;
-  // (what the cost they thought of would leave is only said where this pay's here to go by: till then nobody knows what there'll be)
-  const after = f.is !== 'today' || f.cost === undefined || !p.rate || p.rate.days <= FEW ? null : (o.cost ?? SUMS).tried(p, f.cost)?.day ?? null, its = asked(p, f, today, after); if (!its) return f.is === 'today' ? { is: f.is, text: 'You asked to be reminded to look here.', acts: [go('today:done', 'Done')] } : undefined; const [yes, no] = OFFER[f.is];
+  const its = asked(p, f, today); if (!its) return f.is === 'today' ? { is: f.is, text: 'You asked to be reminded to look here.', acts: [go('today:done', 'Done')] } : undefined; const [yes, no] = OFFER[f.is];
   return { is: f.is, text: clip(its.text, SAYS), ...(its.then ? { then: clip(its.then, SAYS) } : {}), acts: [go(yes, its.yes), ...(no && its.no ? [act(no, its.no)] : [])] };
 }
 /** The quiet lines after it, four at most: how far it's been seen, where it goes, what's next of what's a good way off, and payday. */
@@ -148,7 +121,7 @@ export function withPurse(was: MoneyIn | null, o: PurseOf): MoneyIn | null {
   const { purse: p, today } = o, here = p.days.length > 0 && (p.in > 0 || p.out > 0), offer = offerSaid(o), year = yearOf(o), had = was?.month, { is: _, ...asks } = offer ?? { is: 0 };
   const more = (strip: boolean, its: Partial<ShelfPurse>): ShelfPurse => { const rows = rowsOf(o, strip, offer?.is); return { dates: [], ...its, ...(year ? { year } : {}), ...(offer ? { offer: asks as NonNullable<ShelfPurse['offer']> } : {}), ...(rows.length ? { rows } : {}) }; };
   if (!here) return was && { ...was, more: more(!!had?.spent, { dates: (had?.days ?? []).map((d) => d.label.replace(/, .*/, '')) }) };
-  const cash = (n: number) => money(n, p.currency), value = cash(Math.abs(p.left)), says = saysOf(p, today, o.bills.length > 0), line = lineOf(p), drawn = p.days.length > 1, due = billsOf(o), strip = stripOf(p.sorts), parts = strip && shares(strip.map((s) => s.out)), cost = tryOf(o, line.to), dates = p.days.map((d) => dateName(d.on, today));
+  const cash = (n: number) => money(n, p.currency), value = cash(Math.abs(p.left)), says = saysOf(p, today), line = lineOf(p), drawn = p.days.length > 1, due = billsOf(o), strip = stripOf(p.sorts), parts = strip && shares(strip.map((s) => s.out)), cost = tryOf(o, line.to), dates = p.days.map((d) => dateName(d.on, today));
   const spent: ShelfMoney['spent'] = strip ? strip.map((s, i) => ({ id: s.id, label: clip(s.label, 40), value: cash(s.out), part: parts![i]!, ...(s.ink === null ? {} : { ink: s.ink }) })) : undefined;
   return {
     value, over: p.left < 0, says, unit: p.left < 0 ? 'over' : 'left', about: p.left < 0 || /^left\b/.test(says) ? `${value} ${says}` : `${value} left, ${says}`, long: p.span.long, ...due, month: null,

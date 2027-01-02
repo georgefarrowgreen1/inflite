@@ -13,6 +13,7 @@ import { useMayMail } from '../parts/may-mail.tsx';
 import { useNow } from '../parts/now.ts';
 import { under } from '../parts/post.ts';
 import { costsFor, notNow, putBy, remindOn, stopBy, usePurse2, type Purse } from '../parts/purse.ts';
+import { keptFile, type KeptFile } from '../parts/room-parts.ts';
 import { useOpened } from '../parts/sealed.ts';
 import type { Trip } from '../parts/trip.ts';
 import { useSpaces } from '../parts/where.tsx';
@@ -32,7 +33,6 @@ import { answered, INBOX, usePost, usePurse } from './rooms.tsx';
 import { mayAsk } from './rooms-paper.ts';
 import { keptShelf } from './shelf-kept.ts';
 import { byOf, coversOf, facesOf, foldersOf, inBy, isOdd, isUntold, jotsOf, monthOf, newLeft, opens, openOf, shelfPaper, todosOf, tripsBy, tripsFirst, wasOpen, type FileLook, type Known, type ListIn, type MailIn, type MoneyIn, type Thing } from './shelf-paper.ts';
-import type { KeptFile } from './space-sums.ts';
 import { picOf } from './wires.tsx';
 
 const MIN = 60e3, /** as Fitness has it: nobody who only goes by has the rest asked for */ REST = 1000, /** and how long a page is grey for what's still being read of it */ LATE = 6000, FIRST = { file: 3, note: 1, list: 4, trip: 6 }, ALL = { file: 10, note: 6, list: 5, trip: 12 }, THREADS = 3;
@@ -98,7 +98,7 @@ function useEvery(on: boolean): { files: KeptFile[]; folders: ReadonlyMap<string
   const [all, put] = useState<{ files: KeptFile[]; folders: ReadonlyMap<string, string> }>(), had = useRef(false), at = on ? stirred.value : 0, mine = me.value?.account;
   useEffect(() => {
     if (!on) return; let live = true; const t = setTimeout(() => { had.current = true; void items.all((i) => i.type === 'document' && (i.data.kind === 'file' || i.data.kind === 'folder')).then((got) => {
-      if (!live) return; const docs = got as Doc[]; put({ folders: new Map(docs.filter((d) => d.data.kind === 'folder' && !d.sealed).map((d) => [d.id, d.title])), files: docs.filter((d) => d.data.kind === 'file').map((d) => ({ id: d.id, title: d.title, own: d.owner === mine && !!d.data.file, ...(d.data.mime ? { mime: d.data.mime } : {}), ...(d.data.size === undefined ? {} : { size: d.data.size }), ...(d.data.expires ? { expires: d.data.expires } : {}), ...(d.data.folder ? { folder: d.data.folder } : {}), ...(d.sealed ? { sealed: true } : {}) })) });
+      if (!live) return; const docs = got as Doc[]; put({ folders: new Map(docs.filter((d) => d.data.kind === 'folder' && !d.sealed).map((d) => [d.id, d.title])), files: docs.filter((d) => d.data.kind === 'file').map((d) => keptFile(d, mine)) });
     }, () => {}); }, had.current ? 1000 : 0); return () => { live = false; clearTimeout(t); };
   }, [on, at, mine]); return all;
 }

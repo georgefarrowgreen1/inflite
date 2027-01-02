@@ -5,6 +5,7 @@ import { sortOf } from '../parts/facts.ts';
 import { hrefOf, glyphOf } from '../parts/kinds.ts';
 import { boxHref, plain, shortName, siteIn, unreadLeft, type Row as Letter } from '../parts/mail.ts';
 import { plainOf, withoutInside } from '../parts/note.ts';
+import type { KeptFile } from '../parts/room-parts.ts';
 import { proved } from '../parts/talk.ts';
 import { partsIn, type Trip } from '../parts/trip.ts';
 import { addDays, ago, count, dateName, dayAt, dayShort, daysFrom, daysName, listOf, money, sizeName, weekdayName, within } from '../parts/words.ts';
@@ -21,7 +22,7 @@ import { shares } from './purse-paper.ts';
 import { clip, headline, monthLine, postRow, type PostIn, type PurseIn } from './rooms-paper.ts';
 import { hush, hushed, hushIn } from './shelf-hush.ts';
 import { tripLine, tripStops } from './shelf-trip.ts';
-import { endsOf, spaceOf, type KeptFile, type Room } from './space-sums.ts';
+import { endsOf, spaceOf, type Room } from './space-sums.ts';
 
 /** What one of the pages is out of: what's there, nothing (and whether that's because it couldn't be read, or has never been read here and there's no connection), or not known yet. */
 export type Known<T> = { is: T } | { none: 'empty' | 'lost' | 'away' | 'hidden' | /** on this iPhone, till it's opened (./locks.ts) */ 'locked' } | null;

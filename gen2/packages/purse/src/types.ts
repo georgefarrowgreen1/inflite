@@ -35,6 +35,7 @@ export interface Purse {
   /** everything still to leave before the span's end, seen or not yet seen */ due: Due[]; /** this payday's part of what's being put by, not seen to have gone */ aside: number;
   /** more that's usual or due before then, and isn't in the sums */ also: { title: string; on: string; amount: number; currency: string; is: 'income' | 'currency' }[];
   /** up since the last time at the old amount */ up: Record<string, { by: number; since: string; now: number }>;
+  /** there's a bill or a subscription to pay in Money at all, whenever it's due */ bills?: true;
   payday: Income | null; rate: { /** pence a day */ day: number; days: number; free: number; /** whether a verdict can be given */ sure: boolean } | null;
   /** as far as can be known, what there'll be for each day of the next span, before any cost: its pay less its bills */ next?: { free: number; days: number };
   usual: number | null; sorts: Sort[] | null; /** out of every sort: what nobody's sorted, newest first */ loose: Pay[]; /** how much of `out` only went to another account of theirs, and is in no sort */ moved: number;

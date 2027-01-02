@@ -898,6 +898,38 @@
         "is": "tight",
         "end": 0.076,
         "title": "That’s tight. £28 a day is usual."
+       },
+       {
+        "cost": "£600",
+        "day": "£0.71",
+        "says": "a day, if you spend £600",
+        "is": "tight",
+        "end": 0.008,
+        "title": "That’s tight. £28 a day is usual."
+       },
+       {
+        "cost": "£700",
+        "day": "£0",
+        "says": "a day, if you spend £700",
+        "is": "over",
+        "end": -0.059,
+        "title": "That’s £88 more than there is after bills."
+       },
+       {
+        "cost": "£800",
+        "day": "£0",
+        "says": "a day, if you spend £800",
+        "is": "over",
+        "end": -0.127,
+        "title": "That’s £188 more than there is after bills."
+       },
+       {
+        "cost": "£900",
+        "day": "£0",
+        "says": "a day, if you spend £900",
+        "is": "over",
+        "end": -0.195,
+        "title": "That’s £288 more than there is after bills."
        }
       ],
       "wait": "Wait until payday on the 29th and it’s easy.",

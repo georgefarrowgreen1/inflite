@@ -3,7 +3,7 @@
 import { sayFirst } from '../src/native/library-paper.ts'; import type { Paper, Part } from '../src/native/paper.ts'; import type { ShelfParts } from '../src/native/parts-shelf.ts';
 import type { Row as Letter } from '../src/parts/mail.ts'; import type { Part as Booked, Trip } from '../src/parts/trip.ts';
 import { monthOf, shelfPaper, type Known, type ListIn, type MailIn, type MoneyIn, type MonthIn, type ShelfIn, type Thing } from '../src/native/shelf-paper.ts';
-import { COSTS, MADE, TRIED } from '../../packages/purse/test/made.ts'; import type { Purse, Tried } from '../src/parts/purse.ts'; import { withPurse, type Bill, type PurseOf } from '../src/native/purse-paper.ts'; import type { KeptFile, Room } from '../src/native/space-sums.ts';
+import { MADE } from '../../packages/purse/test/made.ts'; import type { Purse } from '../src/parts/purse.ts'; import { withPurse, type Bill, type PurseOf } from '../src/native/purse-paper.ts'; import type { Room } from '../src/native/space-sums.ts'; import type { KeptFile } from '../src/parts/room-parts.ts';
 
 export const NOW = Date.parse('2026-12-22T09:41:00Z'), TODAY = '2026-12-22', ZONE = 'Europe/London';
 const dec = (n: number, time = '12:00') => `2026-12-${String(n).padStart(2, '0')}T${time}:00.000Z`, on = (n: number) => dec(n).slice(0, 10);
@@ -23,18 +23,10 @@ export const purse = (o: Partial<MoneyIn> = {}, m: Partial<MonthIn> = {}): Money
 const DUE = purse({ bills: [{ id: 'bill:visit', title: 'Hollin Plumbing', when: 'Tomorrow', amount: '£18', href: '/item/visit' }, { id: 'bill:gym', title: 'Gym', when: '29 December', amount: '£32', href: '/item/gym' }], soon: { title: 'Hollin Plumbing', when: 'tomorrow' }, pay: 'Mark paid' }, { bills: [{ id: 'bill:visit', day: on(23), amount: -1800 }, { id: 'bill:gym', day: on(29), amount: -3200 }] });
 
 /* ---- and with its sums, from one pay to the next: for an app that can go into them ---- */
-/** Trying a cost by the plan's own words (4.7), and where packages/purse/test/made.ts has the answer it's that. Till the sums are built there are none to try one with. */
-export const COST: NonNullable<PurseOf['cost']> = {
-  costsFor: (p) => p.rate ? COSTS.filter((n) => n <= Math.max(5000, p.rate!.free * 1.5)) : [],
-  tried(p, cost): Tried | null {
-    if (!p.rate) return null; const { free, days, sure } = p.rate, had = p === MADE.EXAMPLE ? TRIED.find((t) => t.cost === cost) : undefined; if (had) return had; const day = Math.max(0, Math.round((free - cost) / days)), d = Math.round(day / 100), u = Math.round((p.usual ?? 0) / 100), is = cost > free ? 'over' : !sure || p.usual === null ? 'plain' : d >= u ? 'easy' : d >= .85 * u ? 'just' : 'tight';
-    return { cost, day, is, wait: (is === 'just' || is === 'tight' || is === 'over') && !!p.payday && (148000 - 56200 - cost) / 29 >= p.usual! - 50 };
-  },
-};
 /** Each bill there is in Money, as it's kept. */
 export const BILLS: Bill[] = [['visit', 'Hollin Plumbing', 1800, on(27)], ['gym', 'Gym', 3200, on(29)], ['roof', 'Hollin Roofing', 57000, on(22)], ['bikes', 'Bike insurance', 34000, '2027-03-14'], ['sweep', 'Chimney sweep', 6500, '2027-05-04']].map(([id, title, amount, due]) => ({ id: `itm_${id}`, title: String(title), data: { amount: -Number(amount), currency: 'GBP', due: String(due) } }));
 const billsFor = (p: Purse): Bill[] => BILLS.filter((b) => b.id !== 'itm_roof' && p.span.name !== 'January' || [...p.due, ...p.ahead].some((d) => d.id === b.id));
-export const pursed = (p: Purse, today = TODAY, o: Partial<PurseOf> = {}): MoneyIn | null => withPurse(p.in || p.out ? purse() : null, { purse: p, today, bills: billsFor(p), guest: false, online: true, cost: COST, ...o });
+export const pursed = (p: Purse, today = TODAY, o: Partial<PurseOf> = {}): MoneyIn | null => withPurse(p.in || p.out ? purse() : null, { purse: p, today, bills: billsFor(p), guest: false, online: true, ...o });
 /** January, with what's left a day, so that it can be gone into in every way from there. */
 export const YEARLY: Purse = { ...MADE.JANUARY, rate: { day: 3600, days: 17, free: 61200, sure: true } };
 

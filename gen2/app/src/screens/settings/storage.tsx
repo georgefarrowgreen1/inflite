@@ -9,10 +9,10 @@ import { DRIVE, roomSaid, standsOf } from '../../parts/drive.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { glyphOf, hrefOf } from '../../parts/kinds.ts';
 import { useNow } from '../../parts/now.ts';
+import { keptFile, roomParts, type RoomPart } from '../../parts/room-parts.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
 import { count, dateName, dayAt, listOf, sizeName } from '../../parts/words.ts';
 import { at, go } from '../../router.ts';
-import { spaceOf, type SpaceParts } from './space-sums.ts';
 import type { Section, Told } from '../settings.tsx';
 import { Drive, Places, again } from './drive.tsx';
 
@@ -53,8 +53,8 @@ function InAll({ r, of }: { r: Room; of: Read<Room> }) {
 }
 /** What it's made of, by sort: nothing where some of them are in their Drive, as nothing here says which. */
 function Parts({ used, count: n }: { used: number; count: number }) {
-  const [is, set] = useState<SpaceParts | null>(null), mine = me.value?.account ?? ''; useEffect(() => { let on = true; void items.all((i) => i.type === 'document').then((all) => { if (on) set(spaceOf(all, mine, used, n)); }, () => {}); return () => { on = false; }; }, [used, n, mine]);
-  return is && <div><Label>What they are</Label><Card><Mix label="What they are" rows={is.parts.map((p) => ({ name: p.name, share: p.bytes / used, said: sizeName(p.bytes) }))} /></Card></div>;
+  const [is, set] = useState<RoomPart[] | null>(null), mine = me.value?.account ?? ''; useEffect(() => { let on = true; void items.all((i) => i.type === 'document' && i.data.kind === 'file').then((all) => { if (on) set(roomParts(all.flatMap((i) => i.type === 'document' ? [keptFile(i, mine)] : []), used, n)); }, () => {}); return () => { on = false; }; }, [used, n, mine]);
+  return is && <div><Label>What they are</Label><Card><Mix label="What they are" rows={is.map((p) => ({ name: p.label, share: p.bytes / used, said: sizeName(p.bytes) }))} /></Card></div>;
 }
 function Largest({ all }: { all: Room['largest'] }) {
   const { zone, today } = useNow(); if (!all.length) return null;

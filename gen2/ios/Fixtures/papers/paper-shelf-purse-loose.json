@@ -695,19 +695,17 @@
         "cost": "£400",
         "day": "£0",
         "says": "a day, if you spend £400",
-        "is": "over",
+        "is": "plain",
         "end": -0.026,
-        "title": "That’s £38 more than there is after bills.",
-        "wait": true
+        "title": "That’s £38 more than there is after bills."
        },
        {
         "cost": "£500",
         "day": "£0",
         "says": "a day, if you spend £500",
-        "is": "over",
+        "is": "plain",
         "end": -0.093,
-        "title": "That’s £138 more than there is after bills.",
-        "wait": true
+        "title": "That’s £138 more than there is after bills."
        }
       ],
       "wait": "Wait until payday on the 31st and it’s easy.",

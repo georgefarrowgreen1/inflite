@@ -26,7 +26,7 @@ function made(o: O, more: Partial<Purse> = {}): Purse {
   const p: Purse = {
     currency: 'GBP', seen, behind, span: { is: pay ? 'pay' : 'month', from, to, long, name: o.name ?? 'December' }, in: came, out, left: came - out,
     days: all.map((on) => { const most = paid.filter((x) => x.p[0] === on).sort((a, b) => b.p[2] - a.p[2])[0]; return { on, left: came - until(on), ...(most ? { most: { title: most.p[1], amount: most.p[2] } } : {}) }; }),
-    have: { amount: 61200 }, due: DUE, aside: 0, also: [], up: { itm_gym: { by: 300, since: '2026-10-29', now: 3200 } }, payday: PAYDAY, rate: null, ...(pay ? { next: { free: 91800, days: 29 } } : {}), usual: 2800, sorts: o.sorted === false ? null : sorts, loose: newest(paid.filter((x) => x.p[3] === 'other')), moved: 0,
+    have: { amount: 61200 }, due: DUE, aside: 0, also: [], up: { itm_gym: { by: 300, since: '2026-10-29', now: 3200 } }, bills: true, payday: PAYDAY, rate: null, ...(pay ? { next: { free: 91800, days: 29 } } : {}), usual: 2800, sorts: o.sorted === false ? null : sorts, loose: newest(paid.filter((x) => x.p[3] === 'other')), moved: 0,
     year: YEAR, ahead: AHEAD, by: BY, offer: null, ...more,
   };
   // (the year's last bar is the page's own figure)

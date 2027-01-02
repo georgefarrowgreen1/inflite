@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks';
 import { AmountField, Beside, Button, Card, Empty, Figure, Figures, Glance, Glances, Label, Line, ReadChart, Row, Rows, Spends, Stack, Text, Waiting, type Amount } from '@inflite/ui';
 import { me, online, useItem } from '../../data.ts'; import { useNow } from '../../parts/now.ts'; import { useWhyNot } from '../../parts/where.tsx'; import { addDays, cap, dateName, dayShort, money } from '../../parts/words.ts';
 import { remindOn, tried, usePurse2, type Pay, type Purse, type Sort } from '../../parts/purse.ts';
-import { offerDoes, paydaySheet } from './payday.tsx'; import { aheadSaid, alsoSaid, besideSaid, dueSaid, headSaid, inBefore, monthKept, nth, offerSaid, paydaySaid, putting, ruleSaid, sortSaid, triedSaid, upSaid, yearSaid } from './said.ts'; import { PutBy, lineSheet, statementSheet } from './sheets.tsx'; import { sortSheet } from './sort.tsx';
+import { offerDoes, paydaySheet } from './payday.tsx'; import { aheadSaid, alsoSaid, asAt, besideSaid, dayNear, dueSaid, headSaid, inBefore, monthKept, offerSaid, paydaySaid, putting, ruleSaid, sortSaid, triedSaid, upSaid, yearSaid } from './said.ts'; import { PutBy, lineSheet, statementSheet } from './sheets.tsx'; import { sortSheet } from './sort.tsx';
 import { axis, isCash, under, type MoneyScreen } from './sums.ts';
 
 export default function Spent({ m, rest }: MoneyScreen) {
@@ -22,12 +22,12 @@ export function LeftCard() { const { purse: p } = usePurse2(true), { today } = u
 
 /* ---- the page ---- */
 function All({ p, named }: { p: Purse; named: { id: string; title: string }[] }) {
-  const { today } = useNow(), x = headSaid(p, today), also = alsoSaid(p), past = p.behind > 3 || !!p.span.waits, [cost, type] = useState<Amount>(null), t = typeof cost === 'number' && cost > 0 && p.rate ? tried(p, cost) : null, words = t && triedSaid(p, t, today), off = !past && p.payday && p.span.is === 'pay' ? p.due : [], each = p.by && p.aside > 0;
+  const { today } = useNow(), x = headSaid(p, today), also = alsoSaid(p, today), past = !!asAt(p), [cost, type] = useState<Amount>(null), t = typeof cost === 'number' && cost > 0 && p.rate ? tried(p, cost) : null, words = t && triedSaid(p, t, today), off = !past && p.payday && p.span.is === 'pay' ? p.due : [], each = p.by && p.aside > 0;
   const top = p.sorts?.[0]?.out ?? 0;
   return <Beside side={<><Year p={p} /><Coming p={p} named={named} offered={p.offer?.is === 'by'} />{/* (asked once: it's above where it's what's offered) */}{p.offer?.is !== 'payday' && <div><Label>Payday</Label><Rows><Row wrap title={p.payday ? paydaySaid(p.payday, today) : 'When are you paid?'} detail={p.payday ? cap(ruleSaid(p.payday)) : 'So that InFlite can say what’s left a day'} onOpen={paydaySheet} /></Rows></div>}</>}>
     <Stack gap={2}><Figures><Figure main value={x.value}>{x.says}</Figure></Figures>{also && <Text size={2} tone="mut">{also}</Text>}
       {p.behind > 3 && (p.offer?.is !== 'statement' || !reads()) && <Rows><Row wrap title={`Up to date to ${dateName(p.seen, today)}`} detail="A newer statement shows what’s left a day" onOpen={reads() ? () => statementSheet() : undefined} /></Rows>}</Stack>
-    {(off.length > 0 || each) && <div><Label>{`Still to go before ${nth(p.payday!.next)}`}</Label><Rows>{off.map((d, i) => <Row key={`${d.id} ${i}`} wrap title={d.title} detail={dueSaid(d, today)} onOpen={d.is === 'regular' ? undefined : () => lineSheet(d.id)} end={<Sum n={d.amount} currency={p.currency} />} />)}{each && <Row wrap title={`Put by for ${p.by!.title}`} detail="From this payday" end={<Sum n={p.aside} currency={p.currency} />} />}</Rows></div>}
+    {(off.length > 0 || each) && <div><Label>{`Still to go before ${dayNear(p.payday!.next, today)}`}</Label><Rows>{off.map((d, i) => <Row key={`${d.id} ${i}`} wrap title={d.title} detail={dueSaid(d, today)} onOpen={d.is === 'regular' ? undefined : () => lineSheet(d.id)} end={<Sum n={d.amount} currency={p.currency} />} />)}{each && <Row wrap title={`Put by for ${p.by!.title}`} detail="From this payday" end={<Sum n={p.aside} currency={p.currency} />} />}</Rows></div>}
     <Offered p={p} gold={!words} />
     {p.sorts && p.sorts.length > 0 && <div><Label>{`What it went on, ${p.span.name}`}</Label><Spends label="What it went on" rows={p.sorts.map((s) => ({ id: s.id, name: s.id === 'other' ? 'Everything else' : s.label, detail: cap(besideSaid(p, s)) || undefined, value: money(s.out, p.currency), share: top ? s.out / top : 0, ink: s.ink, href: `/money/spent/${encodeURIComponent(s.id)}` }))} /></div>}
     {p.loose.length > 0 && <div><Label>Not sorted yet</Label><Stack gap={2}>{!p.sorts && <Text>Sort a few payments to see where it goes.</Text>}<Pays all={p.loose} currency={p.currency} few /></Stack></div>}
@@ -43,7 +43,7 @@ function Pays({ all, currency, few }: { all: Pay[]; currency: string; few?: bool
 
 /* ---- the one thing there is to offer, or to ask ---- */
 function Offered({ p, gold }: { p: Purse; gold: boolean }) {
-  const { today } = useNow(), o = p.offer, { item } = useItem(o?.is === 'yearly' || o?.is === 'moved' ? o.payment : null), fixed = useWhyNot(item), x = o && offerSaid(p, o, today, null, item && isCash(item) ? item.data.amount : undefined); if (!o || !x || o.is === 'statement' && !reads() || o.is === 'moved' && fixed) return null; const does = offerDoes(p, o, today);
+  const { today } = useNow(), o = p.offer, { item } = useItem(o?.is === 'yearly' || o?.is === 'moved' ? o.payment : null), fixed = useWhyNot(item), x = o && offerSaid(p, o, today, item && isCash(item) ? item.data.amount : undefined); if (!o || !x || o.is === 'statement' && !reads() || o.is === 'moved' && fixed) return null; const does = offerDoes(p, o, today);
   return <Card><Stack gap={3}><div><Text><strong>{x.text}</strong></Text>{x.then && <Text>{x.then}</Text>}</div><Line gap={2}><Button kind={gold ? 'go' : undefined} onClick={does.yes}>{x.yes}</Button>{x.no && <Button onClick={does.no}>{x.no}</Button>}</Line></Stack></Card>;
 }
 
