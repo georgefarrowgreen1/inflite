@@ -12,14 +12,19 @@ import { useWhose } from '../parts/whose.ts';
 import { useFree } from '../screens/mail/asked.tsx';
 import { detailsSaid, standing, toSaid, type Standing } from '../screens/mail/conversation.tsx';
 import { DOES, doesIn } from '../screens/mail/shared.tsx';
-import { whole } from './here.ts';
+import { deep14, whole } from './here.ts';
+import { DeepLetter } from './letter-deep.tsx';
 import { letterPaper } from './letter-paper.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import type { Act } from './paper.ts';
 import { openOut } from './out.ts';
 import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
-const Letter: Maker = (p) => { const x = standing.value, its = x && x.id === p.id && !x.only && whole() && !Object.keys(p.query).length; return its ? <Open key={x.id} {...p} x={x} /> : <Not say={p.say} wait={false} />; };
+const Letter: Maker = (p) => {
+  // (an app at 14 draws it whatever it is. While it's being written or answered, on its way or couldn't be had, that page says so and the app draws what it says)
+  const x = standing.value; if (deep14() && x && x.id === p.id && !x.all.writing && !p.query.whole) return <DeepLetter key={x.id} {...p} x={x} />;
+  const its = x && x.id === p.id && !x.only && whole() && !Object.keys(p.query).length; return its ? <Open key={x.id} {...p} x={x} /> : <Not say={p.say} wait={false} />;
+};
 function Open({ at, say, x }: MakerProps & { x: Standing }) {
   const { now, zone, today } = useNow(), whose = useWhose(), shell = useShellSaid(at), [unfolded, unfold] = useState<ReadonlySet<string>>(new Set()), [full, fill] = useState<ReadonlySet<string>>(new Set()), does: Does = {}, last = x.last!;
   const free = useFree(x.asks, (over) => { if (x.asks) x.begin(x.asks, 'reply', over); }), turned = (s: ReadonlySet<string>, id: string) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; };

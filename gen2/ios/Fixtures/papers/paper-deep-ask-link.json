@@ -1,0 +1,37 @@
+{
+ "at": "/people/ask",
+ "title": "Ben Nolan would like to chat with you",
+ "says": "Only you and Ben can read what you say to each other. Ben hears nothing if you leave it.",
+ "look": "plain",
+ "up": {
+  "href": "/people",
+  "label": "People"
+ },
+ "parts": [
+  {
+   "id": "crowd",
+   "k": "crowd",
+   "faces": [
+    {
+     "id": "a2",
+     "name": "Ben Nolan"
+    }
+   ]
+  },
+  {
+   "id": "acts",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "yes",
+     "label": "Chat with Ben",
+     "kind": "go"
+    },
+    {
+     "id": "no",
+     "label": "Not now"
+    }
+   ]
+  }
+ ]
+}

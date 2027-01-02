@@ -10,11 +10,11 @@ import type { Does } from './made.ts';
 import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
 import { NOTES, inside, noted } from './tidy.ts';
 import { deep14 } from './here.ts';
-import { wholeIn } from './whole.ts';
+import { framedIn, wholeIn } from './whole.ts';
 
 /** `parts` and what each thing in them does. `lost`: what couldn't be read, by what it is. */
 export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]; does: Does; waiting: boolean; lost: string[] }
-export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined; /** and a flat drawing, as a picture */ draws?: (c: HTMLCanvasElement) => string | undefined; /** for the app that was built from the ground up */ whole?: boolean }
+export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined; /** and a flat drawing, as a picture */ draws?: (c: HTMLCanvasElement) => string | undefined; /** for the app that was built from the ground up */ whole?: boolean; /** who's in a space, by its id, where that's known */ who?: (space: string) => { faces: Face[]; names: string } | undefined }
 
 const WRITES = '.i-library-write[contenteditable]', STYLES = /^(Style|Text style|Bold|Italic|Link|Change the link|Bulleted list|Numbered list|Quote|Heading|Small heading)$/;
 const LOST = 'canvas, iframe, video, [contenteditable]:not([contenteditable="false"]), .maplibregl-map', PRESS = 'a[href], button, [role="button"], summary', FIELD = 'input, textarea, select';
@@ -63,6 +63,7 @@ export function read(root: Element, eyes: Eyes): Read {
   const own = root.matches('dialog') ? null : root.querySelector('.i-title'), does: Does = {}, used = new Map<string, number>(), lost: string[] = [], corner: Act[] = []; let waiting = false;
   const id = (kind: string, name: string) => { const k = `${kind}:${tidy(name).slice(0, 60)}`, n = (used.get(k) ?? 0) + 1; used.set(k, n); return n > 1 ? `${k}:${n}` : k; };
   const can = (kind: string, name: string, f: (v?: string) => unknown) => { const it = id(kind, name); does[it] = f; return it; };
+  const named: Parameters<typeof wholeIn>[1] = (kind, called_, f, again) => { const k = can(kind, called_, f); if (again) does[`${k}:again`] = again; return k; };
   const glyphOf = (e: Element | null | undefined) => { const g = e?.matches('svg.i-glyph') ? e : e?.querySelector('svg.i-glyph'); return g ? eyes.glyph(g.innerHTML) : undefined; };
   const press = (e: Element) => () => { (e as HTMLElement).click?.(); };
 
@@ -117,6 +118,8 @@ export function read(root: Element, eyes: Eyes): Read {
     const e = (box.matches(FIELD) ? box : box.querySelector(FIELD)) as Typed | null, seg = box.querySelector('.i-seg'), label = name || said(box.querySelector('label:not(.i-in), .i-lab, legend')) || (e ? tidy(box.querySelector('label')?.textContent ?? '') || called(e) || e.getAttribute('placeholder') || '' : '');
     const error = said(box.querySelector('.i-err')), hint = tidy([...box.querySelectorAll('.i-hint')].map(said).join(' ')); if (seg) return [{ ...choose(seg), title: label } as Part, ...(error || hint ? [say(error || hint, { quiet: true, ...(error ? { tone: 'bad' as const } : {}) })] : [])]; if (!e) return inner(box);
     const its = { label, ...(error ? { error } : {}), ...(hint ? { hint } : {}), ...(off(e) ? { off: true } : {}) };
+    // (who can see it is a row for each of them, and under those who that comes to)
+    if (e.localName === 'select' && deep14() && box.closest('[data-shape="p"]')) return [{ id: id('who', label), k: 'list', rows: [...(e as unknown as HTMLSelectElement).options].map((o) => { const it = can('see', o.value, () => typeIn(e, o.value)), who = o.value === 'me' ? undefined : eyes.who?.(o.value); return { id: it, title: tidy(o.label), ...(who?.names ? { detail: who.names } : {}), ...(who?.faces.length ? { faces: who.faces } : { glyph: o.value === 'me' ? 'lock' : 'people' }), press: it, chosen: o.value === e.value, ...(off(e) ? { off: true } : {}) }; }) }, ...(error || hint ? [say(error || hint, { quiet: true, ...(error ? { tone: 'bad' as const } : {}) })] : [])];
     if (e.localName === 'select') { const every = [...(e as unknown as HTMLSelectElement).options], it = can('pick', label, (v) => { if (v !== undefined) typeIn(e, v); }); return [{ id: it, k: 'pick', ...its, on: e.value, items: every.filter((o) => o.selected || !o.hidden && !o.disabled).map((o) => ({ id: o.value, label: tidy(o.label) })) }]; }
     if (e.type === 'range') { const it = can('slide', label, (v) => { if (v !== undefined) typeIn(e, v); }), n = (k: string, or: number) => { const v = Number.parseFloat(e.getAttribute(k) ?? ''); return Number.isFinite(v) ? v : or; }; return [{ id: it, k: 'slide', ...its, value: Number(e.value), from: n('min', 0), to: n('max', 100), step: n('step', 1), ...(e.getAttribute('aria-valuetext') ? { says: e.getAttribute('aria-valuetext')! } : {}) }]; }
     const it = lasting(e, root, label, () => id('type', label)); does[it] = (v) => { if (v !== undefined) typeIn(e, v); }; does[`${it}:enter`] = () => enter(e); does[`${it}:out`] = () => leave(e); const max = e.maxLength > 0 ? { most: e.maxLength } : {}, after = said(box.querySelector('.i-before > b'));
@@ -182,7 +185,7 @@ export function read(root: Element, eyes: Eyes): Read {
     if (unseen(e) || e === own || e.matches('.i-slim, .i-back, .i-reach-mark, .i-live, .i-pop, .i-dock, .i-side, script, style, template, input[type="file"], hr')) return [];
     // (the app has its own bold, lists and links over its keyboard)
     if (e.matches('.i-library-tool') && STYLES.test(called(e))) return [];
-    if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { lost.push('writing'); return []; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
+    if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { /* (more than the app's own keyboard has room for, or something in it that it can't change: it's there to be read) */ const its = deep14() ? framedIn(e.innerHTML, label, false, named) : null; if (its) return [{ id: id('unwritten', label), k: 'note', text: lines ? 'This is too long to change on your iPhone, so it’s here to read. You can change it at inflite.ai.' : 'There’s something in this that can’t be changed on your iPhone, so it’s here to read. You can change it at inflite.ai.' }, its]; lost.push('writing'); return []; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
     if (tools) { const its = enginePart(e, tools); if (its) return its; }
     if (e.matches('.i-mail-to')) return [to(e)];
     // (something new, said in a line: what each of its words came to is beside it, and not a list by itself)
@@ -194,7 +197,7 @@ export function read(root: Element, eyes: Eyes): Read {
       const p = mapped(e); if (!p) return []; const label = p.label, foot = e.querySelector('.i-map-card'), its = [...e.querySelectorAll('.i-map-tools > *')].flatMap((x) => x.matches(PRESS) ? [x] : [...x.querySelectorAll(PRESS)]).filter((x) => !unseen(x) && !/^(Closer|Farther away|Show it all)$/.test(called(x)) && !(p.me && called(x) === 'Where I am')).map(act);
       return [{ id: can('chart', label, (v) => done(e, v)), ...chartOf(e, p, { ink: inked, foot: foot ? inner(foot) : [], acts: its }) }];
     }
-    /* (what can't be read off it, but says what it's of) */ if (deep14() && e.matches('.i-mail-frame, .i-crop-all, .i-b1-qr, [data-secret]')) { const its = wholeIn(e, (kind, called, f, again) => { const k = can(kind, called, f); if (again) does[`${k}:again`] = again; return k; }); if (its) return [its]; }
+    /* (what can't be read off it, but says what it's of) */ if (deep14() && e.matches('.i-mail-frame, .i-crop-all, .i-b1-qr, [data-secret]')) { const its = wholeIn(e, named); if (its) return [its]; }
     if (e.matches(LOST)) { lost.push(e.matches('.maplibregl-map') ? 'map' : e.localName === 'canvas' ? 'canvas' : e.localName === 'iframe' ? 'iframe' : e.localName === 'video' ? 'video' : 'writing'); return []; }
     if (has(e, 'i-skel') || e.getAttribute('role') === 'status' && e.querySelector('.i-skel')) { waiting = true; return []; }
     if (has(e, 'i-orb')) return [];

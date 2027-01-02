@@ -83,6 +83,8 @@ struct PaperRow: Codable, Equatable, Identifiable {
   var end: String?
   var glyph: String?
   var face: Face?
+  /// Several, one over the edge of the next: who a space is.
+  var faces: [Face]?
   var pic: String?
   var tone: Tone?
   var href: String?
@@ -176,6 +178,11 @@ struct ChoosePart: Codable, Equatable {
   var on: String
 }
 struct FieldPart: Codable, Equatable {
+  /// Put in the box whatever’s in it, once for each `n`.
+  struct Fill: Codable, Equatable {
+    var n: Int
+    var text: String
+  }
   /// What’s being answered, over the box, and what stops it.
   struct Re: Codable, Equatable {
     var label: String
@@ -187,11 +194,14 @@ struct FieldPart: Codable, Equatable {
   var text: String?
   var busy: Bool?
   var re: Re?
+  var fill: Fill?
 }
 struct TalkPart: Codable, Equatable {
   struct Other: Codable, Equatable {
     var label: String
     var href: String
+    /// What’s pressed in place of going there: it opens over the chat.
+    var press: String?
   }
   struct Said: Codable, Equatable, Identifiable {
     var id: String
@@ -257,6 +267,10 @@ struct TalkPart: Codable, Equatable {
   var items: [Said]
   var hold: Hold?
   var more: Act?
+  /// The one it’s opened at, the one that stays where it is while others come and go round it, and what asks for those after the last of these.
+  var at: String?
+  var stay: String?
+  var later: Act?
 }
 struct HoursPart: Codable, Equatable {
   struct Hour: Codable, Equatable {
@@ -947,6 +961,7 @@ enum NativePaths {
     "/fitness/progress/training",
     "/fitness/progress/power", "/fitness/progress/engine", "/fitness/progress/explore", "/fitness/progress/heart", "/fitness/progress/year/:id", "/fitness/activities/:id/review", "/fitness/you", "/fitness/ride",
     "/weather/day/:id", "/ask/plan/:id", "/ask/earlier", "/ask/memory", "/ask/device", "/ask/job/new", "/ask/job/:id", "/ask/left/:id", "/ask/like/:id", "/ask/more/:id", "/ask/:id",
+    "/library/folder/:id", "/mail/box/:id", "/people/mail/:id", "/people/ask", "/fitness/friends/:id",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"

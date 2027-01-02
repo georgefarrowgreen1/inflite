@@ -543,7 +543,7 @@ struct PageTop: View {
   @Environment(Native.self) private var native
 
   /// Two at most by themselves; the rest are behind “More”.
-  private var acts: [Act] { paper?.acts ?? [] }
+  private var acts: [Act] { paper?.corner ?? [] }
   private var out: [Act] { acts.count <= 2 ? acts : Array(acts.prefix(1)) }
   private var away: [Act] { acts.count <= 2 ? [] : Array(acts.dropFirst(1)) }
 

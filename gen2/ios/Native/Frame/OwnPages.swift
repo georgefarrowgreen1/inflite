@@ -137,7 +137,7 @@ struct OwnPages: View {
   /// Astra’s front page, and a ride: what they draw is over all of the lake, so there’s none to see once they’ve arrived.
   private func hasOwnGround(_ path: String) -> Bool { ["/astra", "/astra/ride", "/astra/phone"].contains(path) && native.papers[path] != nil && isFull(path) }
   /// Library’s seven, which have Search and + over the menu.
-  private func isShelf(_ path: String) -> Bool { path == "/library" && native.papers[path]?.parts.contains { if case .shelf = $0.what { true } else { false } } == true }
+  private func isShelf(_ path: String) -> Bool { native.papers[path]?.tools != nil || path == "/library" && native.papers[path]?.parts.contains { if case .shelf = $0.what { true } else { false } } == true }
   private func isPlanner(_ path: String) -> Bool { native.papers[path]?.isPlanner == true }
   /// It’s dark whatever the hour.
   private func isWorkout(_ path: String) -> Bool { path.hasPrefix("/fitness/workouts/") && native.papers[path]?.parts.contains { if case .plan = $0.what { true } else { false } } == true }

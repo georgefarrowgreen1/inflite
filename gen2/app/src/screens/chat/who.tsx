@@ -41,7 +41,7 @@ export function People({ chat, who, most = Infinity, onPick }: { chat: Chat; who
 /** Everyone in it, those nobody added last, and taking someone out for whoever runs it. */
 export function Everyone({ chat, who, onClose }: { chat: Chat; who: WhoIsHere; onClose(): void }) {
   const [one, pick] = useState(''), [out, take] = useState<Them | null>(null), runs = chat.runs === mine.value?.account, them = chat.people.find((p) => p.account === chat.runs), odd = who.unknown;
-  return <><Sheet title="Who’s here" onClose={onClose}><Stack><People chat={chat} who={who} onPick={pick} />
+  return <><Sheet shape="p" title="Who’s here" onClose={onClose}><Stack><People chat={chat} who={who} onPick={pick} />
     {odd.length > 0 && (runs ? odd.map((p) => <Beside key={p.account}><Button kind="bad" onClick={() => take(p)}>{odd.length > 1 ? `Take ${p.name} out of the group` : 'Take out of the group'}</Button></Beside>) : <Text size={2}>{asks(them, 'them')}</Text>)}</Stack></Sheet>
     {one && <Member chat={chat} who={who} account={one} onClose={() => pick('')} />}{out && <TakeOut chat={chat} them={out} onClose={() => take(null)} />}</>;
 }
@@ -62,7 +62,7 @@ const TakeOut = ({ chat, them, onClose, onDone }: { chat: Chat; them: Them; onCl
 export function WhoRead({ of, onClose }: { of: Line; onClose(): void }) {
   const r = readBy(of.id), clock = useNow(), hue = useHue(), all = [...r.read.map((x) => x.who), ...r.got, ...r.not, ...r.silent], none = !all.length, sure = useSettled(none, 400) && none, hidden = mine.value?.receipts === false;
   const part = (label: string, who: { p: Them; at?: number }[]) => who.length > 0 && <div><Label>{label}</Label><Rows>{who.map(({ p, at }) => <Person key={p.account} id={hue(p.account)} name={calledIn(all, p.account) ?? p.name} src={p.avatar ?? undefined} end={at === undefined ? undefined : ago(at, clock.now, clock.zone)} />)}</Rows></div>, plain = (l: Them[]) => l.map((p) => ({ p }));
-  return <Sheet title="Who’s read it" onClose={onClose}><Stack>{part('Read', r.read.map((x) => ({ p: x.who, at: x.at })))}{part('Got it', plain(r.got))}{part('Not yet', plain(r.not))}{part('They don’t say', plain(r.silent))}
+  return <Sheet shape="p" title="Who’s read it" onClose={onClose}><Stack>{part('Read', r.read.map((x) => ({ p: x.who, at: x.at })))}{part('Got it', plain(r.got))}{part('Not yet', plain(r.not))}{part('They don’t say', plain(r.silent))}
     {r.silent.length > 0 && hidden && <><Text size={2} tone="mut">You don’t let people see when you’ve read things, so you don’t see when they have.</Text><Beside><Button kind="plain" href="/settings/chats">Change it in Settings</Button></Beside></>}{sure ? <Text tone="mut">There’s nobody else here to read it.</Text> : none && <Waiting lines={2} label="Opening who’s read it" />}</Stack></Sheet>;
 }
 /** Under a chat's name, at the top of it. */

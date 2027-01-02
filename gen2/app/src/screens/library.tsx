@@ -76,7 +76,7 @@ function Folder({ id, pane }: ScreenProps & { id: string }) {
     <LookOnly item={folder} />{chat.sheet}{sheet === 'name' && <FolderName item={folder} onClose={shut} />}{sheet === 'move' && <FolderSheet of={[folder]} onClose={shut} />}{sheet === 'share' && <ShareSheet of={[folder]} onClose={shut} />}{sheet === 'copy' && <CopySheet item={folder} onClose={shut} />}{sheet === 'go' && going && <FolderGo of={[folder]} going={going} onClose={shut} onDone={left} />}</Page>;
 }
 
-interface Asked { kind: Section; space?: string; folder?: string }
+export interface Asked { kind: Section; space?: string; folder?: string }
 /** The list itself, with adding, dropping files, and choosing several. */
 function Page({ query, folder, title, label, filter = [], none, adds, children, pane }: { query: Asked; folder?: Doc; title: (end: ComponentChildren) => ComponentChildren; label: string; filter?: MenuItem[]; none: [string, string, string?]; adds?: Section; children?: ComponentChildren; pane?: boolean }) {
   const [adding, add] = useState<'' | AddKind | 'folder' | 'files' | 'route'>(''), [files, setFiles] = useState<File[]>([]), [chosen, choose] = useState<ReadonlySet<string> | null>(null), [then, does] = useState<'' | 'folder' | 'share' | 'go'>(''), [several, setSeveral] = useState<Item[]>([]), [going, goes] = useState<Going | null>(null), { may } = useSpaces();
@@ -134,7 +134,7 @@ function One({ of: x, words, there, choosing }: { of: Brief | Item; words?: Word
   const no = !choosing ? undefined : !may(x.space) ? ready ? 'You can look at this, but not change it' : '' : undefined;
   return <Shelf name={name} glyph={glyphOf(x)} detail={detail || undefined} end={end} href={href} on={isOpen(href)} sealed={x.sealed} pick={choosing && { on: choosing.chosen.has(x.id), onChange: (on) => choosing.toggle(x.id, on), no }} />;
 }
-function fits(i: Item, q: Asked): boolean {
+export function fits(i: Item, q: Asked): boolean {
   if (q.space && i.space !== q.space) return false; if (q.folder) return i.type === 'document' && i.data.folder === q.folder; if (i.type === 'trip') return q.kind === 'all' || q.kind === 'trip'; if (i.type !== 'document') return false; const { kind, folder } = i.data;
   return q.kind === 'all' ? !folder : q.kind === 'file' ? !folder && (kind === 'file' || kind === 'folder') : kind === q.kind;
 }

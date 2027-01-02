@@ -1,0 +1,25 @@
+{
+ "at": "/people/chat/cht_9",
+ "title": "You can’t chat with them now",
+ "look": "plain",
+ "up": {
+  "href": "/people",
+  "label": "People"
+ },
+ "parts": [
+  {
+   "id": "gone",
+   "k": "none",
+   "glyph": "chat",
+   "title": "They’ve left InFlite, or one of you ended the chat",
+   "text": "You can ask them again from People.",
+   "acts": [
+    {
+     "id": "people",
+     "label": "Go to People",
+     "href": "/people"
+    }
+   ]
+  }
+ ]
+}

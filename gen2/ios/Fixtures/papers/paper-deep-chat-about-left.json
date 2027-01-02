@@ -1,0 +1,73 @@
+{
+ "at": "/people/group/cht_2/about",
+ "title": "Sunday riders",
+ "look": "plain",
+ "up": {
+  "href": "/people/group/cht_2",
+  "label": "Sunday"
+ },
+ "parts": [
+  {
+   "id": "wrong",
+   "k": "note",
+   "text": "You’re not in this group any more. What was said while you were is still here."
+  },
+  {
+   "id": "crowd",
+   "k": "crowd",
+   "faces": [
+    {
+     "id": "acc_ben",
+     "name": "Ben Nolan"
+    },
+    {
+     "id": "acc_ada",
+     "name": "Ada Lind"
+    }
+   ]
+  },
+  {
+   "id": "quicks",
+   "k": "quicks",
+   "items": [
+    {
+     "id": "find",
+     "label": "Find",
+     "glyph": "search",
+     "href": "/people/group/cht_2?whole=1&find=1"
+    }
+   ]
+  },
+  {
+   "id": "files",
+   "k": "list",
+   "rows": [
+    {
+     "id": "files",
+     "title": "Files and links",
+     "detail": "2 files, 1 link",
+     "glyph": "file",
+     "press": "all"
+    }
+   ]
+  },
+  {
+   "id": "kept",
+   "k": "list",
+   "rows": [
+    {
+     "id": "here",
+     "title": "Sealed",
+     "detail": "Only the three of you can read it",
+     "glyph": "lock",
+     "press": "here"
+    },
+    {
+     "id": "days",
+     "title": "Messages go after 30 days",
+     "glyph": "clock"
+    }
+   ]
+  }
+ ]
+}

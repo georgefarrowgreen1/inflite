@@ -11,16 +11,19 @@ import { useWhose } from '../parts/whose.ts';
 import { sameAddress } from '../screens/mail/sender.tsx';
 import { useFromMail, useOwn } from '../screens/mail/shared.tsx';
 import { missing, older } from './bits.ts';
-import { glassy, whole } from './here.ts';
+import { deep14, glassy, whole } from './here.ts';
+import { MailList, inStep } from './mail-list.tsx';
 import { laidOut, mailPaper } from './mail-paper.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
+import type { Paper } from './paper.ts';
 import { Not, picOf, tried, usePages, useStrip, useShellSaid } from './wires.tsx';
 
 type Got = AnswerOf<'mail.list'>;
 /** The inbox as the web's page asks for it, so that it's one answer for both. */
 const ASK = { box: 'inbox', sort: 'people', apart: '1' } as const;
-const Mail: Maker = (p) => { const { may } = useMailAccess(), odd = Object.keys(p.query).length > 0 || !me.value || me.value.role === 'guest' || may === false; return may && !odd ? <Inbox {...p} /> : <Not say={p.say} wait={!odd} />; };
-function Inbox({ at, say }: MakerProps) {
+const Mail: Maker = (p) => deep14() && me.value && (Object.keys(p.query).some((k) => k === 'q' || k === 'at') || me.value.role === 'guest') ? <MailList {...p} list="inbox" /> : <Front {...p} />;
+const Front: Maker = (p) => { const { may } = useMailAccess(), odd = Object.keys(p.query).length > 0 || !me.value || me.value.role === 'guest' || may === false; return may && (!odd || deep14() && !!me.value) ? <Inbox {...p} /> : deep14() && me.value ? <MailList {...p} list="inbox" /> : <Not say={p.say} wait={!odd} />; };
+function Inbox({ at, say, ...p }: MakerProps) {
   const { now, zone } = useNow(), { route: own, all: addresses } = useOwn(), whose = useWhose(), shell = useShellSaid(at), [every, setEvery] = useState(false), glass = glassy(), [show, setShow] = useState<Show | null>(null), ask = show && online.value ? { ...ASK, show } : ASK, first = useRoute('mail.list', { query: ask }, { hold: true, fresh: 5000 }), jobs = under.value, data = first.data, crossing = useRoute('mail.crossing', me.value?.role === 'owner' ? {} : null, { fresh: 60e3 }).data?.state === 'switching';
   const rest = usePages<Got>(data?.next, (x) => x.next, (cursor) => useRoute('mail.list', { query: { ...ask, cursor } }, { hold: true }), `inbox ${show ?? ''}`), moving = jobs.flatMap((j) => j.do === 'change' || j.do === 'read' ? [j] : []);
   const letters = useMemo(() => {
@@ -29,18 +32,19 @@ function Inbox({ at, say }: MakerProps) {
   }, [data, rest.pages.length, rest.more, jobs, now, whose.emails, show]), all = [...letters.known, ...letters.strange, ...letters.rest], things = useFromMail(all.some((r) => r.found.length > 0));
   const parted = !!data?.split && (data.split.updates > 0 || data.split.from.length > 0), left = data?.split && unreadLeft(data.split, data.threads, moving, now), unread = all.filter((r) => r.unread).length, many = parted ? left?.people : data?.unread;
   // (nothing to read or write from here, or it couldn't be read: the web's page has what to do about it)
-  const none = !!own.data && !addresses.length && !data?.missing.length && !all.length, lost = !data && !!first.error && !first.waiting;
+  const none = !!own.data && !addresses.length && !data?.missing.length && !all.length, lost = !data && !!first.error && !first.waiting, deep = deep14(), steps = online.value && own.data && !own.data.asked ? addresses.filter((a) => a.kind === 'connected' && a.mirror === 'off' && a.state === 'on').map((a) => a.address) : [];
   const does: Does = {
     show: (v) => setShow(v && Object.hasOwn(SHOWS, v) ? v as Show : null),
-    more: rest.on, every: () => setEvery(true), again: () => first.refresh(),
+    'step:yes': () => inStep(steps, true), 'step:no': () => inStep(steps, false), more: rest.on, every: () => setEvery(true), again: () => first.refresh(),
     // (up to the newest that's shown, so what comes meanwhile stays unread)
     readall: () => readAll({ until: all.reduce((a, r) => r.at > a ? r.at : a, ''), sort: ASK.sort }, Math.max(many ?? 0, unread)),
   };
   for (const r of all) for (const w of ['archive', 'bin'] as const) does[`${w}:${r.id}`] = () => change([r.id], changesOf(w, 'inbox')); const waits = jobs.flatMap((j) => j.do === 'send' && !j.now ? [j.draft] : []); for (const d of waits) does[`hold:${d.id}`] = () => tried(() => hold(d));
-  useStrip(say, 'shore', none || lost ? null : !data ? undefined : mailPaper({
+  if (deep && (none || lost)) return <MailList at={at} say={say} {...p} list="inbox" />;
+  return <><Strip say={say} does={does} paper={none || lost ? null : !data ? undefined : mailPaper({
     at, letters, every, next: rest.more, busy: rest.busy, stuck: rest.error, left: parted && left ? left : null, unread: many ?? 0, addresses: addresses.map((a) => a.address), out: data.out ?? 0, glassy: glass, flow: whole(), show, mayRead: (!show || show === 'unread') && all.length > 0 && (many ?? unread) > 0, crossing, waits, now, zone, usual: addresses[0]?.address,
-    step: online.value && own.data && !own.data.asked ? addresses.filter((a) => a.kind === 'connected' && a.mirror === 'off' && a.state === 'on').map((a) => a.address) : [], who: (r) => whose.of(r.address), face: (r) => picOf(whose.face(r)), added: (r) => r.found.some((f) => !!itemOf(things, f)), notes: [...shell, ...older(first, online.value, { now, zone }), ...(online.value ? missing(data.missing) : [])],
-  }), does);
-  return <>{rest.draws}</>;
+    step: steps, deep, who: (r) => whose.of(r.address), face: (r) => picOf(whose.face(r)), added: (r) => r.found.some((f) => !!itemOf(things, f)), notes: [...shell, ...older(first, online.value, { now, zone }), ...(online.value ? missing(data.missing) : [])],
+  })} />{rest.draws}</>;
 }
+function Strip({ say, paper, does }: { say: MakerProps['say']; paper: Omit<Paper, 'at'> | null | undefined; does: Does }) { useStrip(say, 'shore', paper, does); return null; }
 export default Mail;

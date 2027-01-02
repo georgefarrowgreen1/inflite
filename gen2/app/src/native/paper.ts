@@ -51,7 +51,7 @@ export interface Drawn {
   /** `x` is its start, its middle or its end, and `y` its middle */ words: { text: string; x: number; y: number; size: number; ink: string; bold?: boolean; from?: 'middle' | 'end' }[]; /** what on it can be pressed */ spots?: { id: string; label: string; x: number; y: number; w: number; h: number; href?: string }[];
 }
 export interface Row {
-  id: string; title: string; detail?: string; /** at its end: a time, an amount */ end?: string; glyph?: string; face?: Face; pic?: string;
+  id: string; title: string; detail?: string; /** at its end: a time, an amount */ end?: string; glyph?: string; face?: Face; pic?: string; /** (14) several, one over the edge of the next: who a space is */ faces?: Face[];
   /** `late` stands out, `past` steps back, `unread` is bold with a dot */ tone?: 'late' | 'past' | 'unread';
   href?: string; /** (3) what's told when it's pressed, where it isn't somewhere to go */ press?: string; tick?: { id: string; on: boolean; off?: boolean }; /** a switch */ turn?: { id: string; on: boolean; off?: boolean };
   /** under it */ acts?: Act[]; /** behind it, by pulling it to the right or the left */ right?: Act; left?: Act; /** which of a choice it is. (3) false: one that isn't, of a few */ chosen?: boolean; /** (3) it can't be pressed now */ off?: boolean;
@@ -94,8 +94,8 @@ export type Part = { id: string } & (
   | { k: 'bars'; title?: string; rows: { name: string; value: string; /** 0 to 1 */ part: number; /** still to come */ ahead?: boolean }[]; /** side by side, standing up: the days of a week */ stand?: boolean }
   | { k: 'acts'; acts: Act[] }
   | { k: 'choose'; label: string; /** (3) over it */ title?: string; items: { id: string; label: string; /** (4) every one of them has one, or none has */ glyph?: string }[]; on: string }
-  | { k: 'field'; hint: string; send: string; /** already in it */ text?: string; busy?: boolean; /** (only where `marked()` is, ./here.ts) what's being answered, over the box; `off` stops */ re?: { label: string; text?: string; off: Act } }
-  | { k: 'talk'; items: Said[]; /** asks for what's before */ more?: Act; /** (the same) what can be done with one that's held, in words said once: each message only has the ids of its own (`can`). `six` are the reactions offered */ hold?: { six: { r: string; name: string }[]; acts: HoldAct[] } }
+  | { k: 'field'; hint: string; send: string; /** already in it */ text?: string; busy?: boolean; /** (only where `marked()` is, ./here.ts) what's being answered, over the box; `off` stops */ re?: { label: string; text?: string; off: Act }; /** (14) put in the box whatever's in it, once for each `n` */ fill?: { n: number; text: string } }
+  | { k: 'talk'; items: Said[]; /** (14) the one it's opened at, lit for a moment */ at?: string; /** (14) the one that stays where it is while others come and go round it */ stay?: string; /** (14) asks for what's after, where the newest aren't here */ later?: Act; /** asks for what's before */ more?: Act; /** (the same) what can be done with one that's held, in words said once: each message only has the ids of its own (`can`). `six` are the reactions offered */ hold?: { six: { r: string; name: string }[]; acts: HoldAct[] } }
   | { k: 'hours'; items: { at: number; time: string; glyph: string; says: string; temp: string; rain?: string }[] }
   | { k: 'days'; items: { day: string; short: string; name: string; says: string; count: number; href: string; glyph?: string; high?: string; low?: string; /** how cold and how warm, each 0 to 1 of all the days there are */ from?: number; to?: number; /** (4) a week's days, each a piece of its own sky: the hours of it, when the sun's up and down, and what's on it that has a time */ skies?: Sky[]; up?: number; down?: number; plans?: { at: number; glyph: string }[] }[]; on?: string }
   | { k: 'map'; /** encoded, five places */ line: string; says: string; fly?: boolean; /** metres up, evenly along it */ heights?: number[] }
@@ -195,7 +195,7 @@ export interface SaidMark { r: string; n: number; mine?: boolean; says: string }
 export interface SaidRe { id: string; who: string; text: string; href: string }
 /** One row of what can be done with a message that's held. Pressed, it's `<id>:<message>`. `more`: it's behind More. */
 export interface HoldAct { id: string; label: string; glyph?: string; more?: boolean; kind?: 'danger'; sure?: Act['sure'] }
-export interface Said { id: string; me: boolean; who?: Face; text?: string; pic?: string; time: string; /** over it, when the day changes */ day?: string; state?: string; /** anything the app can't draw: opens this page's own */ other?: { label: string; href: string }; /** (4) an invitation, or a plan that's shared: it's answered where it is */ plan?: { title: string; when?: string; detail?: string; glyph?: string; href?: string; /** what they've said */ mine?: 'yes' | 'maybe' | 'no'; says?: string; acts?: Act[] };
+export interface Said { id: string; me: boolean; who?: Face; text?: string; pic?: string; time: string; /** over it, when the day changes */ day?: string; state?: string; /** anything the app can't draw: opens this page's own */ other?: { label: string; href: string; /** (14) what's pressed instead: it opens over the chat */ press?: string }; /** (4) an invitation, or a plan that's shared: it's answered where it is */ plan?: { title: string; when?: string; detail?: string; glyph?: string; href?: string; /** what they've said */ mine?: 'yes' | 'maybe' | 'no'; says?: string; acts?: Act[] };
   /** (all four only where `marked()` is, and then none of them's in `other`) what it answers */ re?: SaidRe; /** its reactions */ marks?: SaidMark[]; /** a line over its words: "Forwarded" */ over?: string; /** which of `hold.acts` can be done with it, and `mark` where it can be reacted to */ can?: string[] }
 
 export interface Paper {
@@ -216,7 +216,8 @@ export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitn
   '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock',
   '/fitness/progress/training',
   '/fitness/progress/power', '/fitness/progress/engine', '/fitness/progress/explore', '/fitness/progress/heart', '/fitness/progress/year/:id', '/fitness/activities/:id/review', '/fitness/you', '/fitness/ride',
-  '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id'] as const;
+  '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id',
+  '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id'] as const;
 /** Those that came with `can.native` 4. Before that, or where its maker has nothing to say of one as it is, what's on it is read off the web's own. */
 export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
@@ -224,7 +225,8 @@ export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '
   '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock',
   '/fitness/progress/training',
   '/fitness/progress/power', '/fitness/progress/engine', '/fitness/progress/explore', '/fitness/progress/heart', '/fitness/progress/year/:id', '/fitness/activities/:id/review', '/fitness/you', '/fitness/ride',
-  '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id'];
+  '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id',
+  '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id'];
 /** And of those, only where the app can lock things (`can.locks`), which is a word of its own and not a number. */
 export const LOCKS: readonly string[] = ['/settings/lock'];
 /** And of those, with 6. */
@@ -237,7 +239,8 @@ export const SINCE8: readonly string[] = ['/mail/new', '/money/held/:id', '/mone
 /** And with 14: what was read off the web's own until then, and still is for an app from before, whose maker says it has nothing. Each of these is in SINCE4 as well. */
 export const SINCE14: readonly string[] = ['/fitness/progress/training',
   '/fitness/progress/power', '/fitness/progress/engine', '/fitness/progress/explore', '/fitness/progress/heart', '/fitness/progress/year/:id', '/fitness/activities/:id/review', '/fitness/you', '/fitness/ride',
-  '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id'];
+  '/weather/day/:id', '/ask/plan/:id', '/ask/earlier', '/ask/memory', '/ask/device', '/ask/job/new', '/ask/job/:id', '/ask/left/:id', '/ask/like/:id', '/ask/more/:id', '/ask/:id',
+  '/library/folder/:id', '/mail/box/:id', '/people/mail/:id', '/people/ask', '/fitness/friends/:id'];
 export const isNative = (path: string): boolean => { const p = path.split('/'); return NATIVE.some((n) => { const w = n.split('/'); return w.length === p.length && w.every((x, i) => x === p[i] || x === ':id' && /^[\w.:~-]+$/.test(p[i]!) && !['new', 'ask', 'mail'].includes(p[i]!)); }); };
 /** As much as one paper may be, as JSON. */
 export const MOST = 256 * 1024;

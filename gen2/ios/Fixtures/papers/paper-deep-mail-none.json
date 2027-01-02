@@ -1,0 +1,40 @@
+{
+ "at": "/mail",
+ "title": "Search mail",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "letters",
+   "k": "rows",
+   "says": "0 messages",
+   "find": {
+    "id": "find",
+    "label": "Search mail",
+    "value": "sail"
+   },
+   "groups": [],
+   "none": {
+    "title": "Nothing says “sail”",
+    "text": "Try fewer words, or something like from:ada or has:file.",
+    "acts": [
+     {
+      "id": "clear",
+      "label": "Clear the search"
+     }
+    ]
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "write",
+   "label": "New message",
+   "glyph": "edit",
+   "href": "/mail/new"
+  }
+ ]
+}

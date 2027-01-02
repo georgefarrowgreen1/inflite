@@ -36,7 +36,7 @@ export function FilesSheet({ files, space: at = 'me', folder: into, onAdded, onC
   // (kept as a route, it isn't kept as a file as well)
   if (one) return <BringSheet files={[one]} onClose={() => look(null)} onKept={(id) => { const rest = all.filter((f) => f !== one); look(null); if (rest.length) set(rest); else { onAdded?.(); onClose(); opened(id); } }} />;
   return <Sheet of="" title="Add files" onClose={onClose} footer={<Button kind="go" disabled={!ok.length} onClick={start}>{ok.length > 1 ? `Add ${ok.length} files` : 'Add'}</Button>}><Stack>
-    <FileButton multiple wide onPick={(more) => set([...all, ...more])}>{all.length ? 'Choose more' : 'Choose files'}</FileButton>
+    <div data-shape="d"><FileButton multiple wide onPick={(more) => set([...all, ...more])}>{all.length ? 'Choose more' : 'Choose files'}</FileButton></div>
     {ok.length > 0 ? <Text>{`${listOf(ok.slice(0, 3).map((f) => f.name))}${ok.length > 3 ? ` and ${count(ok.length - 3, 'more', 'more')}` : ''}, ${sizeName(ok.reduce((n, f) => n + f.size, 0))}`}</Text> : /* (there's nothing to drop from on a phone) */ !matchMedia('(pointer: coarse)').matches && <Text tone="mut">You can also drop files anywhere in the Library, or paste them.</Text>}
     {all.filter((f) => routes.get(f)).map((f, i) => <Line key={i} gap={2}><Text>{routes.get(f)!}</Text><Button onClick={() => look(f)}>{/^“.*” is a route\./.test(routes.get(f)!) ? 'Keep it as a route' : 'Look at it'}</Button></Line>)}
     {big.length > 0 && <Text tone="bad">{`${listOf(big.map((f) => f.name))} can’t go up${left >= MAX ? ': a file can be up to 5 GB' : `${ok.length && big.every((f) => f.size <= left) ? ' with the others' : ''}: there’s ${sizeName(left)} left for your files`}.`}</Text>}
@@ -51,7 +51,7 @@ export function ShareSheet({ of, onClose, onDone }: { of: Item[]; onClose: () =>
     onClose(); try { const { all, stays } = await take(moving, { space }, spaces); say(`${space === 'me' ? 'Only yours now' : `Shared with ${nameOf(space)}`}${stays}`, all.length ? undoAll(all) : undefined); } catch (e) { say(failed(e).message); } onDone?.();
   }
   return <Sheet of="" title={one ? 'Who can see this?' : 'Who can see these?'} onClose={onClose} footer={<Button kind="go" disabled={!moving.length} onClick={() => { void move(); }}>{space === 'me' ? 'Keep to yourself' : 'Share'}</Button>}><Stack>
-    {can.length > 0 && <SpacePick value={space} onChange={set} label="Kept in" />}{note && space !== 'me' && moving.length > 0 && <Text live>{note}</Text>}{folders > 0 && <Text>{folders === 1 ? 'What’s in the folder goes with it.' : 'What’s in the folders goes with them.'}</Text>}
+    {can.length > 0 && <div data-shape="p"><SpacePick value={space} onChange={set} label="Kept in" /></div>}{note && space !== 'me' && moving.length > 0 && <Text live>{note}</Text>}{folders > 0 && <Text>{folders === 1 ? 'What’s in the folder goes with it.' : 'What’s in the folders goes with them.'}</Text>}
     {left.length > 0 && <Text live>{left.length === 1 ? `${one ? '' : `“${left[0]!.title || 'Untitled'}”: `}${staysWith(left[0]!, space, spaces, who)!}` : `${count(left.length, 'thing')} here were added by others, so they stay where they are.`}</Text>}
     {sealed.length > 0 && <Text tone="mut">{can.length ? `${count(sealed.length, 'sealed thing')} ${sealed.length === 1 ? 'stays' : 'stay'} as ${sealed.length === 1 ? 'it is' : 'they are'}: only your devices can open ${sealed.length === 1 ? 'it' : 'them'}.` : 'Sealed things can’t be shared: only your own devices can open them. Unseal one first.'}</Text>}</Stack></Sheet>;
 }

@@ -1,0 +1,351 @@
+{
+ "at": "/people/chat/cht_1",
+ "title": "Ben Nolan",
+ "says": "Here now",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "who",
+   "k": "faces",
+   "items": [
+    {
+     "id": "who",
+     "name": "Ben Nolan",
+     "face": {
+      "id": "cht_1",
+      "name": "Ben Nolan"
+     },
+     "on": true,
+     "href": "/people/chat/cht_1/about"
+    }
+   ]
+  },
+  {
+   "id": "talk",
+   "k": "talk",
+   "items": [
+    {
+     "id": "msg_1",
+     "me": false,
+     "text": "Are you about on Sunday?",
+     "time": "13:00",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ],
+     "day": "Yesterday"
+    },
+    {
+     "id": "msg_2",
+     "me": true,
+     "text": "Yes, until lunch",
+     "time": "13:10",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "edit",
+      "take",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "msg_3",
+     "me": false,
+     "text": "River loop then. Nine at the bridge?",
+     "time": "13:00",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ],
+     "day": "Today"
+    },
+    {
+     "id": "msg_4",
+     "me": true,
+     "text": "I’ll bring the spare tube",
+     "time": "13:05",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "edit",
+      "take",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "msg_5",
+     "me": false,
+     "text": "Thanks. It’ll be cold first thing",
+     "time": "13:51",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    }
+   ],
+   "hold": {
+    "six": [
+     {
+      "r": "❤️",
+      "name": "Love"
+     },
+     {
+      "r": "👍",
+      "name": "Yes"
+     },
+     {
+      "r": "😂",
+      "name": "Funny"
+     },
+     {
+      "r": "😮",
+      "name": "Surprised"
+     },
+     {
+      "r": "😢",
+      "name": "Sad"
+     },
+     {
+      "r": "🙏",
+      "name": "Thanks"
+     }
+    ],
+    "acts": [
+     {
+      "id": "answer",
+      "label": "Reply",
+      "glyph": "reply"
+     },
+     {
+      "id": "copy",
+      "label": "Copy",
+      "glyph": "copy"
+     },
+     {
+      "id": "on",
+      "label": "Send on",
+      "glyph": "forward"
+     },
+     {
+      "id": "plan",
+      "label": "Make a plan from it",
+      "glyph": "calendar"
+     },
+     {
+      "id": "save",
+      "label": "Save",
+      "glyph": "fell"
+     },
+     {
+      "id": "edit",
+      "label": "Edit",
+      "glyph": "edit"
+     },
+     {
+      "id": "take",
+      "label": "Take it back",
+      "glyph": "undo",
+      "sure": {
+       "title": "Take this back?",
+       "detail": "It goes from everyone’s chat. They may have seen it already.",
+       "label": "Take it back"
+      }
+     },
+     {
+      "id": "drop",
+      "label": "Don’t send it",
+      "glyph": "bin"
+     },
+     {
+      "id": "hide",
+      "label": "Hide it for me",
+      "glyph": "bin",
+      "sure": {
+       "title": "Hide this for you?",
+       "detail": "It goes from your devices, and can’t be brought back. Ben still has it.",
+       "label": "Hide it"
+      }
+     },
+     {
+      "id": "select",
+      "label": "Select text",
+      "glyph": "select",
+      "more": true
+     },
+     {
+      "id": "details",
+      "label": "Details",
+      "glyph": "clock",
+      "more": true
+     },
+     {
+      "id": "pick",
+      "label": "Pick several",
+      "glyph": "check",
+      "more": true
+     },
+     {
+      "id": "report",
+      "label": "Report",
+      "glyph": "flag",
+      "more": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "add",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "whole",
+     "label": "Photos, voice and more",
+     "glyph": "plus"
+    }
+   ]
+  },
+  {
+   "id": "send",
+   "k": "tray",
+   "items": [
+    {
+     "id": "put_1",
+     "name": "Photo: The bridge in fog",
+     "glyph": "image",
+     "pic": "put:put_1",
+     "acts": [
+      {
+       "id": "send:say:put_1",
+       "label": "Change what it’s of",
+       "glyph": "edit"
+      }
+     ]
+    },
+    {
+     "id": "put_2",
+     "name": "Video",
+     "glyph": "video",
+     "note": "1:12",
+     "acts": [
+      {
+       "id": "send:say:put_2",
+       "label": "Describe it",
+       "glyph": "edit"
+      }
+     ]
+    },
+    {
+     "id": "put_3",
+     "name": "Ferry to Whitby.pdf",
+     "glyph": "file",
+     "acts": []
+    }
+   ],
+   "tools": [
+    {
+     "id": "send:pictures",
+     "label": "Pictures",
+     "glyph": "image",
+     "on": true
+    },
+    {
+     "id": "send:camera",
+     "label": "Camera",
+     "glyph": "camera"
+    },
+    {
+     "id": "send:once",
+     "label": "Seen once",
+     "glyph": "eye"
+    },
+    {
+     "id": "send:file",
+     "label": "File",
+     "glyph": "file"
+    },
+    {
+     "id": "send:place",
+     "label": "Place",
+     "glyph": "locate"
+    },
+    {
+     "id": "send:voice",
+     "label": "Voice",
+     "glyph": "mic"
+    },
+    {
+     "id": "send:library",
+     "label": "Library",
+     "glyph": "library"
+    },
+    {
+     "id": "send:event",
+     "label": "Event",
+     "glyph": "day"
+    },
+    {
+     "id": "send:times",
+     "label": "Find a time",
+     "glyph": "calendar"
+    },
+    {
+     "id": "send:note",
+     "label": "Note",
+     "glyph": "note"
+    },
+    {
+     "id": "send:later",
+     "label": "Send later",
+     "glyph": "clock"
+    }
+   ],
+   "open": true
+  },
+  {
+   "id": "say",
+   "k": "field",
+   "hint": "Message Ben",
+   "send": "Send"
+  }
+ ],
+ "up": {
+  "href": "/people",
+  "label": "People"
+ }
+}

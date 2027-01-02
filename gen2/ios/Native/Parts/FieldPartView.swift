@@ -26,6 +26,10 @@ struct FieldPartView: View {
   private let isKept: Bool
   /// Goes up when it should have the cursor: a message has been chosen to answer.
   private let wants: Int
+  /// How many there are to go with it, so it can be sent with no words.
+  private let more: Int
+  /// Pressed in place of `add`: what else can be sent is on this page.
+  private let onAdd: (() -> Void)?
   @State private var typed = ""
   /// What the page has of it, or was last told.
   @State private var told = ""
@@ -42,16 +46,18 @@ struct FieldPartView: View {
   @Environment(\.pageShows) private var shows
   @Environment(\.dynamicTypeSize) private var type
 
-  init(_ part: FieldPart, id: String, add: Act? = nil, isAsk: Bool = false, isKept: Bool = false, wants: Int = 0) {
+  init(_ part: FieldPart, id: String, add: Act? = nil, isAsk: Bool = false, isKept: Bool = false, wants: Int = 0, more: Int = 0, onAdd: (() -> Void)? = nil) {
     self.part = part
     self.id = id
     self.add = add
     self.isAsk = isAsk
     self.isKept = isKept
     self.wants = wants
+    self.more = more
+    self.onAdd = onAdd
   }
 
-  private var sends: String? { part.busy == true ? nil : Typed.sends(typed) }
+  private var sends: String? { part.busy == true ? nil : Typed.sends(typed) ?? (more > 0 ? "" : nil) }
   private var round: CGFloat { isAsk ? 46 : 42 }
   private var edge: CGFloat { isAsk ? 8 : 5 }
   /// As tall as it is with one line in it.
@@ -83,6 +89,12 @@ struct FieldPartView: View {
       let next = Typed.now(typed, was: was, said: now), said = now ?? ""
       if next == said { told = next }
       typed = next
+    }
+    .onChange(of: part.fill) { _, now in
+      guard let now else { return }
+      if pause != nil { forget() }
+      told = now.text
+      typed = now.text
     }
     .onChange(of: typed) { _, now in
       // (what the page has already is the page’s to keep: it may be sent from somewhere else)
@@ -160,7 +172,7 @@ struct FieldPartView: View {
   }
 
   private func plus(_ act: Act) -> some View {
-    Button { more(act) } label: {
+    Button { adds(act) } label: {
       Glyph(act.glyph ?? "plus", size: 22)
         .foregroundStyle(Ink.main)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -186,6 +198,7 @@ struct FieldPartView: View {
       .dynamicTypeSize(...DynamicTypeSize.xxLarge)
       .frame(width: round, height: round)
       .animation(still ? nil : Animation.small, value: sends == nil)
+      .overlay(alignment: .topTrailing) { if more > 0 { count } }
       .padding(edge)
       .contentShape(Rectangle())
     }
@@ -194,10 +207,26 @@ struct FieldPartView: View {
     // (pages they’ve been to are kept behind, each with a box of its own: only the one they’re in hears it)
     .keyboardShortcut(shows && isIn ? KeyboardShortcut(.return, modifiers: .command) : nil)
     .accessibilityLabel(part.send)
+    .accessibilityValue(more > 0 ? "\(more) with it" : "")
+  }
+  /// How many are going, on the button that sends them.
+  private var count: some View {
+    Text("\(more)")
+      .font(.caption2.weight(.bold))
+      .monospacedDigit()
+      .foregroundStyle(.black)
+      .padding(.horizontal, 5)
+      .frame(minWidth: 20, minHeight: 20)
+      .background(.white, in: Capsule())
+      .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+      .dynamicTypeSize(...DynamicTypeSize.xLarge)
+      .offset(x: 4, y: -4)
+      .accessibilityHidden(true)
   }
 
   /// What’s been typed goes with them, where the page takes it: it’s in the box there, and it’s the page’s from then on.
-  private func more(_ act: Act) {
+  private func adds(_ act: Act) {
+    if let onAdd { return onAdd() }
     guard act.href == nil else { return native.press(act) }
     // (the page has it from this press, and isn’t to be told it after)
     if pause != nil { forget() }

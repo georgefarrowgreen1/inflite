@@ -1,0 +1,121 @@
+{
+ "at": "/mail/box/sent",
+ "title": "Sent",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "letters",
+   "k": "rows",
+   "groups": [
+    {
+     "id": "week",
+     "rows": [
+      {
+       "id": "letter:a",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "06:12",
+       "tick": {
+        "id": "pick:a",
+        "on": true
+       }
+      },
+      {
+       "id": "letter:b",
+       "title": "To Hollin Plumbing",
+       "detail": "Boiler\n2 files",
+       "end": "22 December",
+       "tick": {
+        "id": "pick:b",
+        "on": false
+       }
+      }
+     ],
+     "head": "This week"
+    },
+    {
+     "id": "m2026-12",
+     "rows": [
+      {
+       "id": "letter:c",
+       "title": "To Ben Nolan (3)",
+       "detail": "River loop on Sunday",
+       "end": "16 December",
+       "tick": {
+        "id": "pick:c",
+        "on": true
+       }
+      }
+     ],
+     "head": "December"
+    },
+    {
+     "id": "m2026-11",
+     "rows": [
+      {
+       "id": "letter:d",
+       "title": "To Jo Reyes",
+       "detail": "No subject\nThe second week of January would suit us.",
+       "end": "16 November",
+       "tick": {
+        "id": "pick:d",
+        "on": false
+       }
+      }
+     ],
+     "head": "November"
+    }
+   ],
+   "chosen": {
+    "says": "2 chosen",
+    "acts": [
+     {
+      "id": "chosen:archive",
+      "label": "Archive"
+     },
+     {
+      "id": "chosen:later",
+      "label": "Later"
+     },
+     {
+      "id": "chosen:bin",
+      "label": "Bin",
+      "kind": "danger"
+     },
+     {
+      "id": "chosen:more",
+      "label": "More",
+      "glyph": "more",
+      "acts": [
+       {
+        "id": "chosen:flag",
+        "label": "Flag",
+        "glyph": "flag"
+       },
+       {
+        "id": "chosen:unread",
+        "label": "Mark as unread",
+        "glyph": "mail"
+       },
+       {
+        "id": "chosen:all",
+        "label": "Choose all of these",
+        "glyph": "list"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "choose:stop",
+   "label": "Done"
+  }
+ ]
+}

@@ -89,4 +89,9 @@ export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ defa
   '/ask/like/:id': () => load.quietly(() => import('./ask-asked.tsx')),
   '/ask/more/:id': () => load.quietly(() => import('./ask-asked.tsx')),
   '/ask/:id': () => load.quietly(() => import('./ask-behind.tsx')),
+  '/library/folder/:id': () => load.quietly(() => import('./library-list.tsx')),
+  '/mail/box/:id': () => load.quietly(() => import('./mail-list.tsx')),
+  '/people/mail/:id': () => load.quietly(() => import('./letter.tsx')),
+  '/people/ask': () => load.quietly(() => import('./ask-link.tsx')),
+  '/fitness/friends/:id': () => load.quietly(() => import('./friends-space.tsx')),
 };

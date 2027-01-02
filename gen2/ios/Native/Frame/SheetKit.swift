@@ -24,7 +24,7 @@ struct SheetKit: View {
     let split = split
     VStack(spacing: 0) {
       VStack(spacing: 0) {
-        SheetHead(title: paper.title, hasClose: shape != .ask)
+        SheetHead(title: paper.title, hasClose: hasClose(split.acts))
         if let look = search(split.rest) { PartView(look).padding(.horizontal, Room.side).padding(.bottom, 10) }
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
@@ -44,19 +44,23 @@ struct SheetKit: View {
     .environment(\.focusOn, paper.focus)
     .environment(\.isOver, true)
     .presentationDetents(detents)
-    .presentationDragIndicator(shape == .ask ? .hidden : .visible)
+    .presentationDragIndicator(hasClose(split.acts) ? .visible : .hidden)
     .presentationCornerRadius(44)
     .presentationBackground(Room.sheet)
   }
 
+  /// A question’s own answers shut it, where there are two or more. One with a single answer has to be left some other way.
+  private func hasClose(_ acts: [Act]) -> Bool { shape != .ask || acts.count < 2 }
+  /// Whether something’s looked for in it: always where it’s to find and tick, and where it’s who, if there’s a search.
+  private var finds: Bool { shape == .find || shape == .who && search(paper.parts) != nil }
   /// (finding something keeps its height as what’s found comes and goes, so that the keyboard doesn’t have it jump)
   private var detents: Set<PresentationDetent> {
-    if type.isAccessibilitySize || shape == .find { return [.large] }
+    if type.isAccessibilitySize || finds { return [.large] }
     return tall == 0 ? [.medium] : all > most ? [.large] : [.height(all)]
   }
   /// Where something’s looked for stays over what’s found.
   private func search(_ parts: [Part]) -> Part? {
-    guard shape == .find else { return nil }
+    guard shape == .find || shape == .who else { return nil }
     return parts.first { if case .input(let p) = $0.what { p.kind == "search" } else { false } }
   }
 }

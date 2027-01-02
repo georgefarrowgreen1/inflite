@@ -1,0 +1,50 @@
+{
+ "at": "/mail",
+ "title": "Mail",
+ "look": "plain",
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ },
+ "parts": [
+  {
+   "id": "name",
+   "k": "ask1",
+   "step": 0,
+   "of": 0,
+   "title": "Choose your address",
+   "text": "It’s yours for good, so choose one you’ll keep.",
+   "answer": {
+    "is": "find",
+    "label": "Your address",
+    "value": "",
+    "rows": [
+     {
+      "id": "idea:sam",
+      "title": "sam",
+      "detail": "sam@inflite.example",
+      "press": "idea:sam"
+     },
+     {
+      "id": "idea:samreyes",
+      "title": "samreyes",
+      "detail": "samreyes@inflite.example",
+      "press": "idea:samreyes"
+     }
+    ]
+   },
+   "sum": "It ends in @inflite.example",
+   "skip": {
+    "id": "other",
+    "label": "Use a mailbox you already have",
+    "href": "/settings/connections"
+   },
+   "next": {
+    "id": "next",
+    "label": "Continue",
+    "kind": "go",
+    "off": true
+   }
+  }
+ ]
+}

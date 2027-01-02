@@ -3,11 +3,33 @@ import SwiftUI
 extension EnvironmentValues {
   /// How wide what’s at the start of each row of a list is, so that all its titles line up. Nil: as wide as this one’s own.
   @Entry var rowLead: CGFloat? = nil
+  /// What’s drawn at its start in place of its glyph (`RowMini`).
+  @Entry var rowMini: String? = nil
 }
 
 extension PaperRow {
   /// A face or a picture is as large as it’s good to look at; a tile or a tick is small.
-  var lead: CGFloat { face != nil || pic != nil ? 44 : glyph != nil || tick != nil ? 32 : 0 }
+  var lead: CGFloat {
+    if let faces, !faces.isEmpty { return RowFaces.wide(faces.count) }
+    return face != nil || pic != nil ? 44 : glyph != nil || tick != nil ? 32 : 0
+  }
+}
+
+/// Everyone something would be seen by, each over the edge of the one before.
+struct RowFaces: View {
+  let faces: [Face]
+  private nonisolated static let size: CGFloat = 36, step: CGFloat = 24
+
+  nonisolated static func wide(_ n: Int) -> CGFloat { size + CGFloat(max(0, min(n, 3) - 1)) * step }
+
+  var body: some View {
+    HStack(spacing: Self.step - Self.size) {
+      ForEach(faces.prefix(3), id: \.id) { face in
+        FaceView(face, size: Self.size).overlay { Circle().strokeBorder(Room.sheet, lineWidth: 2) }
+      }
+    }
+    .accessibilityHidden(true)
+  }
 }
 
 /// Between two rows, from where their titles start.
@@ -35,6 +57,7 @@ struct RowView: View {
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.arrows) private var arrows
   @Environment(\.rowLead) private var given
+  @Environment(\.rowMini) private var mini
   @Environment(\.colorSchemeContrast) private var contrast
   @State private var pulled: CGFloat = 0
   @State private var wide: CGFloat = 0
@@ -148,7 +171,7 @@ struct RowView: View {
 
   private var words: some View {
     HStack(spacing: Self.gap) {
-      if row.face != nil || row.pic != nil || row.glyph != nil { start }
+      if row.face != nil || row.faces?.isEmpty == false || row.pic != nil || row.glyph != nil { start }
       if type.isAccessibilitySize {
         VStack(alignment: .leading, spacing: 3) {
           titles
@@ -169,12 +192,16 @@ struct RowView: View {
   /// All as wide as each other, so that titles line up down the page.
   private var start: some View {
     Group {
-      if let face = row.face {
+      if let faces = row.faces, !faces.isEmpty {
+        RowFaces(faces: faces)
+      } else if let face = row.face {
         FaceView(face, size: 44)
       } else if let pic = row.pic {
         Picture(pic)
           .frame(width: 44, height: 44)
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      } else if let mini {
+        RowMini(kind: mini, id: row.id)
       } else if let glyph = row.glyph {
         GlyphTile(glyph, isLate: isLate)
       }

@@ -1,0 +1,76 @@
+{
+ "at": "/~over",
+ "title": "Who can see this?",
+ "look": "plain",
+ "shape": "p",
+ "parts": [
+  {
+   "id": "who",
+   "k": "list",
+   "rows": [
+    {
+     "id": "see:me",
+     "title": "Only you",
+     "press": "see:me",
+     "chosen": false,
+     "glyph": "lock"
+    },
+    {
+     "id": "see:home",
+     "title": "Home",
+     "press": "see:home",
+     "chosen": true,
+     "detail": "Ada and Ben",
+     "faces": [
+      {
+       "id": "a1",
+       "name": "Sam"
+      },
+      {
+       "id": "a2",
+       "name": "Ada"
+      },
+      {
+       "id": "a3",
+       "name": "Ben"
+      }
+     ]
+    },
+    {
+     "id": "see:kitchen",
+     "title": "Kitchen",
+     "press": "see:kitchen",
+     "chosen": false,
+     "detail": "Ada",
+     "faces": [
+      {
+       "id": "a1",
+       "name": "Sam"
+      },
+      {
+       "id": "a2",
+       "name": "Ada"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "says",
+   "k": "say",
+   "text": "You, Ada and Ben can see it.",
+   "quiet": true
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "save",
+     "label": "Share with Home",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

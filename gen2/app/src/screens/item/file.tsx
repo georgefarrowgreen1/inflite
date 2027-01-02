@@ -92,7 +92,7 @@ const Coming = ({ all }: { all: Putting[] }) => !all.length ? null : <div><Label
 function ReplaceSheet({ item, onClose }: { item: AFile; onClose: () => void }) {
   const shared = item.space !== 'me';
   return <Sheet of="" title={`Replace “${item.title}”`} onClose={onClose} footer={<FileButton kind="go" disabled={!online.value} onPick={([f]) => { if (f) { onClose(); void replace(item, f); } }}>Choose the new one</FileButton>}>
-    <Stack gap={3}><Text>{`It keeps this one’s name and its place${shared ? ', and everyone who sees this one sees it instead' : ''}.`}</Text><Text tone="mut">The one that’s here now waits under Earlier versions, so you can put it back.</Text><NeedsConnection>Replacing a file needs a connection.</NeedsConnection></Stack></Sheet>;
+    <Stack gap={3}><div data-shape="d"><Text>{`It keeps this one’s name and its place${shared ? ', and everyone who sees this one sees it instead' : ''}.`}</Text></div><Text tone="mut">The one that’s here now waits under Earlier versions, so you can put it back.</Text><NeedsConnection>Replacing a file needs a connection.</NeedsConnection></Stack></Sheet>;
 }
 const versionsOf = (id: string): Promise<Versions | null> => call('file.versions', { params: { id } }).catch(() => null);
 /** Puts it up and says how that went, wherever they are by then. */
@@ -108,7 +108,7 @@ function VersionsSheet({ item, fixed, onClose }: { item: AFile; fixed: boolean; 
   const r = useRoute('file.versions', { params: { id: item.id } }), a = useNow(), doing = useDoing(), shared = item.space !== 'me', on = online.value;
   const about = (v: Versions['now']) => [sizeName(v.size), shared && v.who && nameIn(r.data, v.who), v.name !== item.title && v.name].filter(Boolean).join(', '), at = (version: string) => addressOf('file.version', { params: { id: item.id, version } });
   const does = (v: Versions['now']): MenuItem[] => [...(showsAs(v.mime) ? [{ label: 'Open it', glyph: 'link' as const, onPick: () => { open(at(v.id), '_blank', 'noopener'); } }] : []), { label: 'Download', glyph: 'fell', onPick: () => saveAs(at(v.id), v.name) }, ...(fixed ? [] : [{ label: 'Put this one back', glyph: 'undo' as const, onPick: () => { void doing.run(() => putBack(item.id, v.id, 'That version’s back. The other’s kept here too.'), v.id); } }])];
-  return <Sheet of="" title="Earlier versions" onClose={onClose}><Stack gap={3}><Trouble of={doing.error} /><Ready of={r} what="Its earlier versions" lines={3}>{({ now, versions }) => <>
+  return <Sheet of="" shape="c" title="Earlier versions" onClose={onClose}><Stack gap={3}><Trouble of={doing.error} /><Ready of={r} what="Its earlier versions" lines={3}>{({ now, versions }) => <>
     <Rows><Row wrap title="The one in use" detail={`${madeSaid(now.made, a)}. ${about(now)}`} />{versions.map((v) => <Row key={v.id} wrap title={madeSaid(v.made, a)} detail={doing.busy === v.id ? 'Putting it back' : about(v)} end={on && !doing.busy ? <Menu label={`More for the one from ${madeSaid(v.made, a)}`} items={does(v)} /> : undefined} />)}</Rows>
     {versions.length ? <Text size={2} tone="mut">{on ? 'Up to 20 are kept.' : 'Opening one, or putting it back, needs a connection.'}</Text> : <Text tone="mut">There’s only this one. When you replace a file, the old one waits here.</Text>}</>}</Ready></Stack></Sheet>;
 }

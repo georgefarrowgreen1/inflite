@@ -1,0 +1,194 @@
+{
+ "at": "/mail/thr_whitby",
+ "title": "The kitchen",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "waits",
+   "k": "note",
+   "text": "You’ll be told on Friday if nobody answers.",
+   "acts": [
+    {
+     "id": "waits",
+     "label": "Don’t"
+    }
+   ]
+  },
+  {
+   "id": "back",
+   "k": "list",
+   "rows": [
+    {
+     "id": "back",
+     "title": "Show older messages",
+     "glyph": "clock",
+     "press": "back"
+    }
+   ]
+  },
+  {
+   "id": "shut:m0",
+   "k": "list",
+   "rows": [
+    {
+     "id": "one:m0",
+     "title": "Ada Lind",
+     "detail": "The 1th thing about the kitchen.",
+     "end": "9:04",
+     "face": {
+      "id": "stay@hollin.example",
+      "name": "Hollin House"
+     },
+     "press": "open:m0"
+    },
+    {
+     "id": "every",
+     "title": "Show 5 more messages",
+     "glyph": "down",
+     "press": "every"
+    },
+    {
+     "id": "one:m6",
+     "title": "Ada Lind",
+     "detail": "The 7th thing about the kitchen.",
+     "end": "9:04",
+     "face": {
+      "id": "stay@hollin.example",
+      "name": "Hollin House"
+     },
+     "press": "open:m6"
+    },
+    {
+     "id": "one:m7",
+     "title": "You",
+     "detail": "The 8th thing about the kitchen.",
+     "end": "9:04",
+     "face": {
+      "id": "stay@hollin.example",
+      "name": "Hollin House"
+     },
+     "press": "open:m7"
+    },
+    {
+     "id": "one:m8",
+     "title": "Ada Lind",
+     "detail": "The 9th thing about the kitchen.",
+     "end": "9:04",
+     "face": {
+      "id": "stay@hollin.example",
+      "name": "Hollin House"
+     },
+     "press": "open:m8"
+    }
+   ]
+  },
+  {
+   "id": "from:a",
+   "k": "list",
+   "rows": [
+    {
+     "id": "from:a",
+     "title": "Hollin House",
+     "detail": "stay@hollin.example\nTo you",
+     "end": "9:04",
+     "face": {
+      "id": "stay@hollin.example",
+      "name": "Hollin House"
+     },
+     "press": "open:a",
+     "acts": [
+      {
+       "id": "tools:a",
+       "label": "More for the message from Hollin House",
+       "glyph": "more",
+       "small": true,
+       "acts": [
+        {
+         "id": "tool:a:0",
+         "label": "Reply to this",
+         "glyph": "reply"
+        },
+        {
+         "id": "tool:a:1",
+         "label": "Forward this",
+         "glyph": "forward"
+        },
+        {
+         "id": "details:a",
+         "label": "Show the details",
+         "glyph": "list"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "words:a",
+   "k": "say",
+   "text": "Your room is booked for 8 to 10 January.\n\nAda"
+  },
+  {
+   "id": "half",
+   "k": "note",
+   "text": "You’ve begun an answer and haven’t sent it.",
+   "acts": [
+    {
+     "id": "carry",
+     "label": "Carry on"
+    }
+   ]
+  },
+  {
+   "id": "where",
+   "k": "say",
+   "text": "In sam@inflite.example. Private to you.",
+   "quiet": true
+  },
+  {
+   "id": "bar",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "reply",
+     "label": "Reply",
+     "glyph": "reply"
+    },
+    {
+     "id": "do:later",
+     "label": "Later",
+     "glyph": "clock"
+    },
+    {
+     "id": "do:archive",
+     "label": "Archive",
+     "glyph": "archive"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "forward",
+     "label": "Forward",
+     "glyph": "forward"
+    },
+    {
+     "id": "do:bin",
+     "label": "Bin",
+     "glyph": "bin"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,340 @@
+{
+ "at": "/library/folder/doc_kitchen",
+ "title": "Kitchen",
+ "look": "plain",
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ },
+ "parts": [
+  {
+   "id": "things",
+   "k": "rows",
+   "says": "9 things, with Ada Lind",
+   "faces": [
+    {
+     "id": "acc_ada",
+     "name": "Ada Lind"
+    }
+   ],
+   "chips": {
+    "id": "sort",
+    "on": "all",
+    "items": [
+     {
+      "id": "all",
+      "label": "All",
+      "n": "9"
+     },
+     {
+      "id": "pictures",
+      "label": "Pictures",
+      "n": "4"
+     },
+     {
+      "id": "papers",
+      "label": "Papers",
+      "n": "3"
+     },
+     {
+      "id": "notes",
+      "label": "Notes",
+      "n": "2"
+     }
+    ]
+   },
+   "groups": [
+    {
+     "id": "week",
+     "rows": [
+      {
+       "id": "kept:tiles",
+       "title": "Tiles by the window.jpg",
+       "detail": "Picture, 2.1 MB",
+       "pic": "pic_tiles",
+       "href": "/file/tiles",
+       "right": {
+        "id": "pin:tiles",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:tiles",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:tiles",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:quote",
+       "title": "Quote from Hollin Plumbing.pdf",
+       "detail": "Paper, 84 KB",
+       "glyph": "file",
+       "mini": "paper",
+       "href": "/file/quote",
+       "right": {
+        "id": "pin:quote",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:quote",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:quote",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:need",
+       "title": "What we still need",
+       "detail": "Note. Handles, a tap and the long shelf",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/need",
+       "right": {
+        "id": "pin:need",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:need",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:need",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "This week"
+    },
+    {
+     "id": "m2026-12",
+     "rows": [
+      {
+       "id": "kept:oak",
+       "title": "Worktop, oak.jpg",
+       "detail": "Picture, 3 MB",
+       "pic": "pic_oak",
+       "href": "/file/oak",
+       "right": {
+        "id": "pin:oak",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:oak",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:oak",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:sink",
+       "title": "Old sink.jpg",
+       "detail": "Picture, 1.8 MB",
+       "pic": "pic_sink",
+       "href": "/file/sink",
+       "right": {
+        "id": "pin:sink",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:sink",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:sink",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:sizes",
+       "title": "Measurements",
+       "detail": "Note. The window’s 1,180 wide",
+       "glyph": "note",
+       "mini": "note",
+       "href": "/note/sizes",
+       "right": {
+        "id": "pin:sizes",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:sizes",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:sizes",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:boiler",
+       "title": "Boiler guarantee.pdf",
+       "detail": "Paper, expires in March",
+       "glyph": "file",
+       "mini": "paper",
+       "href": "/file/boiler",
+       "right": {
+        "id": "pin:boiler",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:boiler",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:boiler",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:paint",
+       "title": "Paint colours.jpg",
+       "detail": "Picture, 900 KB",
+       "pic": "pic_paint",
+       "href": "/file/paint",
+       "right": {
+        "id": "pin:paint",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:paint",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:paint",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "kept:oven",
+       "title": "Oven leaflet.pdf",
+       "detail": "Paper, 4 MB",
+       "glyph": "file",
+       "mini": "paper",
+       "href": "/file/oven",
+       "right": {
+        "id": "pin:oven",
+        "label": "Keep at the top",
+        "glyph": "up"
+       },
+       "swipe": [
+        {
+         "id": "move:oven",
+         "label": "Move",
+         "glyph": "folder"
+        },
+        {
+         "id": "bin:oven",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "Earlier"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "search",
+   "label": "Search",
+   "glyph": "search",
+   "href": "/search"
+  },
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:note",
+     "label": "Note",
+     "glyph": "note"
+    },
+    {
+     "id": "add:files",
+     "label": "File or scan",
+     "glyph": "file"
+    }
+   ]
+  },
+  {
+   "id": "corner",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "choose",
+     "label": "Choose several",
+     "glyph": "check"
+    },
+    {
+     "id": "folder:name",
+     "label": "Rename",
+     "glyph": "edit"
+    },
+    {
+     "id": "bin",
+     "label": "Open the Bin",
+     "glyph": "bin",
+     "href": "/bin"
+    }
+   ]
+  }
+ ]
+}

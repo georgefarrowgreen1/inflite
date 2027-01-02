@@ -11,11 +11,11 @@ export interface LetterIn {
   free: { says: string; title?: string; day?: string; acts: Act[] } | null; /** suggested in it */ times: string[]; answers: Act[];
 }
 /** Its words, with the addresses in them to be pressed: an email address is written to from here, and one that leads out of InFlite goes in `out` by what's pressed. */
-function saying(id: string, text: string, out: Record<string, string>, quiet = false): Part {
+export function saying(id: string, text: string, out: Record<string, string>, quiet = false): Part {
   const runs = linked(text, (a) => `/mail/new?to=${encodeURIComponent(a)}`).map((b, i): Run => { if (!b.href) return { t: b.text }; if (b.href.startsWith('/')) return { t: b.text, href: b.href }; const press = `link:${id}:${i}`; out[press] = b.href; return { t: b.text, press }; });
   return { id, k: 'say', text, ...(quiet ? { quiet } : {}), ...(runs.some((r) => r.href || r.press) ? { runs } : {}) };
 }
-const shutRow = (m: OneLetter): Row => ({ id: `one:${m.id}`, title: m.name, detail: upTo(m.words, 120).replace(/\s+/g, ' ') || 'There are no words in this message.', end: m.time, face: m.face, press: `open:${m.id}` });
+export const shutRow = (m: OneLetter): Row => ({ id: `one:${m.id}`, title: m.name, detail: upTo(m.words, 120).replace(/\s+/g, ' ') || 'There are no words in this message.', end: m.time, face: m.face, press: `open:${m.id}` });
 export function letterPaper(o: LetterIn): { paper: Omit<Paper, 'at'>; out: Record<string, string> } {
   const out: Record<string, string> = {}, parts: Part[] = [], yes = o.free?.acts[0], shut: Row[] = [], put = () => { if (shut.length) parts.push(...list(`shut:${shut[0]!.id.slice(4)}`, shut.splice(0))); };
   for (const m of o.all) {

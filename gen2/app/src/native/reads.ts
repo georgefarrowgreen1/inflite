@@ -12,6 +12,7 @@ import { deep14, whole } from './here.ts';
 import { added } from './letter-add.ts';
 import './near-adds.ts';
 import { overDoes } from './near-over.ts';
+import { seers } from './seers.ts';
 import { signed, tidied } from './tidy.ts';
 import { wholeOver } from './whole.ts';
 import { wayHere } from './way-read.ts';
@@ -50,7 +51,7 @@ export function reading(to: Reads): { now: () => void; soon: () => void; stop: (
     const all = x.getImageData(0, 0, on.width, on.height).data, step = Math.max(4, Math.floor(all.length / 4 / 20000) * 4); let a = 5381; for (let i = 0; i < all.length; i += step) a = Math.imul(a, 33) ^ (all[i]! << 16 | all[i + 1]! << 8 | all[i + 2]!);
     const key = `read:drawn-${(a >>> 0).toString(36)}`; to.drawn?.(key, () => on.convertToBlob({ type: 'image/jpeg', quality: .85 })); return key;
   };
-  const eyes: Eyes = { glyph, pic: (img) => { const src = img.currentSrc || img.src; if (!src || !img.complete || !img.naturalWidth) return undefined; const key = keyFor(src); to.pic(key, src); return key; }, draws };
+  const eyes: Eyes = { glyph, pic: (img) => { const src = img.currentSrc || img.src; if (!src || !img.complete || !img.naturalWidth) return undefined; const key = keyFor(src); to.pic(key, src); return key; }, draws, who: (space) => seers(space, (src) => { const key = keyFor(src); to.pic(key, src); return key; }) };
   let due: ReturnType<typeof setTimeout> | undefined, was = 0, at = '', since = 0, typing: Element | null = null;
   /** What they'd have been typing in: it's the app's own keyboard that's wanted, so this page lets go of it. */
   const focusOf = (root: Element, r: Read): string | undefined => { const on = typing; if (!on || !root.contains(on)) return undefined; const all = [...root.querySelectorAll(FIELD)].filter((x) => x.getClientRects().length), n = all.indexOf(on), ids: string[] = []; const go = (ps: Read['parts']) => { for (const p of ps) { if (p.k === 'input' || p.k === 'people') ids.push(p.id); if ('parts' in p) go(p.parts ?? []); } }; go(r.parts); return ids.length === all.length ? ids[n] : undefined; };

@@ -1,0 +1,25 @@
+{
+ "at": "/people/chat/cht_1",
+ "title": "Chat",
+ "look": "plain",
+ "up": {
+  "href": "/people",
+  "label": "People"
+ },
+ "parts": [
+  {
+   "id": "away",
+   "k": "none",
+   "glyph": "lock",
+   "title": "Your chats are sealed",
+   "text": "Confirm it’s you once on this device, and they’ll open by themselves after that.",
+   "acts": [
+    {
+     "id": "away",
+     "label": "Open them",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

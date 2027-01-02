@@ -1,0 +1,1515 @@
+{
+ "at": "/mail/box/sent",
+ "title": "Sent",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "letters",
+   "k": "rows",
+   "find": {
+    "id": "find",
+    "label": "Search Sent",
+    "value": ""
+   },
+   "chips": {
+    "id": "show",
+    "on": "all",
+    "items": [
+     {
+      "id": "all",
+      "label": "All"
+     },
+     {
+      "id": "flagged",
+      "label": "Flagged"
+     },
+     {
+      "id": "files",
+      "label": "With files"
+     }
+    ]
+   },
+   "groups": [
+    {
+     "id": "week",
+     "rows": [
+      {
+       "id": "letter:l0",
+       "title": "To everybody in the Fell Hundred who asked about the coach back to Keswick",
+       "detail": "What the surveyor said about the wall between the kitchen and the old pantry",
+       "end": "Just now",
+       "face": {
+        "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
+        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+       },
+       "href": "/mail/l0",
+       "right": {
+        "id": "archive:l0",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l0",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l0",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l1",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "21 December",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l1",
+       "right": {
+        "id": "archive:l1",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l1",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l1",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "This week"
+    },
+    {
+     "id": "m2026-12",
+     "rows": [
+      {
+       "id": "letter:l2",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "19 December",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l2",
+       "right": {
+        "id": "archive:l2",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l2",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l2",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l3",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "16 December",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l3",
+       "right": {
+        "id": "archive:l3",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l3",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l3",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l4",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "14 December",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l4",
+       "right": {
+        "id": "archive:l4",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l4",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l4",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l5",
+       "title": "To Ada Lind",
+       "detail": "What the surveyor said about the wall between the kitchen and the old pantry",
+       "end": "11 December",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l5",
+       "right": {
+        "id": "archive:l5",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l5",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l5",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l6",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "9 December",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l6",
+       "right": {
+        "id": "archive:l6",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l6",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l6",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l7",
+       "title": "To everybody in the Fell Hundred who asked about the coach back to Keswick",
+       "detail": "The kitchen",
+       "end": "6 December",
+       "face": {
+        "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
+        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+       },
+       "href": "/mail/l7",
+       "right": {
+        "id": "archive:l7",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l7",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l7",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l8",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "4 December",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l8",
+       "right": {
+        "id": "archive:l8",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l8",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l8",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l9",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "1 December",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l9",
+       "right": {
+        "id": "archive:l9",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l9",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l9",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "December"
+    },
+    {
+     "id": "m2026-11",
+     "rows": [
+      {
+       "id": "letter:l10",
+       "title": "To Ada Lind",
+       "detail": "What the surveyor said about the wall between the kitchen and the old pantry",
+       "end": "29 November",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l10",
+       "right": {
+        "id": "archive:l10",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l10",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l10",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l11",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "26 November",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l11",
+       "right": {
+        "id": "archive:l11",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l11",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l11",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l12",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "24 November",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l12",
+       "right": {
+        "id": "archive:l12",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l12",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l12",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l13",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "21 November",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l13",
+       "right": {
+        "id": "archive:l13",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l13",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l13",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l14",
+       "title": "To everybody in the Fell Hundred who asked about the coach back to Keswick",
+       "detail": "The kitchen",
+       "end": "19 November",
+       "face": {
+        "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
+        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+       },
+       "href": "/mail/l14",
+       "right": {
+        "id": "archive:l14",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l14",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l14",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l15",
+       "title": "To Ada Lind",
+       "detail": "What the surveyor said about the wall between the kitchen and the old pantry",
+       "end": "16 November",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l15",
+       "right": {
+        "id": "archive:l15",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l15",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l15",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l16",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "14 November",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l16",
+       "right": {
+        "id": "archive:l16",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l16",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l16",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l17",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "11 November",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l17",
+       "right": {
+        "id": "archive:l17",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l17",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l17",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l18",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "9 November",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l18",
+       "right": {
+        "id": "archive:l18",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l18",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l18",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l19",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "6 November",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l19",
+       "right": {
+        "id": "archive:l19",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l19",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l19",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l20",
+       "title": "To Ada Lind",
+       "detail": "What the surveyor said about the wall between the kitchen and the old pantry",
+       "end": "4 November",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l20",
+       "right": {
+        "id": "archive:l20",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l20",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l20",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l21",
+       "title": "To everybody in the Fell Hundred who asked about the coach back to Keswick",
+       "detail": "The kitchen",
+       "end": "1 November",
+       "face": {
+        "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
+        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+       },
+       "href": "/mail/l21",
+       "right": {
+        "id": "archive:l21",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l21",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l21",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "November"
+    },
+    {
+     "id": "m2026-10",
+     "rows": [
+      {
+       "id": "letter:l22",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "30 October",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l22",
+       "right": {
+        "id": "archive:l22",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l22",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l22",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l23",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "27 October",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l23",
+       "right": {
+        "id": "archive:l23",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l23",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l23",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l24",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "25 October",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l24",
+       "right": {
+        "id": "archive:l24",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l24",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l24",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l25",
+       "title": "To Ada Lind",
+       "detail": "What the surveyor said about the wall between the kitchen and the old pantry",
+       "end": "22 October",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l25",
+       "right": {
+        "id": "archive:l25",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l25",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l25",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l26",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "20 October",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l26",
+       "right": {
+        "id": "archive:l26",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l26",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l26",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l27",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "17 October",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l27",
+       "right": {
+        "id": "archive:l27",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l27",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l27",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l28",
+       "title": "To everybody in the Fell Hundred who asked about the coach back to Keswick",
+       "detail": "The kitchen",
+       "end": "15 October",
+       "face": {
+        "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
+        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+       },
+       "href": "/mail/l28",
+       "right": {
+        "id": "archive:l28",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l28",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l28",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l29",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "12 October",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l29",
+       "right": {
+        "id": "archive:l29",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l29",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l29",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l30",
+       "title": "To Ada Lind",
+       "detail": "What the surveyor said about the wall between the kitchen and the old pantry",
+       "end": "10 October",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l30",
+       "right": {
+        "id": "archive:l30",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l30",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l30",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l31",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "7 October",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l31",
+       "right": {
+        "id": "archive:l31",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l31",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l31",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l32",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "5 October",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l32",
+       "right": {
+        "id": "archive:l32",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l32",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l32",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l33",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "2 October",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l33",
+       "right": {
+        "id": "archive:l33",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l33",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l33",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "October"
+    },
+    {
+     "id": "m2026-09",
+     "rows": [
+      {
+       "id": "letter:l34",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "30 September",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l34",
+       "right": {
+        "id": "archive:l34",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l34",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l34",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l35",
+       "title": "To everybody in the Fell Hundred who asked about the coach back to Keswick",
+       "detail": "What the surveyor said about the wall between the kitchen and the old pantry",
+       "end": "27 September",
+       "face": {
+        "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
+        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+       },
+       "href": "/mail/l35",
+       "right": {
+        "id": "archive:l35",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l35",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l35",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l36",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "25 September",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l36",
+       "right": {
+        "id": "archive:l36",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l36",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l36",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l37",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "22 September",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l37",
+       "right": {
+        "id": "archive:l37",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l37",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l37",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l38",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "20 September",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l38",
+       "right": {
+        "id": "archive:l38",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l38",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l38",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l39",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "17 September",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l39",
+       "right": {
+        "id": "archive:l39",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l39",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l39",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l40",
+       "title": "To Ada Lind",
+       "detail": "What the surveyor said about the wall between the kitchen and the old pantry",
+       "end": "15 September",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l40",
+       "right": {
+        "id": "archive:l40",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l40",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l40",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l41",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "12 September",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l41",
+       "right": {
+        "id": "archive:l41",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l41",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l41",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l42",
+       "title": "To everybody in the Fell Hundred who asked about the coach back to Keswick",
+       "detail": "The kitchen",
+       "end": "10 September",
+       "face": {
+        "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
+        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+       },
+       "href": "/mail/l42",
+       "right": {
+        "id": "archive:l42",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l42",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l42",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l43",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "7 September",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l43",
+       "right": {
+        "id": "archive:l43",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l43",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l43",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l44",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "5 September",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l44",
+       "right": {
+        "id": "archive:l44",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l44",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l44",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l45",
+       "title": "To Ada Lind",
+       "detail": "What the surveyor said about the wall between the kitchen and the old pantry",
+       "end": "2 September",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l45",
+       "right": {
+        "id": "archive:l45",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l45",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l45",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "September"
+    },
+    {
+     "id": "m2026-08",
+     "rows": [
+      {
+       "id": "letter:l46",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "31 August",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l46",
+       "right": {
+        "id": "archive:l46",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l46",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l46",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      },
+      {
+       "id": "letter:l47",
+       "title": "To Ada Lind",
+       "detail": "The kitchen",
+       "end": "28 August",
+       "face": {
+        "id": "to.ada.lind@mail.example",
+        "name": "To Ada Lind"
+       },
+       "href": "/mail/l47",
+       "right": {
+        "id": "archive:l47",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       "swipe": [
+        {
+         "id": "later:l47",
+         "label": "Later",
+         "glyph": "clock"
+        },
+        {
+         "id": "bin:l47",
+         "label": "Bin",
+         "glyph": "bin",
+         "kind": "danger"
+        }
+       ]
+      }
+     ],
+     "head": "August"
+    }
+   ],
+   "edge": [
+    {
+     "group": "week",
+     "label": "Now"
+    },
+    {
+     "group": "m2026-12",
+     "label": "Dec"
+    },
+    {
+     "group": "m2026-11",
+     "label": "Nov"
+    },
+    {
+     "group": "m2026-10",
+     "label": "Oct"
+    },
+    {
+     "group": "m2026-09",
+     "label": "Sep"
+    },
+    {
+     "group": "m2026-08",
+     "label": "Aug"
+    }
+   ],
+   "next": "more"
+  }
+ ],
+ "acts": [
+  {
+   "id": "write",
+   "label": "New message",
+   "glyph": "edit",
+   "href": "/mail/new"
+  },
+  {
+   "id": "corner",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "choose",
+     "label": "Choose several",
+     "glyph": "check"
+    }
+   ]
+  }
+ ]
+}

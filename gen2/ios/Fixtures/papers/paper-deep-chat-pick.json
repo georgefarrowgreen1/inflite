@@ -1,0 +1,106 @@
+{
+ "at": "/people/chat/cht_1",
+ "title": "Pick several",
+ "look": "plain",
+ "up": {
+  "href": "/people/chat/cht_1",
+  "label": "Ben"
+ },
+ "acts": [
+  {
+   "id": "choose:stop",
+   "label": "Done"
+  }
+ ],
+ "parts": [
+  {
+   "id": "lines",
+   "k": "rows",
+   "groups": [
+    {
+     "id": "lines",
+     "rows": [
+      {
+       "id": "line:msg_3075",
+       "title": "line 3075",
+       "detail": "Ben, 13:57",
+       "tick": {
+        "id": "pick:msg_3075",
+        "on": false
+       }
+      },
+      {
+       "id": "line:msg_5",
+       "title": "Thanks. It’ll be cold first thing",
+       "detail": "Ben, 13:51",
+       "tick": {
+        "id": "pick:msg_5",
+        "on": false
+       }
+      },
+      {
+       "id": "line:msg_4",
+       "title": "I’ll bring the spare tube",
+       "detail": "You, 13:05",
+       "tick": {
+        "id": "pick:msg_4",
+        "on": true
+       }
+      },
+      {
+       "id": "line:msg_3",
+       "title": "River loop then. Nine at the bridge?",
+       "detail": "Ben, 13:00",
+       "tick": {
+        "id": "pick:msg_3",
+        "on": false
+       }
+      },
+      {
+       "id": "line:msg_2",
+       "title": "Yes, until lunch",
+       "detail": "You, yesterday at 13:10",
+       "tick": {
+        "id": "pick:msg_2",
+        "on": false
+       }
+      },
+      {
+       "id": "line:msg_1",
+       "title": "Are you about on Sunday?",
+       "detail": "Ben, yesterday at 13:00",
+       "tick": {
+        "id": "pick:msg_1",
+        "on": true
+       }
+      }
+     ]
+    }
+   ],
+   "next": "more",
+   "chosen": {
+    "says": "2 chosen",
+    "acts": [
+     {
+      "id": "chosen:on",
+      "label": "Send on"
+     },
+     {
+      "id": "chosen:copy",
+      "label": "Copy"
+     },
+     {
+      "id": "chosen:hide",
+      "label": "Delete for me",
+      "kind": "danger",
+      "sure": {
+       "title": "Delete these 2 for you?",
+       "detail": "They go from your devices, and can’t be brought back. Ben still has them.",
+       "label": "Delete them"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

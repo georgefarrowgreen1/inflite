@@ -104,5 +104,5 @@ export function Rename({ chat, onClose }: { chat: Chat; onClose(): void }) {
 }
 export function Picture({ chat, onClose }: { chat: Chat; onClose(): void }) {
   const does = useDoing(), put = async (f: File) => { if ((await does.run(() => picture(chat.id, f))).ok) { onClose(); say('Everyone in it has the new picture'); } };
-  return <Sheet title="Change its picture" onClose={onClose} footer={<><Trouble of={does.error} /><NeedsConnection /><FileButton kind="go" glyph="image" accept="image/*" disabled={!!does.busy || !online.value} onPick={([f]) => { if (f) void put(f); }}>{does.busy ? 'Sending it' : 'Choose a picture'}</FileButton></>}><Line gap={3}><Avatar size="large" id={chat.id} name={chat.name} src={chat.avatar ?? undefined} group /><Text>The middle of it is used, in a round. Everyone in the group sees it.</Text></Line></Sheet>;
+  return <Sheet shape="d" title="Change its picture" onClose={onClose} footer={<><Trouble of={does.error} /><NeedsConnection /><FileButton kind="go" glyph="image" accept="image/*" disabled={!!does.busy || !online.value} onPick={([f]) => { if (f) void put(f); }}>{does.busy ? 'Sending it' : 'Choose a picture'}</FileButton></>}><Line gap={3}><Avatar size="large" id={chat.id} name={chat.name} src={chat.avatar ?? undefined} group /><Text>The middle of it is used, in a round. Everyone in the group sees it.</Text></Line></Sheet>;
 }

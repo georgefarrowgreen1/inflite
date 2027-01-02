@@ -3,7 +3,7 @@ import Foundation
 /// The parts of the rebuilt pages, from `can.native` 14, the same as app/src/native/parts-deep.ts: what figures mean, one question at a time, and a long list. Every figure and word comes ready to be shown,
 /// and every place a finger can land on is here already.
 enum DeepMore: Equatable {
-  case chart(DeepPart), say(DeepSayPart), facts(DeepFactsPart), split(DeepSplitPart), days(DeepDaysPart), bests(DeepBestsPart), table(DeepTablePart), ask(AskOnePart), rows(LongPart), month(DeepMonthPart), write(DeepWritePart)
+  case chart(DeepPart), say(DeepSayPart), facts(DeepFactsPart), split(DeepSplitPart), days(DeepDaysPart), bests(DeepBestsPart), table(DeepTablePart), ask(AskOnePart), rows(LongPart), month(DeepMonthPart), write(DeepWritePart), tray(TrayPart)
 
   static func read(_ kind: String, from decoder: Decoder) throws -> DeepMore? {
     switch kind {
@@ -18,6 +18,7 @@ enum DeepMore: Equatable {
     case "rows": return .rows(try LongPart(from: decoder))
     case "deepMonth": return .month(try DeepMonthPart(from: decoder).sound(decoder))
     case "deepWrite": return .write(try DeepWritePart(from: decoder).sound(decoder))
+    case "tray": return .tray(try TrayPart(from: decoder))
     default: return nil
     }
   }
@@ -44,6 +45,15 @@ extension Paper {
     for part in parts { if case .deep(.rows(let its)) = part.what { return (part.id, its) } }
     return nil
   }
+}
+extension Paper {
+  /// A long list’s Search and +, which are over the menu as Library’s own are. Nil while several are being picked, and where nothing can be added: then they’re in the corner like anything else.
+  var tools: (search: Act, add: Act)? {
+    guard let long, long.its.chosen == nil, let all = acts, let search = all.first(where: { $0.id == "search" }), let add = all.first(where: { $0.id == "add" }), add.acts?.isEmpty == false else { return nil }
+    return (search, add)
+  }
+  /// What’s left for the corner.
+  var corner: [Act] { tools == nil ? acts ?? [] : (acts ?? []).filter { $0.id != "search" && $0.id != "add" } }
 }
 extension DeepMore {
   var isOfDeep: Bool {
@@ -463,12 +473,16 @@ struct LongPart: Decodable, Equatable {
   struct One: Decodable, Equatable, Identifiable {
     var row: PaperRow
     var swipe: [Act]
+    /// Drawn small in place of its glyph: `note`, `list` or `paper`.
+    var mini: String?
     var id: String { row.id }
 
-    private enum Keys: String, CodingKey { case swipe }
+    private enum Keys: String, CodingKey { case swipe, mini }
     init(from decoder: Decoder) throws {
       row = try PaperRow(from: decoder)
-      swipe = Array((try decoder.container(keyedBy: Keys.self).decodeIfPresent([Act].self, forKey: .swipe) ?? []).prefix(2))
+      let its = try decoder.container(keyedBy: Keys.self)
+      swipe = Array((try its.decodeIfPresent([Act].self, forKey: .swipe) ?? []).prefix(2))
+      mini = try its.decodeIfPresent(String.self, forKey: .mini)
     }
   }
   struct Group: Decodable, Equatable, Identifiable {
@@ -509,9 +523,46 @@ struct LongPart: Decodable, Equatable {
   var edge: [Edge]?
   var none: DeepSayPart?
 
+  /// The last ten rows, the first of them first, without going through the rest: there may be thousands.
+  var last: [One] {
+    var out: [One] = []
+    for group in groups.reversed() where out.count < 10 { out = Array(group.rows.suffix(10 - out.count)) + out }
+    return out
+  }
   /// The row that’s ten from the end: as it’s seen, the rest is asked for.
-  var near: String? {
-    let all = groups.flatMap(\.rows)
-    return all.isEmpty ? nil : all[max(0, all.count - 10)].id
+  var near: String? { last.first?.id }
+  /// Whether what’s on the screen has come to the last ten of them.
+  func isNear(_ seen: Set<String>) -> Bool { last.contains { seen.contains($0.id) } }
+}
+
+// MARK: - What goes with a message
+
+/// Over the box in a chat: what’s going, in order, and what else can be sent.
+struct TrayPart: Decodable, Equatable {
+  struct Item: Decodable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var glyph: String
+    var pic: String?
+    var note: String?
+    var bad: Bool?
+    var acts: [Act]
+  }
+  var items: [Item]
+  var tools: [Act]
+  var says: String?
+  var open: Bool?
+
+  /// Where one goes that’s been carried so far along, each of them `step` wide.
+  static func place(_ from: Int, moved: Double, step: Double, of many: Int) -> Int {
+    guard many > 0, step > 0, moved.isFinite else { return from }
+    return min(many - 1, max(0, from + Int((moved / step).rounded())))
+  }
+  /// How far one that isn’t being carried stands aside for the one that is.
+  static func aside(_ n: Int, from: Int, to: Int, step: Double) -> Double {
+    if n == from { return 0 }
+    if from < to, n > from, n <= to { return -step }
+    if to < from, n >= to, n < from { return step }
+    return 0
   }
 }

@@ -248,3 +248,5 @@
 :where(:root[data-in="glass"]) :is(.i-map-pin, .i-route-pin) { background: var(--lime); color: var(--on-lime); }
 :where(:root[data-in="glass"]) .i-toast { bottom: calc(var(--menu-at) + var(--menu) + 10px); }
 :where(:root[data-in="glass"] .i-frame:has(> .i-pane[data-open])) .i-toast { bottom: calc(var(--menu-at) + 10px); }
+/* what the app's own pages are made in: nothing in it is to be seen but a sheet that one of them opens, and that's over everything wherever it's from */
+:root[data-in="glass"] [data-part="makers"] { position: fixed; inline-size: 0; block-size: 0; overflow: hidden; }

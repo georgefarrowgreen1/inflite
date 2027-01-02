@@ -26,6 +26,58 @@ final class DeepTests: XCTestCase {
     "deep-year-late", "deep-year-long", "deep-year-none", "deep-year-now",
   ]
 
+  private let lists = ["deep-library-folder", "deep-library-folder-none", "deep-library-folder-chosen", "deep-library-folder-long", "deep-library-notes", "deep-mail-box", "deep-mail-box-long", "deep-mail-search", "deep-mail-none", "deep-mail-chosen", "deep-chat-find", "deep-chat-pick"]
+  private let chats = ["deep-chat-at", "deep-chat-key", "deep-chat-over", "deep-chat-blocked", "deep-chat-who", "deep-chat-sending"]
+  private let others = ["deep-chat-about-key", "deep-chat-about-blocked", "deep-chat-about-left", "deep-chat-gone", "deep-chat-away", "deep-space-calendar", "deep-space-calendar-none", "deep-space-people", "deep-friends-space", "deep-friends-space-none", "deep-ask-link", "deep-ask-link-used"]
+
+  func testTheLongListsAreDrawnAndHaveSearchAndAddOverTheMenu() throws {
+    for name in lists { XCTAssertNotNil(try paper(name).long, name) }
+    for path in ["/library/folder/doc_kitchen", "/mail/box/sent", "/people/mail/thr_1", "/people/ask", "/fitness/friends/spc_lot"] { XCTAssertTrue(NativePaths.isMade(path), path) }
+    let folder = try paper("deep-library-folder")
+    XCTAssertEqual(folder.tools?.search.id, "search")
+    XCTAssertEqual(folder.corner.map(\.id), ["corner"])
+    XCTAssertEqual(folder.long?.its.groups[0].rows[1].mini, "paper")
+    let chosen = try paper("deep-library-folder-chosen")
+    XCTAssertNil(chosen.tools)
+    XCTAssertEqual(chosen.corner.map(\.id), ["choose:stop"])
+    XCTAssertNil(try paper("deep-mail-box").tools)
+  }
+
+  func testAChatIsDrawnWhateverStateItIsIn() throws {
+    for name in chats + others { XCTAssertFalse(try paper(name).hasMore, name) }
+    func talk(_ name: String) throws -> TalkPart? { for part in try paper(name).parts { if case .talk(let its) = part.what { return its } }; return nil }
+    let at = try XCTUnwrap(try talk("deep-chat-at"))
+    XCTAssertTrue(at.items.contains { $0.id == at.at })
+    XCTAssertEqual(at.later?.id, "later:more")
+    // (what’s wrong is where the box would be, so there’s none)
+    for name in ["deep-chat-key", "deep-chat-over", "deep-chat-blocked", "deep-chat-who"] {
+      let ids = try paper(name).parts.map(\.id)
+      XCTAssertTrue(ids.contains("instead"), name)
+      XCTAssertFalse(ids.contains("say"), name)
+    }
+    var tray: TrayPart?
+    for part in try paper("deep-chat-sending").parts { if case .deep(.tray(let its)) = part.what { tray = its } }
+    XCTAssertEqual(tray?.items.map(\.name), ["Photo: The bridge in fog", "Video", "Ferry to Whitby.pdf"])
+    XCTAssertEqual(tray?.open, true)
+  }
+
+  func testWhoCanSeeItHasAFaceForEach() throws {
+    var list: ListPart?
+    if case .list(let its) = try paper("deep-who-sees").parts[0].what { list = its }
+    let rows = try XCTUnwrap(list).rows
+    XCTAssertEqual(rows.map { $0.faces?.count ?? 0 }, [0, 3, 2])
+    XCTAssertEqual(rows[1].detail, "Ada and Ben")
+  }
+
+  func testOneThatIsCarriedGoesWhereItIsLetGoAndTheRestMakeRoom() {
+    XCTAssertEqual(TrayPart.place(0, moved: 90, step: 88, of: 3), 1)
+    XCTAssertEqual(TrayPart.place(0, moved: 900, step: 88, of: 3), 2)
+    XCTAssertEqual(TrayPart.place(2, moved: -40, step: 88, of: 3), 2)
+    XCTAssertEqual(TrayPart.place(1, moved: .nan, step: 88, of: 3), 1)
+    XCTAssertEqual((0..<4).map { TrayPart.aside($0, from: 0, to: 2, step: 88) }, [0, -88, -88, 0])
+    XCTAssertEqual((0..<4).map { TrayPart.aside($0, from: 3, to: 1, step: 88) }, [0, 88, 88, 0])
+  }
+
   func testTheyAreAllDrawn() throws {
     for name in kit + trainings + looks {
       let one = try paper(name)
@@ -288,6 +340,12 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(its.near, all[all.count - 10].id)
     let few = try XCTUnwrap(try paper("rows-folder").long?.its)
     XCTAssertEqual(few.near, few.groups.first?.rows.first?.id)
-    XCTAssertNil(try XCTUnwrap(try paper("rows-none").long?.its).near)
+    let none = try XCTUnwrap(try paper("rows-none").long?.its)
+    XCTAssertNil(none.near)
+    XCTAssertFalse(none.isNear(["a"]))
+    // (one of the last ten may be on the screen with the tenth gone by: where only a few more came, or some were taken out)
+    XCTAssertTrue(its.isNear([all[all.count - 1].id]))
+    XCTAssertFalse(its.isNear([all[0].id]))
+    XCTAssertEqual(its.last.map(\.id), all.suffix(10).map(\.id))
   }
 }

@@ -376,12 +376,11 @@ private struct HeldOver: View {
     .buttonStyle(Pressing(small: 0.9))
     .accessibilityLabel("Another emoji")
   }
-  /// The phone’s own, or the web’s where this phone has no keyboard of them.
+  /// The phone’s own, or a sheet of them where this phone has no keyboard of them.
   private func others() {
     if EmojiBox.isHere { withAnimation(spring) { picks = true } } else {
-      let path = native.path
       TalkHolds.shared.shut()
-      native.open(TalkHolds.web(path, said.id))
+      native.press(TalkHold.key("emoji", said.id))
     }
   }
   private func took(_ r: String?) { if let r { TalkHolds.shared.react(r, to: said, hold, native: native) } else { TalkHolds.shared.shut() } }

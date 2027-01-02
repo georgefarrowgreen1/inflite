@@ -19,5 +19,5 @@ test('thought better of, nothing’s called; and asked again, there’s only eve
 });
 test('Library’s tile asks at once only where the app can, and never for something pressed before the page was there', () => {
   const read = (f: string) => readFileSync(join(import.meta.dirname, '../src/native', f), 'utf8');
-  assert.match(read('wires.tsx'), /if \(!hello\.peek\(\)\?\.can\.picks \|\| isLate\(\)\) return false; askFiles\(then\); return true;/); assert.match(read('library.tsx'), /if \(!chooseHere\(ask\)\) ask\(\[\]\);/);
+  assert.match(read('wires.tsx'), /if \(!hello\.peek\(\)\?\.can\.picks \|\| isLate\(\)\) return false; askFiles\(then, want\); return true;/); assert.match(read('library.tsx'), /if \(!chooseHere\(ask\)\) ask\(\[\]\);/);
 });
