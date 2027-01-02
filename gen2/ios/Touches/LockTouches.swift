@@ -250,7 +250,7 @@ import XCTest
       XCTAssertFalse(words("The page itself").exists, "\(how): the web page can be read underneath: \(tree)")
       keeps("all-\(how)")
       open.tap()
-      sees("Today, pretending", within: Self.long)
+      XCTAssertTrue(words("Today, pretending").waitForExistence(timeout: Self.long), "\(how): opened, and Today isn’t there: \(tree)")
       app.terminate()
     }
   }

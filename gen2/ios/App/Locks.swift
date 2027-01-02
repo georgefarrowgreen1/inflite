@@ -123,7 +123,8 @@ import UIKit
     opened = Opened(times: opened.times + 1, said: LockArea.isOpen(areas))
     tells()
     LockShield.shared.settle()
-    if isOldPage, hasDropped { Web.shared.again() }
+    // (nor will one that was told, and never said that it knew: whatever stuck it may be stuck still)
+    if isOldPage || isLate, hasDropped { Web.shared.again() }
     hasDropped = false
   }
 
