@@ -5,6 +5,7 @@ import { afresh, failed, me } from '../../data.ts';
 import type { ScreenProps } from '../../router.ts';
 import { files } from './files.ts';
 import { CantOpen, leave, open, openFor, wantOf, type Told } from './host.ts';
+import { opening } from './opening.ts';
 
 /** How long nothing may come before it's said. */
 const LATE = 20_000, mb = (n: number) => (n / 1e6).toFixed(1);
@@ -17,6 +18,7 @@ export default function Ride({ params, query }: ScreenProps) {
     return () => stop.abort(new Error('they’ve gone'));
   }, [who, n]);
   useEffect(() => { if (up || wrong) return; slow(false); const t = setTimeout(() => slow(true), LATE); return () => clearTimeout(t); }, [told, wrong, up, n]);
+  useEffect(() => { opening.value = up ? null : { garage, told, wrong, late, again: () => again((x) => x + 1) }; }, [up, garage, told, wrong, late]); useEffect(() => () => { opening.value = null; }, []);
   if (up) return null; const retry = () => again(n + 1), is = wrong instanceof CantOpen ? wrong.why : null, top = <Title title={garage ? 'Your garage' : 'Astra'} />, back = <Button kind="plain" onClick={leave}>{is === 'elsewhere' ? 'Go back' : 'Back'}</Button>;
   if (wrong) return <Stack>{top}<Empty title={is === 'away' ? 'Astra isn’t on this device yet' : is ? wrong.message : garage ? 'Couldn’t open your garage' : 'Couldn’t open Astra'} action={<Line gap={2}>{is === 'updated' ? <Button kind="go" onClick={() => void afresh()}>Open it again</Button> : is === 'elsewhere' || is === 'other' ? null : <Button kind="go" onClick={retry}>Try again</Button>}{back}</Line>}>{is === 'away' ? 'Open it once with a connection, and it’ll work without one after that.' : is === 'updated' ? 'This page has the one before.' : is === 'elsewhere' ? 'Finish it or close it there, then come back to this one.' : is ? undefined : wrong.message}</Empty></Stack>;
   const getting = told?.is === 'getting' ? told : null, label = !told || getting ? 'Getting Astra ready' : garage ? 'Opening your garage' : 'Building the road';

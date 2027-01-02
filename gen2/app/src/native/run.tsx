@@ -23,6 +23,7 @@ import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
 import { LOCKS, NATIVE, SINCE14, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
 import { STUDIO } from './engine.ts';
+import { goBack, inner, taken as ours } from './ride-studio.ts';
 import { SHEET, reading, studioOpen } from './reads.ts';
 import { worn } from './skin.ts';
 import { earlyOf } from './early.ts';
@@ -99,7 +100,7 @@ export function pressed(path: string, id: string, value?: string): void { if (id
 const behind = behindOf(), entry = () => history.state as { n?: number; from?: string } | null;
 /** `to`: the page the app shows for it already, where it knows. */
 // (Astra's own screens are left as they're left there, so that what's changed is kept; and a page of steps sees to its own)
-export const wentBack = (to?: string): void => { const x = held && document.querySelector<HTMLElement>(`${STUDIO}[open] .rr-close`); if (x) x.click(); else if (!heed.pop && behind.instead(to, entry())) go(to!, { replace: true }); else back(); };
+export const wentBack = (to?: string): void => { const x = held && document.querySelector<HTMLElement>(`${STUDIO}[open] .rr-close`); if ((ours.peek() || inner.peek()) && goBack()) return; if (x) x.click(); else if (!heed.pop && behind.instead(to, entry())) go(to!, { replace: true }); else back(); };
 
 /** Which of NATIVE it is, and its `:id`. */
 export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string } | null {
@@ -130,7 +131,7 @@ const sayIn = (paper: Paper | null) => { const json = paper ? JSON.stringify(pap
 /** Back only changes what's asked of the page that's here, as from one person in Settings to all of them. (The router keeps where they were: `Trail`.) */
 const backStays = (path: string): boolean => { const s = entry(); return !!s?.n && plain(s.from ?? '') === path; };
 function All() {
-  const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && !veiled.value && used, clear = worn.value && used, stays = backStays(path);
+  const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && !veiled.value && used, clear = worn.value && used, stays = backStays(path) || inner.value !== null;
   const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); if (way) wayIn.peek()?.does.told?.(); }, [way]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }), ...(stays && { stays }) })); }, [path, on, clear, stays]);
@@ -139,8 +140,9 @@ function All() {
   useEffect(() => { if (on && !made(path) && !daily()) none(path); cover.moved(); reads?.soon(); }, [path, on]);
   useEffect(() => {
     if (!reader) return; const here = () => plain(at.peek().path);
-    reads = reading({ wanted: () => { const yes = here() !== WAY_IN /* (it's there a moment after they're in, and read, it'd be taken for the way in's own page, over all of it) */ && !tv.peek().on && (!made(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on || touches() ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
-    return () => { reads?.stop(); reads = undefined; blind = false; held = undefined; over(null, {}); watched(); };
+    reads = reading({ wanted: () => { const yes = here() !== WAY_IN /* (it's there a moment after they're in, and read, it'd be taken for the way in's own page, over all of it) */ && !tv.peek().on && !ours.peek() && (!made(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on && !ours.peek()) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on || touches() ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
+    const off = ours.subscribe(() => reads?.soon());
+    return () => { off(); reads?.stop(); reads = undefined; blind = false; held = undefined; over(null, {}); watched(); };
   }, [reader]);
   const [taken, take] = useState(0), anew = () => { keep.again(); take((n) => n + 1); }; useEffect(() => onGone(anew), []);
   // (a name with an amount in it is on what's kept of Library's seven only while Money isn't hidden, ./shelf-kept.ts. That's changed on Settings, or on another device, and Library may not be drawn again today: so the old one goes at once, as with what's been taken back, and it's made again. An older app's has the same names either way)
