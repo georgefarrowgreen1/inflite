@@ -1,0 +1,12 @@
+tests/e2e/zz-places.test.ts
+--test-timeout=900000 tests/e2e/zz-places.test.ts
+--test-timeout=900001 tests/e2e/zz-places.test.ts
+--test-timeout=900002 tests/e2e/zz-places.test.ts
+--test-timeout=900003 tests/e2e/zz-places.test.ts
+--test-timeout=900004 tests/e2e/zz-places.test.ts
+--test-timeout=900005 tests/e2e/zz-places.test.ts
+--test-timeout=900006 tests/e2e/zz-places.test.ts
+tests/e2e/rain-map.test.ts
+--test-timeout=900001 tests/e2e/rain-map.test.ts
+tests/e2e/native-rain.test.ts
+tests/e2e/weather-map.test.ts
