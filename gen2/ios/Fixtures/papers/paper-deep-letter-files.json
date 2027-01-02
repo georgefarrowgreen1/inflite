@@ -1,0 +1,147 @@
+{
+ "at": "/mail/thr_whitby",
+ "title": "The plans",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "from:a",
+   "k": "list",
+   "rows": [
+    {
+     "id": "from:a",
+     "title": "Hollin House",
+     "detail": "stay@hollin.example\nTo you",
+     "end": "9:04",
+     "face": {
+      "id": "stay@hollin.example",
+      "name": "Hollin House"
+     },
+     "press": "who:a",
+     "acts": [
+      {
+       "id": "tools:a",
+       "label": "More for the message from Hollin House",
+       "glyph": "more",
+       "small": true,
+       "acts": [
+        {
+         "id": "tool:a:0",
+         "label": "Reply to this",
+         "glyph": "reply"
+        },
+        {
+         "id": "tool:a:1",
+         "label": "Forward this",
+         "glyph": "forward"
+        },
+        {
+         "id": "details:a",
+         "label": "Show the details",
+         "glyph": "list"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mark:a",
+   "k": "note",
+   "text": "New to you"
+  },
+  {
+   "id": "words:a",
+   "k": "say",
+   "text": "Your room is booked for 8 to 10 January.\n\nAda"
+  },
+  {
+   "id": "files:a",
+   "k": "list",
+   "rows": [
+    {
+     "id": "file:1",
+     "title": "front.jpg",
+     "detail": "2.1 MB",
+     "glyph": "image",
+     "press": "file:1",
+     "pic": "made:lake",
+     "acts": [
+      {
+       "id": "keep:1",
+       "label": "Download front.jpg",
+       "glyph": "fell",
+       "small": true
+      }
+     ]
+    },
+    {
+     "id": "file:2",
+     "title": "Everything the surveyor said about the kitchen and the old pantry.pdf",
+     "detail": "PDF, 420 KB",
+     "glyph": "file",
+     "press": "file:2"
+    },
+    {
+     "id": "file:3",
+     "title": "invoice.pdf.exe",
+     "detail": "A program, so it won’t open",
+     "glyph": "alert",
+     "tone": "late"
+    }
+   ],
+   "title": "3 files"
+  },
+  {
+   "id": "where",
+   "k": "say",
+   "text": "In sam@inflite.example. Private to you.",
+   "quiet": true
+  },
+  {
+   "id": "bar",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "reply",
+     "label": "Reply",
+     "glyph": "reply",
+     "kind": "go"
+    },
+    {
+     "id": "in",
+     "label": "Let in",
+     "glyph": "check"
+    },
+    {
+     "id": "block",
+     "label": "Block",
+     "glyph": "spam"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "forward",
+     "label": "Forward",
+     "glyph": "forward"
+    },
+    {
+     "id": "do:bin",
+     "label": "Bin",
+     "glyph": "bin"
+    }
+   ]
+  }
+ ]
+}

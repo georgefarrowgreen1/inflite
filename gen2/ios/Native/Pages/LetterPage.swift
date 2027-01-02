@@ -11,6 +11,11 @@ struct LetterPage: View {
     for part in paper.parts { if part.id == "answers", case .acts(let its) = part.what { return its.acts } }
     return []
   }
+  /// The same in the look they all have from 14: one bar of glass, an answer first and then what’s mostly done with one.
+  private var bar: [Act] {
+    for part in paper.parts { if part.id == "bar", case .acts(let its) = part.what { return its.acts } }
+    return []
+  }
   private var isLetter: Bool { paper.parts.contains { $0.id.hasPrefix("from:") } }
 
   var body: some View {
@@ -20,11 +25,11 @@ struct LetterPage: View {
 
   private var letter: some View {
     PageScroll(paper) {
-      ForEach(paper.parts.filter { $0.id != "answers" }) { part in LetterPart(part: part) }
+      ForEach(paper.parts.filter { $0.id != "answers" && $0.id != "bar" }) { part in LetterPart(part: part) }
       if paper.hasMore { NewerLine() }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      if !answers.isEmpty { Answers(acts: answers).environment(\.paperLook, paper.look) }
+      if !bar.isEmpty { LetterBar(acts: bar).environment(\.paperLook, paper.look) } else if !answers.isEmpty { Answers(acts: answers).environment(\.paperLook, paper.look) }
     }
   }
 }
@@ -40,8 +45,43 @@ private struct LetterPart: View {
       RunsText(part: says).lineSpacing(5).padding(.horizontal, 4).padding(.top, 8).padding(.bottom, 14).textSelection(.enabled)
     case .list(let list) where part.id == "plan":
       ForEach(list.rows) { row in Offer(row: row) }
+    case .acts(let its) where part.id.hasPrefix("ideas:"): IdeaPills(acts: its.acts)
     default: PartView(part)
     }
+  }
+}
+
+/// What could be done about it, after its last word: it scrolls with the letter, and isn’t another thing afloat over it.
+private struct IdeaPills: View {
+  let acts: [Act]
+
+  var body: some View {
+    LetterFlow(gap: 8) { ForEach(acts) { act in IdeaPill(act: act) } }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.vertical, 8)
+  }
+}
+
+private struct IdeaPill: View {
+  let act: Act
+  @Environment(Native.self) private var native
+
+  var body: some View {
+    Button { native.press(act) } label: {
+      HStack(spacing: 8) {
+        Text(act.label).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        if let glyph = act.glyph { Glyph(glyph, size: 16) }
+      }
+      .foregroundStyle(Ink.main)
+      .padding(.horizontal, 16)
+      .padding(.vertical, 8)
+      .frame(minHeight: Look.tap)
+      .background(Ink.fill, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(Pressing(small: 0.96))
+    .disabled(act.off == true)
+    .opacity(act.off == true ? 0.5 : 1)
   }
 }
 
@@ -161,6 +201,54 @@ private struct Offer: View {
       .background(LinearGradient(colors: [Glow.of(.event).0, Glow.of(.event).1], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
       .dynamicTypeSize(...DynamicTypeSize.xLarge)
     } else if let glyph = row.glyph { GlyphTile(glyph) }
+  }
+}
+
+/// One bar over the menu: the answer stands out, and the rest are beside it. With words too large for a line they’re under one another.
+private struct LetterBar: View {
+  let acts: [Act]
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 4) { ForEach(acts) { act in LetterBarButton(act: act, isWide: false) } }
+      VStack(spacing: 4) { ForEach(acts) { act in LetterBarButton(act: act, isWide: true) } }
+    }
+    .padding(5)
+    .glass(29)
+    .padding(.horizontal, Room.side)
+    .padding(.vertical, 8)
+  }
+}
+
+private struct LetterBarButton: View {
+  let act: Act
+  let isWide: Bool
+  @State private var asks = false
+  @Environment(Native.self) private var native
+
+  private var isGo: Bool { act.kind == .go }
+
+  var body: some View {
+    Button { if act.sure != nil { asks = true } else { native.press(act) } } label: {
+      if isGo { words.background(Glow.go, in: Capsule()) } else { words }
+    }
+    .buttonStyle(Pressing(small: 0.95))
+    .disabled(act.off == true)
+    .opacity(act.off == true ? 0.5 : 1)
+    .modifier(Asking(act: act, asks: $asks))
+  }
+
+  private var words: some View {
+    HStack(spacing: 7) {
+      if let glyph = act.glyph { Glyph(glyph, size: 18) }
+      Text(act.label).font(.subheadline.weight(.semibold)).lineLimit(1)
+    }
+    .foregroundStyle(isGo ? AnyShapeStyle(Glow.onAccent) : AnyShapeStyle(Ink.main))
+    .padding(.horizontal, 12)
+    .frame(maxWidth: .infinity, minHeight: 48)
+    .fixedSize(horizontal: !isWide, vertical: false)
+    .frame(maxWidth: .infinity)
+    .contentShape(Capsule())
   }
 }
 

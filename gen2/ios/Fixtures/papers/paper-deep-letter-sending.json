@@ -1,0 +1,105 @@
+{
+ "at": "/mail/thr_whitby",
+ "title": "River loop",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "from:a",
+   "k": "list",
+   "rows": [
+    {
+     "id": "from:a",
+     "title": "You",
+     "detail": "To Ben Nolan and Jo Reyes",
+     "end": "9:04",
+     "face": {
+      "id": "stay@hollin.example",
+      "name": "Hollin House"
+     }
+    }
+   ]
+  },
+  {
+   "id": "sent:a",
+   "k": "note",
+   "text": "It goes in a few seconds.",
+   "acts": [
+    {
+     "id": "taken:a",
+     "label": "Take it back"
+    }
+   ]
+  },
+  {
+   "id": "words:a",
+   "k": "say",
+   "text": "Shall we go on Sunday?"
+  },
+  {
+   "id": "planned:a",
+   "k": "list",
+   "rows": [
+    {
+     "id": "planned:a",
+     "title": "River loop at 9:00",
+     "detail": "Sunday 27 December\nYork",
+     "glyph": "calendar"
+    }
+   ]
+  },
+  {
+   "id": "guests:a",
+   "k": "list",
+   "rows": [
+    {
+     "id": "guest:1",
+     "title": "Ben Nolan",
+     "detail": "“Bringing Sam”",
+     "end": "Coming",
+     "face": {
+      "id": "ben",
+      "name": "Ben Nolan"
+     }
+    },
+    {
+     "id": "guest:2",
+     "title": "Jo Reyes",
+     "end": "Hasn’t said",
+     "face": {
+      "id": "jo",
+      "name": "Jo Reyes"
+     }
+    }
+   ]
+  },
+  {
+   "id": "where",
+   "k": "say",
+   "text": "In sam@inflite.example. Private to you.",
+   "quiet": true
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "forward",
+     "label": "Forward",
+     "glyph": "forward"
+    },
+    {
+     "id": "do:bin",
+     "label": "Bin",
+     "glyph": "bin"
+    }
+   ]
+  }
+ ]
+}

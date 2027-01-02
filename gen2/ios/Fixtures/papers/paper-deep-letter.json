@@ -1,0 +1,149 @@
+{
+ "at": "/mail/thr_whitby",
+ "title": "Your stay in Whitby",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "shut:b",
+   "k": "list",
+   "rows": [
+    {
+     "id": "one:b",
+     "title": "You",
+     "detail": "Is there parking?",
+     "end": "Monday",
+     "face": {
+      "id": "stay@hollin.example",
+      "name": "Hollin House"
+     },
+     "press": "open:b"
+    }
+   ]
+  },
+  {
+   "id": "from:a",
+   "k": "list",
+   "rows": [
+    {
+     "id": "from:a",
+     "title": "Hollin House",
+     "detail": "stay@hollin.example\nTo you",
+     "end": "9:04",
+     "face": {
+      "id": "stay@hollin.example",
+      "name": "Hollin House"
+     },
+     "press": "open:a",
+     "acts": [
+      {
+       "id": "tools:a",
+       "label": "More for the message from Hollin House",
+       "glyph": "more",
+       "small": true,
+       "acts": [
+        {
+         "id": "tool:a:0",
+         "label": "Reply to this",
+         "glyph": "reply"
+        },
+        {
+         "id": "tool:a:1",
+         "label": "Forward this",
+         "glyph": "forward"
+        },
+        {
+         "id": "details:a",
+         "label": "Show the details",
+         "glyph": "list"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pictures:a",
+   "k": "note",
+   "text": "Pictures are off. Loading them can tell the sender you’ve opened it.",
+   "acts": [
+    {
+     "id": "show:a",
+     "label": "Show pictures"
+    },
+    {
+     "id": "always:a",
+     "label": "Always from Hollin House"
+    }
+   ]
+  },
+  {
+   "id": "framed:a",
+   "k": "framed",
+   "label": "Message from Hollin House",
+   "key": "big:made:letter"
+  },
+  {
+   "id": "ideas:0",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "add:0",
+     "label": "Put it in your calendar, 8 to 10 January",
+     "glyph": "plus"
+    }
+   ]
+  },
+  {
+   "id": "where",
+   "k": "say",
+   "text": "In sam@inflite.example. Private to you.",
+   "quiet": true
+  },
+  {
+   "id": "bar",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "reply",
+     "label": "Reply",
+     "glyph": "reply",
+     "kind": "go"
+    },
+    {
+     "id": "do:later",
+     "label": "Later",
+     "glyph": "clock"
+    },
+    {
+     "id": "do:archive",
+     "label": "Archive",
+     "glyph": "archive"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "forward",
+     "label": "Forward",
+     "glyph": "forward"
+    },
+    {
+     "id": "do:bin",
+     "label": "Bin",
+     "glyph": "bin"
+    }
+   ]
+  }
+ ]
+}

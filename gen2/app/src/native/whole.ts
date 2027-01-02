@@ -35,7 +35,7 @@ export function groundOf(of: MapOf): Ground {
 /** What can be done with this one, in the corner. */
 export function actsOf(all: MenuItem[], does: Does): Act[] { return all.map((i, n) => { const id = `view:do:${n}`; does[id] = () => i.onPick ? i.onPick() : i.href ? i.href.startsWith('/') ? go(i.href) : openOut(i.href) : undefined; return { id, label: i.label, ...(i.glyph ? { glyph: i.glyph } : {}) }; }); }
 /** One that's made ready stays so while it's looked at: a page is read again at each thing that moves on it. */
-function readied(html: string, pictures: boolean): ReturnType<typeof letterBody> { const key = `${pictures ? 'p' : ''}:${html}`; let its = ready.get(key); if (!its) { its = letterBody(html, pictures); if (ready.size > 5) ready.delete(ready.keys().next().value!); ready.set(key, its); } return its; }
+export function readied(html: string, pictures: boolean): ReturnType<typeof letterBody> { const key = `${pictures ? 'p' : ''}:${html}`; let its = ready.get(key); if (!its) { its = letterBody(html, pictures); if (ready.size > 5) ready.delete(ready.keys().next().value!); ready.set(key, its); } return its; }
 /** What was told of the part to keep, or nothing for what isn't one. */
 export function keptOf(v: string | undefined): Kept | null { const n = (v ?? '').split(',').map(Number), [x, y, size, turn] = n; return n.length === 4 && n.every(Number.isFinite) && x! >= 0 && x! <= 1 && y! >= 0 && y! <= 1 && size! > 0 && size! <= 1 && [0, 1, 2, 3].includes(turn!) ? { x: x!, y: y!, size: size!, turn: turn as Kept['turn'] } : null; }
 /** Only ever a web page: nothing else a letter has in it is followed from here. */

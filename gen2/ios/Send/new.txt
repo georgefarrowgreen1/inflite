@@ -89,3 +89,9 @@ deep-mail-none
 deep-mail-chosen
 deep-mail-choose
 deep-mail-shut
+deep-letter
+deep-letter-not
+deep-letter-long
+deep-letter-files
+deep-letter-sending
+deep-letter-words

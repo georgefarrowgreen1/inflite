@@ -11,7 +11,8 @@ import { addDays, cap, dayAt, dayShort, timeAt } from '../../parts/words.ts';
 import { freeTimes, type Plan } from './plan.tsx';
 
 export type Ask = AnswerOf<'mail.asked'>['asks'][number];
-const says = (a: Ask, g: Ask['guests'][number]) => !g.reached ? 'It didn’t reach them' : g.answer === 'yes' ? 'Coming' : g.answer === 'no' ? a.times ? 'None suit' : 'Can’t make it' : a.off ? 'Told it’s off' : 'Hasn’t said';
+/** What one of them has said to it. */
+export const says = (a: Ask, g: Ask['guests'][number]) => !g.reached ? 'It didn’t reach them' : g.answer === 'yes' ? 'Coming' : g.answer === 'no' ? a.times ? 'None suit' : 'Can’t make it' : a.off ? 'Told it’s off' : 'Hasn’t said';
 /** Everyone who was asked, and what they've said. */
 export const Guests = ({ of }: { of: Ask }) => <Rows>{of.guests.map((g) => <Row key={g.id} wrap lead={<Avatar id={g.address} name={plain(g.name) || g.address} />} title={plain(g.name) || plain(g.address)} detail={g.note ? `“${plain(g.note)}”` : undefined} end={g.answer === 'yes' ? <Line gap={1}><Glyph name="check" /><Text as="span" tone="good" strong>{says(of, g)}</Text></Line> : <Text as="span" tone="mut">{says(of, g)}</Text>} />)}</Rows>;
 /** On the event's own page. */
