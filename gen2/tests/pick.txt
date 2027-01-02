@@ -1,0 +1,8 @@
+tests/e2e/native-near.test.ts tests/e2e/ask.test.ts
+tests/e2e/ask-held.test.ts tests/e2e/ask-bin.test.ts tests/e2e/asks.test.ts tests/e2e/checked.test.ts
+tests/e2e/jobs.test.ts tests/e2e/likes.test.ts tests/e2e/make-plan.test.ts
+tests/e2e/weather.test.ts tests/e2e/rain-map.test.ts tests/e2e/tips.test.ts
+tests/e2e/native-pages.test.ts tests/e2e/native-read.test.ts tests/e2e/native-deep.test.ts
+tests/e2e/native-mind.test.ts tests/e2e/native-planner.test.ts tests/e2e/native-whole.test.ts tests/e2e/native-locks.test.ts
+tests/e2e/day.test.ts tests/e2e/day-calm.test.ts tests/e2e/repeats.test.ts tests/e2e/moves.test.ts tests/e2e/view.test.ts
+tests/e2e/route-plan.test.ts tests/e2e/along.test.ts tests/e2e/route-parts.test.ts tests/e2e/shared.test.ts tests/e2e/native.test.ts
