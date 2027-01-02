@@ -4,10 +4,15 @@ import UIKit
 /// An official warning: which day and when, where it covers, how hard it is at each hour by the forecast, and then only what whoever gave it says.
 struct NearWarnView: View {
   let part: NearWarnPart
+  /// What it’s for, as whoever gave it has it. One that’s too long to be beside Back is here, whole.
+  var name = ""
   @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 60
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
+      if !NearSums.isBeside(name) {
+        Text(name).font(.title.weight(.bold)).tracking(-0.6).foregroundStyle(Ink.main).fixedSize(horizontal: false, vertical: true).padding(.horizontal, FitsRoom.side).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
+      }
       VStack(alignment: .leading, spacing: 2) {
         Text(part.day).font(.system(size: min(size, 84), weight: .bold)).tracking(-2.4).foregroundStyle(Ink.main).lineLimit(1).minimumScaleFactor(0.6)
         Text(part.when).font(.body).monospacedDigit().foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
@@ -39,24 +44,38 @@ struct NearLevel {
   static func ink(_ level: RainBit.Area.Level) -> Color { RainInk.of(level) }
 }
 
-/// Beside Back: a triangle of its colour, what it’s for, and how bad in a word.
+/// Beside Back: a triangle of its colour, what it’s for, and how bad in a word. With a longer name only the colour’s in words there, and the name’s the page’s own heading: it’s never cut.
 struct NearWarnTop: View {
   let name: String
   let part: NearWarnPart
 
+  private var isBeside: Bool { NearSums.isBeside(name) }
+
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 8) {
+    HStack(spacing: 8) {
       Image(systemName: "exclamationmark.triangle.fill").font(.title3).foregroundStyle(NearLevel.ink(part.level)).accessibilityHidden(true)
-      Text(name).font(.title2.weight(.bold)).tracking(-0.4).foregroundStyle(Ink.main)
-      Text(part.tag).font(.title3.weight(.medium)).foregroundStyle(Ink.soft).layoutPriority(1)
+      if isBeside {
+        // (one over the other where there isn’t the room for both in a line: a small phone, or large words)
+        ViewThatFits(in: .horizontal) {
+          HStack(alignment: .firstTextBaseline, spacing: 8) {
+            what
+            Text(part.tag).font(.title3.weight(.medium)).foregroundStyle(Ink.soft)
+          }
+          VStack(alignment: .leading, spacing: 0) {
+            what.minimumScaleFactor(0.7)
+            Text(part.tag).font(.subheadline).foregroundStyle(Ink.soft)
+          }
+        }
+      } else { Text(part.tag).font(.title2.weight(.bold)).tracking(-0.4).foregroundStyle(Ink.main).minimumScaleFactor(0.7) }
     }
     .lineLimit(1)
-    .minimumScaleFactor(0.7)
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(part.tag) warning: \(name)")
+    .accessibilityLabel(isBeside ? "\(part.tag) warning: \(name)" : "\(part.tag) warning")
     .accessibilityAddTraits(.isHeader)
   }
+
+  private var what: some View { Text(name).font(.title2.weight(.bold)).tracking(-0.4).foregroundStyle(Ink.main) }
 }
 
 /// The day it’s in, as a bar with what’s in force coloured. A finger along it says how it’ll be at each hour, by the forecast.

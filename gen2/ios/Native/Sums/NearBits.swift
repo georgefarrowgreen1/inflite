@@ -28,7 +28,9 @@ extension Paper {
     return nil
   }
   /// It’s over the lake as it’ll be then, which is as bright as it is: so its words are white, as the weather’s own page has them.
-  var isOverSky: Bool { isSky || look == .full && nearDay != nil }
+  var isOverSky: Bool { isSky || isOnLake }
+  /// Its words are straight on the lake, and not on cards as the weather’s own are, so the lake’s a little darker under them by day (SceneSums.shade).
+  var isOnLake: Bool { look == .full && nearDay != nil }
 }
 
 // MARK: - A day
@@ -284,6 +286,8 @@ struct NearOrderPart: Decodable, Equatable {
 
 /// Where things are on these pages’ own pictures, worked out by itself so that it can be tested.
 enum NearSums {
+  /// A warning’s name goes beside Back whole, on the narrowest phone with the largest words there are up there, or it’s the page’s own heading. (“Snow and ice” does; “Flood alert: River Ouse at Naburn Lock” doesn’t)
+  static func isBeside(_ name: String) -> Bool { name.count <= 14 }
   /// The stop that’s nearest to a place across, where each is 0 to 1 of the width.
   static func near(_ part: Double, _ ats: [Double]) -> Int? { ats.indices.min { abs(ats[$0] - part) < abs(ats[$1] - part) } }
   /// How far across a finger is, 0 to 1.
