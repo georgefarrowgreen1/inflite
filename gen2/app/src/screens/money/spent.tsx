@@ -30,7 +30,7 @@ function All({ p, named }: { p: Purse; named: { id: string; title: string }[] })
     {p.sorts && p.sorts.length > 0 && <div><Label>{`What it went on, ${p.span.name}`}</Label><Spends label="What it went on" rows={p.sorts.map((s) => ({ id: s.id, name: s.id === 'other' ? 'Everything else' : s.label, detail: cap(besideSaid(p, s)) || undefined, value: money(s.out, p.currency), share: top ? s.out / top : 0, ink: s.ink, href: `/money/spent/${encodeURIComponent(s.id)}` }))} /></div>}
     {p.loose.length > 0 && <div><Label>Not sorted yet</Label><Stack gap={2}>{!p.sorts && <Text>Sort a few payments to see where it goes.</Text>}<Pays all={p.loose} currency={p.currency} few /></Stack></div>}
     {p.rate && <div><Label>Try a cost</Label><Stack gap={3}><AmountField label="If you spent" value={cost} onChange={type} currency={p.currency} placeholder="£120" />
-      {words && <Card><Stack gap={3}><Figures><Figure main value={words.value}>{words.says}</Figure></Figures><div role="status"><Text strong>{words.title}</Text>{words.then && <Text>{words.then}</Text>}</div>{words.note && <Text size={2} tone="mut">{words.note}</Text>}<Line gap={2}>{words.remind && <Button kind="go" onClick={() => { remindOn(p.payday!.next, t.cost); type(null); }}>Remind me then</Button>}<Button onClick={() => type(null)}>Never mind</Button></Line></Stack></Card>}</Stack></div>}
+      {words && <Card><Stack gap={3}><Figures><Figure main value={words.value}>{words.says}</Figure></Figures><div role="status"><Text><strong>{words.title}</strong></Text>{words.then && <Text>{words.then}</Text>}</div>{words.note && <Text size={2} tone="mut">{words.note}</Text>}<Line gap={2}>{words.remind && <Button kind="go" onClick={() => { remindOn(p.payday!.next, t.cost); type(null); }}>Remind me then</Button>}<Button onClick={() => type(null)}>Never mind</Button></Line></Stack></Card>}</Stack></div>}
   </Beside>;
 }
 /** Payments, newest first, each with its sort to press. */
@@ -42,14 +42,14 @@ function Pays({ all, currency, few }: { all: Pay[]; currency: string; few?: bool
 /* ---- the one thing there is to offer, or to ask ---- */
 function Offered({ p, gold }: { p: Purse; gold: boolean }) {
   const { today } = useNow(), o = p.offer, { item } = useItem(o?.is === 'yearly' ? o.payment : null), cost = o?.is === 'today' ? o.cost : undefined, x = o && offerSaid(p, o, today, cost !== undefined && p.rate ? tried(p, cost)?.day ?? null : null, item && isCash(item) ? item.data.amount : undefined); if (!o || !x) return null; const does = offerDoes(p, o, today);
-  return <Card><Stack gap={3}><div><Text strong>{x.text}</Text>{x.then && <Text>{x.then}</Text>}</div><Line gap={2}><Button kind={gold ? 'go' : undefined} onClick={does.yes}>{x.yes}</Button>{x.no && <Button onClick={does.no}>{x.no}</Button>}</Line></Stack></Card>;
+  return <Card><Stack gap={3}><div><Text><strong>{x.text}</strong></Text>{x.then && <Text>{x.then}</Text>}</div><Line gap={2}><Button kind={gold ? 'go' : undefined} onClick={does.yes}>{x.yes}</Button>{x.no && <Button onClick={does.no}>{x.no}</Button>}</Line></Stack></Card>;
 }
 
 /* ---- the year ---- */
 function Year({ p }: { p: Purse }) {
   const y = p.year; if (!y) return null; const x = yearSaid(p, y), now = y.months.findIndex((m) => m.going), most = Math.max(0, ...y.months.filter((m) => !m.going).map((m) => m.kept ?? 0)), least = Math.min(0, ...y.months.filter((m) => !m.going).map((m) => m.kept ?? 0));
   // (this one's still filling in, so it's never drawn past the rest of them: what it says is what it is)
-  return <div><Label>The year</Label><Card><Stack gap={3}><Figures><Figure main value={x.value}>{x.says}</Figure></Figures><ReadChart kind="bar" label="What was left of each month" first={now < 0 ? y.months.length - 1 : now} format={(n) => axis(n, p.currency)} summary={`${x.value} ${x.says}.`} table={{ head: ['Month', 'Left of it'] }}
+  return <div><Label>The year</Label><Card><Stack gap={3}><Figures><Figure main value={x.value}>{x.says}</Figure></Figures><ReadChart kind="bar" label="What was left of each month" first={now < 0 ? y.months.length - 1 : now} format={(n) => n < 0 ? `−${axis(-n, p.currency)}` : axis(n, p.currency)} summary={`${x.value} ${x.says}.`} table={{ head: ['Month', 'Left of it'] }}
     points={y.months.map((m) => ({ at: m.name, tick: m.name.slice(0, 3), value: m.kept === null ? null : m.going ? Math.min(most, Math.max(least, m.kept)) : m.kept, said: monthKept(p, y, m) }))} /></Stack></Card></div>;
 }
 
