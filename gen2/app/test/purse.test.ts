@@ -84,3 +84,19 @@ test('not now is no, on this device: but a newer statement’s asked for once mo
   // a guest, or with no connection, is asked for none
   await begins(all, { 'purse.sure': true }); online.value = false; assert.notEqual(is(now()).offer?.is, 'statement'); void add;
 });
+test('a second press leaves the Undo that’s there for the first; what’s gone on another device doesn’t stop the rest', async () => {
+  const ins = bill('Bike insurance', '2027-03-14', -34000, { data: yearly }); await begins([...base(), ins], { 'purse.sure': true }); const p = is(now()); D.putBy(p); D.putBy(p); assert.deepEqual([tasks().length, said.length], [3, 1]); said[0]![1]!(); await wait(0); assert.equal(tasks().length, 0, 'the one Undo puts back all of it');
+  D.remindOn('2026-12-31', 900); D.remindOn('2026-12-31', 900); assert.equal(said.length, 2); said[1]![1]!(); await wait(0); assert.deepEqual([tasks().length, table.get('money.tried')], [0, []]); D.remindOn('2026-12-31', 900); assert.equal(tasks().length, 1); D.remindOn('2026-12-31', 500); said.at(-1)![1]!(); await turn(); assert.deepEqual((table.get('money.tried') as { cost: number }[]).map((t) => t.cost), [900]);
+  // one of three was taken off somewhere else, before they stop it and before they undo that
+  await begins([...base(), ins], { 'purse.sure': true }); D.putBy(is(now())); await wait(0); const q = is(now()), [one, two] = tasks(); here.delete(one!.id); D.stopBy(q); assert.equal(said.at(-1)![0], 'You won’t be reminded about Bike insurance'); assert.equal(tasks().length, 0); const back = said.at(-1)![1]!; by.set([...by.keys()].at(-1)!, () => { throw new CallFailed('not_found'); }); back(); await turn(); assert.deepEqual(tasks().map((t) => t.id), [two!.id]); assert.equal(said.at(-1)![0], new CallFailed('not_found').message);
+  // and the reminder that was to have this put on it
+  await begins([...base(), ins], { 'purse.sure': true }); D.remindOn('2026-12-31'); await wait(0); here.delete(tasks()[0]!.id); D.putBy(is(now())); assert.deepEqual(tasks().map((t) => t.data.due), ['2026-12-31', '2027-01-29', '2027-02-26']);
+});
+test('two made for one day on two devices are one payday, and one given a time is for its day where they are', async () => {
+  const ins = bill('Bike insurance', '2027-08-14', -34000, { data: yearly }), look = (id: string, due: string, done = false) => ({ id, type: 'task', title: TITLE, space: 'me', owner: ME, source: 'inflite', sealed: false, links: [ins.id], version: 1, created: '', updated: '', data: { due, ...(done ? { done: '2026-12-01T09:00:00.000Z' } : {}) } }) as unknown as Item;
+  await begins([...base(), ins, look('tsk_a', '2027-06-30', true), look('tsk_b', '2027-06-30'), look('tsk_c', '2027-07-29T23:30:00.000Z')], { 'purse.sure': true }); const b = is(now()).by!; assert.deepEqual([b.each, b.on, b.done, b.tasks], [17000, ['2027-06-30', '2027-07-30'], 1, ['tsk_a', 'tsk_b', 'tsk_c']]);
+});
+test('having InFlite sort it again leaves what somebody else has said of theirs', async () => {
+  const a = { as: 'Ours', at: '2026-12-01T00:00:00.000Z', all: true as const }, said = (x: Cash): Cash => ({ ...x, data: { ...x.data, sort: a } }), x = said(paid('2026-12-05', 'Market', -900)), theirs = said(paid('2026-12-06', 'Market', -700, { space: 'spc_home', owner: 'acc_ben' })); await begins([...base(), x, theirs], { 'purse.sure': true });
+  D.tellSpaces([{ id: 'spc_home', name: 'Home', kind: 'shared', role: 'edit', members: [] }] as unknown as Parameters<typeof D.tellSpaces>[0]); D.unsort(x.id); assert.deepEqual([data(x.id).sort, data(theirs.id).sort], [undefined, a]); D.unsort(theirs.id); assert.equal(data(theirs.id).sort, undefined, 'unless that’s the one they mean'); D.tellSpaces([]);
+});

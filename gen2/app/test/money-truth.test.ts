@@ -1,6 +1,6 @@
 // What's said of Money, held to what its sums are: in hundreds of made-up lives, and in those somebody thought of to catch it out.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { purseOf, stripOf, tried, costsFor } from '@inflite/purse'; import { life } from '../../packages/purse/test/some-life.ts'; import * as MADE from '../../packages/purse/test/made.ts'; import * as S from '../src/screens/money/said.ts';
+import { purseOf, stripOf, tried, costsFor } from '@inflite/purse'; import { life } from '../../packages/purse/test/some-life.ts'; import { paid } from '../../packages/purse/test/life.ts'; import { payersOf } from '../src/screens/money/payers.ts'; import * as MADE from '../../packages/purse/test/made.ts'; import * as S from '../src/screens/money/said.ts';
 
 const TODAY = '2026-12-22';
 test('six hundred lives: nothing said of them is half a sentence, and the day’s figure is what’s left once all that’s said to be off it is', () => {
@@ -24,3 +24,7 @@ test('how often it goes, and a day that’s for two bills', () => {
 test('a year with a month missing says so, and isn’t “this year so far” when it began in September', () => {
   const y = MADE.EXAMPLE.year!, of = (n: number[], from = y.from) => S.yearSaid(MADE.EXAMPLE, { ...y, from, months: y.months.map((m, i) => n.includes(i) ? { ...m, kept: null } : m) }).says; assert.deepEqual([of([]), of([7]), of([6, 7]), of([], '2026-09')], ['kept this year so far', 'kept this year so far, but for August', 'kept this year so far, but for two months', 'kept since September']);
 });
+test('one who pays them is one, however the bank writes the name, as the sums have it', () => {
+  const all = [paid('2026-11-30', 'ALDER DENTAL 4417', 148000), paid('2026-12-21', 'Alder Dental', 148000), paid('2026-12-01', 'FASTER PAYMENTS RECEIPT FROM ALDER DENTAL', 2000)]; assert.deepEqual(payersOf(all, TODAY, 'Europe/London').map((p) => [p.title, p.times, p.item]), [['Alder Dental', 3, all[1]!.id]]);
+});
+test('a bill put by for from one payday, once that’s done', () => { const b = { id: 'a', title: 'Bike insurance', each: 34000, on: ['2026-11-30'], tasks: ['t'], done: 1 }; assert.deepEqual([S.bySaid(b, 'GBP'), S.bySaid({ ...b, done: 0 }, 'GBP')], ['£340 for Bike insurance. Done.', '£340 from the next payday for Bike insurance.']); });

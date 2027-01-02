@@ -54,7 +54,7 @@ function incomeNow(pay: Payday, spans: Spans, f: Facts): Purse['payday'] {
 /** What there'll be for each day once they're next paid: the least of their last three pays, less that span's bills (or what bills usually come to, if that's more) and what's to be put by. Nothing of what's left now is counted on. */
 function nextSpan(f: Facts, pay: Payday, spans: Spans, currency: string, bills: Bill[], round: Found[], usually: number, put: Putting[]): Purse['next'] {
   const p = pay.pays[0]; if (!p || pay.pays.length > 1 || spans.is !== 'pay') return undefined; const from = nextOf(p), then = nextOf(p, from.on), { due } = dueOf(f, { from: from.on, to: then.on - 1 }, currency, bills, round, true), low = str(from.on), high = str(then.on - 1);
-  const aside = sum(put.map((x) => !x.paid && x.on > high && x.tasks.some((t) => t.due!.slice(0, 10) >= low && t.due!.slice(0, 10) <= high) ? x.each : 0)); return { free: p.income.amount - Math.max(usually, sum(due.map((d) => d.amount))) - aside, days: then.on - from.on };
+  const aside = sum(put.map((x) => !x.paid && x.on > high && x.days.some((t) => t.on >= low && t.on <= high) ? x.each : 0)); return { free: p.income.amount - Math.max(usually, sum(due.map((d) => d.amount))) - aside, days: then.on - from.on };
 }
 /** What was kept in each of the last twelve: in less out, with nothing in it that only moved. One that isn't here is a gap and never nothing, and one that's only partly here is said to be. */
 function yearOf(f: Facts, spans: Spans, whole: (s: Span) => boolean, currency: string, left: number, round: Found[], counts: (p: P) => boolean): Purse['year'] {
@@ -67,7 +67,7 @@ function yearOf(f: Facts, spans: Spans, whole: (s: Span) => boolean, currency: s
 function asksMoved(f: Facts, r: Found): P | null { const p = f.one(r.payments[0]!)!; return -r.amount >= (hundred(r.currency) ? 5000 : 50) && !f.sortOf(p) && !f.isSaid(p) ? p : null; }
 /** What's being put by, or what could be: for the soonest bill a good way off that's worth it, and for one at a time. */
 function byOf(f: Facts, pay: Payday, put: Putting[], ahead: Purse['ahead'], currency: string, o: PurseIn): Purse['by'] {
-  const going = put.find((x) => !x.paid); if (going) return { id: going.b.x.id, title: going.b.x.title, each: going.each, on: going.tasks.map((t) => t.due!.slice(0, 10)), tasks: going.tasks.map((t) => t.id), done: going.tasks.filter((t) => t.done).length };
+  const going = put.find((x) => !x.paid); if (going) return { id: going.b.x.id, title: going.b.x.title, each: going.each, on: going.days.map((t) => t.on), tasks: going.tasks.map((t) => t.id), done: going.days.filter((t) => t.done).length };
   for (const a of ahead) { const by = a.amount >= (hundred(currency) ? 6000 : 60) && !away(o, `by:${a.id}`) && byFor(f, pay.pays, a); if (by) return by; } return null;
 }
 /** Put away, until a day that's still to come. */

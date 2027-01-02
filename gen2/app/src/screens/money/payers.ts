@@ -1,18 +1,18 @@
 // Who pays them, as far as there's any telling: whose money has come in lately, to choose a payday from, and when the next of it would be. Pure.
 import type { Income } from '@inflite/purse';
 import { addDays, dayAt, daysFrom } from '../../parts/words.ts';
-import { formOf } from './forms.ts'; import type { Cash } from './sums.ts';
+import { keyOf } from '@inflite/purse/sorts.ts'; import { formOf } from './forms.ts'; import type { Cash } from './sums.ts';
 
 /** `item`: the newest payment from them, which is where what's said of their pay is kept. */
 export interface Payer { key: string; title: string; amount: number; currency: string; last: string; item: string; /** how many there are here */ times: number; /** when it comes, where InFlite knows */ of?: Income }
-const keyOf = (i: Cash) => (i.data.payee ?? i.title).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
+/* (the same one however the bank writes them, as the sums have it) */
 export const paidOn = (i: Cash, zone: string) => i.allDay ?? dayAt(zone, i.data.paid ?? i.starts ?? i.updated);
 
 /** Money that's come into their own space from each in the last two months, those who've paid more than once first and then the most. `known`: what InFlite has found, or been told. */
 export function payersOf(all: Cash[], today: string, zone: string, known: Income[] = []): Payer[] {
   const by = new Map<string, Payer & { ids: string[] }>();
   for (const i of all) {
-    if (i.space !== 'me' || formOf(i) !== 'payment' || i.data.amount <= 0 || i.data.sort?.as === 'moved') continue; const last = paidOn(i, zone), key = `${keyOf(i)} ${i.data.currency}`, had = by.get(key), newer = !had || last > had.last;
+    if (i.space !== 'me' || formOf(i) !== 'payment' || i.data.amount <= 0 || i.data.sort?.as === 'moved') continue; const last = paidOn(i, zone), key = `${keyOf(i.data.payee || i.title)} ${i.data.currency}`, had = by.get(key), newer = !had || last > had.last;
     by.set(key, { ...(newer ? { key, title: i.title, amount: i.data.amount, currency: i.data.currency, last, item: i.id } : had), times: (had?.times ?? 0) + 1, ids: [...(had?.ids ?? []), i.id] });
   }
   return [...by.values()].map(({ ids, ...p }): Payer => { const of = known.find((k) => ids.includes(k.item)); return of ? { ...p, of } : p; }).filter((p) => p.of || daysFrom(p.last, today) <= 62)

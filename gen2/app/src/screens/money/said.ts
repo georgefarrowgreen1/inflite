@@ -93,7 +93,7 @@ type Putting = NonNullable<Purse['by']>;
 export const putting = (b: Putting) => b.tasks.length > 0;
 export function bySaid(b: Putting, currency: string): string {
   const each = money(b.each, currency), n = b.on.length, left = n - b.done; if (!putting(b)) return `Put ${each} by from ${n === 1 ? 'the next payday' : `each of the next ${low(manyOf(n))} paydays`} and ${b.title} would be covered.`;
-  return `${each} from ${n === 1 ? 'the next payday' : 'each payday'} for ${b.title}.${n === 1 ? '' : ` ${!left ? `All ${low(manyOf(n))} done.` : `${manyOf(b.done) === 'No' ? 'None' : manyOf(b.done)} done, ${low(manyOf(left))} to go.`}`}`;
+  return n === 1 && !left ? `${each} for ${b.title}. Done.` : `${each} from ${n === 1 ? 'the next payday' : 'each payday'} for ${b.title}.${n === 1 ? '' : ` ${!left ? `All ${low(manyOf(n))} done.` : `${manyOf(b.done) === 'No' ? 'None' : manyOf(b.done)} done, ${low(manyOf(left))} to go.`}`}`;
 }
 /** How often it comes: "the last working day", "the 25th", "every four weeks". */
 export const ruleSaid = (i: Pick<Income, 'rule'>) => { const [k, day] = String(i.rule).split(' '); return day ? `the ${{ last: 'last', 1: 'first', 2: 'second', 3: 'third', 4: 'fourth' }[k!]} ${weekdayName(`2026-06-0${day}`)}` : i.rule === 'last' ? 'the last working day' : i.rule === 'four' ? 'every four weeks' : nth(`2026-01-${String(i.rule).padStart(2, '0')}`); };
