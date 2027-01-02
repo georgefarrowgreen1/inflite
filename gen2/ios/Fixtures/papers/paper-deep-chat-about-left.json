@@ -33,8 +33,7 @@
     {
      "id": "find",
      "label": "Find",
-     "glyph": "search",
-     "href": "/people/group/cht_2?whole=1&find=1"
+     "glyph": "search"
     }
    ]
   },

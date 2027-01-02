@@ -55,8 +55,7 @@
     {
      "id": "find",
      "label": "Find",
-     "glyph": "search",
-     "href": "/people/chat/cht_1?whole=1&find=1"
+     "glyph": "search"
     }
    ]
   },
