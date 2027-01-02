@@ -1,7 +1,7 @@
 // What goes on the rain map: warnings in words, whose areas stay when it's moved, where its middle is, and that it's asked only for what it has.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type * as map from '../../packages/radar/src/radar.d.ts';
-import { allFound, closed, drawn, heard, hereSays, hereSoFar, middleOf, stillOn, type Found, type Options, type Radar, type Warning } from '../src/parts/rain-map.ts';
+import { allFound, closed, drawn, heard, hereSays, hereSoFar, middleOf, rainMap, stillOn, tell, type Found, type OnMap, type Options, type Radar, type Warning } from '../src/parts/rain-map.ts';
 
 // (the app may not import the map's own types, so it says what it uses, and this doesn't build if the map hasn't got it)
 const _given = (o: Options): map.Options => o, _got = (r: map.Radar): Radar => r; void [_given, _got];
@@ -38,4 +38,21 @@ test('the middle is halfway up the screen, not halfway in degrees', () => {
   const y = (lat: number) => Math.asinh(Math.tan(lat * Math.PI / 180)), lat = (n: number) => Math.atan(Math.sinh(n)) * 180 / Math.PI, half = (tall: number, zoom: number) => tall / 256 / 2 ** zoom * Math.PI;
   for (const [mid, zoom, tall] of [[51.45, 7, 640], [-33.9, 4, 900], [64.1, 6, 500], [0, 3, 700]] as const) { const m = y(mid), h = half(tall, zoom), got = middleOf({ zoom, centre: { lat: (lat(m + h) + lat(m - h)) / 2, lon: 190 } }, tall)!; assert.ok(Math.abs(got.lat - mid) < 1e-6, `${mid} came out as ${got.lat}`); assert.equal(got.lon, -170); }
   assert.equal(middleOf(null, 600), null); assert.equal(middleOf({ zoom: 7, centre: null }, 600), null);
+});
+
+/* ---- what's newer, on the map that's there ---- */
+/** The map's own files, in the place of them: each notes what it's told, by the card it's in. */
+const pretend = (told: Map<unknown, string[]>) => {
+  const node = { textContent: '', matches: () => false }, card = () => ({ querySelector: (x: string) => x === '.radar-wrap' ? node : null }) as unknown as HTMLElement, g = globalThis as Record<string, unknown>;
+  Object.assign(g, { INFLITE_RADAR: `data:text/javascript,${encodeURIComponent(`export const TEMP_STOPS = [], tint = () => [0, 0, 0], radar = (card) => ({ destroy() {}, refresh() {}, place() {}, state: () => null, mark() {}, warnings() {}, others: (all) => globalThis.toldOf.set(card, all.map((o) => o.name)) });`)}//`, toldOf: told, MutationObserver: class { observe() {} disconnect() {} },
+    document: { hidden: false, addEventListener() {}, removeEventListener() {}, createElement: () => ({}), head: { appendChild: (l: { onload(): void }) => { queueMicrotask(() => l.onload()); } } } });
+  return card;
+};
+const onIt = (...names: string[]) => ({ f: { lat: 51.45, lon: -.97, place: 'Reading', zone: 'Europe/London', now: { temp: 12 } }, u: { temp: 'c', speed: 'mph', distance: 'mi' }, warnings: [], others: names.map((label, i) => ({ label, lat: 52 + i, lon: -1, open() {} })) }) as unknown as OnMap;
+test('one that’s put away as it’s being opened doesn’t take the other’s news with it, whichever of them is done last', async () => {
+  const told = new Map<unknown, string[]>(), card = pretend(told), tells = { moved() {}, credits() {} }, cards = [card(), card()], done: number[] = [];
+  const ends = await Promise.all(cards.map(async (c, i) => { const end = await rainMap(c, onIt('Nan’s garden'), true, tells); done.push(i); return end; }));
+  const last = done.at(-1)!, other = cards[1 - last]!; try { ends[last]!(); tell(onIt('Nan’s garden', 'The lock')); assert.deepEqual(told.get(other), ['Nan’s garden', 'The lock']); } finally { ends[1 - last]!(); }
+  // (and one that's gone is told nothing more)
+  tell(onIt('The mill')); assert.deepEqual([...told.values()].flat().includes('The mill'), false); tell(null);
 });
