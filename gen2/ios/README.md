@@ -125,6 +125,8 @@ ios/
 
 `tools/ios-look.mjs` is A’s too. It writes `Kit/Look.swift` from `packages/ui/src/tokens.css`; with `--check` it only says whether the file is up to date.
 
+`tools/valley` draws the lake with no Mac, from the app’s own shader (`Native/NATIVE.md`, Seeing it). `tools/test/valley.test.ts` holds what the Swift gives that shader to what it takes.
+
 ## 3. Settings
 
 Owner’s own values are never made up. A build without them still compiles for the simulator.
