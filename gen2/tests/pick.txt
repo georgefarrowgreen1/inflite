@@ -1,0 +1,3 @@
+tests/e2e/ask.test.ts
+tests/e2e/native-pages.test.ts
+tests/e2e/weather.test.ts
