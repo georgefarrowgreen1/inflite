@@ -156,4 +156,52 @@ final class InsideTests: XCTestCase {
     // (many of one kind together are one)
     XCTAssertEqual(InsideBit.few((0..<500).map { part(10, $0 < 250 ? "easy" : "hard", 0.5) }), [InsideBit(wide: 0.5, high: 0.5, tone: "easy"), InsideBit(wide: 0.5, high: 0.5, tone: "hard")])
   }
+
+  // MARK: How it’s laid out
+
+  private func gives(_ now: InsideLay.Spot?, _ x: Double, _ y: Double, line: UInt = #line) {
+    XCTAssertEqual(now?.x ?? -1, x, accuracy: 1e-6, line: line)
+    XCTAssertEqual(now?.y ?? -1, y, accuracy: 1e-6, line: line)
+  }
+
+  func testTheLineIsOverTheRightBlocks() {
+    // (three parts in 306 points, with a gap of three between: 150, 75 and 75)
+    let lay = InsideLay([0.5, 0.25, 0.25], room: 306)
+    XCTAssertEqual(lay.block(0).wide, 150, accuracy: 1e-9)
+    XCTAssertEqual(lay.block(1).x, 153, accuracy: 1e-9)
+    XCTAssertEqual(lay.block(2).x + lay.block(2).wide, 306, accuracy: 1e-9)
+    XCTAssertEqual(lay.x(0), 0, accuracy: 1e-9)
+    XCTAssertEqual(lay.x(0.25), 75, accuracy: 1e-9)
+    XCTAssertEqual(lay.x(0.5), 153, accuracy: 1e-9, "the next one’s begun")
+    XCTAssertEqual(lay.x(0.625), 190.5, accuracy: 1e-9)
+    XCTAssertEqual(lay.x(1), 306, accuracy: 1e-9)
+    XCTAssertEqual(lay.x(7), 306, accuracy: 1e-9)
+    XCTAssertEqual(lay.x(.nan), 0, accuracy: 1e-9)
+    // (a hundred sprints are still seen, and it’s never wider than there is)
+    let many = InsideLay(Array(repeating: 1, count: 120), room: 280)
+    XCTAssertGreaterThan(many.block(0).wide, 1.7)
+    XCTAssertEqual(many.block(119).x + many.block(119).wide, 280, accuracy: 1e-6)
+    XCTAssertEqual(InsideLay([], room: 200).x(0.5), 100, accuracy: 1e-9)
+    XCTAssertEqual(InsideLay([0, 0], room: 200).x(0.5), 100, accuracy: 1e-9)
+  }
+
+  func testWhatTheyveGivenHasGapsWhereNothingWasHeard() {
+    let lay = InsideLay([0.5, 0.5], room: 203), its = lay.trace([0, 1, nil, 0.5, nil, nil, nil, nil], at: 0.5, tall: 60)
+    XCTAssertEqual(its.pieces.map(\.count), [2, 2])
+    gives(its.pieces[0][0], 12.5, 60)
+    gives(its.pieces[0][1], 37.5, 0)
+    gives(its.now, 103, 30)
+    XCTAssertEqual(its.now, its.pieces[1].last)
+    XCTAssertNil(lay.trace([0.5, nil, nil, nil, nil, nil, nil, nil], at: 0.5, tall: 60).now, "not heard for a while")
+    XCTAssertTrue(lay.trace([nil, nil], at: 0.1, tall: 60).pieces.isEmpty)
+    XCTAssertNil(lay.trace([], at: 0.1, tall: 60).now)
+    // (with no session it’s as long as they’ve been, so now’s the end of it)
+    gives(InsideLay([], room: 200).trace([0.5, 0.5, 1, 0.5], at: 0, tall: 60).now, 175, 30)
+  }
+
+  func testAToneItDoesntKnowIsInTheMiddle() {
+    XCTAssertEqual(InsideTone("hard"), .hard)
+    XCTAssertEqual(InsideTone("uphill"), .mid)
+    XCTAssertEqual(InsideTone(nil), .mid)
+  }
 }

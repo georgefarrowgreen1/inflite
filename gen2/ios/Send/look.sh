@@ -130,7 +130,7 @@ for one in "tiles weather -IFDown 640" "more weather -IFDown 1350" "places weath
 done
 # The largest words an iPhone has, on the pages with the most on them
 xcrun simctl ui "$phone" appearance light; xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
-for name in today people chat money astra astra-ride weather sign-in ride-on ride-ready; do
+for name in today people chat money astra astra-ride weather sign-in ride-on ride-ready inside-on; do
   xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null; sleep 5; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-large.jpg" > /dev/null 2>&1
   # (one that’s still busy by then may never come: what it’s busy with)
   sleep 4; pid=$(pgrep -nx InFlite); busy=$(ps -o %cpu= -p "${pid:-0}" | cut -d. -f1 | tr -d ' ')

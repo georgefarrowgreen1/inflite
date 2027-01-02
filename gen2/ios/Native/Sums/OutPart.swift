@@ -155,6 +155,40 @@ struct OutPart: Decodable, Equatable {
     var words: [String]
   }
 
+  /// A ride indoors, in place of everything that’s to do with a road (app/src/native/inside-paper.ts). `tone` is easy, rest, mid or hard, and one it doesn’t know is taken for mid as it’s drawn.
+  struct Inside: Decodable, Equatable {
+    struct Bit: Decodable, Equatable {
+      var wide: Double
+      var high: Double
+      var tone: String
+    }
+    /// Where what’s asked is along a bar, and where they are, 0 to 1.
+    struct Bar: Decodable, Equatable {
+      var from: Double
+      var to: Double
+      var now: Double?
+    }
+    struct Turns: Decodable, Equatable {
+      var less: Act
+      /// Not there for somebody who’s ill or hurt.
+      var more: Act?
+      var says: String
+    }
+    var title: String
+    var tone: String
+    var left: String?
+    var main: Fig
+    var aim: String?
+    var bar: Bar?
+    var figures: [Fig]
+    var bits: [Bit]
+    var at: Double
+    /// What they’ve given, evenly through the whole of it, with nothing where nothing was heard.
+    var line: [Double?]?
+    var says: String?
+    var turns: Turns?
+  }
+
   var state: State
   var one: String
   var told: String?
@@ -182,6 +216,9 @@ struct OutPart: Decodable, Equatable {
   var felt: Felt?
   var acts: [Act]
   var busy: Bool?
+  var inside: Inside?
+  /// Indoors: the same ride in Astra, on a screen that’s further away.
+  var tv: Act?
 
   func act(_ id: String) -> Act? { acts.first { $0.id == id } }
   /// Only the faces there’s something for.

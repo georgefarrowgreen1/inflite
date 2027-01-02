@@ -105,6 +105,8 @@ ios/
     RideActivity.swift          A  a ride on the lock screen and round the camera
     RideLock.swift              A  what it’s about, and its buttons (in the app too)
     RideShown.swift             A  its words and figures (in the app too; pure, tested)
+    InsideLock.swift            A  one indoors there: the part, the watts and the session as blocks. It knows nothing of a Live Activity, so it can be drawn for a picture
+    InsideBlocks.swift, InsideLay.swift   A  the blocks, and where each thing stands along them (the page draws them too; the second is pure, tested)
   Share/                        the share extension
     ShareController.swift       B
     ShareSheet.swift            B
@@ -121,7 +123,7 @@ ios/
     EaseList.swift                 what’s known to be all right, and why: `Fixtures/ease-known.txt` (pure)
 ```
 
-`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `App/MindShapes.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `Health/WatchWords.swift`, `App/NoticeActs.swift`, `App/NoticesRead.swift`, everything in `Widgets` but the bundle, the controls and the ride, `Widgets/RideShown.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
+`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `App/MindShapes.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `Health/WatchWords.swift`, `App/NoticeActs.swift`, `App/NoticesRead.swift`, everything in `Widgets` but the bundle, the controls and a ride’s own two that are ActivityKit’s (`RideActivity.swift`, `RideLock.swift`) and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
 
 `tools/ios-look.mjs` is A’s too. It writes `Kit/Look.swift` from `packages/ui/src/tokens.css`; with `--check` it only says whether the file is up to date.
 
@@ -556,6 +558,7 @@ The same recorder with no place in it (`ride.start` with `inside`), and one thin
 - **Whose it is.** Astra’s or the ride’s, never both (`Trainer.Owner`). While a ride has it, the page’s own `aim`, `use` and `forget` are `busy`, and leaving the page, locking the phone and a page that iOS has put away do nothing to it. It’s made loose as it’s joined, and let go of on a pause, at the end, after the last part, signed out, and when it’s lost.
 - **Something else has it, or it was stopped by hand**: `taken`, and it’s only taken again when they press for it. Gone quiet: looked for again, twice, and the ride goes on with whatever else there is.
 - **A power meter of theirs wins** over what the trainer says of their watts and turns, in the figures and in what’s kept.
+- **The lock screen and the camera’s surround** say the part, how long it has left, the watts and heart, and the session as blocks (`InsideLock.swift`). What’s said at the start and as it goes may only be 4 KB between them, so a session’s forty blocks at the most (`InsideBit.few`) and its words are cut. With only the clock nobody’s awake to change any of it, so it’s only the time, which counts by itself.
 - **If iOS ends the app** it’s asked to start it again for a sensor or a trainer that’s still sending (`inflite.sensors`, `inflite.trainer`), and a trainer nobody’s riding is made loose and left. It isn’t promised: one swiped away by hand isn’t started again.
 
 ### An indoor trainer, and a TV

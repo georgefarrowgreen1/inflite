@@ -48,6 +48,6 @@ struct Glyph: View {
     "bolt": "bolt.fill", "mountain": "mountain.2", "battery": "battery.50percent", "sound": "speaker.wave.2", "walk": "figure.walk", "run": "figure.run",
     "turn:left": "arrow.turn.up.left", "turn:right": "arrow.turn.up.right", "turn:slight-left": "arrow.up.left", "turn:slight-right": "arrow.up.right",
     "turn:sharp-left": "arrow.turn.left.down", "turn:sharp-right": "arrow.turn.right.down", "turn:back": "arrow.uturn.down", "turn:roundabout": "arrow.triangle.2.circlepath",
-    "ill": "medical.thermometer", "plaster": "bandage",
+    "ill": "medical.thermometer", "plaster": "bandage", "tv": "tv",
   ]
 }

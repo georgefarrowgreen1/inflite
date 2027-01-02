@@ -347,6 +347,32 @@ final class PageTests: XCTestCase {
     XCTAssertEqual(try paper("ride-finished").ride?.felt?.words.count, 10)
   }
 
+  func testARideIndoorsIsAllThere() throws {
+    for name in ["on", "paused", "waits", "free", "clock", "taken"] {
+      let ride = try XCTUnwrap(try paper("inside-\(name)").ride, name), inside = try XCTUnwrap(ride.inside, name)
+      XCTAssertEqual(ride.state == .on, ride.act("pause") != nil, name)
+      XCTAssertEqual(ride.tv?.id, ride.state == .on ? "tv" : nil, name)
+      let lay = InsideLay(inside.bits.map(\.wide), room: 353)
+      XCTAssertEqual(inside.bits.isEmpty, name == "free", name)
+      for i in inside.bits.indices { XCTAssertGreaterThan(lay.block(i).wide, 2, name) }
+      if let line = inside.line { XCTAssertNotNil(lay.trace(line, at: inside.at, tall: 64).now, name) } else { XCTAssertEqual(name, "clock") }
+    }
+    let on = try XCTUnwrap(try paper("inside-on").ride?.inside)
+    XCTAssertEqual(on.figures.map(\.value), ["164", "92", "25:18"])
+    XCTAssertEqual(on.turns?.less.id, "easier")
+    XCTAssertEqual(on.turns?.more?.id, "harder")
+    XCTAssertEqual(on.left.map { InsideSaid.left($0) }, "1 minute 42 to go")
+    XCTAssertEqual(try paper("inside-clock").ride?.inside?.main.unit, "to go")
+    // (and what’s from before this has none of it)
+    XCTAssertNil(try paper("ride-session").ride?.inside)
+  }
+
+  func testATimeThatsLeftIsSaidAsOne() {
+    for (words, said) in [("1:42 to go", "1 minute 42 to go"), ("0:09 to go", "9 seconds to go"), ("0:01 to go", "1 second to go"), ("3:00 to go", "3 minutes to go"), ("1:02:03 to go", "1 hour 2 minutes 3 to go"), ("0:00", "0 seconds"), ("Soon", "Soon"), ("", "")] { XCTAssertEqual(InsideSaid.left(words), said, words) }
+    func side(_ now: Double?) -> String? { InsideSaid.side(OutPart.Inside.Bar(from: 0.4, to: 0.6, now: now)) }
+    XCTAssertEqual([side(0.39), side(0.4), side(0.6), side(1), side(nil), InsideSaid.side(nil)], ["a little under", nil, nil, "a little over", nil, nil])
+  }
+
   func testTheRoadAheadIsARidge() throws {
     // (ten kilometres: flat, then five hundred metres of up at ten in a hundred, then flat)
     let heights = (0...200).map { i in min(50, max(0, (Double(i) * 50 - 5000) / 10)) }
