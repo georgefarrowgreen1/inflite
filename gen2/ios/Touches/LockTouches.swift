@@ -129,6 +129,52 @@ import XCTest
     sees("£412")
   }
 
+  /// An email half written is under its cover with everything else, and as it was once it’s open again.
+  func testWhatWasBeingWrittenIsStillThere() {
+    made("read-write", locks: "mail", more: ["-IFAgain", "now"])
+    sees("Mail is locked")
+    let page = app.textViews["Message"].firstMatch
+    open.tap()
+    XCTAssertTrue(page.waitForExistence(timeout: 10))
+    page.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.97)).tap()
+    page.typeText(" and the spare key")
+    leaves(for: 3)
+    sees("Mail is locked")
+    XCTAssertFalse(page.exists, "what’s being written can be reached while it’s locked")
+    open.tap()
+    XCTAssertTrue(page.waitForExistence(timeout: 10))
+    XCTAssertTrue((page.value as? String ?? "").contains("and the spare key"), "what was typed has gone")
+  }
+
+  /// What goes over everything as they leave comes off a sheet again, with what’s been typed in it.
+  func testASheetIsAsItWasOnComingBack() {
+    made("read-sheet", locks: "money", more: ["-IFAgain", "now"])
+    let name = app.textFields["What is it?"].firstMatch
+    XCTAssertTrue(name.waitForExistence(timeout: 20))
+    name.tap()
+    name.typeText("Tea")
+    leaves(for: 3)
+    XCTAssertTrue(name.waitForExistence(timeout: 10), "the sheet’s gone")
+    waits(2)
+    XCTAssertTrue(name.isHittable, "something’s still over the sheet")
+    XCTAssertEqual(name.value as? String, "Tea")
+  }
+
+  // MARK: - In Settings
+
+  /// Its switch is Face ID’s to turn, so a press by itself moves nothing: a made-up page has nobody to say that it was them.
+  func testASwitchWaitsToBeToldItWasThem() {
+    made("lock", locks: "money", more: ["-IFHeard", "1"])
+    let mail = app.switches["Mail"].firstMatch
+    XCTAssertTrue(mail.waitForExistence(timeout: 20))
+    XCTAssertEqual(mail.value as? String, "0")
+    mail.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+    sees("press lock:mail on")
+    waits(1)
+    XCTAssertEqual(mail.value as? String, "0", "it’s on before anybody’s said so")
+    keeps("settings")
+  }
+
   // MARK: - With a page behind it
 
   /// Going back from it is still theirs to do, and so is going back in.
