@@ -13,6 +13,10 @@ enum ShelfInk {
   static let bare = two(0xffffff, 0x2a2a31)
   static let onSheet = Glow.hex(0x17171d), softOnSheet = Glow.hex(0x6d6d78)
 
+  /// A sort of spending or of file, and grey for what’s in none.
+  static func sort(_ ink: Double?) -> Color { ink.map { sorts[ShelfHue.at($0)] } ?? grey }
+  private static let sorts: [Color] = zip(ShelfHue.light, ShelfHue.dark).map { two($0, $1) }
+
   private static func two(_ light: UInt32, _ dark: UInt32) -> Color {
     let a = UIColor(Glow.hex(light)), b = UIColor(Glow.hex(dark))
     return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? b : a })
@@ -291,13 +295,10 @@ struct ShelfStrip: View {
 
   /// The colours of a strip that says none of its own: the largest three have one each, and what’s left of it is grey.
   static func rank(_ n: Int, id: String) -> Double? {
-    let inks = [0.04, 0.33, 0.6]
+    let inks = [0.04, 0.33, 0.58]
     return id == "other" || n >= inks.count ? nil : inks[n]
   }
-  private func ink(_ one: Part) -> Color {
-    guard let its = one.ink else { return ShelfInk.grey }
-    return FitsInk.of(its, scheme)
-  }
+  private func ink(_ one: Part) -> Color { ShelfInk.sort(one.ink) }
   private func isPale(_ one: Part) -> Bool { chosen != nil && chosen != one.id }
 
   var body: some View {
