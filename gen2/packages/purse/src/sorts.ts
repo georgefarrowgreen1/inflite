@@ -55,8 +55,10 @@ export function nameSays(payee: string): string | null {
 
 export const payeeIn = (x: Cash) => x.data.payee || x.title;
 const keys = new Map<string, string>();
+/** Who it is, whichever branch or till it was: a shop's number of three to five figures isn't part of its name. An account's, which is longer, is. */
+const who = (payee: string) => { const bare = payeeKey(payeeOf(payee).replace(/(?<![\p{L}\p{N}])\d{3,5}(?![\p{L}\p{N}])/gu, ' ')); return bare.length > 3 ? bare : payeeKey(payee) || payee; };
 /** A payee's own key, kept: the same few hundred names are asked for thousands of times. */
-export const keyOf = (payee: string) => { let k = keys.get(payee); if (k === undefined) { if (keys.size > 20000) keys.clear(); keys.set(payee, k = payeeKey(payee) || payee); } return k; };
+export const keyOf = (payee: string) => { let k = keys.get(payee); if (k === undefined) { if (keys.size > 20000) keys.clear(); keys.set(payee, k = who(payee)); } return k; };
 const close = (a: number, b: number) => Math.abs(Math.abs(a) - Math.abs(b)) * 4 <= Math.abs(b);
 const isPaid = (x: Cash) => x.data.kind === 'payment' || x.data.kind === 'income';
 /** What they've said of each payee, and what their bills are. The newest they said counts, by when they said it: an item is touched for other reasons. */

@@ -29,7 +29,7 @@ test('paid before Christmas is December’s pay, found or told', () => {
 });
 test('payday’s come and the pay isn’t here: it stays as it was, then counts down, and is forgotten after 45 days', () => {
   const all = on(['2026-08-28', '2026-09-30', '2026-10-30', '2026-11-30']), a = pay('2026-12-31', all, '2026-12-29'), b = pay('2027-01-01', all, '2026-12-28'), c = pay('2027-01-06', all), d = pay('2027-01-15', all);
-  assert.deepEqual([a.p.span.waits, a.to, a.p.rate, a.p.days.at(-1)!.on, a.offer!.is], [true, '2026-12-30', null, '2026-12-30', 'statement']); assert.deepEqual([b.p.span.waits, b.p.behind, b.p.days.at(-1)!.on, b.p.seen], [true, 4, '2026-12-26', '2026-12-26']);
+  assert.deepEqual([a.p.span.waits, a.to, a.p.rate, a.p.days.at(-1)!.on, a.offer!.is], [true, '2026-12-30', null, '2026-12-30', 'statement']); assert.deepEqual([b.p.span.waits, b.p.behind, b.p.days.at(-1)!.on, b.p.seen], [true, 4, '2026-12-28', '2026-12-28']);
   // seen for five days past it, with no pay there
   assert.deepEqual([c.p.span.waits, c.p.days.at(-1)!.on, c.p.rate, c.from], [true, '2027-01-06', null, '2026-11-30']); assert.equal(c.p.left, 148000 - c.p.out); assert.deepEqual([d.is, d.from, d.name, d.p.payday], ['month', '2027-01-01', 'January', null]);
   // and it's here
