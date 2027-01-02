@@ -1,0 +1,8 @@
+tests/e2e/native-letters.test.ts
+tests/e2e/native-pages.test.ts
+tests/e2e/native-seven.test.ts
+tests/e2e/chat-media.test.ts tests/e2e/chat-about.test.ts
+tests/e2e/chat-thread.test.ts
+tests/e2e/mail.test.ts
+tests/e2e/day.test.ts
+tests/e2e/mail-wide.test.ts tests/e2e/mail-bin.test.ts tests/e2e/bin.test.ts
