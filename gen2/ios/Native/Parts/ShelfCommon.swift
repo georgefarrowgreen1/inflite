@@ -76,11 +76,10 @@ struct ShelfBig: View {
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
-    let across = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 9)), large = min(size, 104)
+    let across = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6)), large = min(size, 104)
     across {
-      Text(value)
+      Text.close(value, by: -3)
         .font(.system(size: large, weight: .bold))
-        .tracking(-3)
         .monospacedDigit()
         .foregroundStyle(Ink.main)
         .contentTransition(still ? .identity : .numericText())

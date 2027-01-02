@@ -46,13 +46,13 @@ struct DialSheet: View {
     let one = at.flatMap { hours.indices.contains($0) ? hours[$0] : nil }, bits = one?.value.split(separator: " ", maxSplits: 1).map(String.init)
     let value = bits?.first ?? more.value, unit = one.map { [bits?.dropFirst().first, "at \($0.time)"].compactMap { $0 }.joined(separator: " ") } ?? more.unit
     return ViewThatFits(in: .horizontal) {
-      HStack(alignment: .firstTextBaseline, spacing: 7) { figure(value); if let unit { Text(unit).font(.title3) } }
+      HStack(alignment: .firstTextBaseline, spacing: 6) { figure(value); if let unit { Text(unit).font(.title3) } }
       VStack(alignment: .leading, spacing: 2) { figure(value); if let unit { Text(unit).font(.title3) } }
     }
     .accessibilityElement(children: .combine)
   }
   private func figure(_ value: String) -> some View {
-    Text(value).font(.system(.largeTitle, design: .default).weight(.semibold)).tracking(-1).monospacedDigit().contentTransition(.numericText())
+    Text.close(value, by: -1).font(.system(.largeTitle, design: .default).weight(.semibold)).monospacedDigit().contentTransition(.numericText())
   }
 
   @ViewBuilder private func week(_ days: [Dial.More.Day]) -> some View {

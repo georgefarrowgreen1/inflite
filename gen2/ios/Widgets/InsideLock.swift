@@ -118,8 +118,8 @@ struct InsideMiddle<Press: View>: View {
 
   @ViewBuilder private var number: some View {
     if let watts = now.watts {
-      HStack(alignment: .lastTextBaseline, spacing: 5) {
-        Text("\(watts)").font(.system(size: 52, weight: .bold)).monospacedDigit().tracking(-1.5)
+      HStack(alignment: .lastTextBaseline, spacing: 3.5) {
+        Text.close("\(watts)", by: -1.5).font(.system(size: 52, weight: .bold)).monospacedDigit()
         Text(signs.watts ?? "watts").font(Look.text(2).weight(.semibold)).foregroundStyle(OnSky.quiet)
       }
       .foregroundStyle(OnSky.words)
@@ -133,7 +133,7 @@ struct InsideMiddle<Press: View>: View {
   private func beats(_ hr: Int) -> some View {
     HStack(spacing: 6) {
       Image(systemName: "heart").font(.system(size: 17, weight: .semibold)).accessibilityHidden(true)
-      Text("\(hr)").font(.system(size: 32, weight: .bold)).monospacedDigit().tracking(-0.8).lineLimit(1).minimumScaleFactor(0.6)
+      Text.close("\(hr)", by: -0.8).font(.system(size: 32, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
     }
     .foregroundStyle(Self.heart)
     .accessibilityElement(children: .ignore)

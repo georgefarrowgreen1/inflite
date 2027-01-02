@@ -39,10 +39,9 @@ struct OutNumber: View {
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
-    Text(value)
+    Text.close(value, by: -size * 0.035)
       .font(.system(size: size, weight: .bold))
       .monospacedDigit()
-      .tracking(-size * 0.035)
       .lineLimit(1)
       .minimumScaleFactor(least)
       .contentTransition(still ? .identity : .numericText())

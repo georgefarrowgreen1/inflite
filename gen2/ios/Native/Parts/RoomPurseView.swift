@@ -49,9 +49,8 @@ struct RoomPurseView: View {
     .accessibilityLabel(part.about)
   }
   private var value: some View {
-    Text(part.value)
+    Text.close(part.value, by: -1.4)
       .font(.system(size: min(large, 72), weight: .bold))
-      .tracking(-1.4)
       .monospacedDigit()
       .foregroundStyle(Ink.main)
       .lineLimit(1)
