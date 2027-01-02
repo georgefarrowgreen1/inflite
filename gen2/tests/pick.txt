@@ -1,0 +1,8 @@
+tests/e2e/says.test.ts tests/e2e/says-connected.test.ts
+tests/e2e/says-files.test.ts tests/e2e/says-people.test.ts
+tests/e2e/says-training.test.ts tests/e2e/says-mail.test.ts
+tests/e2e/look.test.ts
+tests/e2e/chat-look.test.ts tests/e2e/glass.test.ts
+tests/e2e/lists.test.ts tests/e2e/make-plan.test.ts
+tests/e2e/rain-map.test.ts
+packages/ui/test/*.test.ts tools/test/*.test.ts
