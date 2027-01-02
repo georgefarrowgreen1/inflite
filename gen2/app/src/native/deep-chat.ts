@@ -11,23 +11,28 @@ import type { LongRow, Tray } from './parts-deep.ts';
 /* ---- so much of it at once ---- */
 /** How many messages are said at once, and how much writing there may be in them: a page can't be larger than the app takes (256 KB), and each has more to it than its words. */
 export const ATONCE = { most: 240, step: 60, bytes: 90_000 } as const;
-const sizeOf = (l: Line) => (l.body?.t?.length ?? 0) * (/[^\x00-\x7f]/.test(l.body?.t ?? '') ? 2 : 1) + (l.body?.re?.t.length ?? 0);
+const bytesOf = (t: string | undefined) => !t ? 0 : t.length * (/[^\x00-\x7f]/.test(t) ? 2 : 1);
+const sizeOf = (l: Line) => { const c = l.body?.card; return bytesOf(l.body?.t) + bytesOf(l.body?.re?.t) + (c && 'notes' in c ? bytesOf(c.notes) : 0); };
+/** The first of as many as there's room for that end just before `to`. */
+const fromOf = (lines: readonly Line[], to: number, most: number): number => { let from = to, bytes = 0; while (from > 0 && to - from < most) { bytes += sizeOf(lines[from - 1]!); if (to - from > 0 && bytes > ATONCE.bytes) break; from--; } return from; };
+/** As far on as they can end with that one still among them: fewer come at once where they're long. */
+const endWith = (lines: readonly Line[], i: number, to: number, most: number): number => { let end = Math.min(lines.length, to); while (end > i + 1 && fromOf(lines, end, most) > i) end--; return end; };
 /** Which of them are said: up to `end` (the newest, without it), and as many before it as there's room for. */
 export function windowOf(lines: readonly Line[], o: { most: number; /** the last of them, by its id */ end?: string }): { from: number; to: number } {
-  const at = o.end ? lines.findIndex((l) => l.id === o.end) : -1, to = at < 0 ? lines.length : at + 1; let from = to, bytes = 0;
-  while (from > 0 && to - from < o.most) { bytes += sizeOf(lines[from - 1]!); if (to - from > 0 && bytes > ATONCE.bytes) break; from--; } return { from, to };
+  const at = o.end ? lines.findIndex((l) => l.id === o.end) : -1, to = at < 0 ? lines.length : at + 1; return { from: fromOf(lines, to, o.most), to };
 }
 /** Where they're at in a long chat: how many of it, where that ends, and the one that stays put while the rest changes round it. */
 export interface Reach { most: number; end?: string; stay?: string }
 /** One screenful further back. Once there's as much as can be said, what's newest is let go of for it, and what they're reading stays where it is. */
 export function further(lines: readonly Line[], r: Reach): Reach {
   const now = windowOf(lines, r), top = lines[now.from]?.id, most = Math.min(ATONCE.most, r.most + ATONCE.step), next = windowOf(lines, { ...r, most }); if (next.from < now.from) return { ...r, most, stay: undefined };
-  // (it's full: it ends so much sooner)
-  const end = lines[Math.max(0, now.to - 1 - ATONCE.step)]?.id; return !now.from || !end ? { ...r, most } : { most, end, ...(top ? { stay: top } : {}) };
+  if (!now.from) return { ...r, most };
+  // (it's full: it ends so much sooner. Half of them at least are kept the first time, so there's something under what they're reading, and then as few as it takes to have any more)
+  let to = now.to; do to = Math.max(now.from + Math.ceil((to - now.from) / 2), to - ATONCE.step); while (to > now.from + 1 && fromOf(lines, to, most) >= now.from); return { most, end: lines[to - 1]!.id, ...(top ? { stay: top } : {}) };
 }
 /** And back towards the newest. */
 export function nearer(lines: readonly Line[], r: Reach): Reach {
-  const now = windowOf(lines, r), last = lines[now.to - 1]?.id, to = Math.min(lines.length, now.to + ATONCE.step); return { most: r.most, ...(to < lines.length ? { end: lines[to - 1]!.id } : {}), ...(last ? { stay: last } : {}) };
+  const now = windowOf(lines, r), last = lines[now.to - 1]?.id, to = last ? endWith(lines, now.to - 1, now.to + ATONCE.step, r.most) : lines.length; return { most: r.most, ...(to < lines.length ? { end: lines[to - 1]!.id } : {}), ...(last ? { stay: last } : {}) };
 }
 
 /* ---- where the box would be ---- */
@@ -95,6 +100,6 @@ export function opensOf(l: Line): Opens {
 }
 export { canEdit };
 /** Round one message: it, with some of what's after it, and as much before as there's room for. */
-export function around(lines: readonly Line[], id: string): Reach { const i = lines.findIndex((l) => l.id === id || l.was === id), to = Math.min(lines.length, i + 1 + ATONCE.step / 2); return i < 0 || to >= lines.length ? { most: ATONCE.step } : { most: ATONCE.step, end: lines[to - 1]!.id }; }
+export function around(lines: readonly Line[], id: string): Reach { const i = lines.findIndex((l) => l.id === id || l.was === id), to = i < 0 ? lines.length : endWith(lines, i, i + 1 + ATONCE.step / 2, ATONCE.step); return to >= lines.length ? { most: ATONCE.step } : { most: ATONCE.step, end: lines[to - 1]!.id }; }
 /** One after the other, on a line of its own, unless it's there already: what a link puts in the box never takes the place of what's being written. */
 export const joined = (was: string, more: string): string => !was.trim() ? more : was.trim() === more.trim() ? was : `${was}\n${more}`;
