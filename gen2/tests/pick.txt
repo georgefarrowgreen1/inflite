@@ -1,0 +1,2 @@
+tests/e2e/native-slow.test.ts
+tests/e2e/native-pages.test.ts tests/e2e/native-read.test.ts
