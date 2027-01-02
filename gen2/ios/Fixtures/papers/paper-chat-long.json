@@ -1,0 +1,1312 @@
+{
+ "at": "/people/chat/p_ben",
+ "title": "Ben Nolan",
+ "says": "Sealed",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "who",
+   "k": "faces",
+   "items": [
+    {
+     "id": "who",
+     "name": "Ben Nolan",
+     "face": {
+      "id": "p_ben",
+      "name": "Ben Nolan"
+     },
+     "href": "/people/chat/p_ben/about"
+    }
+   ]
+  },
+  {
+   "id": "talk",
+   "k": "talk",
+   "items": [
+    {
+     "id": "l1",
+     "me": true,
+     "text": "Which hut is it, the near one?",
+     "time": "09:00",
+     "day": "Tuesday",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l2",
+     "me": true,
+     "text": "The far one, over the bridge",
+     "time": "09:09",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l3",
+     "me": false,
+     "text": "How long is the walk in?",
+     "time": "09:18",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l4",
+     "me": true,
+     "text": "Two hours, if the path’s dry",
+     "time": "09:27",
+     "marks": [
+      {
+       "r": "❤️",
+       "n": 1,
+       "mine": true,
+       "says": "Love from you"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l5",
+     "me": false,
+     "text": "And if it isn’t?",
+     "time": "09:36",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l6",
+     "me": true,
+     "text": "Three, and wet feet",
+     "time": "09:45",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l7",
+     "me": false,
+     "text": "I’ll bring the stove",
+     "time": "10:00",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l8",
+     "me": false,
+     "text": "Good. I’ve got the gas",
+     "time": "10:09",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l9",
+     "me": false,
+     "text": "Is there water up there?",
+     "time": "10:18",
+     "marks": [
+      {
+       "r": "👍",
+       "n": 1,
+       "says": "Yes from Ben"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l10",
+     "me": true,
+     "text": "A stream behind it, all year",
+     "time": "10:27",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l11",
+     "me": false,
+     "text": "What about a map?",
+     "time": "10:36",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l12",
+     "me": true,
+     "text": "The old one’s in my bag",
+     "time": "10:45",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l13",
+     "me": false,
+     "text": "Shall we go on Friday night?",
+     "time": "11:00",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l14",
+     "me": true,
+     "text": "Saturday’s better. I finish late",
+     "time": "11:09",
+     "marks": [
+      {
+       "r": "😂",
+       "n": 2,
+       "mine": true,
+       "says": "Funny from you and Ben"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l15",
+     "me": true,
+     "text": "Early, then",
+     "time": "11:18",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l16",
+     "me": true,
+     "text": "Not too early",
+     "time": "11:27",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l17",
+     "me": false,
+     "text": "Seven?",
+     "time": "11:36",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l18",
+     "me": true,
+     "text": "Eight",
+     "time": "11:45",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l19",
+     "me": false,
+     "text": "Half past seven",
+     "time": "12:00",
+     "marks": [
+      {
+       "r": "😮",
+       "n": 1,
+       "mine": true,
+       "says": "Surprised from you"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l20",
+     "me": true,
+     "text": "Done",
+     "time": "12:09",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l21",
+     "me": false,
+     "text": "Is Ada coming?",
+     "time": "12:18",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l22",
+     "me": false,
+     "text": "She’s thinking about it",
+     "time": "12:27",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l23",
+     "me": false,
+     "text": "Tell her there’s a fire",
+     "time": "12:36",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l24",
+     "me": true,
+     "text": "That’ll do it",
+     "time": "12:45",
+     "marks": [
+      {
+       "r": "😢",
+       "n": 1,
+       "says": "Sad from Ben"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l25",
+     "me": false,
+     "text": "I’ve found my other glove",
+     "time": "13:00",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l26",
+     "me": true,
+     "text": "Where was it?",
+     "time": "13:09",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l27",
+     "me": false,
+     "text": "In the other coat",
+     "time": "13:18",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l28",
+     "me": true,
+     "text": "It always is",
+     "time": "13:27",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l29",
+     "me": true,
+     "text": "The forecast’s moved again",
+     "time": "13:36",
+     "marks": [
+      {
+       "r": "🙏",
+       "n": 2,
+       "mine": true,
+       "says": "Thanks from you and Ben"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l30",
+     "me": true,
+     "text": "Better or worse?",
+     "time": "13:45",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l31",
+     "me": false,
+     "text": "Right",
+     "time": "14:00",
+     "day": "Today",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l32",
+     "me": true,
+     "text": "What time’s the last train back?",
+     "time": "14:09",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l33",
+     "me": false,
+     "text": "Twenty to six, from Whitby",
+     "time": "14:18",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l34",
+     "me": true,
+     "text": "We’d have to be quick",
+     "time": "14:27",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l35",
+     "me": false,
+     "text": "Or stay another night",
+     "time": "14:36",
+     "marks": [
+      {
+       "r": "❤️",
+       "n": 1,
+       "mine": true,
+       "says": "Love from you"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l36",
+     "me": false,
+     "text": "I can’t, I’m on at eight on Monday",
+     "time": "14:45",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l37",
+     "me": false,
+     "text": "Sunday lunch in Keswick, then home",
+     "time": "15:00",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l38",
+     "me": true,
+     "text": "Perfect",
+     "time": "15:09",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l39",
+     "me": false,
+     "text": "Who’s driving?",
+     "time": "15:18",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l40",
+     "me": true,
+     "text": "I will, if you find the way",
+     "time": "15:27",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l41",
+     "me": false,
+     "text": "Deal",
+     "time": "15:36",
+     "marks": [
+      {
+       "r": "👍",
+       "n": 1,
+       "says": "Yes from Ben"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l42",
+     "me": true,
+     "text": "What’s the parking like?",
+     "time": "15:45",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l43",
+     "me": true,
+     "text": "Free after six",
+     "time": "16:00",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l44",
+     "me": true,
+     "text": "And before?",
+     "time": "16:09",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l45",
+     "me": false,
+     "text": "Four pounds",
+     "time": "16:18",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l46",
+     "me": true,
+     "text": "I’ll bring change",
+     "time": "16:27",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l47",
+     "me": false,
+     "text": "Torch?",
+     "time": "16:36",
+     "marks": [
+      {
+       "r": "😂",
+       "n": 2,
+       "mine": true,
+       "says": "Funny from you and Ben"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l48",
+     "me": true,
+     "text": "Two, and batteries",
+     "time": "16:45",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l49",
+     "me": false,
+     "text": "Cards?",
+     "time": "17:00",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l50",
+     "me": false,
+     "text": "Always",
+     "time": "17:09",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l51",
+     "me": false,
+     "text": "Did you see the snow on the tops?",
+     "time": "17:18",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l52",
+     "me": true,
+     "text": "From the window, yes",
+     "time": "17:27",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l53",
+     "me": false,
+     "text": "We might need the spikes",
+     "time": "17:36",
+     "marks": [
+      {
+       "r": "😮",
+       "n": 1,
+       "mine": true,
+       "says": "Surprised from you"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l54",
+     "me": true,
+     "text": "I’ve put them by the door",
+     "time": "17:45",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l55",
+     "me": false,
+     "text": "Good thinking",
+     "time": "18:00",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l56",
+     "me": true,
+     "text": "Anything else?",
+     "time": "18:09",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l57",
+     "me": true,
+     "text": "Just yourself",
+     "time": "18:18",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
+    },
+    {
+     "id": "l58",
+     "me": false,
+     "pic": "made:lake",
+     "time": "19:02",
+     "can": [
+      "mark",
+      "answer",
+      "on",
+      "save",
+      "hide",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l59",
+     "me": false,
+     "time": "19:03",
+     "plan": {
+      "title": "The hut",
+      "when": "Saturday 14 November, 07:30",
+      "detail": "From Ben’s",
+      "glyph": "calendar",
+      "href": "/item/hut",
+      "says": "You’re free. Ben’s in.",
+      "acts": [
+       {
+        "id": "yes:l59",
+        "label": "I’m in",
+        "kind": "go"
+       },
+       {
+        "id": "maybe:l59",
+        "label": "Maybe"
+       },
+       {
+        "id": "no:l59",
+        "label": "Can’t"
+       }
+      ]
+     },
+     "can": [
+      "mark",
+      "answer",
+      "hide",
+      "details",
+      "pick",
+      "report"
+     ]
+    },
+    {
+     "id": "l60",
+     "me": false,
+     "text": "The far one it is, then",
+     "time": "19:10",
+     "re": {
+      "id": "l1",
+      "who": "Ben",
+      "text": "Which hut is it, the near one?",
+      "href": "/people/chat/p_ben?at=l1"
+     },
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
+    }
+   ],
+   "hold": {
+    "six": [
+     {
+      "r": "❤️",
+      "name": "Love"
+     },
+     {
+      "r": "👍",
+      "name": "Yes"
+     },
+     {
+      "r": "😂",
+      "name": "Funny"
+     },
+     {
+      "r": "😮",
+      "name": "Surprised"
+     },
+     {
+      "r": "😢",
+      "name": "Sad"
+     },
+     {
+      "r": "🙏",
+      "name": "Thanks"
+     }
+    ],
+    "acts": [
+     {
+      "id": "answer",
+      "label": "Reply",
+      "glyph": "reply"
+     },
+     {
+      "id": "copy",
+      "label": "Copy",
+      "glyph": "copy"
+     },
+     {
+      "id": "on",
+      "label": "Send on",
+      "glyph": "forward"
+     },
+     {
+      "id": "plan",
+      "label": "Make a plan from it",
+      "glyph": "calendar"
+     },
+     {
+      "id": "save",
+      "label": "Save",
+      "glyph": "fell"
+     },
+     {
+      "id": "edit",
+      "label": "Edit",
+      "glyph": "edit"
+     },
+     {
+      "id": "take",
+      "label": "Take it back",
+      "glyph": "undo",
+      "sure": {
+       "title": "Take this back?",
+       "detail": "It goes from everyone’s chat. They may have seen it already.",
+       "label": "Take it back"
+      }
+     },
+     {
+      "id": "drop",
+      "label": "Don’t send it",
+      "glyph": "bin"
+     },
+     {
+      "id": "hide",
+      "label": "Hide it for me",
+      "glyph": "bin",
+      "sure": {
+       "title": "Hide this for you?",
+       "detail": "It goes from your devices, and can’t be brought back. Ben still has it.",
+       "label": "Hide it"
+      }
+     },
+     {
+      "id": "select",
+      "label": "Select text",
+      "glyph": "select",
+      "more": true
+     },
+     {
+      "id": "details",
+      "label": "Details",
+      "glyph": "clock",
+      "more": true
+     },
+     {
+      "id": "pick",
+      "label": "Pick several",
+      "glyph": "check",
+      "more": true
+     },
+     {
+      "id": "report",
+      "label": "Report",
+      "glyph": "flag",
+      "more": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "add",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "whole",
+     "label": "Photos, voice and more",
+     "glyph": "plus",
+     "href": "/people/chat/p_sam?whole=1"
+    }
+   ]
+  },
+  {
+   "id": "say",
+   "k": "field",
+   "hint": "Message",
+   "send": "Send"
+  }
+ ],
+ "up": {
+  "href": "/people",
+  "label": "People"
+ }
+}

@@ -1,5 +1,6 @@
 // A conversation, open: who it's with, what's been said, and the box to answer in. What's said about it is about.tsx, at /about after its address.
 // `query.at` is a message to go to, and `query.say` puts words in the box without ever sending them, and `query.write` puts the cursor there: Reply on a notification. `query.find` begins looking through it.
+// `query.do`, with `at`, begins changing that message (`edit`) or picking several from it (`pick`), for the iPhone app's own page of a chat (../../native/chat.tsx), which shows again once it's done and not before: gone somewhere else in the chat, there's only `do`. Nothing else in `do` is ever done: anybody can send somebody a link.
 import { chatDays } from '@inflite/client';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -13,9 +14,9 @@ import { useNow } from '../../parts/now.ts';
 import { underApp } from '../../parts/under-app.ts';
 import { LOOKS, chatHref, markOf } from '../../parts/talk.ts';
 import { listOf, timeAt } from '../../parts/words.ts';
-import { go, useTitle, type ScreenProps } from '../../router.ts';
+import { back, go, useTitle, type ScreenProps } from '../../router.ts';
 import { Compose, boxHere, type Changing } from './compose.tsx';
-import { Details, Message, canEdit, copy, type Want } from './message.tsx';
+import { Details, Message, copy, type Want } from './message.tsx';
 import { Large, Once } from './photos.tsx';
 import { ChatPick } from './pick.tsx';
 import { Block, Report } from './report.tsx';
@@ -23,7 +24,7 @@ import { Safety } from './safety.tsx';
 import { SearchChat } from './search.tsx';
 import { Sure } from './sure.tsx';
 import { Everyone, NotMatching, Top, WhoRead, useHue } from './who.tsx';
-import { copied, first, happenedSaid, isOut, lineSaid, newOf, pieces, standsSaid } from './words.ts';
+import { answerSaid, canEdit, copied, first, happenedSaid, isOut, newOf, pieces, standsSaid } from './words.ts';
 
 /** What's open over it. */
 type Doing = { is: 'back' | 'hide' | 'details' | 'why' | 'read'; of: Line } | { is: 'hideAll' | 'forward'; ids: string[] } | { is: 'large'; line: string; file: string } | { is: 'once'; of: Line; file: string } | { is: 'safety' | 'block'; account: string } | { is: 'report'; account: string; why?: Told['why']; line?: Line } | { is: 'everyone' | 'add' } | null;
@@ -40,6 +41,9 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   const [foot, setFoot] = useState({ at: false, far: false }), hold = useRef<TalkHold | null>(null), [re, setRe] = useState(chat.draft ? base.draft.re : undefined), [changing, change] = useState<Changing>(), [doing, set] = useState<Doing>(null), [picked, pick] = useState<string[] | null>(null), [searching, search] = useState(!!query.find);
   useTitle(chat.name);
 
+  // (what `do` began goes on wherever they go in the chat meanwhile, so it's still in the address. And where this was come to from the chat itself that's one step back: put in this one's place there'd be two of it, and Back would seem to do nothing)
+  const wants = query.do === 'edit' || query.do === 'pick' ? query.do : undefined, busy = !!changing || !!picked, leave = () => { if ((history.state as { from?: string } | null)?.from === path) back(); else go(path, { replace: true }); }, away = () => { if (wants && busy) go(`${path}?do=${wants}`, { replace: true }); else leave(); };
+
   /* ---- what's drawn: once its words are open, or it'd be drawn twice ---- */
   const view = at ?? '', [late, setLate] = useState<string>(), [slow, setSlow] = useState(false), drawn = useRef<string | undefined>(undefined), newLine = useRef<string | null | undefined>(null),
     // (what's new is all here before it's settled where that begins, as it's counted from the end: sooner, it'd be put at something older, or all be read at the foot without being seen. One message that's gone to needn't wait for it)
@@ -47,11 +51,11 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   useEffect(() => { const t = setTimeout(() => setLate(view), 500); return () => clearTimeout(t); }, [view]); useEffect(() => { const t = setTimeout(() => setSlow(true), 2000); return () => clearTimeout(t); }, []);
   const shown = (l: Line) => !!at && (l.id === at || l.was === at), aim = lines.find(shown)?.id, lost = !!at && talk.chat !== undefined && !talk.older?.waiting && !aim;
   // (it's a moment between being found and being here)
-  useEffect(() => { if (!lost) return; const t = setTimeout(() => { say(talk.older?.error ? 'That message can’t be reached just now.' : 'That message isn’t here any more.'); go(path, { replace: true }); }, 700); return () => clearTimeout(t); }, [lost, at]);
+  useEffect(() => { if (!lost) return; const t = setTimeout(() => { say(talk.older?.error ? 'That message can’t be reached just now.' : 'That message isn’t here any more.'); away(); }, 700); return () => clearTimeout(t); }, [lost, at]);
   // (it's found once, from the end of the chat, and kept while they're here. `newFrom` may still be where it was the last time, for a moment)
   const upto = useRef(0); if (newLine.current === null && base.chat && !unsure) { newLine.current = chat.unread && !base.coming ? newOf(base.lines, chat.unread) ?? base.newFrom : undefined; const n = base.lines.find((l) => l.id === newLine.current); upto.current = n ? n.at - 1 : base.lines.findLast((l) => !isOut(l))?.at ?? 0; }
   const newFrom = newLine.current ?? undefined;
-  const newest = useRef(false), toNewest = () => { if (!at) return hold.current?.foot(); newest.current = true; go(path, { replace: true }); };
+  const newest = useRef(false), toNewest = () => { if (!at) return hold.current?.foot(); newest.current = true; away(); };
   useLayoutEffect(() => { if (!at && newest.current && !opening) { newest.current = false; hold.current?.foot(); } });
 
   /* ---- being here, and having read it ---- */
@@ -64,9 +68,16 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   /* ---- what can be done ---- */
   const blocked = useBlocked(), gone = !group && !!them && blocked.has(them.account), lift = useDoing(), cannot = !!chat.over || gone || changed.length > 0 || who.state === 'wrong', write = () => { requestAnimationFrame(() => requestAnimationFrame(() => boxHere()?.focus())); };
   const doIt = (what: Want, of: Line) => { switch (what) {
-    case 'answer': change(undefined); search(false); setRe(of.id); return write(); case 'edit': search(false); return change({ id: of.id, t: of.body?.t ?? '', at: of.body?.at }); case 'forward': return set({ is: 'forward', ids: [of.id] }); case 'pick': change(undefined); return pick([of.id]);
+    case 'answer': change(undefined); search(false); setRe(of.id); /* (this is the page that knows of it, so it's still where they are) */ if (wants) { begun.current = 'over'; go(`${path}?${at ? `at=${encodeURIComponent(at)}` : 'whole'}`, { replace: true }); } return write(); case 'edit': search(false); return change({ id: of.id, t: of.body?.t ?? '', at: of.body?.at }); case 'forward': return set({ is: 'forward', ids: [of.id] }); case 'pick': change(undefined); return pick([of.id]);
     case 'report': return set({ is: 'report', account: of.by, line: of }); default: return set({ is: what, of }); } };
-  const to = (line: string) => { if (!hold.current?.to(line)) go(`${path}?at=${encodeURIComponent(line)}`, { replace: true }); };
+  // (once, when the message is here and only if it's offered; and when that's over the chat's own address is where they are, which is the app's page again)
+  const begun = useRef<'' | 'on' | 'over'>(''), its = wants && at && !opening && !begun.current ? lines.find((l) => shown(l) && l.not !== 'opening') : undefined;
+  useEffect(() => {
+    if (!wants) { if (begun.current === 'on') { change(undefined); pick(null); } begun.current = ''; return; } if (begun.current) return; /* (opened again where there's only `do`, there's nothing to begin) */ if (!at) return leave();
+    if (!its) return; begun.current = 'on'; if (wants === 'pick' ? !isOut(its) : canEdit(its) && !isOut(its) && !cannot) doIt(wants, its);
+  }, [wants, at, its?.id]);
+  const was = useRef(false); useEffect(() => { const over = was.current && !busy; was.current = busy; if (over && begun.current === 'on' && wants) leave(); }, [busy]);
+  const to = (line: string) => { if (!hold.current?.to(line)) go(`${path}?at=${encodeURIComponent(line)}${wants && busy ? `&do=${wants}` : ''}`, { replace: true }); };
   // (the same ones each time, so that a message is only drawn again when it's changed)
   const now = useRef({ doIt, to, unsearch: () => {}, pick: (x: string, on: boolean) => pick((all) => on ? [...all ?? [], x] : (all ?? []).filter((y) => y !== x)) }); now.current.doIt = doIt; now.current.to = to;
   const on = useRef({ onDo: (w: Want, l: Line) => now.current.doIt(w, l), onTo: (l: string) => now.current.to(l), onPick: (l: string, yes: boolean) => now.current.pick(l, yes),
@@ -102,7 +113,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
       {p.lines.map((l) => <Message key={l.id} of={l} chat={chat} answers={l.body?.re && nameOf(l.body.re.by)} shut={cannot} pick={picked ? { on: picked.includes(l.id), onChange: on.onPick } : undefined} onDo={on.onDo} onTo={on.onTo} onFile={on.onFile} />)}</TalkGroup>; });
 
   /* ---- the box, and what may be in its place ---- */
-  const waits = useLate(who.state === 'looking', 1500), many = lines.filter((l) => picked?.includes(l.id)), words = copied(many, clock), answered = re === undefined ? undefined : [...lines, ...base.lines].find((l) => l.id === re);
+  const waits = useLate(who.state === 'looking', 1500), many = lines.filter((l) => picked?.includes(l.id)), words = copied(many, clock);
   const instead = picked ? <Side spread><Text strong live>{`${many.length} chosen`}</Text><Side><Button glyph="forward" disabled={!many.length || many.some((l) => !l.can.forward)} onClick={() => set({ is: 'forward', ids: many.map((l) => l.id) })}>Forward</Button><Button glyph="file" disabled={!words} onClick={() => { copy(words); pick(null); }}>Copy</Button><Button glyph="bin" disabled={!many.length} onClick={() => set({ is: 'hideAll', ids: many.map((l) => l.id) })}>Delete for me</Button><Button onClick={() => pick(null)}>Done</Button></Side></Side>
     : searching ? <SearchChat chat={id} onAt={(l) => { if (l) to(l); }} onClose={unsearch} />
     : chat.over ? <Text tone="mut">{`${chat.over === 'left' ? 'You’re not in this group any more.' : group ? 'This group has ended.' : `You and ${called} can’t chat now.`}${bare ? '' : chat.over === 'left' ? ' What was said while you were is still here.' : ' What’s been said is still here.'}`}</Text>
@@ -122,7 +133,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
     case 'forward': return <ChatPick title={doing.ids.length > 1 ? `Forward ${doing.ids.length} messages` : 'Forward'} onSend={async (to, words) => { await forward(doing.ids, to, words || undefined); pick(null); }} onClose={shut} />;
   } };
   return <><ChatPane head={head} bar={<>{foot.far && !opening && <JumpDown count={fresh} onGo={toNewest} />}<ChatsAway />
-    <Compose chat={chat} draft={base.draft} waiting={base.later} answering={re === undefined ? undefined : { id: re, who: `Answering ${!answered ? 'an earlier message' : answered.mine ? 'yourself' : group ? answered.name : first(answered.name)}`, text: answered ? lineSaid(answered, me) : '' }} changing={changing} fill={query.say} onFilled={() => go(at ? `${path}?at=${encodeURIComponent(at)}` : path, { replace: true })} instead={instead}
+    <Compose chat={chat} draft={base.draft} waiting={base.later} answering={re === undefined ? undefined : { id: re, ...answerSaid(re, [...lines, ...base.lines], group, me) }} changing={changing} fill={query.say} onFilled={() => go(at ? `${path}?at=${encodeURIComponent(at)}` : path, { replace: true })} instead={instead}
       onAnswering={setRe} onDone={() => change(undefined)} onEditLast={() => { const l = base.lines.findLast((x) => x.mine && !x.happened && !isOut(x)); if (l?.body?.t && canEdit(l) && !cannot) doIt('edit', l); }} onChangeLater={(l) => change({ id: l.id, t: l.body?.t ?? '', at: l.body?.at, due: l.due })} /></>}>
     {opening ? <Waiting lines={4} label="Opening your chat" /> : <>
       {bare && <Empty title={chat.fresh ? 'Nothing’s been said yet' : `Nothing’s been said in the last ${chatDays} days`}>{!chat.fresh ? `Messages go ${chatDays} days after they’re sent.` : /* (there's no box to write in, and the bar says why) */ chat.over || gone ? undefined : group && chat.fresh.by ? `${first(nameOf(chat.fresh.by))} added you. You can read what’s said from now on.` : `What you write is sealed on this device. Only ${group ? 'the people in this group' : `you and ${called}`} can read it.`}</Empty>}

@@ -49,6 +49,8 @@ export function insteadSaid({ not, mine, name }: Pick<Line, 'not' | 'mine' | 'na
 }
 /** One in a line: over the box when it's being answered, or beside the list. */
 export const lineSaid = (l: Line, me?: string): string => l.happened ? happenedSaid(l, me) : l.body ? l.files.some((f) => f.once && f.seen) && !l.body.t ? 'Photo, seen' : inShort(l.body) : insteadSaid(l);
+/** Over the box: whose is being answered, and its words in a line. `lines` are all those it may be among. */
+export function answerSaid(re: string, lines: Line[], group: boolean, me?: string): { who: string; text: string } { const l = lines.find((x) => x.id === re); return { who: `Answering ${!l ? 'an earlier message' : l.mine ? 'yourself' : group ? l.name : first(l.name)}`, text: l ? lineSaid(l, me) : '' }; }
 /** "14:05", or with its day when that isn't today: "yesterday at 14:05", "12 December at 14:05". */
 export function atSaid(at: number, { zone, now }: Clock): string { const day = dayAt(zone, at), today = dayAt(zone, now); return day === today ? timeAt(zone, at) : `${dayShort(day, today)} at ${timeAt(zone, at)}`; }
 /** Under the newest of yours: how far it's got. Nothing where the message says so itself. */
@@ -69,6 +71,14 @@ export function headSaid(c: Chat, typing: string[], clock: Clock, who?: WhoIsHer
 }
 /** What there is to copy of several, each with who said it. */
 export const copied = (lines: Line[], c: Clock): string => { const said = lines.filter((l) => l.body?.t); return said.length === 1 ? said[0]!.body!.t! : said.map((l) => `${l.name}, ${atSaid(l.at, c)}: ${l.body!.t}`).join('\n'); };
+
+/* ---- what can be done with one ---- */
+/** Those of its files that can be put on this device. */
+export const keepable = (l: Line) => l.files.filter((f) => !f.once && !f.gone);
+/** Whether there are words in it to change, or a picture to put some to. */
+export const canEdit = (l: Line) => l.can.edit && !l.body?.card && (!!l.body?.t || l.files.every((f) => f.kind === 'photo' || f.kind === 'video') && !l.files.some((f) => f.once));
+/** Whether one that hasn't gone can still be kept from going. (One InFlite wouldn't have says what to do about it itself.) */
+export const canStop = (l: Line) => isOut(l) && (l.going!.state === 'waiting' || l.going!.why === 'key' || l.going!.why === 'who');
 
 /* ---- links ---- */
 /** A message that's only a link: the site's own name, the rest of it, and where in InFlite it goes when it's one of ours. Null for anything else, and for one that has a name before its site, which is somebody pretending. */

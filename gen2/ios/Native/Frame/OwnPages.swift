@@ -198,11 +198,13 @@ struct OwnPages: View {
   private var keys: some View {
     let isOver = native.over != nil, isHeld = isRiding || isOut(front)
     var its = KeyWays(back: nil)
-    if isOver || MindHolds.shared.open != nil || canGoBack(front) { its.back = { leaves() } }
+    if isOver || MindHolds.shared.open != nil || isHolding || canGoBack(front) { its.back = { leaves() } }
     if !isOver, !isHeld { its.place = { goes($0) } }
     return its
   }
-  private func leaves() { if native.over != nil { native.shut() } else if MindHolds.shared.open != nil { MindHolds.shared.shut() } else if held == nil { goBack() } }
+  /// A message is held, over all of this.
+  private var isHolding: Bool { TalkHolds.shared.open != nil }
+  private func leaves() { if native.over != nil { native.shut() } else if isHolding { TalkHolds.shared.shut() } else if MindHolds.shared.open != nil { MindHolds.shared.shut() } else if held == nil { goBack() } }
   private func goes(_ to: String) { if native.path == to { stage.toTop += 1 } else { native.open(to) } }
 
   private func lights(_ hour: Double?) {
@@ -222,10 +224,10 @@ struct OwnPages: View {
   }
 
   private var pull: HoldPull {
-    HoldPull(edge: shows && canGoBack(front), down: shows && canPull, began: { _ in holdBegan() }, moved: { holdMoved($0, $1) }, ended: { pullEnded($0) })
+    HoldPull(edge: shows && canGoBack(front) && !isHolding, down: shows && canPull && !isHolding, began: { _ in holdBegan() }, moved: { holdMoved($0, $1) }, ended: { pullEnded($0) })
   }
   private var pinch: HoldPinch {
-    HoldPinch(isOn: shows && canPinch, began: { holdBegan() }, moved: { pinched($0, $1, $2) }, ended: { holdEnded($0) })
+    HoldPinch(isOn: shows && canPinch && !isHolding, began: { holdBegan() }, moved: { pinched($0, $1, $2) }, ended: { holdEnded($0) })
   }
 
   private func stack(_ space: Space) -> some View {
@@ -237,7 +239,11 @@ struct OwnPages: View {
         .frame(width: space.all.width, height: space.all.height, alignment: .bottom)
         // (read last, after everything the pages put in an order of their own. iOS 27 also goes by that order for what’s on top where VoiceOver’s finger is: level with a page’s, the menu was found to be what’s under it)
         .accessibilitySortPriority(-1)
+        .accessibilityHidden(isHolding)
         .zIndex(1000)
+      TalkHeld(native: native, room: space.all, edges: space.edges, shows: shows)
+        .environment(\.colorScheme, tone(front))
+        .zIndex(1100)
     }
   }
 
@@ -272,7 +278,7 @@ struct OwnPages: View {
       .environment(\.colorScheme, tone(layer.id))
       .environment(\.overSky, isSky(layer.id))
       .allowsHitTesting(isFront && held == nil)
-      .accessibilityHidden(!isFront)
+      .accessibilityHidden(!isFront || isHolding)
       .zIndex(Double(at * 2))
   }
 
@@ -365,13 +371,20 @@ struct OwnPages: View {
     return CGFloat(row) + MindTalk.shared.grown
   }
 
+  /// Clear of the box in a chat, which is taller with what’s being answered over it.
+  private var overBox: CGFloat {
+    guard NativePaths.isChat(front) else { return 10 }
+    let isAnswering: Bool = native.papers[front]?.parts.contains { if case .field(let box) = $0.what { box.re != nil } else { false } } ?? false
+    return isAnswering ? 128 : 72
+  }
+
   private func foot(_ space: Space) -> some View {
     VStack(spacing: 10) {
       // (under a sheet it’d never be seen: it’s over that instead)
       if let said = native.said, shows, native.over == nil {
         SaidView(said: said)
           // (clear of the box they write in)
-          .padding(.bottom, hasMenu ? over(space) : NativePaths.isChat(front) ? 72 : 10)
+          .padding(.bottom, hasMenu ? over(space) : overBox)
           .transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
       }
       if hasMenu {

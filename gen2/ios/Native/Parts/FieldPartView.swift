@@ -24,6 +24,8 @@ struct FieldPartView: View {
   private let isAsk: Bool
   /// The page keeps what’s being written as it’s written, so that it’s still there if the phone closes the app: in a chat.
   private let isKept: Bool
+  /// Goes up when it should have the cursor: a message has been chosen to answer.
+  private let wants: Int
   @State private var typed = ""
   /// What the page has of it, or was last told.
   @State private var told = ""
@@ -38,13 +40,15 @@ struct FieldPartView: View {
   @Environment(\.focusOn) private var focusOn
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.pageShows) private var shows
+  @Environment(\.dynamicTypeSize) private var type
 
-  init(_ part: FieldPart, id: String, add: Act? = nil, isAsk: Bool = false, isKept: Bool = false) {
+  init(_ part: FieldPart, id: String, add: Act? = nil, isAsk: Bool = false, isKept: Bool = false, wants: Int = 0) {
     self.part = part
     self.id = id
     self.add = add
     self.isAsk = isAsk
     self.isKept = isKept
+    self.wants = wants
   }
 
   private var sends: String? { part.busy == true ? nil : Typed.sends(typed) }
@@ -54,23 +58,18 @@ struct FieldPartView: View {
   private var tall: CGFloat { round + edge * 2 }
 
   var body: some View {
-    HStack(alignment: .bottom, spacing: 0) {
-      if let add { plus(add) }
-      TextField(part.hint, text: $typed, prompt: Text(part.hint).foregroundStyle(Ink.soft), axis: .vertical)
-        .lineLimit(1...5)
-        .font(.body)
-        .foregroundStyle(Ink.main)
-        .tint(Glow.words)
-        .focused($isIn)
-        .padding(.leading, add == nil ? 20 : 2)
-        .padding(.vertical, 12)
-        .frame(minHeight: tall)
-        .accessibilityLabel(part.hint)
-        .background { Color.clear.contentShape(Rectangle()).onTapGesture { isIn = true } }
-      button
+    VStack(spacing: 0) {
+      if let re = part.re {
+        answering(re)
+        Rectangle().fill(Ink.line).frame(height: 0.8).accessibilityHidden(true)
+      }
+      line
     }
     .glass(tall / 2)
+    .animation(still ? nil : Animation.small, value: part.re)
     .sensoryFeedback(.impact(weight: .light), trigger: sent)
+    // (pages they’ve been to are kept behind, each with a box of its own)
+    .onChange(of: wants) { _, _ in if shows { isIn = true } }
     .onAppear {
       if focusOn == id { isIn = true }
       guard key == nil else { return }
@@ -89,6 +88,50 @@ struct FieldPartView: View {
       // (what the page has already is the page’s to keep: it may be sent from somewhere else)
       if let key { Drafts.shared[key] = now == part.text ? nil : now }
       if isKept { keep(now) }
+    }
+  }
+
+  /// Who’s being answered and what they said, over the box until it’s sent or they think better of it.
+  private func answering(_ re: FieldPart.Re) -> some View {
+    HStack(spacing: 0) {
+      Glyph("reply", size: 20).dynamicTypeSize(...DynamicTypeSize.xxLarge).foregroundStyle(Glow.words).frame(width: 48)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(re.label).font(.subheadline.weight(.bold)).foregroundStyle(Ink.main)
+        if let text = re.text, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(Ink.soft) }
+      }
+      .lineLimit(type.isAccessibilitySize ? 2 : 1)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityElement(children: .combine)
+      Button { native.press(re.off) } label: {
+        Glyph(re.off.glyph ?? "close", size: 16)
+          .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+          .foregroundStyle(Ink.soft)
+          .frame(width: 48, height: 48)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(Pressing(small: 0.9))
+      .accessibilityLabel(re.off.label)
+    }
+    .padding(.vertical, 4)
+    .frame(minHeight: 56)
+    .transition(.opacity)
+  }
+
+  private var line: some View {
+    HStack(alignment: .bottom, spacing: 0) {
+      if let add { plus(add) }
+      TextField(part.hint, text: $typed, prompt: Text(part.hint).foregroundStyle(Ink.soft), axis: .vertical)
+        .lineLimit(1...5)
+        .font(.body)
+        .foregroundStyle(Ink.main)
+        .tint(Glow.words)
+        .focused($isIn)
+        .padding(.leading, add == nil ? 20 : 2)
+        .padding(.vertical, 12)
+        .frame(minHeight: tall)
+        .accessibilityLabel(part.hint)
+        .background { Color.clear.contentShape(Rectangle()).onTapGesture { isIn = true } }
+      button
     }
   }
 

@@ -235,3 +235,8 @@ test('two tabs, and two marks at once: both count', () => run([MAYA, TOM], async
   const c = await w.pair(MAYA, TOM), m = await on(MAYA), a = await on(TOM), b = await phone(w, TOM, { disk: a.disk }); try { await m.h.say(c, { t: 'Saturday?' }); await m.gone(); await a.look(); const id = await a.said(c, 'Saturday?');
     await Promise.all([a.h.mark(id, { r: '👍' }), b.h.mark(id, { say: 'yes' }), a.h.mark(id, { picks: ['opt_1'] })]); await a.gone(); await m.look(); assert.deepEqual((await m.h.shown.line(id))!.marks.find((x) => x.by === TOM)?.mark, { r: '👍', say: 'yes', picks: ['opt_1'] }); } finally { b.stop(); }
 }));
+test('what’s being written stops being an answer to one that’s hidden, and nothing else of it goes', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); for (const x of ['Far?', 'Steep?']) await t.h.say(c, { t: x }); await t.gone(); await m.look(); const [far, steep] = (await m.db.page(c, { most: 2 })).map((s) => s.id);
+  const talk = m.h.shown.talk(c), stop = talk.use(); await m.h.kept.write(c, { t: 'A bit', re: far! }); m.h.shown.redraft(c); await until(() => talk.talk.value.draft.re === far); await m.h.hide([steep!]); assert.deepEqual(await m.h.kept.draft(c), { t: 'A bit', re: far }, 'it answers the other one');
+  await m.h.hide([far!]); assert.deepEqual(await m.h.kept.draft(c), { t: 'A bit' }); await until(() => talk.talk.value.draft.t === 'A bit' && !talk.talk.value.draft.re, 'the box to know'); stop();
+}));

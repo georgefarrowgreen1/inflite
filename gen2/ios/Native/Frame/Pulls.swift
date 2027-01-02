@@ -145,6 +145,7 @@ struct PagePull: UIGestureRecognizerRepresentable {
 
 /// Held for a moment, and then wherever the finger goes. Until it’s been held the page scrolls, and what it’s on is slid as ever.
 struct DayHold: UIGestureRecognizerRepresentable {
+  var isOn = true
   let began: (CGFloat) -> Void
   let moved: (CGFloat) -> Void
   /// Whether it was let go, and not taken away.
@@ -157,10 +158,13 @@ struct DayHold: UIGestureRecognizerRepresentable {
     let hold = UILongPressGestureRecognizer()
     hold.minimumPressDuration = 0.38
     hold.allowableMovement = 8
+    hold.isEnabled = isOn
     return hold
   }
 
-  func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {}
+  func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+    if recognizer.isEnabled != isOn { recognizer.isEnabled = isOn }
+  }
 
   func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
     let x = recognizer.location(in: nil).x

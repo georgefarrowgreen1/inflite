@@ -8,16 +8,23 @@
 (() => {
   const how = document.documentElement.dataset.how, heard = [], box = document.querySelector('dialog'), field = document.querySelector('input');
   let adding = false, chosen = 'Nothing yet';
+  // (a photo that’s on its way, and has gone once it’s been looked at for a while)
+  const CHAT = '/people/chat/cht_pretend'; let sent = false;
   const ask = (what, body) => window.webkit.messageHandlers.inflite.postMessage({ v: 1, do: what, ...body });
   const row = (id, title, more) => ({ id, title, ...more }), to = (id, title, href) => row(id, title, { href });
   const papers = {
     '/': { title: 'Today, pretending', rows: [row('mark', 'Mark it', { press: 'mark' }), row('sheet', 'Open a sheet', { press: 'sheet' }), row('bad', 'Follow a bad link', { press: 'bad' }), row('add', 'Add a file', { press: 'add' }), to('week', 'The week', '/week')] },
     '/week': { title: 'Days to come', up: { href: '/month', label: 'December' }, rows: [row('mon', 'Monday')] },
-    '/library': { title: 'Things kept', rows: [to('one', 'Go further in', '/item/itm_1')] },
+    '/library': { title: 'Things kept', rows: [to('one', 'Go further in', '/item/itm_1'), to('chat', 'Ben Nolan', CHAT)] },
     '/item/itm_1': { title: 'The first thing', up: { href: '/library', label: 'Library' }, rows: [to('two', 'Go further still', '/item/itm_2')] },
     '/item/itm_2': { title: 'The second thing', up: { href: '/library', label: 'Library' }, rows: [row('end', 'As far as it goes')] },
   };
+  const chat = () => ({ at: CHAT, title: 'Ben Nolan', look: 'plain', up: { href: '/library', label: 'Library' }, parts: [
+    { id: 'talk', k: 'talk', hold: { six: [{ r: '❤️', name: 'Love' }], acts: [{ id: 'answer', label: 'Reply', glyph: 'reply' }] }, items: [{ id: 'm1', me: true, pic: 'chat:made', time: sent ? '10:02' : '', state: sent ? 'Sent' : 'Sending', ...(sent ? { can: ['mark', 'answer'] } : {}) }] },
+    { id: 'say', k: 'field', hint: 'Message Ben', send: 'Send' }] });
+  const lake = () => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d'); g.fillStyle = '#5a6fa8'; g.fillRect(0, 0, 320, 240); g.fillStyle = '#2f3558'; g.fillRect(0, 150, 320, 90); return c.toDataURL('image/jpeg', 0.8).split(',')[1]; };
   const paper = (at) => {
+    if (at === CHAT) return chat();
     const { rows, ...its } = papers[at];
     return { at, look: 'plain', ...its, parts: [{ id: 'rows', k: 'list', rows: [...rows, row('heard', heard.length ? `Heard ${heard.join(', then ')}` : 'Heard nothing')] }] };
   };
@@ -27,7 +34,8 @@
     const at = here();
     // (only as it changes, as InFlite’s own does: said again, it’d take somebody back who’s on their way somewhere)
     if (at !== was) { was = at; await ask('native.at', { path: at }); }
-    if (!papers[at] || box.open) return ask('native.none', { path: at });
+    if (at === CHAT) await ask('native.pic', { key: 'chat:made', jpeg: lake() });
+    if (!papers[at] && at !== CHAT || box.open) return ask('native.none', { path: at });
     await ask('native.paper', { paper: paper(at) });
     if (at !== '/') await ask('native.paper', { paper: paper('/') });
   };
@@ -43,6 +51,7 @@
       try { await ask('native.paper', { paper: { at: '/~over', title: 'A sheet', look: 'unheard-of', parts: [] } }); } catch { await ask('native.none', { path: '/~over' }); }
     },
     add() { adding = true; return saysOver(); },
+    'see:m1'() { setTimeout(() => { sent = true; says(); }, 2500); },
     choose() { field.click(); },
     close() { adding = false; return ask('native.none', { path: '/~over' }); },
     async bad() { location.href = 'pretend-other-app://open'; },

@@ -383,6 +383,7 @@ import UIKit
     Stage.shared.from = nil
     Stage.shared.spots = [:]
     Drafts.shared.clear()
+    TalkHolds.shared.clear()
     KeptPages.match(now)
     said = nil
     over = nil

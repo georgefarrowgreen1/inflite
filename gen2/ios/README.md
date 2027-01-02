@@ -296,7 +296,8 @@ export interface Hello {
     /** they can talk to it, and it’s turned into words on the phone */ hears?: boolean;
     /** no, or left out, in an app that doesn’t: `native.keep`, `notices.read`, `notices.show` and `watch.keep` */ keeps?: boolean; reads?: boolean; shows?: boolean; watch?: boolean;
     /** a file that’s asked for is chosen in the app, from where they pressed. Left out before iOS 18.4 */ picks?: boolean;
-           /** Ask’s pages have a line at the foot to say more in, and figures in their words that can be held to see where they’re from (Native/NATIVE.md) */ talk?: boolean; held?: boolean };
+           /** Ask’s pages have a line at the foot to say more in, and figures in their words that can be held to see where they’re from (Native/NATIVE.md) */ talk?: boolean; held?: boolean;
+           /** a message in a chat can be held there to react to it or answer it (Native/NATIVE.md) */ marks?: boolean };
   /** whose pass is held, and until when; never the pass */
   pass: { account: string; id: string; expires: string } | null;
   health: 'on' | 'off'; notices: NoticeState;
@@ -572,6 +573,7 @@ Whenever it can’t answer, Ask does what it does without one. Nothing in InFlit
 - **How it chooses its words.** The likeliest each time, so the same question has the same answer. `loose` is freer, for writing something new.
 - **A picture** goes to the model where it can see one (iOS 27, on the phones whose model does). Anywhere else the words that were read from it, which the page puts in `text`, are all there is. It’s the same where it won’t take the picture: too long with it, or it won’t look at what’s in it. It’s asked again without, and what it had looked up by then isn’t looked up twice.
 - **`can.mind`** is the model on this phone. `large` is iOS 27’s advanced one; anything else is `small`. `room` is in tokens, for the instructions, the look-ups, what they found, the question and the answer together, and is 4,096 where iOS doesn’t say.
+- **`can.marks`** is the chats’ own: a message there can be held, reacted to and answered in the app’s box, so the page tells it of each (`marks`, `re`, `over` and `can` on a message, `hold` beside them: `Native/NATIVE.md`, under A chat). `TalkHold.isOn` is its switch.
 - **Woken early.** As a page under `/ask` opens, and as the orb’s touched, the model’s fetched with the last run’s instructions and look-ups, so it’s quickest when those stay the same from one question to the next. Before there’s been one, `mind.ready` says what most will be told and given.
 - **One conversation.** With `talk` the app keeps the session after it answers (`held`). The next question goes on in it (`on`) where the page says `more`, it’s the same conversation, and it’s told and given exactly the same: what’s been looked up needn’t be read again. The page is the one that says whether it still holds: the same day, nothing changed, nothing about their body in it, and room left (`going-on.ts`). If the app hasn’t got it any more, or it turns out too long, it begins afresh with `text`, which says what was said. Only one is kept, for ten minutes at most, and it goes with the page and on signing out.
 

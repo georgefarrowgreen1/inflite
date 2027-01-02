@@ -33,6 +33,8 @@ export const mind11 = (): boolean => (hello.value?.can.native ?? 0) >= 11 && !!h
 export const talks = (): boolean => mind11() && !!hello.value?.can.talk;
 /** Whether a figure on Ask's pages can be held there to see where it's from, and so they're told of it. It's a word of its own, as the line is, and goes with that (ios: `HeldFigure.isOn`). */
 export const holds = (): boolean => talks() && !!hello.value?.can.held;
+/** Whether a message can be held there to react to it, and answered in its box. It's a word of its own, as it's no new sort of page (ios: `TalkHold.isOn`). */
+export const marked = (): boolean => whole() && !!hello.value?.can.marks;
 /** Whether Fitness is seven pages side by side, in one paper. */
 export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
 /** Whether Library is seven pages side by side, in one paper, with Search and + over the menu. Before that (10 to 12) it's ./rooms.tsx's. */

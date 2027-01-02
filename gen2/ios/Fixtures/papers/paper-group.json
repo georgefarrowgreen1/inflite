@@ -32,7 +32,37 @@
      },
      "text": "Dry on Sunday, for once",
      "time": "19:02",
-     "day": "Yesterday"
+     "day": "Yesterday",
+     "marks": [
+      {
+       "r": "🎉",
+       "n": 1,
+       "says": "🎉 from Ellis Wren"
+      },
+      {
+       "r": "👍",
+       "n": 2,
+       "mine": true,
+       "says": "Yes from you and Ellis Wren"
+      },
+      {
+       "r": "❤️",
+       "n": 1,
+       "says": "Love from Ada Lind"
+      }
+     ],
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
     },
     {
      "id": "g2",
@@ -42,7 +72,19 @@
       "name": "Jo Marsh"
      },
      "text": "Lakeside loop?",
-     "time": "19:02"
+     "time": "19:02",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
     },
     {
      "id": "g3",
@@ -52,14 +94,45 @@
       "name": "Ellis Wren"
      },
      "text": "In. Café at the far end is open again",
-     "time": "19:15"
+     "time": "19:15",
+     "re": {
+      "id": "g2",
+      "who": "Jo Marsh",
+      "text": "Lakeside loop?",
+      "href": "/people/group/g_sunday?at=g2"
+     },
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
     },
     {
      "id": "g4",
      "me": true,
      "text": "Me too",
      "time": "19:20",
-     "state": "Read by two"
+     "state": "Edited, Read by two",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "edit",
+      "take",
+      "hide",
+      "select",
+      "details",
+      "pick"
+     ]
     },
     {
      "id": "g5",
@@ -74,7 +147,19 @@
      "other": {
       "label": "Vote on a time",
       "href": "/people/group/g_sunday?vote=v1"
-     }
+     },
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
     },
     {
      "id": "g6",
@@ -84,7 +169,20 @@
       "name": "Jo Marsh"
      },
      "text": "Ten from the bridge?",
-     "time": "09:40"
+     "time": "09:40",
+     "over": "Forwarded",
+     "can": [
+      "mark",
+      "answer",
+      "copy",
+      "on",
+      "plan",
+      "hide",
+      "select",
+      "details",
+      "pick",
+      "report"
+     ]
     },
     {
      "id": "g7",
@@ -121,7 +219,15 @@
         "label": "Take it back"
        }
       ]
-     }
+     },
+     "can": [
+      "mark",
+      "answer",
+      "hide",
+      "details",
+      "pick",
+      "report"
+     ]
     },
     {
      "id": "typing",
@@ -129,7 +235,116 @@
      "time": "",
      "state": "Ellis is typing"
     }
-   ]
+   ],
+   "hold": {
+    "six": [
+     {
+      "r": "❤️",
+      "name": "Love"
+     },
+     {
+      "r": "👍",
+      "name": "Yes"
+     },
+     {
+      "r": "😂",
+      "name": "Funny"
+     },
+     {
+      "r": "😮",
+      "name": "Surprised"
+     },
+     {
+      "r": "😢",
+      "name": "Sad"
+     },
+     {
+      "r": "🙏",
+      "name": "Thanks"
+     }
+    ],
+    "acts": [
+     {
+      "id": "answer",
+      "label": "Reply",
+      "glyph": "reply"
+     },
+     {
+      "id": "copy",
+      "label": "Copy",
+      "glyph": "copy"
+     },
+     {
+      "id": "on",
+      "label": "Send on",
+      "glyph": "forward"
+     },
+     {
+      "id": "plan",
+      "label": "Make a plan from it",
+      "glyph": "calendar"
+     },
+     {
+      "id": "save",
+      "label": "Save",
+      "glyph": "fell"
+     },
+     {
+      "id": "edit",
+      "label": "Edit",
+      "glyph": "edit"
+     },
+     {
+      "id": "take",
+      "label": "Take it back",
+      "glyph": "undo",
+      "sure": {
+       "title": "Take this back?",
+       "detail": "It goes from everyone’s chat. They may have seen it already.",
+       "label": "Take it back"
+      }
+     },
+     {
+      "id": "drop",
+      "label": "Don’t send it",
+      "glyph": "bin"
+     },
+     {
+      "id": "hide",
+      "label": "Hide it for me",
+      "glyph": "bin",
+      "sure": {
+       "title": "Hide this for you?",
+       "detail": "It goes from your devices, and can’t be brought back. Everyone else still has it.",
+       "label": "Hide it"
+      }
+     },
+     {
+      "id": "select",
+      "label": "Select text",
+      "glyph": "select",
+      "more": true
+     },
+     {
+      "id": "details",
+      "label": "Details",
+      "glyph": "clock",
+      "more": true
+     },
+     {
+      "id": "pick",
+      "label": "Pick several",
+      "glyph": "check",
+      "more": true
+     },
+     {
+      "id": "report",
+      "label": "Report",
+      "glyph": "flag",
+      "more": true
+     }
+    ]
+   }
   },
   {
    "id": "add",

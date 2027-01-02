@@ -56,6 +56,7 @@ struct ChatPage: View {
         place.isReady = true
       }
       .onChange(of: items) { was, now in came(TalkChange.of(was, now), now) }
+      .onChange(of: TalkHolds.shared.going) { _, now in if let now, shows { goes(to: now.re) } }
       .onChange(of: stage.toTop) { _, _ in if shows { toFoot() } }
       .onChange(of: shows, initial: true) { _, _ in
         tell()
@@ -68,7 +69,7 @@ struct ChatPage: View {
 
   @ViewBuilder private var foot: some View {
     if let box, case .field(let field) = box.what {
-      FieldPartView(field, id: box.id, add: add, isKept: true)
+      FieldPartView(field, id: box.id, add: add, isKept: true, wants: TalkHolds.shared.writes)
         .frame(maxWidth: Room.widest)
         .padding(.horizontal, Room.side)
         .padding(.bottom, 8)
@@ -99,12 +100,14 @@ struct ChatPage: View {
     .onScrollPhaseChange { _, now in
       place.isTheirs = now == .tracking || now == .interacting || now == .decelerating
       if place.isTheirs { place.hasMoved = true }
+      if now == .tracking || now == .interacting { arrived() }
     }
     .onScrollGeometryChange(for: ThreadPlace.Seen.self) { scroll in
       ThreadPlace.Seen(
         top: scroll.contentOffset.y + scroll.contentInsets.top, tall: scroll.contentSize.height,
         room: scroll.containerSize.height - scroll.contentInsets.top - scroll.contentInsets.bottom)
     } action: { was, now in
+      place.under = now.under
       moved(was, now)
       place.top = now.top
       tell()
@@ -140,7 +143,31 @@ struct ChatPage: View {
     .accessibilityLabel(hasNew ? "New messages" : "Newest messages")
   }
 
+  /// What an answer’s to: shown in the middle and lit for a moment, or on the web’s page of this chat where it isn’t here.
+  private func goes(to re: TalkPart.Re) {
+    guard items.contains(where: { $0.id == re.id }) else { return native.open(re.href) }
+    place.goes = true
+    place.turn += 1
+    let mine = place.turn
+    // (they’ve left the foot, though it wasn’t their finger that did it: nothing that comes or changes size takes them back there, and it isn’t read)
+    withAnimation(still ? nil : Animation.small) { isAtFoot = false }
+    withAnimation(still ? nil : Animation.page) { position.scrollTo(id: re.id, anchor: .center) }
+    TalkHolds.shared.light(re.id)
+    Task { @MainActor in
+      try? await Task.sleep(nanoseconds: 700_000_000)
+      if place.turn == mine { arrived() }
+    }
+  }
+  /// It’s there, or they’ve taken hold of it on the way.
+  private func arrived() {
+    guard place.goes else { return }
+    place.goes = false
+    let foot = place.under < 48
+    if foot != isAtFoot { withAnimation(still ? nil : Animation.small) { isAtFoot = foot } }
+  }
+
   private func toFoot() {
+    place.goes = false
     withAnimation(still ? nil : Animation.page) { position.scrollTo(edge: .bottom) }
     isAtFoot = true
     hasNew = false
@@ -158,6 +185,11 @@ struct ChatPage: View {
 
   /// The thread’s been scrolled, or it or its room has changed size.
   private func moved(_ was: ThreadPlace.Seen, _ now: ThreadPlace.Seen) {
+    // (on its way to one that’s been answered it’s let be)
+    if place.goes {
+      place.hasEarlier = false
+      return
+    }
     if was.tall != now.tall || was.room != now.room {
       if isAtFoot {
         // (more came, a picture filled in, or the keyboard’s up)
@@ -190,6 +222,10 @@ struct ChatPage: View {
   }
   /// How much of it is over what’s seen.
   var top: CGFloat = 0
+  var under: CGFloat = 0
+  /// It’s on its way to what somebody answered, and which time that was.
+  var goes = false
+  var turn = 0
   var isTheirs = false
   /// They’ve scrolled it themselves, so what’s before may be wanted.
   var hasMoved = false
