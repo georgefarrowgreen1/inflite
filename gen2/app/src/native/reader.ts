@@ -10,7 +10,7 @@ import type { Does } from './made.ts';
 import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
 import { NOTES, inside, noted } from './tidy.ts';
 import { deep14 } from './here.ts';
-import { wholeIn } from './whole.ts';
+import { framedIn, wholeIn } from './whole.ts';
 
 /** `parts` and what each thing in them does. `lost`: what couldn't be read, by what it is. */
 export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]; does: Does; waiting: boolean; lost: string[] }
@@ -63,6 +63,7 @@ export function read(root: Element, eyes: Eyes): Read {
   const own = root.matches('dialog') ? null : root.querySelector('.i-title'), does: Does = {}, used = new Map<string, number>(), lost: string[] = [], corner: Act[] = []; let waiting = false;
   const id = (kind: string, name: string) => { const k = `${kind}:${tidy(name).slice(0, 60)}`, n = (used.get(k) ?? 0) + 1; used.set(k, n); return n > 1 ? `${k}:${n}` : k; };
   const can = (kind: string, name: string, f: (v?: string) => unknown) => { const it = id(kind, name); does[it] = f; return it; };
+  const named: Parameters<typeof wholeIn>[1] = (kind, called_, f, again) => { const k = can(kind, called_, f); if (again) does[`${k}:again`] = again; return k; };
   const glyphOf = (e: Element | null | undefined) => { const g = e?.matches('svg.i-glyph') ? e : e?.querySelector('svg.i-glyph'); return g ? eyes.glyph(g.innerHTML) : undefined; };
   const press = (e: Element) => () => { (e as HTMLElement).click?.(); };
 
@@ -182,7 +183,7 @@ export function read(root: Element, eyes: Eyes): Read {
     if (unseen(e) || e === own || e.matches('.i-slim, .i-back, .i-reach-mark, .i-live, .i-pop, .i-dock, .i-side, script, style, template, input[type="file"], hr')) return [];
     // (the app has its own bold, lists and links over its keyboard)
     if (e.matches('.i-library-tool') && STYLES.test(called(e))) return [];
-    if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { lost.push('writing'); return []; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
+    if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { /* (more than the app's own keyboard has room for, or something in it that it can't change: it's there to be read) */ const its = deep14() ? framedIn(e.innerHTML, label, false, named) : null; if (its) return [{ id: id('unwritten', label), k: 'note', text: lines ? 'This is too long to change on your iPhone, so it’s here to read. You can change it at inflite.ai.' : 'There’s something in this that can’t be changed on your iPhone, so it’s here to read. You can change it at inflite.ai.' }, its]; lost.push('writing'); return []; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
     if (tools) { const its = enginePart(e, tools); if (its) return its; }
     if (e.matches('.i-mail-to')) return [to(e)];
     // (something new, said in a line: what each of its words came to is beside it, and not a list by itself)
@@ -194,7 +195,7 @@ export function read(root: Element, eyes: Eyes): Read {
       const p = mapped(e); if (!p) return []; const label = p.label, foot = e.querySelector('.i-map-card'), its = [...e.querySelectorAll('.i-map-tools > *')].flatMap((x) => x.matches(PRESS) ? [x] : [...x.querySelectorAll(PRESS)]).filter((x) => !unseen(x) && !/^(Closer|Farther away|Show it all)$/.test(called(x)) && !(p.me && called(x) === 'Where I am')).map(act);
       return [{ id: can('chart', label, (v) => done(e, v)), ...chartOf(e, p, { ink: inked, foot: foot ? inner(foot) : [], acts: its }) }];
     }
-    /* (what can't be read off it, but says what it's of) */ if (deep14() && e.matches('.i-mail-frame, .i-crop-all, .i-b1-qr, [data-secret]')) { const its = wholeIn(e, (kind, called, f, again) => { const k = can(kind, called, f); if (again) does[`${k}:again`] = again; return k; }); if (its) return [its]; }
+    /* (what can't be read off it, but says what it's of) */ if (deep14() && e.matches('.i-mail-frame, .i-crop-all, .i-b1-qr, [data-secret]')) { const its = wholeIn(e, named); if (its) return [its]; }
     if (e.matches(LOST)) { lost.push(e.matches('.maplibregl-map') ? 'map' : e.localName === 'canvas' ? 'canvas' : e.localName === 'iframe' ? 'iframe' : e.localName === 'video' ? 'video' : 'writing'); return []; }
     if (has(e, 'i-skel') || e.getAttribute('role') === 'status' && e.querySelector('.i-skel')) { waiting = true; return []; }
     if (has(e, 'i-orb')) return [];

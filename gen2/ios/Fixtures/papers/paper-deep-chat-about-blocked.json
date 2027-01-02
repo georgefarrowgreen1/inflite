@@ -1,0 +1,95 @@
+{
+ "at": "/people/chat/cht_1/about",
+ "title": "Ben Nolan",
+ "look": "plain",
+ "up": {
+  "href": "/people/chat/cht_1",
+  "label": "Ben"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "check",
+     "label": "Check it’s them",
+     "glyph": "key"
+    },
+    {
+     "id": "report",
+     "label": "Report",
+     "glyph": "flag",
+     "kind": "danger"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "wrong",
+   "k": "note",
+   "text": "You’ve blocked Ben. They aren’t told.",
+   "acts": [
+    {
+     "id": "unblock",
+     "label": "Unblock"
+    }
+   ]
+  },
+  {
+   "id": "crowd",
+   "k": "crowd",
+   "faces": [
+    {
+     "id": "acc_ben",
+     "name": "Ben Nolan"
+    }
+   ]
+  },
+  {
+   "id": "quicks",
+   "k": "quicks",
+   "items": [
+    {
+     "id": "find",
+     "label": "Find",
+     "glyph": "search",
+     "href": "/people/chat/cht_1?whole=1&find=1"
+    }
+   ]
+  },
+  {
+   "id": "files",
+   "k": "list",
+   "rows": [
+    {
+     "id": "files",
+     "title": "Files and links",
+     "detail": "2 files, 1 link",
+     "glyph": "file",
+     "press": "all"
+    }
+   ]
+  },
+  {
+   "id": "kept",
+   "k": "list",
+   "rows": [
+    {
+     "id": "check",
+     "title": "Sealed",
+     "detail": "Only you and Ben can read it",
+     "glyph": "lock",
+     "press": "check"
+    },
+    {
+     "id": "days",
+     "title": "Messages go after 30 days",
+     "glyph": "clock"
+    }
+   ]
+  }
+ ]
+}

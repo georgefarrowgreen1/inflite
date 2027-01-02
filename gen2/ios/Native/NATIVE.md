@@ -159,6 +159,17 @@ Signing in shows at whatever address somebody was going to, so it isn’t one of
 ones under them. `waiting` is while it’s signing them in, or before it’s known what’ll be on it. The web page stays in the window underneath, since the phone only
 asks for a passkey for a page that is. Every step after it is the web page’s own, in its skin, over the same lake.
 
+### Letters, chats and long lists
+
+From app 14 on. Each of these is the app’s own page in every state there is of it, and waits with its own shape.
+
+- **Long lists** (`rows`, `Pages/ListPage.swift`): Library by sort and `/library/folder/:folder` (`library-list.tsx`), each box of mail, Search in Mail and one address (`mail-list.tsx`), a space’s calendar, what’s kept in it and who’s there (`space-more.tsx`), `/fitness/friends/:space` (`friends-space.tsx`). A list asks for more near its foot. Choosing several puts what can be done with them at the foot, and the row’s own glyph (`RowMini`) gives way to a tick.
+- **A letter** (`letter-deep.tsx`, `deep-letter.ts`): `/mail/:thread` and `/people/mail/:thread`. What was sent is only ever in `LetterFrame`; a letter whose sender isn’t who it says is shown in words alone, with its links dead and written out. What’s suggested goes with the letter: it isn’t a third layer of glass.
+- **A chat** (`chat-deep.tsx`, `deep-chat.ts`, `Pages/ChatPage.swift`): a window on the talk, never more than 240 messages or 90 KB of them. `talk.at` is the message it’s opened at, `talk.stay` the one that stays put while others come and go round it, and `talk.later` fetches what’s after the last. A note called `instead` is where the box would be when nothing can be sent. `field.fill` puts words in the box whatever’s in it, once for each `n`. `tray` (`Parts/SendTray.swift`) is what’s going, in order, and what else can: it tells `<id>:out:<item>` and `<id>:move` with `item:place`. `other.press` is pressed in place of going to its address.
+- **About a chat** says what’s wrong over it, and leaves out what can’t be changed when it’s over or they’re blocked.
+- **A note the app’s keyboard can’t hold** (over 120,000 characters, or with something in it that it can’t change) is shown to read, in the same frame as a letter, and says where it can be changed.
+- **Locks**: `/mail…` and `/people/mail/…` are Mail’s, `/people/chat/…` and `/people/group/…` are chats’, and everything they open over themselves is the same. The rest is of no area.
+
 ## 2. What it needs
 
 iOS 18 or later. Behind `if #available(iOS 26, *)`: Liquid Glass (`glassEffect`), Apple’s model. Ray tracing only where `supportsRaytracing` and the chip’s built for it (Apple9 family or later); everyone else gets the same picture by shadow map and mirrored drawing. No packages from anyone else.
