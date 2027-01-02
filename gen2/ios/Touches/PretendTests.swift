@@ -1,6 +1,6 @@
 import XCTest
 
-/// The app with a page in it, as somebody would find it: one that’s slow, that ends, that can’t be reached or never speaks. The page is a pretend one
+/// The app with a page in it, as somebody would find it: one that’s slow, that ends or that can’t be reached. (One that never speaks, or has something the app can’t draw, is LateTouches’) The page is a pretend one
 /// (`-IFPretend 1`, Fixtures/pretend.html), which says what it’s heard on every page. Nothing here uses a connection.
 @MainActor final class PretendTests: XCTestCase {
   private var app = XCUIApplication()
@@ -42,13 +42,6 @@ import XCTest
     XCTAssertTrue(words("Heard nothing").exists, "the page had spoken already, so this proves nothing")
     tells("speaks")
     sees("Heard press mark, then go /week", within: Self.long)
-  }
-
-  func testAPageThatNeverSpeaksIsShownItself() {
-    opensOnce()
-    opens("mute")
-    sees("Mark it")
-    XCTAssertTrue(app.webViews.staticTexts["The page itself"].waitForExistence(timeout: Self.long), "what was kept of Today is still in the way")
   }
 
   func testNoConnectionAndThenOne() {
@@ -112,14 +105,6 @@ import XCTest
     sees("Days to come")
     // (it was opened there, and not told to go)
     sees("Heard nothing")
-  }
-
-  func testASheetTheAppCanNotDrawIsShownOnThePage() {
-    opens(isNew: true)
-    press("Open a sheet")
-    XCTAssertTrue(app.webViews.staticTexts["The sheet itself"].waitForExistence(timeout: Self.long), "nothing showed")
-    app.webViews.buttons["Shut it"].tap()
-    sees("Heard press sheet")
   }
 
   func testALinkThatIsRefusedSaysSo() {
@@ -193,16 +178,6 @@ import XCTest
     sees("Thought better of it", within: 60)
     app.buttons["Choose files"].tap()
     XCTAssertTrue(app.buttons["from:files"].waitForExistence(timeout: 60), "it’s only asked once")
-  }
-
-  func testOnThePageItselfWebKitAsksAsItAlwaysHas() {
-    opens(isNew: true)
-    press("Open a sheet")
-    let own = app.webViews.buttons["Choose here"]
-    XCTAssertTrue(own.waitForExistence(timeout: Self.long), "nothing showed")
-    own.tap()
-    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose File'")).firstMatch.waitForExistence(timeout: 60), "WebKit’s menu isn’t there, but \(isThere)")
-    XCTAssertFalse(app.buttons["from:files"].exists)
   }
 
   /// Presses “Choose files” in the app’s own sheet. Where that is.
