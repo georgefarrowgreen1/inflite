@@ -34,4 +34,4 @@ async function large(src: string): Promise<Blob> {
 export const bigPic = (src: string): string => send(src, 'pic', () => large(src));
 /** One of InFlite's own addresses as it is, for the app to ask for as this page would; one that's only here, handed over. */
 export function bigFilm(src: string): string | undefined { const b = blobAt(src); if (b) return send(src, 'film', () => Promise.resolve(b)); if (!URL.canParse(src, location.href)) return undefined; const u = new URL(src, location.href); return u.origin === location.origin && !u.hash ? u.pathname + u.search : undefined; }
-export const bigLetter = (body: string): string | undefined => { const all = new Blob([body]); return all.size && all.size <= MOST.letter ? send(body, 'letter', () => Promise.resolve(all)) : undefined; };
+export const bigLetter = (body: string): string | undefined => { const had = sent.get(body); if (had) return had; const all = new Blob([body]); return all.size && all.size <= MOST.letter ? send(body, 'letter', () => Promise.resolve(all)) : undefined; };
