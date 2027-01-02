@@ -1,0 +1,8 @@
+tests/e2e/native-settled.test.ts tests/e2e/native-tune.test.ts
+tests/e2e/native-read.test.ts tests/e2e/native-trust.test.ts
+tests/e2e/native-pages.test.ts tests/e2e/chats-settings.test.ts tests/e2e/drive.test.ts
+tests/e2e/mail-settings.test.ts tests/e2e/owner-people.test.ts tests/e2e/running.test.ts
+tests/e2e/account.test.ts tests/e2e/alone.test.ts tests/e2e/rules.test.ts
+tests/e2e/bring-all.test.ts tests/e2e/moved.test.ts tests/e2e/mail-crossing.test.ts
+tests/e2e/keys.test.ts tests/e2e/come-back-key.test.ts tests/e2e/paused.test.ts
+tests/e2e/ends.test.ts tests/e2e/notices.test.ts tests/e2e/photo.test.ts tests/e2e/native-locks.test.ts
