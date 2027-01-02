@@ -60,3 +60,10 @@ stand-gone
 stand-never
 stand-broken
 kept-off
+near-day
+near-day-none
+near-day-late
+near-day-long
+near-warn
+near-warn-flood
+near-warn-over

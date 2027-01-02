@@ -656,7 +656,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case ride(OutPart)
     case plan(PlanMore), done(DoneMore), kit(KitMore), planner(PlannerMore)
     case letter(LetterMore), invest(InvestMore), kept(KeptMore), late(LateMore)
-    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore), shelf(ShelfMore), deep(DeepMore)
+    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore), shelf(ShelfMore), deep(DeepMore), near(NearMore)
     case mind(MindPart)
   }
   let id: String
@@ -760,6 +760,7 @@ struct Part: Decodable, Equatable, Identifiable {
       if let p = try FitsMore.read(kind, from: decoder) { return .fits(p) }
       if let p = try ShelfMore.read(kind, from: decoder) { return .shelf(p) }
       if let p = try DeepMore.read(kind, from: decoder) { return .deep(p) }
+      if let p = try NearMore.read(kind, from: decoder) { return .near(p) }
       return .other
     }
   }
@@ -777,7 +778,7 @@ private struct PartRead: Decodable {
   struct Whole: Error {}
   /// What a page would mislead without: its words and its warnings, what’s been typed, set or said on it, who it goes to, and what’s the whole of its page.
   // (not a `field`, whose own button goes with it, nor a `choose`, which is mostly how a page is looked at)
-  static let needed: Set<String> = ["say", "note", "write", "input", "people", "pick", "slide", "talk", "mind", "ride", "planner", "ask1", "rows"]
+  static let needed: Set<String> = ["say", "note", "write", "input", "people", "pick", "slide", "talk", "mind", "ride", "planner", "ask1", "rows", "nearWarn"]
   private enum Keys: String, CodingKey { case id, k }
 
   init(from decoder: Decoder) throws {
@@ -936,6 +937,7 @@ enum NativePaths {
     "/mail/new", "/money/held/:id", "/money/company", "/search", "/file/:id", "/space/:id", "/bin", "/weather/map", "/people/chat/:id/about", "/people/group/:id/about", "/welcome",
     "/astra/garage", "/astra/events", "/astra/event/:id", "/astra/times", "/astra/phone", "/settings/jobs", "/settings/jobs/:id", "/settings/likes", "/ask/checked/:id", "/settings/connections", "/settings/recovery", "/settings/storage", "/settings/look", "/settings/lock",
     "/fitness/progress/training",
+    "/weather/day/:id",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"

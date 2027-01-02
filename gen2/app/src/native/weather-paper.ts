@@ -1,6 +1,6 @@
 // The weather, for the app to draw: any warning first, then now, the hours, and the rest of the web's page in the order they've put it in (../screens/weather/whole.tsx).
 // Every sentence is one the web's page says. Pure.
-import { chartOf, glyphFor, lower, radarSays, soonChart, soonSays, spanOf, spotHref, sureSays, warmth, LEVELS, type ChartOf, type Fcast, type Seen, type Units, type What } from '../parts/sky.ts';
+import { chartOf, glyphFor, lower, radarSays, soonChart, soonSays, spanOf, spotHref, sureSays, warmth, LEVELS, type ChartOf, type Fcast, type Seen, type Spot, type Units, type What } from '../parts/sky.ts';
 import { arranged, type Page as Order, type PartId } from '../parts/weather/page.ts';
 import { tipsOf, type Commute } from '../parts/weather/tips.ts';
 import { cap, dayAt, dayShort, timeAt } from '../parts/words.ts';
@@ -9,13 +9,14 @@ import { HOW, changedOf, goodOf, noneSays, covers, normalOf, recordSays, usualSa
 import { bestSays, daysLeft, eachSays, firstDay, roofsOf, sunChart, sunSays } from '../screens/weather/panels.ts';
 import { agedSaid, creditSaid, uncheckedSaid, type Chosen } from '../screens/weather/telling.ts';
 import { list, quietly } from './bits.ts';
+import { warnedHref } from './near-sky.ts';
 import { AGAIN, acts, hoursOf, over, type Page } from './page-bits.ts';
 import type { Act, Part, Row, Scene } from './paper.ts';
 import { dialsOf, lakeOf, rangeOf, skyPart, type Picked } from './sky-paper.ts';
 
 /** One of their places, and how it is there. */
 export interface Place { id: string; label: string; home?: boolean; href: string; now?: { temp: number; label: string; high: number; low: number; sky?: Fcast['now']['sky'] } | null; lat?: number; lon?: number; /** theirs to take off */ mine?: boolean }
-export interface Asked {
+export interface Asked { /** (14) a warning is a page of its own, for wherever this is */ deep?: true; spot?: Spot | null;
   /** as it is by now (sky.ts, asOf) */ f: Fcast; now: number; u: Units; seen: Seen | null; what: What; /** the days past the tenth show */ far: boolean; /** and every good time there is */ every: boolean; page: Order | null; commute: Commute | null;
   /** all that's beside the forecast, when it's come */ more: { data?: More; at: number; error: boolean }; chosen?: Chosen; /** there's nothing they want good times for */ none: boolean; record: Parameters<typeof recordSays>[0] | null | undefined;
   place: string; /** the clock at home, which one that's there differs from */ zone: string; online: boolean; places: Place[]; /** they haven't said where home is */ lost: boolean; notes: Part[]; scene?: Scene; stale: boolean; /** the app has the glass look (./here.ts): its week is one card, and what's changed now and then is under one button in the corner */ glass?: boolean;
@@ -62,7 +63,7 @@ export function weatherPaper(a: Asked): { paper: Page; does: Record<string, Pres
     sure: () => { const s = sureSays(f.days, today, u); return s ? one('sure', row('sure', s.say, { detail: s.why }), { title: 'How sure this is' }) : []; },
     record: () => { if (!a.record) return []; const { title, text } = recordSays(a.record, u); return one('record', row('record', title, { detail: `${text}${f.corrected ? ' This forecast is put right by what it usually gets wrong here.' : ''}` }), { title: 'How close it’s been' }); },
   };
-  const warned = f.warnings.map((w, i): [string, typeof w] => [w.id ?? String(i), w]), hours: Part[] = wants('strip') || wants('hours') ? [{ id: 'hours', k: 'hours', items: hoursOf(f.hours.slice(0, 24), zone, today) }] : [];
+  const warned4 = (w: (typeof f.warnings)[number]) => w.id || a.deep ? warnedHref(a.deep ? a.spot ?? null : null, w) : '/weather?whole=1', warned = f.warnings.map((w, i): [string, typeof w] => [w.id ?? String(i), w]), hours: Part[] = wants('strip') || wants('hours') ? [{ id: 'hours', k: 'hours', items: hoursOf(f.hours.slice(0, 24), zone, today) }] : [];
   // (with the glass look nothing's said twice: how it feels is a word under how warm it is, and the week is straight after the hours, so neither has a place of its own)
   const feels = warmth(f.now.feels, u), told = [a.glass && feels !== warmth(f.now.temp, u) && `Feels like ${feels}.`, radar?.say ?? f.say, soon && !soon.falls && soon.say, f.why].filter(Boolean).join(' '), week = a.glass && wants('days') ? made.days() : [];
   if (a.sky) return byDay(a.sky);
@@ -79,7 +80,7 @@ export function weatherPaper(a: Asked): { paper: Page; does: Record<string, Pres
     }, days = wants('days'), theirsToo = a.places.filter((x) => a.away || !x.home);
     const order2 = [...order.main, ...order.side], under = isToday ? order2.flatMap((x) => (mine[x] ?? made[x])()) : [...(wants('tips') ? dials('wear', wear) : []), ...(wants('detail') ? dials('detail', all.filter((x) => x.d !== 'wear')) : [])];
     const lakes: Part[] = theirsToo.length ? [{ id: 'places', k: 'lakes', title: 'Your places', items: theirsToo.map((x) => ({ id: `place:${x.id}`, name: x.label, href: x.href, ...(x.now ? { temp: warmth(x.now.temp, u), word: x.now.label, ...(x.now.sky && x.lat !== undefined && x.lon !== undefined ? { scene: lakeOf({ lat: x.lat, lon: x.lon, now: { ...x.now, sky: x.now.sky } }, now) } : {}) } : {}), ...(x.mine ? { left: press(`forget:${x.id}`, 'Take it off', { forget: x.id }, { glyph: 'close' }) } : {}) })) }] : [];
-    const alarm = warned.map(([id, w]): Act => ({ id: `warning:${id}`, label: `${w.title.replace(/[.\s]+$/, '')}, ${w.level}`, glyph: 'alert', kind: w.level === 'red' ? 'danger' : 'plain', href: w.id ? `/weather?warning=${encodeURIComponent(w.id)}` : '/weather?whole=1' }));
+    const alarm = warned.map(([id, w]): Act => ({ id: `warning:${id}`, label: `${w.title.replace(/[.\s]+$/, '')}, ${w.level}`, glyph: 'alert', kind: w.level === 'red' ? 'danger' : 'plain', href: warned4(w) }));
     return { does, paper: {
       title: sky.big, says: sky.word, ...over(a.scene), up, acts: corner, parts: [
         ...acts('warned', alarm), ...a.notes.filter((x) => x.k === 'say'), { ...sky, ...(days ? {} : { days: [] }), ...(wants('hours') || wants('strip') ? {} : { hours: undefined, waiting: undefined, none: undefined }) },
@@ -97,7 +98,7 @@ export function weatherPaper(a: Asked): { paper: Page; does: Record<string, Pres
       ...warned.map(([id, w]): Part => ({ id: `warning:${id}`, k: 'say', text: `${LEVELS[w.level].name}: ${w.title}. ${spanOf(w, zone, now)}.` })), ...a.notes.filter((x) => x.k === 'say'), ...hours,
       ...(told || !a.glass ? [{ id: 'now', k: 'say', text: told || `${radar?.label ?? f.now.label}.` } satisfies Part] : []), ...week,
       ...(soon?.falls ? chart('soon', radar ? `The forecast: ${lower(soon.say)}` : soon.say, soonChart(f.soon, u)) : []), ...(a.glass ? [] : [{ id: 'today', k: 'figures', items: [{ label: 'Feels like', value: feels }, { label: 'High', value: warmth(d.high, u) }, { label: 'Low', value: warmth(d.low, u) }] } satisfies Part]),
-      ...list('warnings', warned.map(([id, w]) => row(`warned:${id}`, w.title, { detail: `${LEVELS[w.level].name}. ${spanOf(w, zone, now)}. ${LEVELS[w.level].means}`, glyph: 'alert', tone: 'late', href: w.id ? `/weather?warning=${encodeURIComponent(w.id)}` : '/weather?whole=1' })), { title: 'Official warnings' }),
+      ...list('warnings', warned.map(([id, w]) => row(`warned:${id}`, w.title, { detail: `${LEVELS[w.level].name}. ${spanOf(w, zone, now)}. ${LEVELS[w.level].means}`, glyph: 'alert', tone: 'late', href: warned4(w) })), { title: 'Official warnings' }),
       ...(!f.covered ? quietly('unwarned', 'InFlite doesn’t read official warnings for this place. Its own weather service will have them.') : !f.checked ? one('unchecked', row('unchecked', uncheckedSaid(f.unread, !!f.warnings.length), { tone: 'late', glyph: 'cloud', acts: [{ id: AGAIN, label: 'Try again' }] })) : []),
       ...a.notes.filter((x) => x.k !== 'say'), ...(aged ? one('aged', row('aged', aged, { tone: 'late', glyph: 'cloud', acts: [{ id: AGAIN, label: 'Try again' }] })) : []),
       ...(a.lost ? one('where', row('where', 'You haven’t said where home is, so this is roughly where you’re connected from.', { glyph: 'pin', acts: [press('places', 'Choose a place', 'places')] })) : []),

@@ -1,0 +1,91 @@
+import XCTest
+
+/// A day’s weather, a warning, what’s waiting for a yes and the rest of their kind: what the web says of each is read whole, and everything on a picture is where a finger would look for it.
+final class NearTests: XCTestCase {
+  private func file(_ name: String) throws -> [String: Any] {
+    let at = try XCTUnwrap(Bundle(for: NearTests.self).url(forResource: "paper-\(name)", withExtension: "json"), name)
+    return try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: at)) as? [String: Any], name)
+  }
+  private func paper(_ name: String) throws -> Paper { try Paper.read(try file(name)) }
+  private let days = ["near-day", "near-day-none", "near-day-late", "near-day-long"]
+  private let warnings = ["near-warn", "near-warn-flood"]
+
+  func testTheyAreAllDrawn() throws {
+    for name in days + warnings + ["near-warn-over"] {
+      let one = try paper(name)
+      XCTAssertFalse(one.hasMore, name)
+      XCTAssertTrue(one.isDeep, name)
+      XCTAssertEqual(Set(one.parts.map(\.id)).count, one.parts.count, name)
+    }
+    for path in ["/weather/day/2026-12-26"] { XCTAssertTrue(NativePaths.isMade(path), path) }
+  }
+
+  func testADayHasItsHoursOverTheLake() throws {
+    for name in days {
+      let one = try paper(name), day = try XCTUnwrap(one.nearDay, name)
+      XCTAssertTrue(one.isOverSky, name)
+      XCTAssertTrue(!day.stops.isEmpty || day.none != nil || day.wait == true, name)
+      for stop in day.stops {
+        XCTAssertTrue([stop.t, stop.r, stop.w, stop.warm].allSatisfy { $0 >= 0 && $0 <= 1 }, "\(name) \(stop.time)")
+        // (it’s one of the hours the lake can be looked at in)
+        XCTAssertTrue(one.scene?.hours?.contains { abs($0.at - (day.lake + stop.at)) < 1.01 } ?? false, "\(name) \(stop.time)")
+      }
+    }
+    let day = try XCTUnwrap(try paper("near-day").nearDay)
+    XCTAssertEqual(day.stops[day.home].time, "20:00")
+    XCTAssertEqual(day.turn.before?.label, "Today")
+  }
+
+  func testAWarningIsWholeOrNotThere() throws {
+    for name in warnings {
+      let warn = try XCTUnwrap(try paper(name).nearWarn, name)
+      XCTAssertLessThanOrEqual(warn.bar.from, warn.bar.to, name)
+      for area in warn.map?.areas ?? [] { XCTAssertEqual(area.ring.count % 2, 0, name) }
+    }
+    // one that can’t be read is never a page with its warning left off
+    var broken = try file("near-warn"), parts = try XCTUnwrap(broken["parts"] as? [[String: Any]])
+    let at = try XCTUnwrap(parts.firstIndex { $0["k"] as? String == "nearWarn" })
+    parts[at]["level"] = "mauve"
+    broken["parts"] = parts
+    XCTAssertNil(try? Paper.read(broken))
+  }
+
+  func testAFingerIsSomewhere() {
+    let ats = [0.0, 0.25, 0.5, 1]
+    XCTAssertEqual(NearSums.near(0.3, ats), 1)
+    XCTAssertEqual(NearSums.near(9, ats), 3)
+    XCTAssertNil(NearSums.near(0.3, []))
+    XCTAssertEqual(NearSums.part(-4, of: 100), 0)
+    XCTAssertEqual(NearSums.part(.nan, of: 100), 0)
+    XCTAssertEqual(NearSums.part(50, of: 0), 0)
+    XCTAssertEqual(NearSums.part(150, of: 100), 1)
+  }
+
+  func testWhatIsSaidStaysOnThePhone() {
+    for x in stride(from: 0.0, through: 393, by: 13) {
+      let left = NearSums.left(184, over: x, in: 393, side: 16)
+      XCTAssertGreaterThanOrEqual(left, 16)
+      XCTAssertLessThanOrEqual(left + 184, 377)
+    }
+    // (wider than there’s room for: from its beginning)
+    XCTAssertEqual(NearSums.left(500, over: 200, in: 393, side: 16), 16)
+  }
+
+  func testWordsAlongTheFootNeverTouch() {
+    XCTAssertEqual(NearSums.clear([(0, 40), (0.25, 40), (0.3, 40), (1, 40)], in: 360), [0, 1, 3])
+    XCTAssertEqual(NearSums.clear([(0, 40), (0.95, 40), (1, 40)], in: 360), [0, 2])
+    XCTAssertEqual(NearSums.clear([(0, 40)], in: 360), [0])
+    XCTAssertEqual(NearSums.clear([], in: 360), [])
+    XCTAssertEqual(NearSums.clear([(0, 200), (1, 200)], in: 360), [0], "two that can’t both be there are one")
+  }
+
+  func testTheSunGoesUpAndDown() throws {
+    XCTAssertEqual(NearSums.sun(0).y, 0, accuracy: 0.001)
+    XCTAssertEqual(NearSums.sun(0.5).y, 1, accuracy: 0.001)
+    XCTAssertEqual(NearSums.sun(1).y, 0, accuracy: 0.001)
+    XCTAssertNil(NearSums.done(up: 8, down: 16, now: nil))
+    XCTAssertEqual(NearSums.done(up: 8, down: 16, now: 12), 0.5)
+    XCTAssertEqual(NearSums.done(up: 8, down: 16, now: 20), 1)
+    XCTAssertEqual(NearSums.done(up: 8, down: 16, now: 2), 0)
+  }
+}

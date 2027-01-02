@@ -4,28 +4,32 @@ import { useRef, useState } from 'preact/hooks';
 import { me, online, useRoute } from '../data.ts';
 import { useNow } from '../parts/now.ts';
 import { seen } from '../parts/rain-map.ts';
-import { asOf, near, really, reaches, spotFrom, toKm, type What } from '../parts/sky.ts';
+import { glyphOf, hrefOf } from '../parts/kinds.ts';
+import { asOf, near, really, reaches, spotFrom, toKm, whileOn, type What } from '../parts/sky.ts';
 import { here } from '../parts/weather/device.ts';
 import { dayAt } from '../parts/words.ts';
 import { ArrangeSheet } from '../screens/weather/arrange.tsx';
 import { WhoseSheet } from '../screens/weather/credits.tsx';
 import { NoticesSheet } from '../screens/weather/notices.tsx';
-import { PlacesSheet, asking, forget, toKept, useKept } from '../screens/weather/places.tsx';
+import { PlacesSheet, asking, forget, toKept, useKept, useSpot } from '../screens/weather/places.tsx';
 import { PanelsSheet } from '../screens/weather/solar.tsx';
 import { LookFor, putIn, useChosen, useMore, wantsNone } from '../screens/weather/times.tsx';
 import { CommuteSheet } from '../screens/weather/tips.tsx';
 import { UnitsSheet, units } from '../screens/weather/units.tsx';
 import { older } from './bits.ts';
-import { glassy, skied, whole } from './here.ts';
-import type { Does, Maker } from './made.ts';
+import { deep14, glassy, skied, whole } from './here.ts';
+import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { ofForecast, onwards, sceneOf } from './scene.ts';
 import { dayOf } from './sky-paper.ts';
 import { viewOf, weatherPaper, type Press } from './weather-paper.ts';
+import { Warned } from './warned.tsx';
 import { sheet, useOnItsWay, usePaper, useShellSaid } from './wires.tsx';
 
-const Weather: Maker = ({ at, query, say }) => {
-  const days = skied(), mine = !!me.value && Object.keys(query).every((q) => days && ['place', 'lat', 'lon', 'label', 'day'].includes(q)), away = days ? spotFrom(query) : null, u = units.value, clock = useNow(), { now, zone } = clock, kept = useKept(), r = useRoute('weather.get', mine ? asking(away, u) : null, { every: 10 * 60e3, hold: true }), more = useMore(r.data), chosen = useChosen(), shell = useShellSaid(at), onWay = useOnItsWay('weather'), [what, look] = useState<What>('temp'), [far, showFar] = useState(false), [every, showAll] = useState(false), [picked, pick] = useState<string | null>(query.day ?? null);
+const Weather: Maker = (p) => p.query.warning !== undefined && deep14() ? <Warned {...p} /> : <Here {...p} />;
+export default Weather;
+function Here({ at, query, say }: MakerProps) {
+  const days = skied(), deep = deep14(), mine = !!me.value && (deep || Object.keys(query).every((q) => days && ['place', 'lat', 'lon', 'label', 'day'].includes(q))), u = units.value, clock = useNow(), { now, zone } = clock, kept = useKept(), what4 = useSpot(deep && query.item ? { item: query.item } : {}, kept.all), for4 = deep && query.item ? what4 : null, away = for4 ? for4.spot : days ? spotFrom(query) : null, r = useRoute('weather.get', mine ? asking(away, u) : null, { every: 10 * 60e3, hold: true }), more = useMore(r.data), chosen = useChosen(), shell = useShellSaid(at), onWay = useOnItsWay('weather'), [what, look] = useState<What>('temp'), [far, showFar] = useState(false), [every, showAll] = useState(false), [picked, pick] = useState<string | null>(query.day ?? null);
   // (somewhere else is looked at from today again)
   const spot = `${query.place ?? ''},${query.lat ?? ''},${query.lon ?? ''},${query.day ?? ''}`, was = useRef(spot); if (was.current !== spot) { was.current = spot; pick(query.day ?? null); }
   const f = r.data && asOf(r.data, now), mineIs = chosen.data?.choices, page = mineIs?.page ?? here.value.page, commute = mineIs?.commute ?? here.value.commute, record = useRoute('weather.record', f ? { query: toKm({ lat: f.lat, lon: f.lon }) } : null, { fresh: 36e5 }).data?.record, home = f && kept.all.find((p) => near(p, f) && (!!away || !!p.home)), place = home?.label ?? f?.place ?? '', idOf = (p: (typeof kept.all)[number]) => p.id ?? `${p.lat},${p.lon}`;
@@ -34,7 +38,7 @@ const Weather: Maker = ({ at, query, say }) => {
   const scene = still && whole() ? { ...still, hours: onwards(f, now, its) } : still;
   const got = f && weatherPaper({
     f, now, u, seen: seen.value, what, far, every, page, commute, more: { data: more.data, at: more.at, error: !!more.error && !more.waiting }, chosen: chosen.data, none: wantsNone(chosen.data, more.data), record, place, zone: me.value?.zone ?? zone, online: online.value, stale: !!r.stale || !!r.error, glass: glassy(), ...(day ? { sky: { day, waiting: !its && !reaches(f, day) && theirs.waiting, ...(its ? { its } : {}), ...(theirs.error ? { none: online.value ? 'The hours of this day couldn’t be read just now.' : 'The hours of this day aren’t on this phone yet.' } : {}) } } : {}), ...(away && !home?.home ? { away: true } : {}),
-    places: kept.all.filter((p) => !days || !away || !near(p, f)).map((p) => ({ id: idOf(p), label: p.label, lat: p.lat, lon: p.lon, home: p.home, href: p.home ? '/weather' : toKept(p), now: p.now, mine: !!p.id && !!p.mine })), lost: kept.known && !kept.all.some((p) => p.home), notes: [...shell, ...older(r, online.value, clock)], ...(scene ? { scene } : {}),
+    places: kept.all.filter((p) => !days || !away || !near(p, f)).map((p) => ({ id: idOf(p), label: p.label, lat: p.lat, lon: p.lon, home: p.home, href: p.home ? '/weather' : toKept(p), now: p.now, mine: !!p.id && !!p.mine })), lost: kept.known && !kept.all.some((p) => p.home), notes: [...shell, ...older(r, online.value, clock), ...(for4?.item && f ? [{ id: 'for', k: 'list' as const, rows: [{ id: 'for', title: for4.item.title, glyph: glyphOf(for4.item), detail: whileOn(for4.item, f, u, dayAt(f.zone, now)) || for4.note, href: hrefOf(for4.item) }] }] : []), ...(for4?.note && f ? [{ id: 'nowhere', k: 'say' as const, text: for4.note, quiet: true as const }] : [])], ...(deep ? { deep: true as const, spot: away ?? null } : {}), ...(scene ? { scene } : {}),
   });
   const run = (p: Press) => (value?: string) => {
     if (p === 'more') return more.refresh(); if (p === 'far') return showFar(!far); if (p === 'every') return showAll(!every); if (typeof p === 'object') { if ('keep' in p) return putIn(p.keep, f!, place, now); if ('forget' in p) { const x = kept.all.find((k) => idOf(k) === p.forget); return x && forget(x); } if ('day' in p) return pick(value ?? null); return look(value === 'rain' || value === 'wind' ? value : 'temp'); }
@@ -42,6 +46,5 @@ const Weather: Maker = ({ at, query, say }) => {
   };
   // (with nowhere to have the weather for, somewhere is found first)
   const none = !f && r.error && !r.waiting ? r.error.code === 'cannot' ? { title: onWay?.title ?? 'Where do you want the weather for?', says: onWay?.says ?? 'Find somewhere, or use where you are.', look: 'plain' as const, up: { href: '/', label: 'Today' }, parts: [{ id: 'find', k: 'acts' as const, acts: [{ id: 'places', label: 'Find a place', kind: 'go' as const }] }] } : lost('The weather', r.error, online.value, { up: { href: '/', label: 'Today' } }) : undefined;
-  const does: Does = { places: run('places'), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, run(p)])), [AGAIN]: () => r.refresh() }; usePaper(say, !mine ? null : got?.paper ?? none, does); return null;
-};
-export default Weather;
+  const does: Does = { places: run('places'), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, run(p)])), [AGAIN]: () => r.refresh() }; usePaper(say, !mine ? null : for4?.gone ? { title: 'What this was for isn’t here', says: 'It may have been removed, or it isn’t shared with you any more.', look: 'plain', up: { href: '/weather', label: 'Weather' }, parts: [{ id: 'home', k: 'acts', acts: [{ id: 'athome', label: 'See the weather at home', kind: 'go', href: '/weather' }] }] } : got?.paper ?? none, does); return null;
+}
