@@ -8,7 +8,7 @@ import type { Does } from './made.ts';
 import { openOut } from './out.ts';
 import type { Act, Paper, Part } from './paper.ts';
 import type { Ground, Seen } from './parts-whole.ts';
-import { againBig, bigFilm, bigLetter, bigPic } from './whole-send.ts';
+import { againBig, bigFilm, bigLetter, bigPic, letters as ready } from './whole-send.ts';
 
 /** What's on the page hasn't changed, and what's to be said of it has. (./reads.ts hears it) */
 const afresh = (): void => { document.dispatchEvent(new Event('change')); };
@@ -34,6 +34,8 @@ export function groundOf(of: MapOf): Ground {
 }
 /** What can be done with this one, in the corner. */
 export function actsOf(all: MenuItem[], does: Does): Act[] { return all.map((i, n) => { const id = `view:do:${n}`; does[id] = () => i.onPick ? i.onPick() : i.href ? i.href.startsWith('/') ? go(i.href) : openOut(i.href) : undefined; return { id, label: i.label, ...(i.glyph ? { glyph: i.glyph } : {}) }; }); }
+/** One that's made ready stays so while it's looked at: a page is read again at each thing that moves on it. */
+function readied(html: string, pictures: boolean): ReturnType<typeof letterBody> { const key = `${pictures ? 'p' : ''}:${html}`; let its = ready.get(key); if (!its) { its = letterBody(html, pictures); if (ready.size > 5) ready.delete(ready.keys().next().value!); ready.set(key, its); } return its; }
 /** What was told of the part to keep, or nothing for what isn't one. */
 export function keptOf(v: string | undefined): Kept | null { const n = (v ?? '').split(',').map(Number), [x, y, size, turn] = n; return n.length === 4 && n.every(Number.isFinite) && x! >= 0 && x! <= 1 && y! >= 0 && y! <= 1 && size! > 0 && size! <= 1 && [0, 1, 2, 3].includes(turn!) ? { x: x!, y: y!, size: size!, turn: turn as Kept['turn'] } : null; }
 /** Only ever a web page: nothing else a letter has in it is followed from here. */
@@ -55,7 +57,7 @@ export function wholeIn(e: Element, name: (kind: string, called: string, does: (
   const t = toldOf(e.matches('.i-crop-all') ? e.querySelector('.i-crop') ?? e : e); if (!t) return null;
   if (t.is === 'code') return { id: name('qr', t.label, () => {}), k: 'qr', label: t.label, value: t.value };
   if (t.is === 'crop') { const pic = bigPic(t.src); return pic ? { id: name('crop', t.label, (v) => { const k = keptOf(v); if (k) t.onChange(k); }), k: 'crop', label: t.label, pic } : null; }
-  if (t.is !== 'letter') return null; const { body, own } = letterBody(t.html, t.images), key = bigLetter(body); if (!key) return null;
+  if (t.is !== 'letter') return null; const { body, own } = readied(t.html, t.images), key = bigLetter(body); if (!key) return null;
   const id = name('framed', t.label, (to) => { const safe = followable(to); if (safe) openOut(safe); }, () => { againBig(body); afresh(); });
   return { id, k: 'framed', label: t.label, key, ...(own ? { own: true as const } : {}), ...(t.images ? { pictures: true as const } : {}) };
 }

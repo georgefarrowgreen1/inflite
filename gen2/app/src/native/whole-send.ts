@@ -10,8 +10,10 @@ export const PIECE = 600_000, MOST = { pic: 12_000_000, film: 400_000_000, lette
 const ACROSS = 3200;
 type Sort = keyof typeof MOST;
 const sent = new Map<string, string>(); let times = 0;
+/** The last few letters, made ready (./whole.ts). They go with the rest. */
+export const letters = new Map<string, { body: string; own: boolean }>();
 /** All of it's to be sent again: the app has let go of what it had. */
-export const forgetBig = (): void => { sent.clear(); };
+export const forgetBig = (): void => { sent.clear(); letters.clear(); };
 /** This one is, whatever became of it. Its key's another, so what was still on its way by the last isn't taken for it. */
 export const againBig = (src: string): void => { sent.delete(src); };
 export type Tells = (m: { key: string; sort: Sort; at: number; whole: number; bytes: string }) => Promise<unknown>;
