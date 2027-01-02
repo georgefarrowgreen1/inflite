@@ -1,0 +1,8 @@
+tests/e2e/native-settled.test.ts
+tests/e2e/owner-people.test.ts
+tests/e2e/mail-settings.test.ts
+tests/e2e/chats-settings.test.ts
+tests/e2e/native-tune.test.ts
+tests/e2e/native.test.ts
+tests/e2e/native-locks.test.ts
+tests/e2e/native-pages.test.ts
