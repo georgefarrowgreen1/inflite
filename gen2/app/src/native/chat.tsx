@@ -75,9 +75,9 @@ function Talking({ at, query, say, shows, chat }: MakerProps & { chat: Of }) {
   const does: Does = {
     earlier: () => { if (talk.lines.length < most + FEW) talk.older?.get(); show(most + FEW); },
     async say(t = '') {
-      if (!t.trim()) return; /* (the app's box empties as soon as it's sent, so it has to be given it anew, even if it's just what it was given before) */ const over = t.length - LETTERS, again = () => { setTimeout(() => put(t), 50); }; put(''); if (over > 0) { again(); return pass(`That’s ${count(over, 'letter')} too long. Send it in two.`); }
-      const was = typed.now ?? talk.draft.t, to = reNow.current; sending.current = true; /* (what it answers goes with it, and comes back with the words if it couldn't) */ if (to) answers(undefined); const went = await tried(() => send(id, { t, ...(to ? { re: to } : {}) })); sending.current = false; const next = typed.since; typed.since = undefined;
-      if (!went.ok) { if (to && !reNow.current) answers(to); void keeps(t).catch(() => {}); return again(); } typed.had.add(was).add(t).add(talk.draft.t); typed.now = given.current = ''; put(undefined);
+      if (!t.trim()) return; /* (the app's box empties as soon as it's sent, so it has to be given it anew, even if it's just what it was given before) */ const over = t.length - LETTERS, again = (it = t) => { setTimeout(() => put(it), 50); }; put(''); if (over > 0) { again(); return pass(`That’s ${count(over, 'letter')} too long. Send it in two.`); }
+      const was = typed.now ?? talk.draft.t, to = reNow.current; sending.current = true; /* (what it answers goes with it, and comes back with the words if it couldn't: theirs, and not that of whatever they've begun to answer meanwhile) */ if (to) answers(undefined); const went = await tried(() => send(id, { t, ...(to ? { re: to } : {}) })); sending.current = false; const next = typed.since; typed.since = undefined;
+      if (!went.ok) { /* (but once they've typed more, those words are in the app's box, and what it says they answer is so) */ const all = next ? `${t}\n${next}` : t; if (!next || !reNow.current) answers(to); void keeps(all).catch(() => {}); return again(all); } typed.had.add(was).add(t).add(talk.draft.t); typed.now = given.current = ''; put(undefined);
       // (what was being written on another device, or on the web's page, was in the app's box: it's been sent, or it was taken out)
       if (was && !t.trim().startsWith(was.trim())) await keep(id, { t: '' }).catch(() => {});
       if (next || reNow.current) void keeps(next ?? '').catch(() => {}); else redraft(id);
@@ -92,14 +92,14 @@ function Talking({ at, query, say, shows, chat }: MakerProps & { chat: Of }) {
   const cards = opening || !ok || !new4 ? [] : talk.lines.slice(-most).filter(asks).slice(-ASKS);
   if (new4) for (const l of talk.lines.slice(-most)) { const c = asks(l); if (c?.is === 'event') { for (const w of ['yes', 'maybe', 'no'] as const) does[`${w}:${l.id}`] = () => answerTo(l, c, w); /* (what's said twice is taken back) */ const its = l.marks.find((m) => m.mine)?.mark.say; if (its) does[`back:${l.id}`] = () => answerTo(l, c, its); } else if (c?.is === 'times') does[`keep:${l.id}`] = () => keepTime(c); }
   // (only what was offered: canOf. What can't be undone the app's asked about already)
-  const over = (l: Line, made: Parameters<typeof sheet>[0]) => () => { if (l.body) sheet(made); }, page = (l: Line, what: 'edit' | 'pick') => () => go(`${chatHref(id, chat.kind === 'group', l.id)}&do=${what}`);
+  const over = (l: Line, made: Parameters<typeof sheet>[0]) => () => { if (l.body) sheet(made); }, /* (come back to with `write` still on it, it'd bring the keyboard up again) */ page = (l: Line, what: 'edit' | 'pick') => () => { if (query.write) go(at, { replace: true }); go(`${chatHref(id, chat.kind === 'group', l.id)}&do=${what}`); };
   /** What's being answered is kept with the words as they are now; but not while some are on their way, as those would be put back. */
   const replies = (to: string | undefined) => { answers(to); if (!sending.current) void keeps(typed.now ?? talk.draft.t).catch(() => {}); };
   if (holds) {
     does['answer:off'] = () => replies(undefined);
     for (const l of talk.lines.slice(-most)) { const all: Does = {
       mark: (r = '') => r && !oneEmoji(r) ? undefined : tried(() => mark(l.id, { r: r || undefined })), answer: () => replies(l.id), on: over(l, (shut) => <ChatPick title="Send on" onSend={(to, words) => forward([l.id], to, words || undefined)} onClose={shut} />), plan: over(l, (shut) => <SayIt said={{ text: l.body!.t!, at: l.at }} over={{}} also={[]} onClose={shut} />),
-      save: async () => { for (const f of keepable(l)) if (!await save(l.id, f.id)) return; }, take: () => tried(() => takeBack(l.id)), hide: () => tried(() => hide([l.id])), drop: async () => { if ((await tried(() => drop(l.id))).ok) pass('It won’t be sent'); }, edit: page(l, 'edit'), pick: page(l, 'pick'),
+      save: async () => { for (const f of keepable(l)) if (!await save(l.id, f.id)) return; }, take: () => tried(() => takeBack(l.id)), hide: async () => { if ((await tried(() => hide([l.id]))).ok && reNow.current === l.id) replies(undefined); }, drop: async () => { if ((await tried(() => drop(l.id))).ok) pass('It won’t be sent'); }, edit: page(l, 'edit'), pick: page(l, 'pick'),
       details: over(l, (shut) => <Details of={l} chat={chat} onClose={shut} />), report: () => sheet((shut) => <Report account={l.by} chat={id} line={l} onClose={shut} />) }; for (const what of canOf(l)) if (all[what]) does[`${what}:${l.id}`] = all[what]; }
   }
   for (const x of pics) does[`see:${x.line}`] = () => see(x.id);
