@@ -73,6 +73,12 @@ struct Flag: Codable, Equatable {
   var id: String
   var on: Bool
   var off: Bool?
+  /// Ticked, it’s done. Without this it’s only chosen.
+  var todo: Bool?
+  /// Only what’s done is ever crossed out. `mine` is what a finger has just made of it, before the page has said.
+  func crosses(mine: Bool? = nil) -> Bool { todo == true && (mine ?? on) }
+  /// How a tick’s said to whoever’s listening. What’s only picked isn’t done.
+  static func said(on: Bool, isTodo: Bool) -> String { isTodo ? on ? "Done" : "Not done" : on ? "Chosen" : "Not chosen" }
 }
 
 struct PaperRow: Codable, Equatable, Identifiable {

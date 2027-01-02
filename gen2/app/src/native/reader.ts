@@ -94,7 +94,7 @@ export function read(root: Element, eyes: Eyes): Read {
     const kind = `row:${tidy(href ?? '') || title}`; return {
       id: id('row', href ?? title), title, ...(detail ? { detail } : {}), ...(end ? { end } : {}), ...(lead ? face(lead, title) : {}), ...(sealed && !end ? { end: 'Sealed' } : {}),
       ...(unread ? { tone: 'unread' as const } : e.querySelector('[data-tone="bad"], [data-bad]') || state === 'stuck' ? { tone: 'late' as const } : e.getAttribute('data-done') !== null && !tick ? { tone: 'past' as const } : {}),
-      ...(href ? { href } : open && !off(open) ? { press: can('open', kind, press(open)) } : {}), ...(tick ? { tick: flag(tick, 'tick') } : {}), ...(turn ? { turn: flag(turn, 'turn') } : {}), ...(e.getAttribute('data-on') !== null || e.getAttribute('aria-current') || e.getAttribute('aria-checked') === 'true' ? { chosen: true } : {}),
+      ...(href ? { href } : open && !off(open) ? { press: can('open', kind, press(open)) } : {}), ...(tick ? { tick: { ...flag(tick, 'tick'), ...(e.closest('.i-checks, .i-today-row') ? { todo: true as const } : {}) } } : {}), ...(turn ? { turn: flag(turn, 'turn') } : {}), ...(e.getAttribute('data-on') !== null || e.getAttribute('aria-current') || e.getAttribute('aria-checked') === 'true' ? { chosen: true } : {}),
       ...(presses.length ? { acts: presses.map(act) } : {}),
     };
   }

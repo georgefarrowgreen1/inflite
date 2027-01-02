@@ -416,6 +416,8 @@ struct AskOnePart: Decodable, Equatable {
   struct Find: Decodable, Equatable {
     var label: String
     var value: String
+    /// It’s a name that’s being made up: nothing’s looked for, so there’s no magnifying glass.
+    var makes: Bool?
     var rows: [PaperRow]
     var none: String?
   }

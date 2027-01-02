@@ -53,7 +53,7 @@ export interface Drawn {
 export interface Row {
   id: string; title: string; detail?: string; /** at its end: a time, an amount */ end?: string; glyph?: string; face?: Face; pic?: string; /** (14) several, one over the edge of the next: who a space is */ faces?: Face[];
   /** `late` stands out, `past` steps back, `unread` is bold with a dot */ tone?: 'late' | 'past' | 'unread';
-  href?: string; /** (3) what's told when it's pressed, where it isn't somewhere to go */ press?: string; tick?: { id: string; on: boolean; off?: boolean }; /** a switch */ turn?: { id: string; on: boolean; off?: boolean };
+  href?: string; /** (3) what's told when it's pressed, where it isn't somewhere to go */ press?: string; tick?: { id: string; on: boolean; off?: boolean; /** ticked, it's done, and crossed out. Without it ticking only chooses, and nothing's crossed out */ todo?: true }; /** a switch */ turn?: { id: string; on: boolean; off?: boolean };
   /** under it */ acts?: Act[]; /** behind it, by pulling it to the right or the left */ right?: Act; left?: Act; /** which of a choice it is. (3) false: one that isn't, of a few */ chosen?: boolean; /** (3) it can't be pressed now */ off?: boolean;
 }
 /** (6) A figure of a ride, for reading at arm's length. `said` is all of it, for whoever's listening. */

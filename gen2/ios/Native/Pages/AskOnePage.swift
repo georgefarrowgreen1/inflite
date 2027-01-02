@@ -369,9 +369,12 @@ private struct AskFind: View {
   let its: AskOnePart.Find
   let id: String
 
+  /// An address of their own is typed as it’s to be: no capital, and no word put right.
+  private var box: InputPart { its.makes == true ? InputPart(label: its.label, kind: "text", value: its.value, keys: "email") : InputPart(label: its.label, kind: "search", value: its.value, holds: its.label) }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      ReadPartView(part: Part(id: id, .input(InputPart(label: its.label, kind: "search", value: its.value, holds: its.label))))
+      ReadPartView(part: Part(id: id, .input(box)))
       if its.rows.isEmpty {
         if let none = its.none { Text(none).font(.body).foregroundStyle(Ink.soft).padding(.horizontal, FitsRoom.side) }
       } else { VStack(spacing: 0) { ListRows(part: ListPart(rows: its.rows)) }.padding(.horizontal, FitsRoom.side - Room.card) }

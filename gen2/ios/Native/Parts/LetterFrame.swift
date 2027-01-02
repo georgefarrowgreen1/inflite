@@ -12,6 +12,9 @@ struct LetterFrame: View {
   @ScaledMetric(relativeTo: .body) private var size = 17.0
   @Environment(Native.self) private var native
 
+  /// It’s on the page itself. Any other’s on a sheet of white paper: it was made for that, and has no colours for the dark.
+  private var isOnPage: Bool { part.own == true || part.night == true }
+
   private func again() {
     isBroken = false
     native.press("\(id):again")
@@ -21,14 +24,15 @@ struct LetterFrame: View {
     let one = Wholes.shared.one(part.key)
     ZStack {
       if let letter = one.letter, !isBroken {
-        LetterWeb(its: LetterWeb.Its(key: part.key, own: part.own == true, pictures: part.pictures == true, size: size, label: part.label), letter: letter, tall: $tall, failed: { isBroken = true }) { native.press(id, value: $0) }
+        LetterWeb(its: LetterWeb.Its(key: part.key, own: part.own == true, night: part.night == true, pictures: part.pictures == true, size: size, label: part.label), letter: letter, tall: $tall, failed: { isBroken = true }) { native.press(id, value: $0) }
           .frame(height: CGFloat(tall))
       } else if one.isLost || isBroken { WholeMissing(text: "This letter couldn’t be opened", again: again) } else { WholeWait(again: again) }
     }
     .frame(maxWidth: .infinity)
-    .background { if part.own != true, one.letter != nil, !isBroken { Color.white } }
-    // (edge to edge: a letter that has a look of its own is the paper, and isn’t in a box on one)
-    .padding(.horizontal, part.own == true ? 0 : -Room.side)
+    .background { if !isOnPage, one.letter != nil, !isBroken { Color.white } }
+    .clipShape(RoundedRectangle(cornerRadius: isOnPage ? 0 : 20, style: .continuous))
+    // (as wide as the screen, with its words in line with the page’s own, and a wide one is moved about from edge to edge)
+    .padding(.horizontal, part.night == true ? -Room.side : 0)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(part.label)
     .task(id: part.key) { if Wholes.shared.look(part.key) { again() } }
@@ -39,6 +43,7 @@ private struct LetterWeb: UIViewRepresentable {
   struct Its: Equatable {
     var key: String
     var own: Bool
+    var night: Bool
     var pictures: Bool
     var size: Double
     var label: String
@@ -142,8 +147,8 @@ private struct LetterWeb: UIViewRepresentable {
       self.letter = letter
       times = 0
       falls = 0
-      // (on white paper it’s day, whatever the phone’s look: a letter with a look of its own for the night would be half in it)
-      view.overrideUserInterfaceStyle = its.own ? .unspecified : .light
+      // (on white paper it’s day, whatever the phone’s look. On the page it turns with the phone by itself: put in again for that, it’d lose where they were in it, and iOS turns the app both ways each time it’s left, for its pictures of it)
+      view.overrideUserInterfaceStyle = its.own || its.night ? .unspecified : .light
       putting?.cancel()
       putting = Task { @MainActor [weak self, weak view] in
         // (without its rules it isn’t shown at all)
@@ -162,7 +167,7 @@ private struct LetterWeb: UIViewRepresentable {
     private func put(_ view: WKWebView) {
       guard let its = shown else { return }
       ours += 1
-      view.loadHTMLString(LetterRules.document(letter, own: its.own, pictures: its.pictures, size: its.size, label: its.label), baseURL: nil)
+      view.loadHTMLString(LetterRules.document(letter, own: its.own, night: its.night, pictures: its.pictures, size: its.size, label: its.label), baseURL: nil)
     }
     private static func rules(_ pictures: Bool) async -> WKContentRuleList? {
       try? await WKContentRuleListStore.default().compileContentRuleList(forIdentifier: pictures ? "letter-pictures" : "letter", encodedContentRuleList: LetterRules.blocks(pictures: pictures))

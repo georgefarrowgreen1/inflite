@@ -44,7 +44,7 @@
        "end": "06:12",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/a",
        "right": {
@@ -73,7 +73,7 @@
        "end": "22 December",
        "face": {
         "id": "to.hollin.plumbing@mail.example",
-        "name": "To Hollin Plumbing"
+        "name": "Hollin Plumbing"
        },
        "href": "/mail/b",
        "right": {
@@ -108,7 +108,7 @@
        "end": "16 December",
        "face": {
         "id": "to.ben.nolan@mail.example",
-        "name": "To Ben Nolan"
+        "name": "Ben Nolan"
        },
        "href": "/mail/c",
        "right": {
@@ -143,7 +143,7 @@
        "end": "16 November",
        "face": {
         "id": "to.jo.reyes@mail.example",
-        "name": "To Jo Reyes"
+        "name": "Jo Reyes"
        },
        "href": "/mail/d",
        "right": {

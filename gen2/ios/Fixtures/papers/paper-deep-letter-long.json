@@ -37,11 +37,11 @@
     {
      "id": "one:m0",
      "title": "Ada Lind",
-     "detail": "The 1th thing about the kitchen.",
+     "detail": "The 1st thing about the kitchen.",
      "end": "9:04",
      "face": {
-      "id": "stay@hollin.example",
-      "name": "Hollin House"
+      "id": "ada",
+      "name": "Ada Lind"
      },
      "press": "open:m0"
     },
@@ -57,8 +57,8 @@
      "detail": "The 7th thing about the kitchen.",
      "end": "9:04",
      "face": {
-      "id": "stay@hollin.example",
-      "name": "Hollin House"
+      "id": "ada",
+      "name": "Ada Lind"
      },
      "press": "open:m6"
     },
@@ -68,8 +68,8 @@
      "detail": "The 8th thing about the kitchen.",
      "end": "9:04",
      "face": {
-      "id": "stay@hollin.example",
-      "name": "Hollin House"
+      "id": "sam",
+      "name": "Sam"
      },
      "press": "open:m7"
     },
@@ -79,8 +79,8 @@
      "detail": "The 9th thing about the kitchen.",
      "end": "9:04",
      "face": {
-      "id": "stay@hollin.example",
-      "name": "Hollin House"
+      "id": "ada",
+      "name": "Ada Lind"
      },
      "press": "open:m8"
     }

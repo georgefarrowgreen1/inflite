@@ -44,7 +44,7 @@
        "end": "Just now",
        "face": {
         "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
-        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+        "name": "everybody in the Fell Hundred who asked about the coach back to Keswick"
        },
        "href": "/mail/l0",
        "right": {
@@ -73,7 +73,7 @@
        "end": "21 December",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l1",
        "right": {
@@ -108,7 +108,7 @@
        "end": "19 December",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l2",
        "right": {
@@ -137,7 +137,7 @@
        "end": "16 December",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l3",
        "right": {
@@ -166,7 +166,7 @@
        "end": "14 December",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l4",
        "right": {
@@ -195,7 +195,7 @@
        "end": "11 December",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l5",
        "right": {
@@ -224,7 +224,7 @@
        "end": "9 December",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l6",
        "right": {
@@ -253,7 +253,7 @@
        "end": "6 December",
        "face": {
         "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
-        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+        "name": "everybody in the Fell Hundred who asked about the coach back to Keswick"
        },
        "href": "/mail/l7",
        "right": {
@@ -282,7 +282,7 @@
        "end": "4 December",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l8",
        "right": {
@@ -311,7 +311,7 @@
        "end": "1 December",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l9",
        "right": {
@@ -346,7 +346,7 @@
        "end": "29 November",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l10",
        "right": {
@@ -375,7 +375,7 @@
        "end": "26 November",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l11",
        "right": {
@@ -404,7 +404,7 @@
        "end": "24 November",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l12",
        "right": {
@@ -433,7 +433,7 @@
        "end": "21 November",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l13",
        "right": {
@@ -462,7 +462,7 @@
        "end": "19 November",
        "face": {
         "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
-        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+        "name": "everybody in the Fell Hundred who asked about the coach back to Keswick"
        },
        "href": "/mail/l14",
        "right": {
@@ -491,7 +491,7 @@
        "end": "16 November",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l15",
        "right": {
@@ -520,7 +520,7 @@
        "end": "14 November",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l16",
        "right": {
@@ -549,7 +549,7 @@
        "end": "11 November",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l17",
        "right": {
@@ -578,7 +578,7 @@
        "end": "9 November",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l18",
        "right": {
@@ -607,7 +607,7 @@
        "end": "6 November",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l19",
        "right": {
@@ -636,7 +636,7 @@
        "end": "4 November",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l20",
        "right": {
@@ -665,7 +665,7 @@
        "end": "1 November",
        "face": {
         "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
-        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+        "name": "everybody in the Fell Hundred who asked about the coach back to Keswick"
        },
        "href": "/mail/l21",
        "right": {
@@ -700,7 +700,7 @@
        "end": "30 October",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l22",
        "right": {
@@ -729,7 +729,7 @@
        "end": "27 October",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l23",
        "right": {
@@ -758,7 +758,7 @@
        "end": "25 October",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l24",
        "right": {
@@ -787,7 +787,7 @@
        "end": "22 October",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l25",
        "right": {
@@ -816,7 +816,7 @@
        "end": "20 October",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l26",
        "right": {
@@ -845,7 +845,7 @@
        "end": "17 October",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l27",
        "right": {
@@ -874,7 +874,7 @@
        "end": "15 October",
        "face": {
         "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
-        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+        "name": "everybody in the Fell Hundred who asked about the coach back to Keswick"
        },
        "href": "/mail/l28",
        "right": {
@@ -903,7 +903,7 @@
        "end": "12 October",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l29",
        "right": {
@@ -932,7 +932,7 @@
        "end": "10 October",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l30",
        "right": {
@@ -961,7 +961,7 @@
        "end": "7 October",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l31",
        "right": {
@@ -990,7 +990,7 @@
        "end": "5 October",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l32",
        "right": {
@@ -1019,7 +1019,7 @@
        "end": "2 October",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l33",
        "right": {
@@ -1054,7 +1054,7 @@
        "end": "30 September",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l34",
        "right": {
@@ -1083,7 +1083,7 @@
        "end": "27 September",
        "face": {
         "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
-        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+        "name": "everybody in the Fell Hundred who asked about the coach back to Keswick"
        },
        "href": "/mail/l35",
        "right": {
@@ -1112,7 +1112,7 @@
        "end": "25 September",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l36",
        "right": {
@@ -1141,7 +1141,7 @@
        "end": "22 September",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l37",
        "right": {
@@ -1170,7 +1170,7 @@
        "end": "20 September",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l38",
        "right": {
@@ -1199,7 +1199,7 @@
        "end": "17 September",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l39",
        "right": {
@@ -1228,7 +1228,7 @@
        "end": "15 September",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l40",
        "right": {
@@ -1257,7 +1257,7 @@
        "end": "12 September",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l41",
        "right": {
@@ -1286,7 +1286,7 @@
        "end": "10 September",
        "face": {
         "id": "to.everybody.in.the.fell.hundred.who.asked.about.the.coach.back.to.keswick@mail.example",
-        "name": "To everybody in the Fell Hundred who asked about the coach back to Keswick"
+        "name": "everybody in the Fell Hundred who asked about the coach back to Keswick"
        },
        "href": "/mail/l42",
        "right": {
@@ -1315,7 +1315,7 @@
        "end": "7 September",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l43",
        "right": {
@@ -1344,7 +1344,7 @@
        "end": "5 September",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l44",
        "right": {
@@ -1373,7 +1373,7 @@
        "end": "2 September",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l45",
        "right": {
@@ -1408,7 +1408,7 @@
        "end": "31 August",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l46",
        "right": {
@@ -1437,7 +1437,7 @@
        "end": "28 August",
        "face": {
         "id": "to.ada.lind@mail.example",
-        "name": "To Ada Lind"
+        "name": "Ada Lind"
        },
        "href": "/mail/l47",
        "right": {

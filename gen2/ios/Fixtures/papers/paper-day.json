@@ -305,7 +305,8 @@
      "href": "/item/Post%20the%20parcel",
      "tick": {
       "id": "tick:Post the parcel",
-      "on": false
+      "on": false,
+      "todo": true
      },
      "right": {
       "id": "done:Post the parcel",

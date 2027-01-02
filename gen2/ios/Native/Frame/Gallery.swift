@@ -39,14 +39,15 @@ enum Gallery {
       let all: [(String, [UInt32], UInt32, UInt32)] = [("made:lake", [0x5a6fa8, 0xf2b58a, 0xf6d9a8], 0x4a4f78, 0x2f3558), ("made:above", [0x7fb4dc, 0xcfe6f2, 0xeef4ee], 0x6f9a7c, 0x3f6b52)]
       return all.compactMap { key, sky, far, near in view(sky, far, near).map { (key, $0) } }
     }
-    /// What’s too big for a paper, for the ones over the whole screen and the letters (`whole-…`): the same two pictures, and two letters nobody sent.
+    /// What’s too big for a paper, for the ones over the whole screen and the letters (`whole-…`): the same two pictures, and three letters nobody sent.
     @MainActor static func bigs(_ paper: Paper) {
       guard paper.parts.contains(where: { if case .whole = $0.what { true } else { false } }) else { return }
       let pair: [(String, [UInt32], UInt32, UInt32)] = [("big:made:lake", [0x5a6fa8, 0xf2b58a, 0xf6d9a8], 0x4a4f78, 0x2f3558), ("big:made:above", [0x7fb4dc, 0xcfe6f2, 0xeef4ee], 0x6f9a7c, 0x3f6b52)]
       for (key, sky, far, near) in pair { if let data = view(sky, far, near) { Wholes.shared.take(key, .pic, at: 0, whole: data.count, data) } }
       let firm = "<div id=\"m\" class=\"ifl-f\"><table class=\"ifl-w\" width=\"600\" cellpadding=\"12\"><tr><td bgcolor=\"#28406b\" style=\"color:#fff;font-size:22px\"><b>Hollin Plumbing</b></td></tr><tr><td><p>Hello Ben,</p><p>Your boiler’s booked for <b>Saturday at 9</b>. It should take two hours.</p><p>The price is £84, and you can pay on the day.</p><p><a href=\"https://example.test/change\">Change the time</a></p></td></tr></table></div>"
+      let stay = "<div id=\"m\"><h2 style=\"color:light-dark(#26588f,#abc8e9);margin:0 0 12px\">You’re booked</h2><p style=\"margin:0 0 8px\">Friday 8 to Sunday 10 January, 2 nights</p><p style=\"margin:0 0 8px\">Two people</p><p style=\"margin:0 0 8px\">Arrive from 15:00</p><p style=\"margin:0 0 20px\"><b>£184, paid</b></p><hr style=\"border:0;border-top:1px solid light-dark(#b9bac4,#4c4d5a)\"></div>"
       let own = "<div id=\"m\"><p>Hi Ben,</p><p>Saturday’s on. Meet at the bridge at 8:30, and bring something warm: it’s cold at the top of Fell Hundred.</p><p>Jo</p><details><summary class=\"ifl-q\">Show what it answers</summary><blockquote><p>Are we still on for Saturday?</p></blockquote></details></div>"
-      for (key, text) in [("big:made:letter", firm), ("big:made:own", own)] {
+      for (key, text) in [("big:made:letter", firm), ("big:made:stay", stay), ("big:made:own", own)] {
         let data = Data(text.utf8)
         Wholes.shared.take(key, .letter, at: 0, whole: data.count, data)
       }

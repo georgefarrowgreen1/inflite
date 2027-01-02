@@ -7,7 +7,7 @@ import { glyphFor } from '../parts/sky.ts';
 import { glyphOf, isLate, isPlan, kindIn, rainSaid, saysOf } from '../parts/today.ts';
 import { addDays, dateName, daysFrom, degrees, instantOn, timeAt, weekdayName } from '../parts/words.ts';
 import { addActs, sayAct } from './add-acts.ts';
-import { list, missing } from './bits.ts';
+import { bornOf, list, missing } from './bits.ts';
 import { acts, hoursOf, type Page } from './page-bits.ts';
 import type { Act, Part, Row } from './paper.ts';
 import { afterOf, arcOf, pullsOf, type Asked as OfToday, type Press, type Shown } from './today-paper.ts';
@@ -31,7 +31,7 @@ export function dayPaper(a: Asked): { paper: Page; does: Record<string, Press> }
     const tick = been && m.past ? undefined : tickOf(m), who = m.with?.[0], says = saysOf(m), late = isLate(m, now, today) && !m.past, some = (m.past ? m.actions.filter((x) => x.kind === 'undo') : asks(m) ? m.actions : buttonsOf(m, first?.id)).filter((x) => x !== tick), end = m.slot === 'timed' && m.at ? timeAt(zone, m.at) : m.sealed ? 'Sealed' : m.session ? undefined : m.from;
     if (tick) does[`tick:${m.id}`] = { tick: m, act: tick };
     return { id: m.id, title: says.title, ...(says.detail ? { detail: says.detail } : {}), ...(end ? { end } : {}), ...(late ? { tone: 'late' } : been ? { tone: 'past' } : {}), href: hrefOf(m),
-      ...(tick ? { tick: { id: `tick:${m.id}`, on: a.isOn(m, tick) } } : who ? { face: a.face(who.id, who.name) } : m.type === 'person' ? { face: a.face(m.item ?? m.id, m.title) } : { glyph: m.sealed ? 'lock' : glyphOf(m) }), ...(some.length ? { acts: some.map((x, i) => button(`${x.kind}${i}:${m.id}`, x, m.title)) } : {}) };
+      ...(tick ? { tick: { id: `tick:${m.id}`, on: a.isOn(m, tick), todo: true } } : who ? { face: a.face(who.id, who.name) } : m.type === 'person' ? { face: a.face(m.item ?? m.id, bornOf(m.title)) } : { glyph: m.sealed ? 'lock' : glyphOf(m) }), ...(some.length ? { acts: some.map((x, i) => button(`${x.kind}${i}:${m.id}`, x, m.title)) } : {}) };
   };
   const whole4 = !!a.whole, arc = arcOf(d, date, a.face, whole4 ? (m) => row(m).tick : undefined), held = new Set(whole4 ? arc.items.map((x) => x.id) : []), after = n === -1 ? 'Today' : weekdayName(addDays(date, 1));
   const pulled = (m: Moment): Row => whole4 && !been ? { ...row(m), ...pullsOf(m, tickOf(m), addDays(date, 1), after, does) } : row(m);
@@ -39,7 +39,7 @@ export function dayPaper(a: Asked): { paper: Page; does: Record<string, Press> }
   const most = todo.length <= FEW + 1 ? todo.length : FEW, left = todo.filter((m) => { const t = tickOf(m); return !t || !a.isOn(m, t); }).length; if (most < todo.length) does['to-do'] = 'every';
   const w = d.weather, hours = w?.hours.filter((h) => Date.parse(h.at) >= Date.parse(instantOn(zone, date, '00:00')) && Date.parse(h.at) < Date.parse(instantOn(zone, addDays(date, 1), '00:00'))) ?? [], [, more] = w?.say.split(/(?<=\.)\s/) ?? [];
   const sky: Part[] = w?.day && hours.length > 2 ? [{ id: 'sky', k: 'list', rows: [{ id: 'sky', title: rainSaid(w.say), ...(w.old ? { detail: `As forecast at ${timeAt(zone, w.old)}` } : more ? { detail: more } : {}), glyph: glyphFor(w.day.sky), end: degrees(w.day.high), href: '/weather' }] }, { id: 'hours', k: 'hours', items: hoursOf(hours, zone, date) }] : [];
-  const born = list('birthdays', rest.filter((m) => kindIn(m) === 'birthdays').map((m) => ({ id: m.id, title: m.title, ...(m.detail ? { detail: m.detail } : {}), href: hrefOf(m), face: a.face(m.item ?? m.id, m.title), ...(m.item && !been ? { acts: [{ id: `write:${m.id}`, label: 'Send a message', href: a.write(m.item) }] } : {}) })));
+  const born = list('birthdays', rest.filter((m) => kindIn(m) === 'birthdays').map((m) => ({ id: m.id, title: m.title, ...(m.detail ? { detail: m.detail } : {}), href: hrefOf(m), face: a.face(m.item ?? m.id, bornOf(m.title)), ...(m.item && !been ? { acts: [{ id: `write:${m.id}`, label: 'Send a message', href: a.write(m.item) }] } : {}) })));
   // (in the order they've put them in, as on Today)
   const kinds = orderOf(a.shows), others = kinds.filter((k) => k !== 'weather' && k !== 'birthdays').flatMap((k) => rest.filter((m) => kindIn(m) === k)), whole = list('whole', others.map(row), { title: others.every((m) => m.session) ? 'Any time' : others.every((m) => m.at) ? 'Goes on' : 'All day' }), tiles = kinds.flatMap((k) => k === 'weather' ? sky : k === 'birthdays' ? born : []);
   const off = d.hid ? hidden(a.shows) : '', none = !d.moments.length, begins = first && !been ? `Starts at ${timeAt(zone, first.at!)} with ${nameIn(first)}.` : none ? d.hid ? 'Nothing else that day.' : been ? 'Nothing was planned.' : 'Nothing planned.' : '';

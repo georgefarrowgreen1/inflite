@@ -101,7 +101,8 @@
      "href": "/item/itm_7",
      "tick": {
       "id": "tick:itm_7",
-      "on": false
+      "on": false,
+      "todo": true
      }
     },
     {
