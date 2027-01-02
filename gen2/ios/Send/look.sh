@@ -14,9 +14,10 @@ for k in sorted(at, key=lambda k:(at[k],-len(k)), reverse=True):
 [ -n "$phone" ] || { echo "::error::There’s no iPhone with iOS 26 or 27 on this Mac."; xcrun simctl list devices available | head -30; exit 1; }
 xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b > /dev/null
 bad=0
-tests() { # NAME WHICH [ALL BUT]
+tests() { # NAME "WHICH…" ["ALL BUT…"]
+  local which=() one; for one in $2; do which+=(-only-testing:"$one"); done; for one in ${3:-}; do which+=(-skip-testing:"$one"); done
   TEST_RUNNER_VALLEY_OUT="$out/valley" xcodebuild test-without-building -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "platform=iOS Simulator,id=$phone" \
-    -derivedDataPath "$made" -only-testing:"$2" ${3:+-skip-testing:"$3"} CODE_SIGNING_ALLOWED=NO > "$out/$1.log" 2>&1; local was=$?
+    -derivedDataPath "$made" "${which[@]}" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/$1.log" | { if [ "$1" = touches ]; then grep --line-buffered -E "Test Case .*(passed|failed)|error:" | sed -l "s/^/AS IT GOES /" | cut -c1-300; else cat > /dev/null; fi; }; local was=${PIPESTATUS[0]}
   grep -E "Test Case .*(passed|failed)|Executed .* tests|^WARM |^STEP " "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-2000 | head -40; return $was
 }
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
@@ -41,15 +42,14 @@ if [ "${1:-}" = ease ]; then
 fi
 # (a branch with `quick` in its name: what's worked out, and the pages in Send/new.txt only, light and dark. For a first look at new ones; a release has all of it)
 quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
-# (one with `touch` in it: only what presses the app)
-[[ "${GITHUB_REF_NAME:-}" == *strain* ]] || {
-[[ "${GITHUB_REF_NAME:-}" == *touch* ]] || tests tests InFliteTests || bad=1
-[ -n "$quick" ] || {
-# (and with `pretend` in it too: only those with a pretend page, for a fault in one of them)
-only=InFliteTouches; [[ "${GITHUB_REF_NAME:-}" == *pretend* ]] && only=InFliteTouches/PretendTests
-presser; pressed touches $only InFliteTouches/EaseTests || bad=1
-}
-}
+# look.sh touch-1, touch-2: what presses the app, in two halves of about as long, each on a Mac of its own: one Mac runs out of time. The second has whatever isn't named here, so a new one's never left out.
+# (`pretend` in the branch's name: only those with a pretend page, for a fault in one of them)
+first="InFliteTouches/TouchTests InFliteTouches/PretendTests InFliteTouches/ChatTouches InFliteTouches/LockTouches"; touch=""
+case "${1:-}" in
+  touch-1) touch=1; presser; if [[ "${GITHUB_REF_NAME:-}" == *pretend* ]]; then pressed touches InFliteTouches/PretendTests; else pressed touches "$first"; fi || bad=1;;
+  touch-2) touch=1; presser; pressed touches InFliteTouches "$first InFliteTouches/EaseTests" || bad=1;;
+  *) [[ "${GITHUB_REF_NAME:-}" == *strain* ]] || tests tests InFliteTests || bad=1;;
+esac
 # Why the app stopped, whenever it did. (One that kept iOS waiting for too long is ended by it, and says so in what it was ended for)
 crashes() {
 sleep 3; for f in ~/Library/Logs/DiagnosticReports/InFlite*.ips; do [ -f "$f" ] && cp "$f" "$out/" && python3 - "$f" <<'P'
@@ -61,7 +61,7 @@ P
 done
 }
 small() { sips -s format jpeg -s formatOptions 60 --resampleWidth "$3" "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1 && base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n' | fold -w 4000 | sed "s/^/PIC $2 /"; echo; }
-[[ "${GITHUB_REF_NAME:-}" == *touch* ]] && { for f in "$out"/valley/touch-*.png; do [ -f "$f" ] && small "$f" "$(basename "$f" .png).jpg" 700; done; [ $bad = 0 ] || crashes; exit $bad; }
+[ -n "$touch" ] && { for f in "$out"/valley/touch-*.png; do [ -f "$f" ] && small "$f" "$(basename "$f" .png).jpg" 700; done; [ $bad = 0 ] || crashes; exit $bad; }
 app="$made/Build/Products/LiveDebug-iphonesimulator/InFlite.app"; id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
 [ -n "$quick" ] || {
