@@ -59,7 +59,7 @@ export const seen = signal<Seen | null>(null);
 /** The latest there is to put on it, and what puts it on the map that's open. */
 let told: OnMap | null = null, put: ((on: OnMap) => void) | null = null;
 /** Puts what's newer on the map that's open, or on the one that's being opened as soon as it is. Null once there's no map. */
-export const tell = (on: OnMap | null): void => { told = on; if (on) put?.(on); };
+export const tell = (on: OnMap | null): void => { told = on; ((globalThis as any).zz ??= []).push(`${Math.round(performance.now())} tell ${on ? on.others.map((o) => o.label).join('|') : 'null'} put=${!!put}`); if (on) put?.(on); };
 /** The map's middle. It gives the one halfway in degrees, which on a flat map of a round world isn't quite the one halfway up the screen. */
 export const middleOf = (s: { zoom: number; centre: Spot | null } | null, tall: number): Spot | null => s?.centre ? { lat: Math.atan(Math.tan(s.centre.lat * Math.PI / 180) * Math.cosh(tall / 256 / 2 ** s.zoom * Math.PI)) * 180 / Math.PI, lon: ((s.centre.lon + 180) % 360 + 360) % 360 - 180 } : null;
 /** How long a time someone has moved the map to is left as it is, before the map's brought up to date and back to now. */
@@ -68,11 +68,11 @@ const LEFT = 5 * 6e4;
 export async function rainMap(card: HTMLElement, first: OnMap, light: boolean, tells: Tells): Promise<() => void> {
   // (named here so that building this app doesn't look for them)
   const at = INFLITE_RADAR, [{ radar }, { tint, TEMP_STOPS }] = await Promise.all([load(() => import(`${at}radar.js`) as Promise<{ radar(card: HTMLElement, o: Options): Radar }>), load.quietly(() => import(`${at}rainmap.js`) as Promise<{ TEMP_STOPS: unknown; tint(c: number, stops: unknown): number[] }>), styles(`${at}radar.css`)]);
-  let on = told ?? first; const { lat, lon } = on.f, warm = (c: number) => ({ temp: degrees(c, on.u), colour: tint(c, TEMP_STOPS) });
+  let on = told ?? first; const zid = Math.random().toString(36).slice(2, 5); ((globalThis as any).zz ??= []).push(`${Math.round(performance.now())} made ${zid} told=${!!told}`); const { lat, lon } = on.f, warm = (c: number) => ({ temp: degrees(c, on.u), colour: tint(c, TEMP_STOPS) });
   const r = radar(card, { lat, lon, full: false, explore: true, light, time: (t) => timeAt(on.f.zone, t), day: (t) => { const day = dayAt(on.f.zone, t), today = dayAt(on.f.zone, Date.now()); return day === today ? '' : dayName(day, today); }, miles: () => on.u.distance === 'mi', temp: (c) => degrees(c, on.u), tempUnit: () => on.u.temp === 'f' ? '°F' : '°C', windNum: (k) => Math.round(inSpeed(k, on.u)), windUnit: () => speed(0, on.u).slice(2),
     rainSoon: () => soonSays(on.f.soon, Date.now())?.falls !== false, credits: tells.credits });
   const all = (next: OnMap) => {
-    const was = on.f; on = next; const { f } = on; if (f.lat !== was.lat || f.lon !== was.lon) { r.place(f.lat, f.lon); tells.moved(null); }
+    const was = on.f; ((globalThis as any).zz ??= []).push(`${Math.round(performance.now())} all ${zid} ${next.others.map((o) => `${o.label}${near(o, next.f) ? '(near)' : ''}`).join('|')}`); on = next; const { f } = on; if (f.lat !== was.lat || f.lon !== was.lon) { r.place(f.lat, f.lon); tells.moved(null); }
     r.mark({ ...warm(f.now.temp), icon: '', name: f.place }); r.others(on.others.filter((p) => !near(p, f)).map((p) => ({ name: p.label, lat: p.lat, lon: p.lon, ...(p.now ? warm(p.now.temp) : { temp: '' }), go: p.open })));
     r.warnings(on.warnings.map(drawn));
   }; all(on); put = all;
@@ -85,5 +85,5 @@ export async function rainMap(card: HTMLElement, first: OnMap, light: boolean, t
   // (left open, it's brought up to date each minute, and as soon as it's looked at again; but not while someone's looking at another time on it)
   const bar = card.querySelector('.radar-bar'), used = ['input', 'keydown', 'click'] as const; let last = 0; const touched = () => { last = Date.now(); }; for (const e of used) bar?.addEventListener(e, touched);
   const fresh = () => { if (!document.hidden && Date.now() - last >= LEFT) r.refresh(); }, each = setInterval(fresh, 6e4); document.addEventListener('visibilitychange', fresh);
-  return () => { clearInterval(each); document.removeEventListener('visibilitychange', fresh); o.disconnect(); settled.disconnect(); for (const e of used) bar?.removeEventListener(e, touched); if (put === all) put = null; r.destroy(); };
+  return () => { ((globalThis as any).zz ??= []).push(`${Math.round(performance.now())} end ${zid} mine=${put === all}`); clearInterval(each); document.removeEventListener('visibilitychange', fresh); o.disconnect(); settled.disconnect(); for (const e of used) bar?.removeEventListener(e, touched); if (put === all) put = null; r.destroy(); };
 }
