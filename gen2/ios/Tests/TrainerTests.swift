@@ -115,6 +115,10 @@ final class TrainerTests: XCTestCase {
     XCTAssertEqual(Double(steps) * 0.25, 17.8, accuracy: 0.25)
     XCTAssertEqual(TrainerSums.ease(from: .watts(268), to: .watts(120), watts: 268, seconds: 0.25, rise: TrainerSums.gently), .watts(120), "and goes at once")
     XCTAssertEqual(TrainerSums.ease(from: .watts(100), to: .watts(268), watts: 100, seconds: 1, rise: TrainerSums.steadily), .watts(130))
+    // (one that begins at fifty refuses less, so that’s where it sets off from: and never past what’s wanted)
+    XCTAssertEqual(TrainerSums.ease(from: .free, to: .watts(150), watts: 25, seconds: 0.25, rise: TrainerSums.gently, within: 50...1500), .watts(50))
+    XCTAssertEqual(TrainerSums.ease(from: .watts(50), to: .watts(150), watts: 25, seconds: 0.25, rise: TrainerSums.gently, within: 50...1500), .watts(52.5))
+    XCTAssertEqual(TrainerSums.ease(from: nil, to: .watts(50), watts: 25, seconds: 0.25, within: 50...1500), .watts(50))
   }
 
   func testWhatAnAnswerMeansForARide() {

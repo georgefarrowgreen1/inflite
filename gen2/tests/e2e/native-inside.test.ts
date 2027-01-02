@@ -19,7 +19,8 @@ async function ben(name: string) {
     throw new Error(`never ${state}: ${JSON.stringify(last)?.slice(0, 1500)}`);
   }, press = (id: string) => p.evaluate(([at, id]) => { pretend.says({ t: 'press', at, id }); }, [AT, id] as const), asked = () => p.evaluate(() => pretendRide.asked), core = await s.db('core');
   const saved = async (n: number) => { const find = () => core.prepare('SELECT a.item, i.data FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ? AND i.deleted IS NULL ORDER BY i.starts').bind(account).all<{ item: string; data: string }>().then((r) => r.results.map((x) => ({ item: x.item, ...JSON.parse(x.data) as { indoor?: boolean } }))); let its = await find(); for (const end = Date.now() + 20_000; Date.now() < end && its.length < n;) { await p.waitForTimeout(200); its = await find(); } return its; };
-  return { d, p, account, session, ride, press, asked, saved, held: () => p.evaluate(async (id) => (await hands.data.call('session.get', { params: { id } })).session, session) };
+  const ill = () => p.evaluate(async (id) => { const { data } = hands, day = new Intl.DateTimeFormat('en-CA', { timeZone: data.me.value!.zone }).format(Date.now()); await data.call('breaks.set', { params: { id }, body: { revision: 0, kind: 'ill', from: day } }); }, `brk_ill_${name.toLowerCase()}`);
+  return { d, p, account, session, ride, press, asked, ill, saved, held: () => p.evaluate(async (id) => (await hands.data.call('session.get', { params: { id } })).session, session) };
 }
 
 test('from today’s session to saved: made easier, paused because they stopped, and finished with no connection', { timeout: 100_000 }, async () => {
@@ -34,9 +35,20 @@ test('from today’s session to saved: made easier, paused because they stopped,
   await d.context.setOffline(false); const its = await saved(1); await p.waitForTimeout(1500); assert.deepEqual([(await saved(1)).length, its[0]!.indoor], [1, true]); assert.equal((await held()).activity, its[0]!.item, 'it’s what the session was for'); assert.equal(await p.evaluate(() => sessionStorage.getItem('pretend.ride')), null, 'and the app’s let go of it');
 });
 test('ill, a hard one has no Start here, and an easy ride’s never made harder', { timeout: 60_000 }, async () => {
-  const { d, p, session, ride, press, asked } = await ben('Ada'); await p.evaluate(async () => { const { data } = hands, day = new Intl.DateTimeFormat('en-CA', { timeZone: data.me.value!.zone }).format(Date.now()); await data.call('breaks.set', { params: { id: 'brk_ill' }, body: { revision: 0, kind: 'ill', from: day } }); });
+  const { d, p, session, ride, press, asked, ill } = await ben('Ada'); await ill();
   await p.goto(`${AT}?session=${session}&indoor=1`); const no = await ride('ready', (r) => !!r.note); assert.deepEqual([no.note!.text, no.note!.acts!.map((a) => a.id), no.acts, no.tv], ['Not while you’re not well', ['justGo'], [], undefined]); await press('start'); await p.waitForTimeout(500); assert.ok(!(await asked()).some((m) => m.do === 'ride.start'));
   await press('justGo'); await ride('ready', (r) => r.acts[0]?.id === 'start' && r.plan!.title === 'No session'); await press('start'); const on = await ride('on', (r) => r.inside?.main.value === '200'); assert.deepEqual([on.inside!.title, on.inside!.turns], ['Indoors', undefined]); assert.deepEqual((await asked()).find((m) => m.do === 'ride.start')!.inside, { easier: true }); assert.deepEqual(d.errors, []);
+});
+test('opened with nothing to say it’s indoors: where they are is never asked, and somebody ill who rides easy instead is still indoors', { timeout: 60_000 }, async () => {
+  const { d, p, session, ride, press, asked, ill } = await ben('Sam'); await ill();
+  await d.context.addInitScript(() => { let n = 0; Object.defineProperty(navigator, 'geolocation', { value: { watchPosition: () => ++n, getCurrentPosition: () => { n++; }, clearWatch: () => {} } }); Object.defineProperty(globalThis, 'places', { get: () => n }); });
+  // (what the session is takes a moment to come, as it does on a phone: it isn't taken for one outdoors meanwhile)
+  await d.context.route((u) => /^\/v2\/(fitness|sessions|plan)/.test(u.pathname), async (r) => { await new Promise((ok) => setTimeout(ok, 600)); await r.fallback(); }); const places = () => p.evaluate(() => (globalThis as unknown as { places: number }).places);
+  await p.goto(`${AT}?session=${session}`); const first = await ride('ready'); assert.deepEqual([first.land, first.route], [undefined, undefined]); const no = await ride('ready', (r) => !!r.note); assert.deepEqual([no.note!.text, no.more!.turns.find((t) => t.id === 'indoor')!.on, no.land], ['Not while you’re not well', true, undefined]); assert.equal(await places(), 0);
+  // (turned off by hand it's outdoors, and then it does look; and turned on again it's as it was)
+  await press('indoor'); await ride('ready', (r) => !!r.land && !!r.route); assert.equal(await places(), 1); await press('indoor'); await ride('ready', (r) => !r.land && !!r.note);
+  await press('justGo'); const easy = await ride('ready', (r) => r.acts[0]?.id === 'start' && !r.acts[0].off && r.plan!.title === 'No session'); assert.deepEqual([easy.more!.turns.find((t) => t.id === 'indoor')!.on, easy.land, easy.route], [true, undefined, undefined]); await press('start'); await ride('on', (r) => r.inside?.title === 'Indoors'); assert.deepEqual((await asked()).find((m) => m.do === 'ride.start')!.inside, { easier: true }); assert.equal(await places(), 1);
+  assert.deepEqual(d.errors, []);
 });
 test('on the TV half-way: what’s done is saved by itself, and Astra’s opened at where they’d got to', { timeout: 60_000 }, async () => {
   const { p, account, session, ride, press, saved, held } = await ben('Jo'); await (await s.db('core')).prepare("INSERT INTO crossings (account, area, state, started, switched) VALUES (?1, 'astra', 'on', ?2, ?2)").bind(account, Date.now()).run(); await p.goto(`${AT}?session=${session}&indoor=1`); await ride('ready', (r) => r.tv?.id === 'tv' && (r.plan?.bits.length ?? 0) > 1); await press('start'); await ride('on', (r) => r.tv?.id === 'tv' && (r.inside?.figures.at(-1)?.value ?? '') >= '0:04'); await press('tv'); await p.getByText('Astra begins at Warm up.').waitFor(); await p.getByRole('button', { name: 'Stay here' }).click(); await ride('on');

@@ -82,7 +82,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     AppNotices.shared.notRegistered()
   }
 
-  func applicationWillTerminate(_ application: UIApplication) { RideRecorder.shared.settle() }
+  func applicationWillTerminate(_ application: UIApplication) {
+    RideRecorder.shared.settle()
+    Trainer.shared.ending()
+  }
 
   /// iOS can say the same link twice, in two ways.
   func open(_ url: URL) {

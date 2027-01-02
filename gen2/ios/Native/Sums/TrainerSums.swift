@@ -259,15 +259,16 @@ enum TrainerSums {
   static let gently = 10.0, steadily = 30.0
 
   /// The next thing to say on the way from what it holds to what’s wanted, `seconds` on from the last. The first of a kind sets
-  /// off from what they’re doing now. `rise`: the watts a second it may go up by.
-  static func ease(from: TrainerAim?, to: TrainerAim, watts now: Double?, seconds: Double, rise: Double = wattsASecond) -> TrainerAim {
+  /// off from what they’re doing now. `rise`: the watts a second it may go up by. `within`: what it can hold, as it refuses less than its least on the way
+  /// up as surely as it refuses too much.
+  static func ease(from: TrainerAim?, to: TrainerAim, watts now: Double?, seconds: Double, rise: Double = wattsASecond, within range: ClosedRange<Double>? = nil) -> TrainerAim {
     let by = max(0.05, min(1, seconds))
     switch to {
     case .free: return .free
     case .watts(let want):
       let at: Double
       if case .watts(let had)? = from { at = had } else { at = min(want, now ?? 0) }
-      return .watts(min(want, max(at, 0) + rise * by))
+      return .watts(min(want, max(max(at, 0) + rise * by, range?.lowerBound ?? 0)))
     case .grade(let want):
       let at: Double
       if case .grade(let had)? = from { at = had } else { at = min(want, 0) }

@@ -13,7 +13,7 @@ import { SPORTS, oneOf, signalSaid } from './say.ts';
 import { Sensing } from './sensing.tsx';
 
 export function Before({ query }: { query: Record<string, string> }) {
-  const { today, sport, be, plan, follow, asked, its, workout, session, gone, size, steps, suggested, route, go, way, noWay, waiting, indoor, inside, can, start: begin } = usePlanned(query), [picking, pick] = useState<'plan' | 'route' | null>(null), doing = useDoing();
+  const { today, sport, be, plan, follow, asked, its, workout, session, gone, size, steps, suggested, route, go, way, noWay, waiting, indoor, inside, can, start: begin } = usePlanned(query, false, recorder.inside()), [picking, pick] = useState<'plan' | 'route' | null>(null), doing = useDoing();
   const place = recorder.place.value, found = place.is === 'ready' || place.is === 'weak', start = () => { void doing.run(begin); };
   const shape = workout && steps && steps.length > 1 && <Shape label={`${workout.name}: ${size}`} steps={drawnOf(workout, today)} levels={levelsFor(workout.sport)} />;
   return <RidePage title="Record" back={<RoundButton glyph="close" label="Close" onClick={back} />}

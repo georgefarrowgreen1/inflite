@@ -288,6 +288,9 @@ targets:
       - path: App/RideFollow.swift
       - path: App/RideGoing.swift
       - path: App/RideBeats.swift
+      - path: App/RideInside.swift
+      # (with Tests/PretendTrainer.swift in place of Bluetooth and the rest of the app)
+      - path: Native/Trainer/Trainer.swift
       - path: Widgets/RideShown.swift
       - path: Health/HealthDays.swift
       - path: Health/WatchWords.swift

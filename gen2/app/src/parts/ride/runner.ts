@@ -237,6 +237,7 @@ export function recorderOf(d: RunDeps) {
     /** The hills they've come over, the last so many metres of them. */ heights: (metres: number, n: number) => going?.m.heights(metres, n) ?? null,
     /** They want the battery to last: it's drawn every ten seconds rather than each one, and recorded just the same. */ sparing,
     look, steady, awake: () => wake(), /** For sounds and buzzes. Gives what stops it. */ hear(f: (h: Heard) => void): () => void { hearers.add(f); return () => { hearers.delete(f); }; },
+    /** The app records a ride indoors, and has a page of its own for it. */ inside: (): boolean => !!d.phone?.inside(),
     /** Finds where they are, before a start, so that there's a signal to begin with. */ ready(): void { if (!going) place.start(); }, unready(): void { if (!going) place.stop(); },
     /** What to say before a start: `forgets`, this window keeps nothing; `full`, there's little room; `old`, the iPhone app can't record until it's updated, and why. */
     async before(): Promise<{ room: 'forgets' | 'full' | null; old: string | null }> { await d.ready?.(); return { room: await roomFor(await d.open(), d.left), old: d.phone && !d.phone.can() ? UPDATE : null }; },

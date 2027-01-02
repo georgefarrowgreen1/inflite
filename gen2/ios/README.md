@@ -73,6 +73,7 @@ ios/
     RideSums.swift              A  what it comes to (pure, tested)
     RideFollow.swift            A  whether they’re still on their route (pure, tested)
     RideBeats.swift             A  what sensors say, read (pure, tested)
+    RideInside.swift            A  indoors: what the trainer’s told at each press and each second (pure, tested)
     Assets.xcassets/            A  the icon (1024, no transparency) and launch colour
     PrivacyInfo.xcprivacy       A
   Native/                       the app only: the pages it draws itself, the valley, the trainer and the TV. NATIVE.md there is their contract
@@ -123,7 +124,7 @@ ios/
     EaseList.swift                 what’s known to be all right, and why: `Fixtures/ease-known.txt` (pure)
 ```
 
-`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `App/MindShapes.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `Health/WatchWords.swift`, `App/NoticeActs.swift`, `App/NoticesRead.swift`, everything in `Widgets` but the bundle, the controls and a ride’s own two that are ActivityKit’s (`RideActivity.swift`, `RideLock.swift`) and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
+`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `App/MindShapes.swift`, the six pure `App/Ride….swift`, `Native/Trainer/Trainer.swift` (the app’s own file, with `Tests/PretendTrainer.swift` in place of Bluetooth and the rest of the app), `Health/HealthDays.swift`, `Health/WatchWords.swift`, `App/NoticeActs.swift`, `App/NoticesRead.swift`, everything in `Widgets` but the bundle, the controls and a ride’s own two that are ActivityKit’s (`RideActivity.swift`, `RideLock.swift`) and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
 
 `tools/ios-look.mjs` is A’s too. It writes `Kit/Look.swift` from `packages/ui/src/tokens.css`; with `--check` it only says whether the file is up to date.
 
@@ -556,10 +557,12 @@ The same recorder with no place in it (`ride.start` with `inside`), and one thin
 - **The trainer’s held to the middle of what the part asks**, or along its slope where it goes up or down, times what − and + have made it. `InsideBrain` has every rule of it. **Nothing’s held unless their legs are turning, and that’s been heard.** Five seconds without and the ride’s paused by itself (`waits`), and carried on when they pedal. One they paused themselves only carries on by being pressed. Slower than 35 turns a minute for three seconds and the trainer’s let go of until they’re over 50, as one that holds watts gets heavier the slower they turn.
 - **It comes on slowly**: 10 watts a second from what they’re giving, the first time and after each time it’s been let go of, and 30 after that. Less is at once.
 - **Whose it is.** Astra’s or the ride’s, never both (`Trainer.Owner`). While a ride has it, the page’s own `aim`, `use` and `forget` are `busy`, and leaving the page, locking the phone and a page that iOS has put away do nothing to it. It’s made loose as it’s joined, and let go of on a pause, at the end, after the last part, signed out, and when it’s lost.
-- **Something else has it, or it was stopped by hand**: `taken`, and it’s only taken again when they press for it. Gone quiet: looked for again, twice, and the ride goes on with whatever else there is.
+- **Something else has it, or it was stopped by hand**: `taken`, and it’s only taken again when they press for it. Gone quiet: looked for again, twice, and the ride goes on with whatever else there is. Past that it isn’t trusted to hold anything, but it’s still asked each second to let go until it says that it has. Finished with while it’s out of reach, it’s tried for a minute more.
+- **Left for somebody else**: after ten minutes paused it’s let go of and left, and the page’s asking doesn’t join it again until they carry on. Nor is it kept for a ride outdoors, or once the page before a start has stopped asking for it.
 - **A power meter of theirs wins** over what the trainer says of their watts and turns, in the figures and in what’s kept.
 - **The lock screen and the camera’s surround** say the part, how long it has left, the watts and heart, and the session as blocks (`InsideLock.swift`). What’s said at the start and as it goes may only be 4 KB between them, so a session’s forty blocks at the most (`InsideBit.few`) and its words are cut. With only the clock nobody’s awake to change any of it, so it’s only the time, which counts by itself.
-- **If iOS ends the app** it’s asked to start it again for a sensor or a trainer that’s still sending (`inflite.sensors`, `inflite.trainer`), and a trainer nobody’s riding is made loose and left. It isn’t promised: one swiped away by hand isn’t started again.
+- **If iOS ends the app** it’s asked to start it again for a sensor or a trainer that’s still sending (`inflite.sensors`, `inflite.trainer`), and a trainer nobody’s riding is made loose and left. It isn’t promised: one swiped away by hand isn’t started again. So as the app’s ended the trainer’s told to let go with no wait for an answer, and that it was holding something is kept (`trainer.left`) until it’s said that it isn’t: the next time the app’s opened it’s joined, made loose and left, whatever becomes of the ride.
+- **Nobody’s asked where they are.** A session opened with no `indoor=1` may still be one for indoors, so the page before a start doesn’t look for them until it knows; and the web’s page under the app’s leaves that to the app’s.
 
 ### An indoor trainer, and a TV
 
