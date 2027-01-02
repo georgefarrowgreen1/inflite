@@ -10,7 +10,7 @@ export interface Account { key: string; name: string; first: number; /** how far
 /** More than this many days behind, and nothing's said of today. */
 export const FRESH = 3;
 export interface Facts {
-  today: number; zone: string; me: string; /** in order of day, each once, and none after `end` */ all: P[]; accounts: Account[]; live: Account[]; seen: number; behind: number; /** the last day that's counted */ end: number; /** by hand and not since read, whether counted or not */ hand: P[];
+  today: number; zone: string; me: string; /** in order of day, each once, and none after `end` */ all: P[]; accounts: Account[]; live: Account[]; seen: number; behind: number; /** the last day that's counted */ end: number; /** by hand and not since read, whether counted or not */ hand: P[]; /** here already, and left out: after the last day that's counted, as another account isn't read that far */ later: P[];
   sortOf(p: P): P['sort']; /** it only went between their own accounts */ isMoved(p: P): boolean; /** they've said what it was, or what everything to that payee is, though it may be none of the sorts there are */ isSaid(p: P): boolean; rules: Rules; /** the other side of it, in another of their accounts */ pair: Map<P, P>; /** one by its id, of those that are counted */ one(id: string): P | undefined;
 }
 const byDay = (a: P, b: P) => a.day - b.day || (a.id < b.id ? -1 : 1), accountKey = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-');
@@ -41,16 +41,17 @@ export function factsOf(o: PurseIn, rules: Rules): Facts {
     const pairs = near(hand, read, (p) => p.amount, (a, b) => a.key === b.key || alike(a.payee, b.payee));
     for (const [a, b] of joined(pairs)) { left.delete(a); b.twice = a.id; b.pays ??= a.pays; const { sort, category } = a.x.data; if ((sort && !b.x.data.sort) || (category && !b.x.data.category)) b.x = { ...b.x, data: { ...b.x.data, ...(sort && !b.x.data.sort ? { sort } : {}), ...(category && !b.x.data.category ? { category } : {}) } }; }
   }
-  const single = hand.filter((p) => left.has(p)), all = [...read, ...single].filter((p) => p.day <= end).sort(byDay);
+  const single = hand.filter((p) => left.has(p)), both = [...read, ...single].sort(byDay), all = both.filter((p) => p.day <= end), later = both.slice(all.length);
   // ---- the same money out of one of their accounts and into another
   const pair = new Map<P, P>(); if (accounts.length > 1) { const mine = all.filter((p) => p.account !== null), pairs = near(mine.filter((p) => p.amount < 0), mine.filter((p) => p.amount > 0), (p) => Math.abs(p.amount), (a, b) => a.account !== b.account); for (const [a, b] of joined(pairs)) { pair.set(a, b); pair.set(b, a); } }
   const said = (p: P) => !!p.x.data.sort || rules.said.has(p.key); let ids: Map<string, P> | undefined; const sorted = (p: P) => p.sort === undefined ? p.sort = sortOf(p.x, rules) : p.sort;
-  return { today, zone: o.zone, me: o.me, all, accounts, live, seen, behind, end, hand: single, rules, pair, one: (id) => (ids ??= new Map(all.map((p) => [p.id, p]))).get(id), sortOf: sorted, isSaid: said, isMoved: (p) => sorted(p)?.id === 'moved' || (pair.has(p) && !said(p)) };
+  return { today, zone: o.zone, me: o.me, all, accounts, live, seen, behind, end, hand: single, later, rules, pair, one: (id) => (ids ??= new Map(all.map((p) => [p.id, p]))).get(id), sortOf: sorted, isSaid: said, isMoved: (p) => sorted(p)?.id === 'moved' || (pair.has(p) && !said(p)) };
 }
 /** The one most of their payments are in, of the last six months if there are any: never this month's alone, which a holiday would turn. */
 export function currencyOf(f: Pick<Facts, 'all' | 'today'>, bills: Cash[]): string {
   const most = (all: string[]) => { const n = new Map<string, number>(); for (const c of all) n.set(c, (n.get(c) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0]; }, since = f.today - 183;
-  return most(f.all.filter((p) => p.day > since).map((p) => p.currency)) ?? most(f.all.map((p) => p.currency)) ?? most(bills.map((b) => b.data.currency)) ?? 'GBP';
+  // (their bills say so as well: one lunch written down abroad isn't what all the rest is in)
+  const owed = bills.map((b) => b.data.currency), lately = f.all.filter((p) => p.day > since).map((p) => p.currency); return most([...(lately.length ? lately : f.all.map((p) => p.currency)), ...owed]) ?? 'GBP';
 }
 /** What came in and went out by month and currency, as `money.get` counts them: nothing left out or joined. It's how the page knows that everything's on this device. */
 export function monthsIn(items: Cash[]): Map<string, { in: number; out: number }> {

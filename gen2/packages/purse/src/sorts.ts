@@ -19,7 +19,8 @@ export function inksOf(ids: string[]): Map<string, number> {
 }
 
 const plain = (s: string) => s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const slug = (s: string) => plain(s).replaceAll(' ', '-') || 'sort';
+/* (one that's only a picture is that picture) */
+const slug = (s: string) => plain(s).replaceAll(' ', '-') || [...s.trim()].map((c) => c.codePointAt(0)!.toString(36)).join('-') || 'sort';
 /** In their words, or the bank's, but not shouted, and beginning with a capital. */
 const label = (s: string) => { const t = s.replaceAll('_', ' ').replace(/\s+/g, ' ').trim(), w = /\p{Lu}/u.test(t) && t === t.toUpperCase() && t.length > 3 ? t.toLowerCase() : t; return w.charAt(0).toUpperCase() + w.slice(1); };
 /** A sort by its id or its name here, `moved`, or one of their own. `null`: they've said it's none of them. */

@@ -2,7 +2,7 @@
 import { asideOf, aheadOf, byFor, LOOK, puttingBy, upOf, type Putting } from './ahead.ts';
 import { billsOf, comesIn, dueOf, roundOf, type Bill } from './due.ts';
 import { currencyOf, factsOf, FRESH, type Account, type Facts, type P } from './facts.ts';
-import { nextOf, paydayOf, type Payday } from './payday.ts';
+import { comingOf, paydayOf, type Payday } from './payday.ts';
 import type { Found } from './rounds.ts';
 import { keyOf, rulesOf } from './sorts.ts';
 import { nameOf, slice, spansOf, wholeOf, type Span, type Spans } from './spans.ts';
@@ -37,7 +37,7 @@ export function purseOf(o: PurseIn): Purse {
   const regular = new Set(round.flatMap((r) => r.payments)), wholes = spans.before.filter(whole).slice(0, 6), usual = usualOf(f, spent, wholes, currency, regular), fixed = (s: Span, to?: number) => (spent(s, to).parts.get('bills')?.out ?? 0) + sum(slice(f.all, s.from, to ?? s.to).map((p) => p.amount < 0 && regular.has(p.id) && f.sortOf(p)?.id !== 'bills' ? -p.amount : 0)), bill = wholes.length > 2 ? middle(wholes.map((s) => fixed(s))) : 0, known = fixed(now, last) + sum(due.map((d) => d.amount));
   const rate = spans.is === 'pay' && !spans.waits && f.behind <= FRESH && toGo > 0 && free >= 0 && !have?.under ? { day: Math.round(free / toGo), days: toGo, free, sure: usual !== null && toGo > 3 && !others.some((a) => a.is === 'currency') && !(known * 10 < bill * 9 && bill - known >= 2000) } : null;
   const next = nextSpan(f, pay, spans, currency, bills, round, bill, put), ahead = aheadOf(f, bills, currency).map((a) => { const by = !o.guest && byFor(f, pay.pays, a); return by ? { ...a, by: { each: by.each, on: by.on } } : a; }), year = yearOf(f, spans, whole, currency, left, round, counts), by = byOf(f, pay, put, ahead, currency, o), { sorts, loose } = sortsOf(f, spans, spent, whole), showing = pay.pays.length ? incomeNow(pay, spans, f) : null;
-  const p: Purse = { currency, seen: str(f.seen), behind: f.behind, span: { is: spans.is, from: str(now.from), to: str(now.to), long: now.to - now.from + 1, name: now.name, ...(spans.waits ? { waits: true as const } : {}) }, in: came, out, left, days, have, due, aside, also: others, up: upOf(f, bills), ...(bills.some((b) => b.x.data.amount < 0) ? { bills: true as const } : {}), payday: showing, rate, ...(next ? { next } : {}), usual, sorts, loose, moved: sum(its.map((x) => x.amount < 0 && f.isMoved(x) ? -x.amount : 0)), year, ahead, by, offer: null };
+  const between = [...f.pair.keys()].filter((x) => !f.sortOf(x) && !f.isSaid(x)).map((x) => x.id), p: Purse = { currency, seen: str(f.seen), behind: f.behind, span: { is: spans.is, from: str(now.from), to: str(now.to), long: now.to - now.from + 1, name: now.name, ...(spans.waits ? { waits: true as const } : {}) }, in: came, out, left, days, have, due, aside, also: others, up: upOf(f, bills), ...(bills.some((b) => b.x.data.amount < 0) ? { bills: true as const } : {}), payday: showing, rate, ...(next ? { next } : {}), usual, sorts, loose, moved: sum(its.map((x) => x.amount < 0 && f.isMoved(x) ? -x.amount : 0)), ...(between.length ? { between } : {}), year, ahead, by, offer: null };
   if (o.guest) return p.by?.tasks.length ? p : { ...p, by: null }; p.offer = offerOf(o, f, p, pay, put, round); return p;
 }
 
@@ -49,11 +49,11 @@ function usualOf(f: Facts, spent: ReturnType<typeof spender>, wholes: Span[], cu
 }
 /** The pay that's next, with its own next day from today on where this one's gone by with nothing. */
 function incomeNow(pay: Payday, spans: Spans, f: Facts): Purse['payday'] {
-  const all = pay.pays.map((p) => { const first = nextOf(p, spans.is === 'pay' ? 0 : f.today - 1); return { ...p.income, next: str(first.on), then: str(nextOf(p, first.on).on) }; }).sort((a, b) => a.next < b.next ? -1 : a.next > b.next ? 1 : 0), one = all[0]!; return all[1] && all[1].next < one.then ? { ...one, then: all[1].next } : one;
+  const all = pay.pays.map((p) => { const first = comingOf(p, spans.is === 'pay' ? 0 : f.today - 1); return { ...p.income, next: str(first.on), then: str(comingOf(p, first.on).on) }; }).sort((a, b) => a.next < b.next ? -1 : a.next > b.next ? 1 : 0), one = all[0]!; return all[1] && all[1].next < one.then ? { ...one, then: all[1].next } : one;
 }
 /** What there'll be for each day once they're next paid: the least of their last three pays, less that span's bills (or what bills usually come to, if that's more) and what's to be put by. Nothing of what's left now is counted on. */
 function nextSpan(f: Facts, pay: Payday, spans: Spans, currency: string, bills: Bill[], round: Found[], usually: number, put: Putting[]): Purse['next'] {
-  const p = pay.pays[0]; if (!p || pay.pays.length > 1 || spans.is !== 'pay') return undefined; const from = nextOf(p), then = nextOf(p, from.on), { due } = dueOf(f, { from: from.on, to: then.on - 1 }, currency, bills, round, true), low = str(from.on), high = str(then.on - 1);
+  const p = pay.pays[0]; if (!p || pay.pays.length > 1 || spans.is !== 'pay') return undefined; const from = comingOf(p), then = comingOf(p, from.on), { due } = dueOf(f, { from: from.on, to: then.on - 1 }, currency, bills, round, true), low = str(from.on), high = str(then.on - 1);
   const aside = sum(put.map((x) => !x.paid && x.on > high && x.days.some((t) => t.on >= low && t.on <= high) ? x.each : 0)); return { free: p.income.amount - Math.max(usually, sum(due.map((d) => d.amount))) - aside, days: then.on - from.on };
 }
 /** What was kept in each of the last twelve: in less out, with nothing in it that only moved. One that isn't here is a gap and never nothing, and one that's only partly here is said to be. */

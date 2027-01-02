@@ -38,7 +38,7 @@ export interface Purse {
   /** there's a bill or a subscription to pay in Money at all, whenever it's due */ bills?: true;
   payday: Income | null; rate: { /** pence a day */ day: number; days: number; free: number; /** whether a verdict can be given */ sure: boolean } | null;
   /** as far as can be known, what there'll be for each day of the next span, before any cost: its pay less its bills */ next?: { free: number; days: number };
-  usual: number | null; sorts: Sort[] | null; /** out of every sort: what nobody's sorted, newest first */ loose: Pay[]; /** how much of `out` only went to another account of theirs, and is in no sort */ moved: number;
+  usual: number | null; sorts: Sort[] | null; /** out of every sort: what nobody's sorted, newest first */ loose: Pay[]; /** how much of `out` only went to another account of theirs, and is in no sort */ moved: number; /** those that are known to have by their other side alone, which nobody's sorted and the bank says nothing of */ between?: string[];
   year: { months: { id: string; name: string; kept: number | null; partly?: true; going?: true }[]; kept: number; from: string; /** nothing in it may have been moved and not spent */ sure: boolean } | null;
   ahead: Ahead[];
   by: { id: string; title: string; each: number; on: string[]; /** reminders there are, one for each of `on`; none is an offer */ tasks: string[]; done: number } | null;

@@ -54,14 +54,14 @@ function ruleOf({ its, small }: Pick<From, 'its' | 'small'>, zone: string, which
 }
 const firstMore = (a: number[], b: number[]) => { for (const [i, n] of a.entries()) if (n !== b[i]) return n > b[i]!; return false; };
 
-export interface Pays { /** what the page is told */ income: Income; days: Days; came: Came[]; /** the day they've said is next, where that's still to come */ said?: number; /** and nobody's paid them since they said it */ told?: true }
+export interface Pays { /** what the page is told */ income: Income; days: Days; came: Came[]; /** the day they've said is next, where that's still to come */ said?: number; /** and nobody's paid them since they said it */ told?: true; /** when it came since, on an account that's read further than what's counted */ since?: number }
 export interface Payday {
   /** theirs, for certain: one, or two they've said are */ pays: Pays[]; /** what might be, to ask about */ found: Income[]; /** they've said something of it, and aren't asked again */ said: boolean; /** it can't be known: they're paid each week, or unevenly */ uneven: boolean;
 }
 /** Money in that isn't for anything they've bought, and hasn't only moved: what pay is looked for among. */
 export function paydayOf(f: Facts, currency: string, bills: Cash[]): Payday {
   const mine = (p: P) => p.amount > 0 && p.x.space === 'me', own = f.all.filter(mine), said = new Map<string, { is: string; next?: string; at: number; p: P }>();
-  for (const p of [...own, ...f.hand.filter((h) => mine(h) && h.day > f.end)]) { const s = p.x.data.payday, at = s ? Date.parse(s.at) : 0; if (s && !(at < (said.get(p.key)?.at ?? -1))) said.set(p.key, { ...s, at, p }); }
+  for (const p of [...own, ...f.later.filter(mine)]) { const s = p.x.data.payday, at = s ? Date.parse(s.at) : 0; if (s && !(at < (said.get(p.key)?.at ?? -1))) said.set(p.key, { ...s, at, p }); }
   const newest = [...said.values()].sort((a, b) => b.at - a.at), closed = newest.find((s) => s.is !== 'no')?.is === 'varies', theirs = closed ? [] : [...said].filter(([, s]) => s.is === 'month' || s.is === 'four').sort((a, b) => b[1].at - a[1].at), none: Payday = { pays: [], found: [], said: said.size > 0, uneven: false };
   const by = new Map<string, P[]>(); for (const p of own) { if (f.isMoved(p) && !said.has(p.key)) continue; const had = by.get(p.key); if (had) had.push(p); else by.set(p.key, [p]); }
   const told = theirs.filter(([, s]) => s.p.currency === theirs[0]![1].p.currency).slice(0, 2).flatMap(([key, s]): Pays[] => { const x = from(key, (by.get(key) ?? []).filter((p) => p.currency === s.p.currency)), { its } = x, next = s.next ? num(s.next) : undefined; if (!its.length) return []; const r = ruleOf(x, f.zone, s.is as 'month' | 'four', next); return r?.came.length ? [asPays(f, r, its, 'told', next, s.p)] : []; });
@@ -88,8 +88,11 @@ export const nextOf = (p: Pays, after = 0): { slot: number; on: number } => {
   if (p.told && p.said !== undefined) { const on = { slot: p.days.near(p.said), on: p.said }; if (on.on > after) return on; slot = Math.max(slot, on.slot + 1); }
   for (;;) { const at = p.days.at(slot), on = p.said !== undefined && Math.abs(at - p.said) <= EARLY ? p.said : at; if (on > last && on > after) return { slot, on }; slot++; } };
 function asPays(f: Facts, r: { days: Days; came: Came[] }, its: P[], by: Income['by'], next?: number, of?: P): Pays {
-  const last = r.came.at(-1)!.p, p: Pays = { income: null!, days: r.days, came: r.came, ...(next !== undefined && next > last.day ? { said: next, ...(of === its.at(-1) || of === last ? { told: true as const } : {}) } : {}) }, on = nextOf(p), three = r.came.slice(-3).map((c) => c.p.amount);
-  p.income = { key: last.key, title: last.title, amount: Math.min(...three), last: last.on, next: str(on.on), then: str(nextOf(p, on.on).on), rule: r.days.rule, by, item: last.id }; return p;
+  const last = r.came.at(-1)!.p, p: Pays = { income: null!, days: r.days, came: r.came, ...(next !== undefined && next > last.day ? { said: next, ...(of === its.at(-1) || of === last ? { told: true as const } : {}) } : {}) }, three = r.came.slice(-3).map((c) => c.p.amount);
+  p.income = { key: last.key, title: last.title, amount: Math.min(...three), last: last.on, next: '', then: '', rule: r.days.rule, by, item: last.id };
+  const first = nextOf(p).on, since = f.later.findLast((x) => x.key === last.key && x.currency === last.currency && x.x.space === 'me' && x.amount * 2 >= p.income.amount && x.day >= first - EARLY); if (since) p.since = since.day; const on = comingOf(p).on; Object.assign(p.income, { next: str(on), then: str(comingOf(p, on).on) }); return p;
 }
+/** The next that hasn't come at all, on any of their accounts: what's counted may stop short of one that has. */
+export const comingOf = (p: Pays, after = 0): { slot: number; on: number } => { let on = nextOf(p, after); while (p.since !== undefined && on.on <= p.since + EARLY) on = nextOf(p, on.on); return on; };
 /** Every payday to come from this day on, until another. */
-export function paydaysOf(pays: Pays[], from: number, until: number): number[] { const all = new Set<number>(); for (const p of pays) for (let on = nextOf(p, from - 1).on; on <= until; on = nextOf(p, on).on) all.add(on); return [...all].sort((a, b) => a - b); }
+export function paydaysOf(pays: Pays[], from: number, until: number): number[] { const all = new Set<number>(); for (const p of pays) for (let on = comingOf(p, from - 1).on; on <= until; on = comingOf(p, on).on) all.add(on); return [...all].sort((a, b) => a - b); }
