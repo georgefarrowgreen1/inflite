@@ -10,7 +10,7 @@ interface Says { do: string; path?: string; paper?: Paper; text?: string; act?: 
 interface Given { heard: Says[]; papers: Record<string, Paper | null>; path: string; says(d: object): void }
 declare global { var given: Given }
 const standIn = (native: number) => {
-  const hello = { v: 1, app: { version: '3.1.0', build: '9' }, ios: '26.1', can: { health: false, model: 'cannot', native }, native: 'on', pass: null, health: 'off', notices: 'off', waiting: 0 } as Record<string, unknown>;
+  const hello = { v: 1, app: { version: '3.1.0', build: '9' }, ios: '26.1', can: { health: false, model: 'cannot', native, ...(localStorage.getItem('made.purse') ? { purse: true } : {}) }, native: 'on', pass: null, health: 'off', notices: 'off', waiting: 0 } as Record<string, unknown>;
   const given: Given = globalThis.given = { heard: [], papers: {}, path: '', says: (detail) => { dispatchEvent(new CustomEvent('inflite:native', { detail })); } };
   Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: async (m: Says & { on?: boolean; id?: string; account?: string; expires?: string }) => {
     m = JSON.parse(JSON.stringify(m)) as typeof m; given.heard.push(m);
@@ -84,6 +84,13 @@ test('the next trip is the next one, however many old ones are shared and were w
   const { space } = await c.maya.ok('items.get', `/v2/items/${await p.evaluate(async () => (await hands.data.call('library.get', { query: { kind: 'trip' } })).items.find((x) => x.title === 'Lisbon trip')!.id)}`).then((x) => 'item' in x ? x.item as { space: string } : x as { space: string });
   for (let n = 0; n < 8; n++) await c.maya.make({ type: 'trip', title: `Old trip ${n}`, space, allDay: `2024-06-0${n + 1}`, allDayUntil: `2024-06-0${n + 1}`, data: { parts: [] } } as Parameters<typeof c.maya.make>[0]);
   await go('/about'); await p.evaluate(() => hands.data.disk.write([], ['answers', 'items'])); await go(at); const said: string[] = [], x = await once((y) => { const its = got(y, 'shelfTrips'); if (its) said.push(its.name); return settled(y); }, 'old-trips'); assert.deepEqual([...new Set(said)], ['Lisbon trip'], 'it said another first'); assert.ok(!JSON.stringify(got(x, 'shelfAll')).includes('Old trip')); clean();
+});
+test('an app that can go into Money is told what files take up, and what runs out by its day', { timeout: 90_000 }, async () => {
+  const day = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }); const { items } = await c.maya.ok('library.get', '/v2/library?kind=file'), of = items.find((i) => i.space === 'me') ?? items[0]!; const { item } = await c.maya.ok('items.get', `/v2/items/${of.id}`); await c.maya.ok('items.change', `/v2/items/${of.id}`, { method: 'PATCH', body: { version: item.version, data: { expires: day(1) } } });
+  await p.evaluate(() => { localStorage.setItem('made.purse', '1'); }); await go(at); await once(settled); await press('page', 'files'); const x = await once((y) => !!got(y, 'shelfFiles')?.space && got(y, 'shelfFiles')!.ends.some((e) => e.id === of.id && e.says.startsWith('Runs out tomorrow')), 'space'), files = got(x, 'shelfFiles')!, room = await c.maya.ok('files.room', '/v2/room');
+  assert.match(files.space!.value, new RegExp(`^${room.count.toLocaleString('en-GB')} files?$`)); assert.match(files.space!.says, /^\d[\d.]* \w+ of your \d/); assert.ok(files.ends.every((e) => /^R(?:uns|an) out /.test(e.says)), 'by what was said of each, and not by a line in a list');
+  // (one that can't draw it isn't told, and has the days all the same)
+  await p.evaluate(() => { localStorage.removeItem('made.purse'); }); await go('/about'); await go(at); await once(settled); await press('page', 'files'); const y = await once((z) => !!got(z, 'shelfFiles')?.ends.some((e) => e.says.startsWith('Runs out tomorrow')), 'no-space'); assert.equal(got(y, 'shelfFiles')!.space, undefined); assert.equal(got(y, 'shelfMoney')?.more, undefined); await press('page', 'all'); clean();
 });
 test('somebody without Mail has six', { timeout: 60_000 }, async () => {
   await go(at, g); const x = await once(whole, 'guest', g); assert.deepEqual(kinds(x), KS.filter((k) => k !== 'shelfMail')); assert.ok(!JSON.stringify(x).includes('/settings/storage')); assert.ok(!JSON.stringify(x).includes('"/mail')); assert.deepEqual(c.ada.device.errors.splice(0), []);
