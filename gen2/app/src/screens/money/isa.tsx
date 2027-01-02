@@ -24,7 +24,7 @@ export default function Isa({ m }: MoneyScreen) {
 function Line({ i, today, onOpen }: { i: Cash; today: string; onOpen: () => void }) { const { spaces } = useSpaces(); return <Row wrap title={isaKind(i)} detail={under(i.source === 'gen1-markets' ? null : cap(dayShort(i.allDay!, today)), sourceOf(i, spaces))} onOpen={onOpen} end={<Text as="span" size={2} num strong>{pounds(i.data.amount)}</Text>} />; }
 
 /** One payment in: added, changed or taken away. */
-function IsaSheet({ item: given, today, last, onClose }: { item?: Cash; today: string; last: 'cash' | 'shares'; onClose: () => void }) {
+export function IsaSheet({ item: given, today, last, onClose }: { item?: Cash; today: string; last: 'cash' | 'shares'; onClose: () => void }) {
   // (as it was when it was opened: what another device changes meanwhile isn't put back by saving this)
   const [item] = useState(given), older = item?.source === 'gen1-markets', fixed = useWhyNot(item), was = item?.data.category === 'cash' || item?.data.category === 'shares' ? item.data.category : null;
   const [amount, setAmount] = useState<Amount>(item?.data.amount ?? null), [day, setDay] = useState(item?.allDay ?? today), [kind, setKind] = useState<'cash' | 'shares'>(was ?? last), [tried, attempt] = useState(false), [doing, set] = useState<'' | 'remove' | 'leave'>(''), [error, fail] = useState('');

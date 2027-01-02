@@ -3,8 +3,8 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks'; import { signal } from '@preact/signals';
 import { Beside, Button, Card, Choice, Empty, Figure, Figures, Fold, Label, Line, Menu, Mix, Move, Ordered, ReadChart, RoundButton, Row, Rows, Sheet, Stack, Stepped, Text, Valued, Waiting, WorthMark, say, type MenuItem } from '@inflite/ui';
 import { call, failed, items, kept, me, online, refresh, useRoute, type Read } from '../../data.ts'; import { at, go } from '../../router.ts';
-import { isOpen } from '../../parts/item.tsx'; import { sourceOf } from '../../parts/kinds.ts'; import { useNow } from '../../parts/now.ts'; import { whyNot } from '../../parts/rights.ts'; import { useSpaces } from '../../parts/where.tsx'; import { cap, count, dateName, money } from '../../parts/words.ts';
-import { kinds, pathOf, useKinds } from './add.tsx'; import { AGAINST, ORDERS, accountOf, againstLine, drawnOf, inOrder, knowing, leftSaid, lineLeaves, manySaid, mixOf, percent, placed, pricedSaid, sinceSaid, standing, todaySaid, undrawn, worthLine, type Order, type Span } from './held.ts'; import { pooled, priceSaid } from './trades.ts';
+import { isOpen } from '../../parts/item.tsx'; import { sourceOf } from '../../parts/kinds.ts'; import { useNow } from '../../parts/now.ts'; import { whyNot } from '../../parts/rights.ts'; import { useSpaces } from '../../parts/where.tsx'; import { count, dateName, money } from '../../parts/words.ts';
+import { kinds, pathOf, useKinds } from './add.tsx'; import { AGAINST, ORDERS, accountOf, againstLine, drawnOf, inOrder, knowing, leftSaid, lineLeaves, manySaid, mixOf, percent, placed, pricedSaid, sinceSaid, standing, soldSaid, todaySaid, undatedIn, undrawn, worthLine, type Order, type Span } from './held.ts'; import { priceSaid } from './trades.ts';
 import type { Open } from './sheets.tsx'; import { heldTotals, holdingsOf, soldOf, sumsSaid, under, watchingOf, type Answer, type Cash, type Holding } from './sums.ts';
 
 /** Asks again every so often, for as long as someone can see it. */
@@ -12,7 +12,7 @@ export function useAgain(of: Pick<Read<unknown>, 'refresh'> | null, ms: number):
   const latest = useRef(of); latest.current = of; useEffect(() => { if (!ms) return; const t = setInterval(() => { if (document.visibilityState === 'visible' && online.peek()) void latest.current?.refresh(); }, ms); return () => clearInterval(t); }, [ms]);
 }
 /** How often prices are worth asking for: each minute while a market's open, sooner when some hadn't come, and otherwise not at all. */
-const often = (all: Holding[], stale: boolean) => stale ? 30e3 : all.some((h) => h.session === 'open' || h.session === 'delayed') ? 60e3 : 0;
+export const often = (all: Holding[], stale: boolean) => stale ? 30e3 : all.some((h) => h.session === 'open' || h.session === 'delayed') ? 60e3 : 0;
 /** What they come to together: this device's own changes since, and what's only written down, are in it. */
 export function useWorth(m: Answer) {
   const { now, zone } = useNow(), all = holdingsOf(m, !online.value), inv = m.investments, { sums } = heldTotals(all), alone = !!inv && sums.length === 1 && sums[0]!.currency === inv.currency, { old, late } = inv ? standing(inv, all, now) : { old: false, late: false }, told = alone && sums[0]!.amount === inv.value, priced = inv && all.some((h) => h.price !== null || h.live && h.value !== null) ? `${pricedSaid(inv.priced, old, now, zone)}${late ? '. Some are still on their way' : ''}` : null;
@@ -23,11 +23,11 @@ export function useWorth(m: Answer) {
 /* ---- one line ---- */
 /** What's at the end of one that's owned: what it's worth, and how it has moved. */
 export function endOf(h: Holding) { return h.value === null ? <Valued quiet value={h.fresh ? online.value ? 'Getting its price' : 'No price yet' : 'No price just now'} /> : <Valued value={money(h.value, h.currency)} >{h.day !== null && (!!h.day || !h.stale) && <Move by={h.day} said={h.day ? percent(h.day) : undefined} />}</Valued>; }
-function useDetail(): (h: Holding) => string { const { spaces } = useSpaces(), away = !online.value; return (h) => under(manySaid(h.units, h.symbol), accountOf(h.item?.data), h.item && sourceOf(h.item, spaces), h.fresh && h.symbol && away && 'Its price comes when you’re online'); }
+export function useDetail(): (h: Holding) => string { const { spaces } = useSpaces(), away = !online.value; return (h) => under(manySaid(h.units, h.symbol), accountOf(h.item?.data), h.item && sourceOf(h.item, spaces), h.fresh && h.symbol && away && 'Its price comes when you’re online'); }
 const Held = ({ h, detail }: { h: Holding; detail: string }) => { const href = pathOf(h); return <Row wrap={h.fresh} lead={<WorthMark of="land" glyph="up" line={h.line} />} title={h.name} detail={detail} href={href} on={isOpen(href)} end={endOf(h)} />; };
 
 /** Whether they may change one, rather than only look at it. */
-function useCan(): (i: Cash) => boolean { const { spaces } = useSpaces(); return (i) => !whyNot(i, spaces); }
+export function useCan(): (i: Cash) => boolean { const { spaces } = useSpaces(); return (i) => !whyNot(i, spaces); }
 
 /* ---- the whole of it ---- */
 /** What can be done from here, behind the title. */
@@ -69,8 +69,7 @@ function Worth({ all, open, children }: { all: Holding[]; open: (o: Open) => voi
   const { today } = useNow(), can = useCan(), [over, set] = useState<Span>('month'), [beside, put] = useState<keyof typeof AGAINST | null>(null), read = useRoute('money.worth', { query: { range: over, ...(beside ? { with: beside } : {}) } }, { hold: true, fresh: 60e3 }), d = read.data; useAgain(read, d?.stale ? 30e3 : 0);
   // (what they come to is in whichever currency the total is: only pounds, so far)
   const against = beside && d?.against, line = !d ? null : against ? againstLine(d.points, against, over, today) : worthLine(d.points, 'GBP', over, today), cost = !!line && 'cost' in line && line.cost, drawn = !!line && line.points.length > 1;
-  // (what the older InFlite keeps is changed there until it has moved)
-  const undated = all.filter((h) => h.item && h.symbol && h.item.source !== 'gen1-markets' && !h.item.data.trades?.length && !h.item.data.since && can(h.item) && d?.left.some((x) => x.name === h.name)), others = (d?.left ?? []).filter((x) => !undated.some((h) => h.name === x.name)), of = drawnOf(all, d?.left ?? []), [asking, ask] = useState(false), when = (h: Holding) => { ask(false); open({ is: 'own', id: h.item!.id }); };
+  const undated = undatedIn(all, d?.left ?? [], can), others = (d?.left ?? []).filter((x) => !undated.some((h) => h.name === x.name)), of = drawnOf(all, d?.left ?? []), [asking, ask] = useState(false), when = (h: Holding) => { ask(false); open({ is: 'own', id: h.item!.id }); };
   return <><Stack gap={3}><Choice label="How far back" value={over} onChange={set} options={[...SPANS]} />{!!line && line.points.length > 1 && d!.left.length > 0 && <Text size={2} tone="mut">{lineLeaves(d!.left)}</Text>}
     {!line ? read.error && !read.waiting ? <Text size={2} tone="mut">{read.error.code === 'offline' ? 'What it’s been worth comes when you’re online.' : read.error.message}</Text> : <Waiting lines={3} label="Working out what it’s been worth" /> : line.points.length < 2 ? <Text size={2} tone="mut">There’s nothing to draw yet: it starts from the day you bought something, or say you did.</Text>
       : <Card><ReadChart key={`${over} ${against ? beside : ''}`} label={against ? `Yours beside ${against.name}` : of} points={line.points} first={line.points.length - 1} summary={line.summary} names={against ? ['Yours', against.name] : cost ? [of, 'What you put in'] : undefined} format={against ? (n) => `${n < 0 ? '−' : ''}${+Math.abs(n).toFixed(1)}%` : (n) => money(Math.round(n), 'GBP')} table={{ head: ['Day', against ? 'Since the first day' : 'Worth'] }} /><Text size={2} tone="mut">{`Past days, not a promise of later ones.${against ? ' Dividends count in both, and money you put in or took out in neither.' : ''}`}</Text></Card>}
@@ -101,6 +100,6 @@ function Made({ all }: { all: Holding[] }) {
 /** Kept for what it paid them while it was theirs. That's only asked for once it's looked at. */
 function Sold({ all }: { all: Cash[] }) {
   const [open, set] = useState(false), { today } = useNow(), paid = useRoute('money.income', open ? {} : null, { fresh: 60e3 });
-  return <Fold label={`Sold, ${all.length}`} open={open} onToggle={set}><Going><Rows>{all.map((i) => { const p = pooled(i.data.trades ?? []), last = i.data.trades?.filter((t) => (t.units ?? 0) < 0).map((t) => t.on).sort().at(-1), got = (paid.data?.got ?? []).filter((x) => x.item === i.id).reduce((n, x) => n + x.amount, 0), quoted = i.data.quoted ?? i.data.currency, href = pathOf({ item: i, symbol: '' });
-    return <Row key={i.id} wrap title={i.title} href={href} on={isOpen(href)} detail={under(last && `Sold ${dateName(last, today)}`, got > 0 && `Paid you ${money(got, 'GBP')} while you had it`) || 'You have none now'} end={p.made === null ? undefined : <Move by={p.made} said={p.made ? `${cap(p.made > 0 ? 'up' : 'down')} ${priceSaid(p.made, quoted)}` : 'Even'} />} />; })}</Rows></Going>{paid.error && !paid.data && <Text size={2} tone="mut">{paid.error.code === 'offline' ? 'What they paid you comes when you’re online.' : paid.error.message}</Text>}</Fold>;
+  return <Fold label={`Sold, ${all.length}`} open={open} onToggle={set}><Going><Rows>{all.map((i) => { const x = soldSaid(i, (paid.data?.got ?? []).filter((x) => x.item === i.id).reduce((n, x) => n + x.amount, 0), today), href = pathOf({ item: i, symbol: '' });
+    return <Row key={i.id} wrap title={i.title} href={href} on={isOpen(href)} detail={x.detail} end={x.made === null ? undefined : <Move by={x.made} said={x.said} />} />; })}</Rows></Going>{paid.error && !paid.data && <Text size={2} tone="mut">{paid.error.code === 'offline' ? 'What they paid you comes when you’re online.' : paid.error.message}</Text>}</Fold>;
 }
