@@ -361,6 +361,11 @@ struct ShelfSort: Equatable, Identifiable, ShelfSound {
   var more: More?
   var note: String?
 
+  /// How many days its picture is: all of either line, whatever the month is said to be.
+  func long(in month: Int) -> Int { max(month, days.count, was?.count ?? 0) }
+  /// The longest it can say as a finger goes along it. (Three, as the one with the most letters isn’t always the widest)
+  var longest: [String] { Array(at.sorted { $0.count > $1.count }.prefix(3)) }
+
   var isSound: Bool { at.count == days.count && days.count <= ShelfPurse.longest && (was?.count ?? 0) <= ShelfPurse.longest && rows.count <= 6 }
 }
 

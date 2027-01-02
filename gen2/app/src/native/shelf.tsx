@@ -66,8 +66,8 @@ export function purseDoes(p: Purse, { today, guest, more }: { today: string; gue
   const does: Does = { payday: () => payday((m) => m.paydaySheet()), ...(guest ? {} : { statement: () => { void load(() => import('../screens/money/sheets.tsx')).then((m) => m.statementSheet(), (e: unknown) => pass(failed(e).message)); } }) }, { offer: o, by } = p;
   if (o && !guest) { const [yes, no] = OFFER[o.is]; does[yes] = () => payday((m) => m.offerDoes(p, o, today).yes()); if (no) does[no] = () => payday((m) => m.offerDoes(p, o, today).no()); }
   if (by?.tasks.length) does['by:stop'] = () => stopBy(p); else if (by && !guest) { does['by:do'] = () => putBy(p); does['by:no'] = () => notNow({ key: `by:${by.id}`, is: 'by' }); }
-  // (the cost is told by its words, as the app has nothing else of it: where there's none of that any more, nothing's done)
-  if (more?.try) { does['try:no'] = () => {}; does['try:remind'] = (v) => { const cost = costsFor(p).find((n) => cash(n, p.currency) === v); if (cost !== undefined && p.payday) remindOn(p.payday.next, cost); }; }
+  // (the cost is told by its words, as the app has nothing else of it: where there's none of that any more it says so, as the app's gone back to the month)
+  if (more?.try) { does['try:no'] = () => {}; does['try:remind'] = (v) => { const cost = costsFor(p).find((n) => cash(n, p.currency) === v); if (cost !== undefined && p.payday) remindOn(p.payday.next, cost); else pass('What’s left has changed. Try it again.'); }; }
   for (const { id } of more?.sorts?.flatMap((s) => s.rows) ?? []) does[`sort:${id}`] = () => { void load(() => import('../screens/money/sort.tsx')).then((m) => m.sortSheet(id), (e: unknown) => pass(failed(e).message)); };
   return does;
 }

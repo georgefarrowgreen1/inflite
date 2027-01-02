@@ -80,6 +80,8 @@ private struct ShelfWindow: Shape {
 /// Less and more, either side of what it costs and the day it’s on. In the largest words they’re under it.
 struct ShelfStepper: View {
   let tried: ShelfTried
+  /// There’s a line to put it on a day of. On the first day after payday there isn’t, so no day’s asked for.
+  let hasDays: Bool
   /// True: the next one up.
   let steps: (Bool) -> Void
   @Environment(\.dynamicTypeSize) private var type
@@ -109,7 +111,7 @@ struct ShelfStepper: View {
   private func words(_ to: HorizontalAlignment) -> some View {
     VStack(alignment: to, spacing: 1) {
       Text(tried.cost.cost).font(.title3.weight(.bold)).tracking(-0.4).monospacedDigit().foregroundStyle(Ink.main)
-      Text(tried.when).font(.subheadline).foregroundStyle(Ink.soft)
+      if hasDays { Text(tried.when).minimumScaleFactor(0.8).font(.subheadline).foregroundStyle(Ink.soft) }
     }
     .lineLimit(1)
     .accessibilityElement(children: .ignore)
