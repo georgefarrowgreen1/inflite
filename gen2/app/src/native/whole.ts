@@ -62,7 +62,7 @@ export function wholeIn(e: Element, name: (kind: string, called: string, does: (
 }
 /** Writing that's shown in the app's own frame for it, made safe first. Nothing for more than the app takes. */
 export function framedIn(html: string, label: string, pictures: boolean, name: Parameters<typeof wholeIn>[1]): Part | null {
-  const { body, own } = readied(html, pictures), key = bigLetter(body); if (!key) return null;
+  const { body, own, night } = readied(html, pictures), key = bigLetter(body); if (!key) return null;
   const id = name('framed', label, (to) => { const safe = followable(to); if (safe) openOut(safe); }, () => { againBig(body); afresh(); });
-  return { id, k: 'framed', label, key, ...(own ? { own: true as const } : {}), ...(pictures ? { pictures: true as const } : {}) };
+  return { id, k: 'framed', label, key, ...(own ? { own: true as const } : {}), ...(night ? { night } : {}), ...(pictures ? { pictures: true as const } : {}) };
 }

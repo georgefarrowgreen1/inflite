@@ -356,7 +356,8 @@
           "tone": "late",
           "tick": {
             "id": "tick:t1",
-            "on": false
+            "on": false,
+            "todo": true
           },
           "right": {
             "id": "done:t1",
@@ -374,7 +375,8 @@
           "title": "Water the tomatoes",
           "tick": {
             "id": "tick:t2",
-            "on": false
+            "on": false,
+            "todo": true
           },
           "right": {
             "id": "done:t2",
@@ -392,7 +394,8 @@
           "title": "Post the parcel",
           "tick": {
             "id": "tick:t3",
-            "on": true
+            "on": true,
+            "todo": true
           }
         }
       ]

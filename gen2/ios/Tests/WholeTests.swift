@@ -12,7 +12,7 @@ final class WholeTests: XCTestCase {
 
   func testEachIsReadAsItsOwn() throws {
     for name in ["whole-view", "whole-view-one", "whole-view-long", "whole-view-waits", "whole-view-lost", "whole-view-away", "whole-once", "whole-map", "whole-map-plain"] { XCTAssertNotNil(try read(name).wholeScreen, name) }
-    for name in ["whole-key", "whole-code", "whole-crop", "whole-letter", "whole-letter-own", "whole-letter-waits"] {
+    for name in ["whole-key", "whole-code", "whole-crop", "whole-letter", "whole-letter-night", "whole-letter-own", "whole-letter-waits"] {
       let its = try read(name)
       XCTAssertNil(its.wholeScreen, name)
       XCTAssertTrue(its.parts.contains { if case .whole = $0.what { true } else { false } }, name)
@@ -204,5 +204,21 @@ final class WholeTests: XCTestCase {
     XCTAssertFalse(all.contains("<script>"))
     XCTAssertTrue(all.contains("light dark"))
     XCTAssertFalse(document("").contains("light dark"), "a letter made for white paper is on it")
+  }
+  /// One whose colours are said for both is on the page itself, in whichever it is. The rest are on white paper, whatever the phone’s look.
+  func testALetterStandsOnThePageByDayAndByNight() throws {
+    func made(dark: Bool) -> String { LetterRules.document("", own: false, night: true, dark: dark, pictures: false, size: 17, label: "A") }
+    XCTAssertTrue(made(dark: true).contains("color-scheme:dark}:root{--ifl-ground:#000}"))
+    XCTAssertTrue(made(dark: false).contains("color-scheme:light}:root{--ifl-ground:#f3f3f7}"))
+    for dark in [true, false] { XCTAssertTrue(made(dark: dark).contains("html{background:transparent"), "\(dark)") }
+    let other = LetterRules.document("", own: false, night: false, dark: true, pictures: false, size: 17, label: "A")
+    XCTAssertTrue(other.contains("color-scheme:light}html{background:#fff"))
+    XCTAssertEqual(try framed("deep-letter")?.night, true)
+    XCTAssertEqual(try framed("whole-letter-night")?.night, true)
+    XCTAssertNil(try framed("whole-letter")?.night, "one from before says nothing of it, and is read")
+  }
+  private func framed(_ name: String) throws -> FramedPart? {
+    for part in try read(name).parts { if case .whole(.framed(let its)) = part.what { return its } }
+    return nil
   }
 }

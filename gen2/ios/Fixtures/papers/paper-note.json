@@ -129,7 +129,8 @@
      "title": "Measure the wall",
      "tick": {
       "id": "tick:Measure the wall",
-      "on": false
+      "on": false,
+      "todo": true
      }
     }
    ]
@@ -167,7 +168,8 @@
      "title": "Ask Tom about the bench",
      "tick": {
       "id": "tick:Ask Tom about the bench",
-      "on": false
+      "on": false,
+      "todo": true
      }
     }
    ]
@@ -220,7 +222,8 @@
      "title": "Order compost",
      "tick": {
       "id": "tick:Order compost",
-      "on": true
+      "on": true,
+      "todo": true
      }
     }
    ]

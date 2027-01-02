@@ -215,7 +215,7 @@ struct RowView: View {
         .font(.body.weight(isUnread ? .bold : .semibold))
         .tracking(-0.2)
         .foregroundStyle(Ink.main)
-        .strikethrough(row.tick != nil && (mine ?? row.tick?.on ?? false), color: nil)
+        .strikethrough(row.tick?.crosses(mine: mine) == true, color: nil)
       if let detail = row.detail { said(detail).font(.subheadline).foregroundStyle(Ink.soft) }
     }
     .multilineTextAlignment(.leading)

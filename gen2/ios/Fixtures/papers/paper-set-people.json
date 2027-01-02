@@ -16,7 +16,7 @@
     {
      "id": "need:acc_ben",
      "title": "Ben Nolan can’t get back in",
-     "detail": "He has one passkey and no recovery key",
+     "detail": "They have one passkey and no recovery key",
      "href": "/settings/people/acc_ben"
     }
    ]

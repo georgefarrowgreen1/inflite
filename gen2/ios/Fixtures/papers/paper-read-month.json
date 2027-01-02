@@ -840,7 +840,8 @@
        "href": "/item/itm_9671a9j68vkw3vgmyt1j",
        "tick": {
         "id": "tick:Renew the passport",
-        "on": false
+        "on": false,
+        "todo": true
        }
       },
       {
@@ -857,7 +858,8 @@
        "href": "/item/itm_tq07teye00m96bgs3t40",
        "tick": {
         "id": "tick:Water bill, £42.10",
-        "on": false
+        "on": false,
+        "todo": true
        }
       }
      ]

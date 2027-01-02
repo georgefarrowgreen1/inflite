@@ -8,7 +8,7 @@ import { glyphFor } from '../parts/sky.ts';
 import { actionOf, buttonsOf, comingSaid, comingUp, glyphOf, isLate, joinAt, kindIn, nowOf, partsOf, placeOf, rainSaid, saysOf, wayTo, type Do } from '../parts/today.ts';
 import { addDays, cap, dayAt, degrees, instantOn, timeAt, weekdayName } from '../parts/words.ts';
 import { addActs, sayAct } from './add-acts.ts';
-import { list, missing, type Away } from './bits.ts';
+import { bornOf, list, missing, type Away } from './bits.ts';
 import { acts, hoursOf, over as stands, type Page } from './page-bits.ts';
 import type { Act, Face, Part, Row, Scene } from './paper.ts';
 
@@ -57,7 +57,7 @@ export function todayPaper(a: Asked): { paper: Page; does: Record<string, Press>
     const tick = plain ? undefined : m.actions.find((x) => x.kind === 'done' || x.kind === 'pay'), late = isLate(m, now, today), some = plain ? m.actions.filter((x) => x.kind === 'undo') : buttonsOf(m, is, first), who = m.with?.[0], says = saysOf(m), said = late && m.slot === 'timed' ? `Was for ${timeAt(zone, m.at!)}` : says.detail;
     const time = m.slot === 'timed' && m.at && !late ? timeAt(zone, m.at) : undefined, end = time ?? (m.sealed ? 'Sealed' : m.session ? undefined : m.from), was = plain || over(m, now); if (tick) does[`tick:${m.id}`] = { tick: m, act: tick };
     return { id: m.id, title: says.title, ...(said ? { detail: said } : {}), ...(end ? { end } : {}), ...(late && !was ? { tone: 'late' } : was ? { tone: 'past' } : {}), href: hrefOf(m),
-      ...(tick ? { tick: { id: `tick:${m.id}`, on: a.isOn(m, tick) } } : who ? { face: a.face(who.id, who.name) } : m.type === 'person' ? { face: a.face(m.item ?? m.id, m.title) } : { glyph: m.sealed && time ? 'lock' : glyphOf(m) }), ...(some.length ? { acts: some.map((x, i) => button(`${x.kind}${i}:${m.id}`, x, m.title)) } : {}) };
+      ...(tick ? { tick: { id: `tick:${m.id}`, on: a.isOn(m, tick), todo: true } } : who ? { face: a.face(who.id, who.name) } : m.type === 'person' ? { face: a.face(m.item ?? m.id, bornOf(m.title)) } : { glyph: m.sealed && time ? 'lock' : glyphOf(m) }), ...(some.length ? { acts: some.map((x, i) => button(`${x.kind}${i}:${m.id}`, x, m.title)) } : {}) };
   };
   // (nothing more has a time, so in glass the card is the day after, which opens it)
   const alone = glassy && !about && (done || !coming.length) && !nothing && !!tomorrow;
@@ -75,7 +75,7 @@ export function todayPaper(a: Asked): { paper: Page; does: Record<string, Press>
   // the hours ahead, and what's on today at no time of it, in the order they've put them in
   const w = d.weather, hours = w?.hours.filter((h) => Date.parse(h.at) + 36e5 > now).slice(0, 12) ?? [], kinds = orderOf(a.shows), of = (k: string) => anytime.filter((m) => kindIn(m) === k), off = hidden(a.shows);
   const sky = w && hours.length > 2 ? [{ id: 'sky', k: 'list', rows: [{ id: 'sky', title: rainSaid(w.say), ...(w.old ? { detail: `As forecast at ${timeAt(zone, w.old)}` } : w.say.split(/(?<=\.)\s/)[1] ? { detail: w.say.split(/(?<=\.)\s/)[1] } : {}), glyph: glyphFor(hours[0]!.sky), end: degrees(hours[0]!.temp), href: '/weather' }] }, { id: 'hours', k: 'hours', items: hoursOf(hours, zone, today) }] satisfies Part[] : [];
-  const born = list('birthdays', of('birthdays').map((m) => ({ id: m.id, title: m.title, ...(m.detail ? { detail: m.detail } : {}), href: hrefOf(m), face: a.face(m.item ?? m.id, m.title), ...(m.item ? { acts: [{ id: `write:${m.id}`, label: 'Send a message', href: a.write(m.item) }] } : {}) })));
+  const born = list('birthdays', of('birthdays').map((m) => ({ id: m.id, title: m.title, ...(m.detail ? { detail: m.detail } : {}), href: hrefOf(m), face: a.face(m.item ?? m.id, bornOf(m.title)), ...(m.item ? { acts: [{ id: `write:${m.id}`, label: 'Send a message', href: a.write(m.item) }] } : {}) })));
   const tiled = (k: string) => k === 'weather' || k === 'birthdays', others = kinds.filter((k) => !tiled(k)).flatMap(of), whole = list('whole', others.map((m) => row(m)), { title: others.every((m) => m.session) ? 'Any time' : 'All day' }), tiles = kinds.filter(tiled).flatMap((k) => k === 'weather' ? sky : born);
   const top = kinds.find((k) => k === 'weather' ? sky.length : of(k).length), choose = off ? [{ id: 'hidden', k: 'list', rows: [{ id: 'hidden', title: off, glyph: 'eye', acts: [{ id: 'choose', label: 'Choose what shows' }] }] } satisfies Part] : []; does.choose = 'choose'; does.add = 'add';
   const also = [...(top && !tiled(top) ? [...whole, ...tiles] : [...tiles, ...whole]), ...choose], was = p.was.filter((m) => !held.has(m.id) || m.actions.some((x) => x.kind === 'undo')), before = list('early', was.map((m) => row(m, true)), { fold: `${was.length} earlier${done ? ' today' : ''}` });

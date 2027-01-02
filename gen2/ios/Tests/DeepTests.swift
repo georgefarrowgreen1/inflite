@@ -42,6 +42,30 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(chosen.corner.map(\.id), ["choose:stop"])
     XCTAssertNil(try paper("deep-mail-box").tools)
   }
+  /// An address of their own is made up, and a route is looked for: only one of them has a magnifying glass.
+  func testANameThatsMadeUpIsntASearch() throws {
+    func makes(_ name: String) throws -> [Bool] {
+      try paper(name).parts.compactMap { part -> Bool? in
+        if case .deep(.ask(let ask)) = part.what, case .find(let its) = ask.answer { return its.makes == true }
+        return nil
+      }
+    }
+    XCTAssertEqual(try makes("deep-mail-choose"), [true])
+    XCTAssertEqual(try makes("one-find"), [false])
+  }
+  /// What’s been picked out of a list isn’t finished with, so it isn’t crossed out.
+  func testOnlyWhatIsDoneIsCrossedOut() throws {
+    for name in ["deep-library-folder-chosen", "deep-mail-chosen", "deep-chat-pick", "rows-chosen"] {
+      let ticks = try XCTUnwrap(try paper(name).long).its.groups.flatMap(\.rows).compactMap(\.tick)
+      XCTAssertTrue(ticks.contains { $0.on }, name)
+      XCTAssertFalse(ticks.contains { $0.crosses() || $0.crosses(mine: true) }, name)
+    }
+    let day = try paper("today").parts.flatMap { part -> [PaperRow] in if case .list(let its) = part.what { return its.rows }; return [] }
+    XCTAssertTrue(day.contains { $0.tick?.crosses() == true }, "what’s ticked on Today is done")
+    XCTAssertTrue(Flag(id: "tick:a", on: true, todo: true).crosses())
+    XCTAssertTrue(Flag(id: "tick:a", on: false, todo: true).crosses(mine: true))
+    XCTAssertFalse(Flag(id: "tick:a", on: true, todo: true).crosses(mine: false))
+  }
 
   func testAChatIsDrawnWhateverStateItIsIn() throws {
     for name in chats + others { XCTAssertFalse(try paper(name).hasMore, name) }

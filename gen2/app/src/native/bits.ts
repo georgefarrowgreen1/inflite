@@ -10,6 +10,11 @@ export function keyOf(src: string): string { let a = 0xdeadbeef, b = 0x41c6ce57;
 /** As much of it as that, and never half of a face: what's left of one can't be said to the app. */
 export const upTo = (s: string, most: number): string => s.slice(0, most).replace(/[\ud800-\udbff]$/, '');
 
+/** A face is of somebody, never of what's said of them: “To Ada Lind and 2 more” is Ada Lind's, and “To nobody yet” is nobody's. */
+export const writtenTo = (from: string): string => { const [, to] = /^To (.+?)(?: and \d+ more)?$/.exec(from) ?? []; return to === undefined ? from : to === 'nobody yet' ? '' : to; };
+/** The same of “Tom Bright’s birthday”. */
+export const bornOf = (title: string): string => title.replace(/[’']s birthday$/i, '') || title;
+
 export interface Away { source: string; label: string; message: string }
 const SIGN = /\bsign(?:ed)? (?:in|out)\b/i;
 /** Sources that couldn't be read, so that a short list never looks like an empty one. */

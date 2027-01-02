@@ -150,7 +150,8 @@
      "title": "Rain jackets",
      "tick": {
       "id": "tick:Rain jackets",
-      "on": false
+      "on": false,
+      "todo": true
      }
     },
     {
@@ -158,7 +159,8 @@
      "title": "Ada’s book",
      "tick": {
       "id": "tick:Ada’s book",
-      "on": false
+      "on": false,
+      "todo": true
      }
     },
     {
@@ -166,7 +168,8 @@
      "title": "First aid kit",
      "tick": {
       "id": "tick:First aid kit",
-      "on": false
+      "on": false,
+      "todo": true
      }
     },
     {
@@ -174,7 +177,8 @@
      "title": "Toothbrushes",
      "tick": {
       "id": "tick:Toothbrushes",
-      "on": false
+      "on": false,
+      "todo": true
      }
     },
     {
@@ -182,7 +186,8 @@
      "title": "Snacks for the plane",
      "tick": {
       "id": "tick:Snacks for the plane",
-      "on": false
+      "on": false,
+      "todo": true
      }
     },
     {
@@ -190,7 +195,8 @@
      "title": "Spare glasses",
      "tick": {
       "id": "tick:Spare glasses",
-      "on": false
+      "on": false,
+      "todo": true
      }
     }
    ]

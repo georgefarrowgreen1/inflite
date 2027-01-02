@@ -101,7 +101,8 @@
      "title": "Boots",
      "tick": {
       "id": "pack:c0",
-      "on": false
+      "on": false,
+      "todo": true
      }
     },
     {
@@ -109,7 +110,8 @@
      "title": "Waterproofs",
      "tick": {
       "id": "pack:c1",
-      "on": false
+      "on": false,
+      "todo": true
      }
     },
     {
@@ -117,7 +119,8 @@
      "title": "Flask",
      "tick": {
       "id": "pack:c2",
-      "on": false
+      "on": false,
+      "todo": true
      }
     },
     {
@@ -125,7 +128,8 @@
      "title": "Map",
      "tick": {
       "id": "pack:c3",
-      "on": false
+      "on": false,
+      "todo": true
      }
     },
     {
@@ -133,7 +137,8 @@
      "title": "Torch",
      "tick": {
       "id": "pack:c4",
-      "on": false
+      "on": false,
+      "todo": true
      }
     },
     {
@@ -141,7 +146,8 @@
      "title": "Swimming things",
      "tick": {
       "id": "pack:c5",
-      "on": false
+      "on": false,
+      "todo": true
      }
     }
    ],

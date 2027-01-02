@@ -17,8 +17,8 @@
      "detail": "Is there parking?",
      "end": "Monday",
      "face": {
-      "id": "stay@hollin.example",
-      "name": "Hollin House"
+      "id": "sam",
+      "name": "Sam"
      },
      "press": "open:b"
     }
@@ -85,7 +85,8 @@
    "id": "framed:a",
    "k": "framed",
    "label": "Message from Hollin House",
-   "key": "big:made:letter"
+   "key": "big:made:stay",
+   "night": true
   },
   {
    "id": "ideas:0",

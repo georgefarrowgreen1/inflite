@@ -71,7 +71,7 @@ export type AskOneIs =
   | { is: 'wheel'; on: string; items: { id: string; label: string }[]; unit?: string }
   | { is: 'choice'; /** more than one can be picked */ many?: true; on: string[]; items: { id: string; title: string; text?: string; end?: string; glyph?: string }[] }
   | { is: 'date'; value: string; least?: string; most?: string; /** usual ones, with their day said */ quick?: { value: string; label: string; end?: string }[] }
-  | { is: 'find'; label: string; value: string; rows: Row[]; /** said where there's nothing found */ none?: string }
+  | { is: 'find'; /** it's a name that's being made up, and nothing's looked for: the rows are some to take */ makes?: true; label: string; value: string; rows: Row[]; /** said where there's nothing found */ none?: string }
   | { is: 'hills'; chart: Deep }
   | { is: 'words'; label: string; value: string; holds?: string; most: number; long?: true };
 export interface AskOne { /** which it is, and of how many. 0 of 0: it's the only one */ step: number; of: number; title: string; text?: string; answer: AskOneIs; /** what it comes to, said as it changes */ sum?: string; back?: Act; next: Act; skip?: Act; /** the last of them: what's being made, and that it can be left */ making?: { part?: number; text: string } }

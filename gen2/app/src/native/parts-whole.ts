@@ -13,7 +13,7 @@ export interface Code { label: string; value: string }
 /** Shown once. It's in this paper and nowhere else: never kept, never written down, and covered as the app's left. */
 export interface Secret { label: string; value: string; text?: string }
 /** A letter as it was sent: `key` is its clean copy's. A link in it is told by the part's own id, with where it goes, and `<id>:again` asks for the letter over again. `own`: it's only somebody's writing, so it's on the app's own page, dark or light. `pictures`: they've asked for them. */
-export interface Framed { label: string; key: string; own?: true; pictures?: true }
+export interface Framed { label: string; key: string; own?: true; /** its colours are said for day and for night, so it stands on the page */ night?: true; pictures?: true }
 
 type Of<K extends string, T> = { k: K } & T;
 export type WholeParts = { id: string } & (Of<'view', View> | Of<'ground', Ground> | Of<'crop', CropPart> | Of<'qr', Code> | Of<'secret', Secret> | Of<'framed', Framed>);

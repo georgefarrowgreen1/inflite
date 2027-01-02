@@ -6,7 +6,7 @@ import type { Act, Paper, Part, Row } from './paper.ts';
 
 export interface DeepOne extends OneLetter {
   /** it may not be from who it says, or they're new: in so many words */ mark?: { says: string; bad?: true }; /** what's asked before it's read */ asks?: { says: string; bad?: true; acts?: Act[] }; /** it wasn't sent, or is on its way */ sent?: { says: string; bad?: true; acts?: Act[] };
-  /** its pictures are off: how to have them */ pictures?: Act[]; /** its own look, by its key; without one it's its words */ frame?: { key: string; own?: true; pictures?: true }; /** why it's only its words */ under?: string; /** where its links went, which can't be followed */ dead?: { says: string; to: string }[];
+  /** its pictures are off: how to have them */ pictures?: Act[]; /** its own look, by its key; without one it's its words */ frame?: { key: string; own?: true; night?: true; pictures?: true }; /** why it's only its words */ under?: string; /** where its links went, which can't be followed */ dead?: { says: string; to: string }[];
   /** a plan that's in it */ plan?: { day?: string; title: string; place?: string; times?: string[] }; /** who was asked, and what they've said */ guests?: Row[]; files?: Row[];
 }
 export interface DeepLetterIn {
