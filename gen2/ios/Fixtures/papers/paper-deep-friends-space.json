@@ -1,0 +1,140 @@
+{
+ "at": "/fitness/friends/spc_lot",
+ "title": "Fell Hundred",
+ "says": "You, Ben and Ada",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/friends",
+  "label": "Friends"
+ },
+ "acts": [
+  {
+   "id": "space",
+   "label": "Open Fell Hundred",
+   "glyph": "people",
+   "href": "/space/spc_lot"
+  },
+  {
+   "id": "share",
+   "label": "Share one of yours",
+   "glyph": "share"
+  }
+ ],
+ "parts": [
+  {
+   "id": "month",
+   "k": "say",
+   "text": "December. 400 km between you, in 10 outings.",
+   "quiet": true
+  },
+  {
+   "id": "board",
+   "k": "list",
+   "rows": [
+    {
+     "id": "who:a2",
+     "title": "Ben Nolan",
+     "detail": "312 km, 13 h 10 min, 4,100 m up",
+     "face": {
+      "id": "a2",
+      "name": "Ben Nolan"
+     }
+    },
+    {
+     "id": "who:a1",
+     "title": "You",
+     "detail": "88 km, 4 hours, 900 m up",
+     "face": {
+      "id": "a1",
+      "name": "Sam"
+     }
+    },
+    {
+     "id": "who:a3",
+     "title": "Ada Lind",
+     "detail": "Nothing yet",
+     "face": {
+      "id": "a3",
+      "name": "Ada Lind"
+     }
+    }
+   ]
+  },
+  {
+   "id": "soon",
+   "k": "list",
+   "rows": [
+    {
+     "id": "soon:2026-12-27:m1",
+     "title": "River loop",
+     "detail": "Sunday 27 December, 09:00",
+     "glyph": "day",
+     "href": "/item/evt_loop"
+    }
+   ],
+   "title": "Coming up",
+   "end": {
+    "id": "calendar",
+    "label": "Open the calendar",
+    "href": "/space/spc_lot?show=calendar"
+   }
+  },
+  {
+   "id": "shares",
+   "k": "shares",
+   "title": "Shared here",
+   "items": [
+    {
+     "id": "spc_lot:act_1",
+     "name": "River loop",
+     "who": {
+      "id": "a2",
+      "name": "Ben Nolan"
+     },
+     "by": "Ben Nolan",
+     "when": "Yesterday",
+     "figures": "62.4 km, 2 h 41 min, 820 m",
+     "words": "Muddy past the bridge.",
+     "glyph": "bike",
+     "like": {
+      "id": "like:spc_lot:act_1",
+      "on": false,
+      "label": "Well done 2"
+     },
+     "talk": {
+      "id": "talk:spc_lot:act_1",
+      "label": "3 comments"
+     }
+    }
+   ],
+   "end": {
+    "id": "more",
+    "label": "Show more"
+   }
+  },
+  {
+   "id": "yours",
+   "k": "list",
+   "rows": [
+    {
+     "id": "on",
+     "title": "Put me in this month’s table",
+     "detail": "Everyone in Fell Hundred sees how far you’ve been, for how long, and how high.",
+     "turn": {
+      "id": "on",
+      "on": true
+     }
+    },
+    {
+     "id": "every",
+     "title": "Share each new one here",
+     "detail": "They see the distance, time and climb. Never where you started, or your heart rate.",
+     "turn": {
+      "id": "every",
+      "on": false
+     }
+    }
+   ]
+  }
+ ]
+}

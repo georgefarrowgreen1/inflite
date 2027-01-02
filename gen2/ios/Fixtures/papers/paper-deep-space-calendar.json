@@ -1,0 +1,92 @@
+{
+ "at": "/space/spc_home",
+ "title": "Calendar",
+ "look": "plain",
+ "says": "Home",
+ "up": {
+  "href": "/space/spc_home",
+  "label": "Home"
+ },
+ "parts": [
+  {
+   "id": "days",
+   "k": "rows",
+   "groups": [
+    {
+     "id": "2026-12-24",
+     "head": "Today",
+     "rows": [
+      {
+       "id": "2026-12-24:a",
+       "title": "Dinner at Ada’s",
+       "end": "18:00",
+       "href": "/item/a"
+      },
+      {
+       "id": "2026-12-24:b",
+       "title": "Order the turkey",
+       "href": "/item/b",
+       "tick": {
+        "id": "tick:b",
+        "on": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "2026-12-27",
+     "head": "Sunday 27 December",
+     "rows": [
+      {
+       "id": "2026-12-27:c",
+       "title": "River loop with everybody who said they’d come, whatever the weather does",
+       "end": "09:00",
+       "href": "/item/c"
+      }
+     ]
+    },
+    {
+     "id": "2027-01-08",
+     "head": "Friday 8 January",
+     "rows": [
+      {
+       "id": "2027-01-08:d",
+       "title": "Whitby",
+       "href": "/item/d"
+      }
+     ]
+    }
+   ],
+   "next": "more"
+  }
+ ],
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add to Home",
+   "glyph": "plus"
+  },
+  {
+   "id": "turn",
+   "label": "Another day",
+   "glyph": "calendar",
+   "acts": [
+    {
+     "id": "week",
+     "label": "Look at a week",
+     "glyph": "calendar"
+    },
+    {
+     "id": "month",
+     "label": "Look at a month",
+     "glyph": "calendar"
+    },
+    {
+     "id": "before",
+     "label": "The week before",
+     "glyph": "back"
+    }
+   ]
+  }
+ ]
+}

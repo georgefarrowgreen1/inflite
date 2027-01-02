@@ -95,3 +95,10 @@ deep-letter-long
 deep-letter-files
 deep-letter-sending
 deep-letter-words
+deep-space-calendar
+deep-space-calendar-none
+deep-space-people
+deep-friends-space
+deep-friends-space-none
+deep-ask-link
+deep-ask-link-used

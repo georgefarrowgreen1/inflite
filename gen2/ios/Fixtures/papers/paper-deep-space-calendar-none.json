@@ -1,0 +1,66 @@
+{
+ "at": "/space/spc_home",
+ "title": "Calendar",
+ "look": "plain",
+ "says": "Home. From Wednesday 30 December",
+ "up": {
+  "href": "/space/spc_home",
+  "label": "Home"
+ },
+ "parts": [
+  {
+   "id": "days",
+   "k": "rows",
+   "groups": [],
+   "none": {
+    "title": "Nothing up to Sunday 10 January",
+    "text": "What anyone adds here shows in everyone’s day.",
+    "acts": [
+     {
+      "id": "add",
+      "label": "Add something",
+      "kind": "go"
+     },
+     {
+      "id": "more",
+      "label": "Look further on"
+     }
+    ]
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add to Home",
+   "glyph": "plus"
+  },
+  {
+   "id": "turn",
+   "label": "Another day",
+   "glyph": "calendar",
+   "acts": [
+    {
+     "id": "week",
+     "label": "Look at a week",
+     "glyph": "calendar"
+    },
+    {
+     "id": "month",
+     "label": "Look at a month",
+     "glyph": "calendar"
+    },
+    {
+     "id": "before",
+     "label": "The week before",
+     "glyph": "back"
+    },
+    {
+     "id": "today",
+     "label": "Back to today",
+     "glyph": "day"
+    }
+   ]
+  }
+ ]
+}

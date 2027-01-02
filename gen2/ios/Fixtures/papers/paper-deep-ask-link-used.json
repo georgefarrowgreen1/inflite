@@ -1,0 +1,22 @@
+{
+ "at": "/people/ask",
+ "title": "This link can’t be used",
+ "says": "It’s been used already. Ask for another.",
+ "look": "plain",
+ "up": {
+  "href": "/people",
+  "label": "People"
+ },
+ "parts": [
+  {
+   "id": "acts",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "out",
+     "label": "Go to People"
+    }
+   ]
+  }
+ ]
+}

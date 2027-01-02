@@ -47,8 +47,13 @@ function Outings({ of: s }: { of: Shared }) {
 }
 /** A quiet way to say that someone here isn't behaving. Its own button, so that nobody's name has it beside it. */
 function Tell({ of: s }: { of: Shared }) {
-  const others = s.members.filter((m) => m.account !== me.value?.account), [open, set] = useState(false), [one, pick] = useState<Shared['members'][number] | null>(null), only = others.length === 1 ? others[0]! : null, shut = () => { set(false); pick(null); }, who = one ?? only; if (!others.length) return null;
-  return <><Line><Button kind="plain" onClick={() => set(true)}>{only ? `Report ${only.name}` : 'Report someone here'}</Button></Line>{open && (who ? <Report of={{ kind: 'person', account: who.account, name: who.name, space: s.id }} onClose={shut} /> : <Sheet title="Who is it about?" onClose={shut}><Rows>{others.map((m) => <Person key={m.account} id={m.account} name={m.name} src={faceOf(m.account)} detail={ROLE[m.role]} onOpen={() => pick(m)} />)}</Rows></Sheet>)}</>;
+  const others = s.members.filter((m) => m.account !== me.value?.account), [open, set] = useState(false), only = others.length === 1 ? others[0]! : null; if (!others.length) return null;
+  return <><Line><Button kind="plain" onClick={() => set(true)}>{only ? `Report ${only.name}` : 'Report someone here'}</Button></Line>{open && <Telling of={s} onClose={() => set(false)} />}</>;
+}
+/** Who it's about, where there's more than one, and then what's wrong. */
+export function Telling({ of: s, onClose: shut }: { of: Shared; onClose: () => void }) {
+  const others = s.members.filter((m) => m.account !== me.value?.account), [one, pick] = useState<Shared['members'][number] | null>(null), who = one ?? (others.length === 1 ? others[0]! : null);
+  return (who ? <Report of={{ kind: 'person', account: who.account, name: who.name, space: s.id }} onClose={shut} /> : <Sheet title="Who is it about?" onClose={shut}><Rows>{others.map((m) => <Person key={m.account} id={m.account} name={m.name} src={faceOf(m.account)} detail={ROLE[m.role]} onOpen={() => pick(m)} />)}</Rows></Sheet>);
 }
 /** What's on in it now or next, shown beside it on a wide screen. With nothing coming up, it's what was kept in it last. */
 function useNext(space: string, day: string): { href: string | null | undefined; /** whether something's still among what it was chosen from */ still: (href: string) => boolean } {

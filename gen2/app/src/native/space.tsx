@@ -1,12 +1,13 @@
 // A space, for the app to draw. It asks for what the web's own page does (../screens/space.tsx), and what's changed in it. All of its calendar, all that's kept there and changing who's in it are that page's own, by its `show`.
 import { useEffect, useState } from 'preact/hooks';
 import { kept as store, me, online, useRoute } from '../data.ts'; import { ahead, tickOf } from '../parts/days.ts'; import { useDays, useTicks } from '../parts/days.tsx'; import { faceOf } from '../parts/faces.ts'; import { Words } from '../parts/fit/outing.tsx'; import { like, waiting } from '../parts/fit/said.ts'; import { PickYours } from '../parts/fit/together.tsx'; import type { Space } from '../parts/kinds.ts'; import { ROLE } from '../parts/members.tsx'; import { useNames } from '../parts/names.ts'; import { useNow } from '../parts/now.ts';
-import { addDoes } from './add-menu.tsx'; import { older } from './bits.ts'; import { shareOf } from './friends-paper.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import type { Face } from './paper.ts'; import { looksAgain, soonIn, spacePaper, tickId, type Looked } from './space-paper.ts'; import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
+import { addDoes } from './add-menu.tsx'; import { older } from './bits.ts'; import { shareOf } from './friends-paper.ts'; import { deep14 } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { SHOWN, SpaceMore } from './space-more.tsx'; import { AGAIN, lost } from './page-bits.ts'; import type { Face } from './paper.ts'; import { looksAgain, soonIn, spacePaper, tickId, type Looked } from './space-paper.ts'; import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
 const UP = { href: '/library', label: 'Library' };
 const Page: Maker = (p) => {
-  const ok = !!me.value && !!p.id && !Object.keys(p.query).length, r = useRoute('spaces.list', ok ? {} : null), s = r.data?.spaces.find((x) => x.id === p.id), clock = useNow(), wrong = ok && !r.data && !!r.error && !r.waiting;
+  const more = deep14() && SHOWN.includes(p.query.show ?? ''), ok = !!me.value && !!p.id && (more || !Object.keys(p.query).length), r = useRoute('spaces.list', ok ? {} : null), s = r.data?.spaces.find((x) => x.id === p.id), clock = useNow(), wrong = ok && !r.data && !!r.error && !r.waiting;
   if (!ok || r.data && (!s || s.kind === 'private')) return <Not say={p.say} wait={false} />; if (!s) return wrong ? <Lost say={p.say} error={r.error!} again={() => r.refresh()} /> : <Not say={p.say} wait />;
+  if (more) return <SpaceMore {...p} space={s} spaces={r.data!.spaces} notes={older(r, online.value, clock, 'space:again')} />;
   return <One key={s.id} {...p} space={s} notes={older(r, online.value, clock, 'space:again')} again={() => r.refresh()} />;
 };
 export default Page;

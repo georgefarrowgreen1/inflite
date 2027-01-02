@@ -1,0 +1,87 @@
+{
+ "at": "/space/spc_home",
+ "title": "People",
+ "look": "plain",
+ "says": "3 people in Home",
+ "up": {
+  "href": "/space/spc_home",
+  "label": "Home"
+ },
+ "parts": [
+  {
+   "id": "who",
+   "k": "rows",
+   "groups": [
+    {
+     "id": "all",
+     "rows": [
+      {
+       "id": "who:a1",
+       "title": "Sam (you)",
+       "detail": "Runs it",
+       "face": {
+        "id": "a1",
+        "name": "Sam"
+       }
+      },
+      {
+       "id": "who:a2",
+       "title": "Ada Lind",
+       "detail": "Can change things",
+       "face": {
+        "id": "a2",
+        "name": "Ada Lind"
+       },
+       "press": "who:a2"
+      },
+      {
+       "id": "who:a3",
+       "title": "Ben Nolan",
+       "detail": "Can only look",
+       "face": {
+        "id": "a3",
+        "name": "Ben Nolan"
+       },
+       "press": "who:a3"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "ask",
+   "label": "Invite someone",
+   "glyph": "plus"
+  },
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "name",
+     "label": "Rename it",
+     "glyph": "edit"
+    },
+    {
+     "id": "tell",
+     "label": "Say something’s wrong",
+     "glyph": "alert"
+    },
+    {
+     "id": "leave",
+     "label": "Leave Home",
+     "glyph": "forward"
+    },
+    {
+     "id": "close",
+     "label": "Close it",
+     "glyph": "close",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}
