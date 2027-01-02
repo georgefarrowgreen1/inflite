@@ -320,7 +320,7 @@ struct OwnPages: View {
         }
         .opacity(isHidden ? 0 : 1)
         .allowsHitTesting(!isHidden)
-        // (said only when it’s so, here and wherever one of these is inside another: “not hidden” is an answer of its own, and with the one round it saying so a page under its cover could still be read out)
+        // (said only when it’s so: “not hidden” is an answer of its own)
         .accessibilityHidden(true, isEnabled: isHidden)
         .transaction(value: isHidden) { if isHidden { $0.animation = nil } }
         if isHidden, !isShut, its != nil { ComingPage().transition(.identity) }
