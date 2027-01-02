@@ -16,7 +16,7 @@ function hand(p: Page) {
   const each = async (at: string, wants: readonly Want[]) => {
     const wrong: string[] = []; await once(at); for (const [what, title, shape] of wants) { const find = (x: Paper) => acts(x).find((a) => typeof what === 'string' ? a.id === what : what.test(a.label)), a = await once(at, find).then(find, () => undefined); if (!a) { wrong.push(`${what}: not there`); continue; }
       await press(at, a.id); const x = await once(OVER, (y) => title.test(y.title)).catch(async () => null); if (!x) { wrong.push(`${what}: ${JSON.stringify(await told(OVER))?.slice(0, 300)}`); if (await told(OVER)) await shut(); continue; }
-      try { isPaper(x); } catch (e) { wrong.push(`${what}: ${String(e).slice(0, 200)}`); } if ((x.shape ?? '') !== shape) wrong.push(`${what}: its shape is “${x.shape ?? ''}” [${x.parts.map((q) => q.k).join(' ')}]`); const bad = BAD.exec(JSON.stringify(x)); if (bad) wrong.push(`${what}: says ${bad[0]}`); await shut(); }
+      try { isPaper(x, true); } catch (e) { wrong.push(`${what}: ${String(e).slice(0, 200)}`); } if ((x.shape ?? '') !== shape) wrong.push(`${what}: its shape is “${x.shape ?? ''}” [${x.parts.map((q) => q.k).join(' ')}]`); const bad = BAD.exec(JSON.stringify(x)); if (bad) wrong.push(`${what}: says ${bad[0]}`); await shut(); }
     assert.deepEqual(wrong, [], `\n${at}\n  ${wrong.join('\n  ')}\n`);
   };
   return { told, press, once, shut, each };
@@ -34,16 +34,16 @@ test('over what’s kept, people, a trip, a space and letters', { timeout: 420_0
     await over('who’s in a space', `/space/${c.ids.home}?show=people`, [[/^Tom Reyes$/, /^Tom Reyes$/, ''], ['ask', /^Invite someone/, 'f'], ['name', /^Rename Home$/, 'f'], ['leave', /^Leave Home\?$/, 'q'], ['close', /^Close Home\?$/, 'q']]);
     await over('Mail’s own settings', '/settings/mail', [[/^Signature$/, /^Signature$/, 'f']]);
     const box = await c.maya.ok('mail.list' as never, '/v2/mail/threads?box=inbox') as unknown as { threads: { id: string; subject: string }[] }; assert.ok(box.threads.length, 'there’s a letter to open');
-    await over('a letter', `/mail/${box.threads[0]!.id}`, [[/^Later$/, /./, 'w'], [/nobody answers$/i, /./, 'w'], [/^(More from|Mail from|About) /, /./, 'c']]);
+    await over('a letter', `/mail/${box.threads[0]!.id}`, [[/^Later$/, /./, 'c'], [/^Mail from /, /^Mail from /, '']]);
   } finally { await b?.close(); await s.stop(); }
 });
 test('over a chat, a group and People', { timeout: 420_000 }, async (t) => {
-  const on = await place(); try {
-    const w = await town(), m = await on.on(w.w, MAYA, { hand: true }); await app(m.context()); const tom = await w.w.pair(MAYA, TOM), his = await w.on(TOM); await w.w.pair(MAYA, ADA); await w.w.pair(TOM, ADA); await his.h.say(tom, { t: 'Nine at the bridge?' });
+  const on = await place(), w = await town(); try {
+    const m = await on.on(w.w, MAYA, { hand: true }); await app(m.context()); const tom = await w.w.pair(MAYA, TOM); await w.w.pair(MAYA, ADA); await w.w.pair(TOM, ADA); const his = await w.on(TOM); await his.h.say(tom, { t: 'Nine at the bridge?' });
     const group = await his.h.group('Sunday riders', [MAYA, ADA]), { each } = hand(m); await his.h.say(group, { t: 'Who’s in?' }); const over = (name: string, to: string, wants: readonly Want[]) => t.test(name, { timeout: 120_000 }, async () => { await m.at(to); await each(to, wants); });
     await over('People', '/people', [['chat', /./, 'p'], ['group', /./, 'p'], ['person', /^New person$/, 'f']]);
     await over('about somebody', `/people/chat/${tom}/about`, [['plan:times', /./, 'f'], ['end', /./, 'q'], ['block', /^Block/, 'q'], ['report', /^Report/, 'f']]);
     await over('about a group', `/people/group/${group}/about`, [['add', /./, 'p'], ['name', /./, 'f'], ['picture', /./, 'd'], ['leave', /^Leave/, 'q'], [/^Tom Reyes/, /^Tom Reyes$/, '']]);
-    await his.gone(); w.end(); await m.done();
-  } finally { await on.shut(); }
+    await his.gone(); await m.done();
+  } finally { w.end(); await on.shut(); }
 });

@@ -152,4 +152,5 @@ function All() {
 /** The file that makes the page that's open now, asked for before it's to be drawn (native.ts). Which app it is isn't known yet, so nothing's said of it. */
 export const fetchPage = (): void => { const f = fits(plain(at.peek().path)), open = f && PAGES[f.way]; if (open) quietly(open()); };
 let root: HTMLElement | undefined;
-export function begin(): void { if (root) return; root = document.createElement('div'); goes.say = cover.say; watch(); shutting.add((shut) => { if (shut.length) afresh(); }); turned.subscribe(again); render(<All />, root); }
+/** What the pages are made in. It's in this page, and takes no room there: a sheet that one of them opens itself (a file's earlier versions, a chat to send something in, what opens sealed notes) can't be shown from outside it, and the page that opened it was given up. */
+export function begin(): void { if (root) return; root = document.createElement('div'); root.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden'; document.body.appendChild(root); goes.say = cover.say; watch(); shutting.add((shut) => { if (shut.length) afresh(); }); turned.subscribe(again); render(<All />, root); }
