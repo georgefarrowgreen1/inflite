@@ -3,6 +3,7 @@ import { Fragment, type ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Beside, Button, Card, Empty, Glyph, Label, Menu, Outlook, RoundButton, Row, Rows, Stack, Text, Title, Waiting, WeatherStrip } from '@inflite/ui';
 import { call, me, online, refresh, state, useRoute, type Read } from '../../data.ts';
+import { hello } from '../../native.ts';
 import { go, useTitle, type ScreenProps } from '../../router.ts';
 import { glyphOf, hrefOf } from '../../parts/kinds.ts';
 import { Me } from '../../parts/me.tsx';
@@ -47,7 +48,7 @@ export function Whole({ query }: ScreenProps) {
   if (gone) return <Stack>{title}<Gone what="What this was for" href="/weather" back="See the weather at home" />{sheets}</Stack>;
   // (the title and the sheets have the same places either way, so that a menu or a sheet opened while it's fetched stays open as it comes)
   if (!f) return <>{title}<Stack>{of.error && !of.waiting ? of.error.code === 'cannot' ? <Beside side={null}><OnItsWay of="weather"><Empty title="Where do you want the weather for?">Find somewhere, or use where you are.</Empty></OnItsWay>{brought}<Find onFound={(to) => go(to)} />{may && <OlderAlerts />}</Beside> : <><Failed error={of.error} what={of.error.code === 'not_found' ? 'That place' : 'The weather'} onRetry={() => { void of.refresh(); }} />{brought}{may && <OlderAlerts />}</> : <Waiting lines={6} label="Opening the weather" />}</Stack>{sheets}</>;
-  return <>{title}<Body f={f} place={called ?? f.place} of={of} more={more} chosen={chosen.data} none={none} choose={signedIn ? () => set('look') : undefined} panels={() => set('panels')} about={query.warning} shut={shut} spot={spot ?? null} today={today} now={now} page={page} commute={commute} offer={signedIn && !spot && brought}
+  return <>{title}<Body f={f} place={called ?? f.place} of={of} more={more} chosen={chosen.data} none={none} choose={signedIn ? () => set('look') : undefined} panels={() => set('panels')} about={/* (the iPhone app from 14 on has a page of its own for it, ../../native/warned.tsx, and it isn't there twice) */ hello.value?.native === 'on' && (hello.value.can.native ?? 0) >= 14 ? undefined : query.warning} shut={shut} spot={spot ?? null} today={today} now={now} page={page} commute={commute} offer={signedIn && !spot && brought}
     top={<>{signedIn && <Offer />}{item ? <Rows><Row wrap lead={<Glyph name={glyphOf(item)} />} title={item.title} detail={[whileOn(item, f, u, today), note].filter(Boolean).join(' ')} href={hrefOf(item)} /></Rows> : !spot && kept.known && !kept.all.some((p) => p.home) && <Banner action={<Button onClick={() => set('places')}>Choose a place</Button>}>{signedIn ? 'You haven’t said where home is, so this is roughly where you’re connected from.' : 'This is roughly where you’re connected from.'}</Banner>}</>}
     foot={signedIn ? <><div><Label end={<Button kind="plain" onClick={() => set('places')}>Find a place</Button>}>Your places</Label>{kept.all.length ? <Places all={kept.all} here={f} /> : <Text size={2} tone="mut">None yet. Find somewhere, then save it from the menu at the top.</Text>}</div><OlderAlerts /></> : out && <>{brought ?? <KeepPlaces />}<OlderAlerts /></>} />{sheets}</>;
 }

@@ -1,5 +1,6 @@
 // "See what it sees": the day as it is, beside the day that assistant would be given now, and whether each thing in the one is in the other.
 import { useEffect, useState } from 'preact/hooks';
+import { sifted } from '@inflite/client';
 import type { AnswerOf } from '@inflite/contract';
 import { Button, Detail, Empty, Label, Rows, Stack, StandsAt, Text, Thing, Waiting } from '@inflite/ui';
 import { call, failed, useRoute, type CallFailed } from '../data.ts';
@@ -21,7 +22,7 @@ export default function Sees({ params }: ScreenProps) {
 }
 const Is = ({ sees: yes }: { sees: boolean }) => <StandsAt tone={yes ? 'good' : undefined}>{yes ? 'Sees it' : 'Hidden'}</StandsAt>;
 function One({ of: w }: { of: Way }) {
-  const { now: at, today, zone } = useNow(), [next, turn] = useState(false), day = next ? addDays(today, 1) : today, mine = useRoute('day.get', { query: { from: day } }), { spaces } = useShared(), [both, set] = useState<{ day: string; mine: Day; its: Its } | null>(null), [bad, fail] = useState<CallFailed | null>(null), [tries, again] = useState(0);
+  const { now: at, today, zone } = useNow(), [next, turn] = useState(false), day = next ? addDays(today, 1) : today, mine = useRoute('day.get', { query: { from: day } }), { spaces } = useShared(), [held, set] = useState<{ day: string; mine: Day; its: Its } | null>(null), /* (the day as it was when it was held against theirs, without what's been locked since) */ both = held && { ...held, mine: sifted('day.get', held.mine), its: sifted('access.sees', held.its) }, [bad, fail] = useState<CallFailed | null>(null), [tries, again] = useState(0);
   // (its day is asked for as soon as there's one of theirs from now to hold it against, and again whenever that changes: something new here would seem to be hidden from it otherwise)
   const from = mine.data && !mine.stale ? mine.data : null, reach = JSON.stringify(w.reach);
   useEffect(() => { if (!from) return; let on = true; fail(null); call('access.sees', { params: { id: w.id }, query: { day } }).then((its) => { if (on) set({ day, mine: from, its }); }, (e) => { if (on) fail(failed(e)); }); return () => { on = false; }; }, [from, day, reach, tries]);

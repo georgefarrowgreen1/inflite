@@ -15,8 +15,10 @@ export function inputOf(x: Typing, own = false): Omit<Input, 'id'> {
 }
 /** The pages that are open to anybody (../router.ts), which whoever's in has as pages of theirs. `words`: those that are only for reading. */
 export const OPENLY = { words: ['/about', '/privacy', '/terms', '/status'], is: (path: string): boolean => ['/about', '/privacy', '/terms', '/status', '/contact', '/coming'].includes(path) || path.startsWith('/stayed/') };
+/** What an assistant asks of somebody, each at an address of its own (../router.ts): the web has them as steps are, with nothing round them, and the app has a page of its own made for each (./ask-asked.tsx). Nothing that has to be got past is ever over one of them. */
+export const ASKED = (path: string): boolean => /^\/ask\/(job|left|like|more)\/[^/]+$/.test(path);
 /** What's said at /signin just now: a sheet over a step, the step, or whatever else is on the page with nobody in. Nothing (null), where it's not known yet who's here, where the app has a page of its own made for it, and where it's one of their own pages. */
 export function stepAt(x: { state: string; path: string; /** a step's there */ way: boolean; /** and a sheet over it */ sheet: boolean; /** one of the first time's last steps (./first.ts) */ first: boolean; /** it's the first page of the way in (./way-in.ts) */ front: boolean; root: boolean }): 'sheet' | 'way' | 'root' | null {
-  if (x.state === 'opening') return null; if (x.state === 'in') return !x.way || x.front || x.first || OPENLY.is(x.path) ? null : x.sheet ? 'sheet' : 'way';
+  if (x.state === 'opening') return null; if (x.state === 'in') return !x.way || x.front || x.first || OPENLY.is(x.path) || ASKED(x.path) ? null : x.sheet ? 'sheet' : 'way';
   if (x.sheet) return 'sheet'; if (x.front) return null; return x.way ? 'way' : x.root ? 'root' : null;
 }

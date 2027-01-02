@@ -155,7 +155,8 @@ enum LateSums {
 
 extension Paper {
   /// The web page’s own way of saying that this one isn’t there: it’s on its way, or one thing’s said of why not (the part `stand`). `late` is what an older one calls it.
-  var stands: Bool { parts.contains { $0.id == "stand" || $0.id.hasPrefix("stand:") } || waiting == true && parts.allSatisfy { $0.id == "late" } }
+  /// Only where that’s all it says: a page that’s too long to come whole has “Show the rest” at its foot, which is called `stand:rest` and stands for nothing.
+  var stands: Bool { !parts.isEmpty && parts.allSatisfy { $0.id == "stand" || $0.id.hasPrefix("stand:") } || waiting == true && parts.allSatisfy { $0.id == "late" } }
   /// Which it says it is: `stand:gone`, `stand:never` or `stand:locked`, or only that it can’t be shown. Nil while it’s on its way, which goes by the clock here.
   var standsAs: LateWhy? {
     guard stands, waiting != true else { return nil }

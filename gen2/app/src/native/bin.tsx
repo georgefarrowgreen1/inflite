@@ -20,7 +20,7 @@ function All({ at, query, say }: MakerProps) {
   const { rows, next } = useMemo(() => {
     const all = [...(sort !== 'mail' && a.data ? [{ of: as, rows: things([...a.data.items, ...as.pages.flatMap((x) => x.items)]), next: as.more }] : []), ...(mails && !kind && b.data ? [{ of: bs, rows: letters([...b.data.threads, ...bs.pages.flatMap((x) => x.threads)]), next: bs.more }] : [])], r = inOrder(all);
     return { rows: r.rows.filter((g) => !done.has(keyOf(g)) && (!words || finds || looksFor(words)(g))), next: r.more.map((i) => all[i]!.of) };
-  }, [a.data, b.data, as.pages.length, bs.pages.length, as.more, bs.more, done, key, words]);
+  }, [a.data, b.data, /* (each page itself, and not how many: one that's read again, as when something's locked, is as it is now) */ as.pages.length, ...as.pages, ...bs.pages, as.more, bs.more, done, key, words]);
   const some = chosen ? rows.filter((g) => chosen.has(keyOf(g))) : [], waits = asked.filter((x) => x.data === undefined && x.waiting), gone = asked.filter((x) => x.data === undefined && !x.waiting && x.error), ready = waits.length < asked.length && gone.length < asked.length && (!waits.length || late);
 
   const left = (of: Gone[]) => { setDone((was) => new Set([...was, ...of.map(keyOf)])); choose(null); void areas(...new Set(of.map((g) => g.of === 'letter' ? 'mail' as const : 'core' as const))); };

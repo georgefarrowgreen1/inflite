@@ -1,0 +1,8 @@
+tests/e2e/native-near.test.ts
+tests/e2e/native-onward.test.ts
+tests/e2e/own-wayin.test.ts
+tests/e2e/native-locks.test.ts
+tests/e2e/native-settled.test.ts tests/e2e/native-world.test.ts
+tests/e2e/weather.test.ts
+tests/e2e/jobs.test.ts
+tests/e2e/native-deep.test.ts tests/e2e/native-looks.test.ts

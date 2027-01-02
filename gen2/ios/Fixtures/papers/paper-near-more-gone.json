@@ -8,7 +8,7 @@
  },
  "parts": [
   {
-   "id": "stand:gone",
+   "id": "top",
    "k": "deepSay",
    "title": "Nothing’s asking",
    "text": "An assistant’s question can be answered for ten minutes. If yours still needs something, ask it to try again."

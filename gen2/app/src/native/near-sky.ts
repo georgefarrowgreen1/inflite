@@ -69,7 +69,7 @@ export function warnPage(a: WarnAsked): Page {
 export const mapHref = (spot: Spot | null): string => spotHref(spot ?? {}, 'map');
 /** One that isn't here: it's being looked for, it can't be told, or it's over. */
 export function notHere(it: 'wait' | 'unsure' | 'over', others: boolean, spot: Spot | null, notes: Part[] = []): Page {
-  const up = { href: spotHref(spot ?? {}), label: 'Weather' }, say = (title: string, text: string): Part[] => [...notes, { id: 'stand:gone', k: 'deepSay', title, text }];
+  const up = { href: spotHref(spot ?? {}), label: 'Weather' }, say = (title: string, text: string): Part[] => [...notes, { id: 'top', k: 'deepSay', title, text }];
   return it === 'wait' ? { title: 'Official warning', look: 'plain', up, waiting: true, parts: say('Looking for the warning', 'It was in a notice you were sent.') }
     : it === 'unsure' ? { title: 'Official warning', look: 'plain', up, parts: [...say('That warning couldn’t be checked', 'It may still be in force, so go by what you were told until it can be.'), ...acts('try', [{ id: AGAIN, label: 'Try again', kind: 'go' }])] }
       : { title: 'Official warning', look: 'plain', up, parts: [...say('That warning is over', others ? 'It’s no longer in force. What is in force now is with the weather.' : 'It’s no longer in force, and there are no others here.'), ...acts('try', [{ id: 'weather', label: 'See the weather', kind: 'go', href: up.href }])] };
