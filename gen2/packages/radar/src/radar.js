@@ -755,7 +755,7 @@ export function radar(card, { lat, lon, time, savedRoute, day = () => "", miles 
   // the map full screen first, as anywhere on it does)
   let others = [], otherMarks = [], othersKey = "";
   function drawOthers() {
-    const key = others.map((o) => `${o.name}|${o.lat}|${o.lon}`).join(";");
+    const key = others.map((o) => `${o.name}|${o.lat}|${o.lon}`).join(";"); (globalThis.zz ??= []).push(`${Math.round(performance.now())} draw map=${!!map} dead=${typeof dead === "undefined" ? "?" : dead} same=${key === othersKey} ${others.map((o) => o.name).join("|")}`);
     if (!map) return;
     if (key === othersKey && otherMarks.length === others.length) {
       otherMarks.forEach((mark, i) => { mark.o = others[i]; });
