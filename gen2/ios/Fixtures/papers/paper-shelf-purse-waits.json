@@ -573,8 +573,8 @@
        "id": "bills",
        "ink": 0.04,
        "value": "£512",
-       "says": "on bills, about the same as usual",
-       "about": "£512 on bills, about the same as usual",
+       "says": "on bills by 30 December, about the same as usual",
+       "about": "£512 on bills by 30 December, about the same as usual",
        "days": [
         0,
         0.742,
@@ -719,8 +719,8 @@
        "id": "food",
        "ink": 0.33,
        "value": "£286",
-       "says": "on food, £24 less than usual",
-       "about": "£286 on food, £24 less than usual",
+       "says": "on food by 30 December, £24 less than usual",
+       "about": "£286 on food by 30 December, £24 less than usual",
        "days": [
         0,
         0,
@@ -869,8 +869,8 @@
        "id": "bikes",
        "ink": 0.18,
        "value": "£190",
-       "says": "on bikes",
-       "about": "£190 on bikes",
+       "says": "on bikes by 30 December",
+       "about": "£190 on bikes by 30 December",
        "days": [
         0,
         0,
@@ -983,8 +983,8 @@
       {
        "id": "other",
        "value": "£80",
-       "says": "on everything else",
-       "about": "£80 on everything else",
+       "says": "on everything else by 30 December",
+       "about": "£80 on everything else by 30 December",
        "days": [
         0,
         0,
@@ -1241,8 +1241,7 @@
       }
      },
      "offer": {
-      "text": "Your Joint statement goes up to 30 December.",
-      "then": "A newer one would bring this up to date.",
+      "text": "Your Joint statement goes up to 30 December. A newer one would bring this up to date.",
       "acts": [
        {
         "id": "statement",

@@ -937,7 +937,7 @@
         "short": "M",
         "part": 0.152,
         "title": "March",
-        "text": "Not all of it was seen, so it isn’t counted",
+        "text": "£55 more in than out. Only part of it is here",
         "partly": true
        },
        {
@@ -973,7 +973,7 @@
         "short": "A",
         "part": null,
         "title": "August",
-        "text": "Nothing seen"
+        "text": "No payments"
        },
        {
         "id": "2026-09",
@@ -1044,8 +1044,7 @@
       }
      },
      "offer": {
-      "text": "£300 goes to Ada Lind regularly.",
-      "then": "Is that moved to your own savings, or spent?",
+      "text": "£300 goes to Ada Lind each month. Is that moved to your own savings, or spent?",
       "acts": [
        {
         "id": "moved:yes",
