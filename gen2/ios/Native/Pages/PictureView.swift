@@ -99,8 +99,9 @@ struct PictureView: View {
       .frame(width: size.width, height: size.height)
     }
     .ignoresSafeArea()
-    .overlay(alignment: .top) { top.opacity(showsBits ? 1 : 0).accessibilityHidden(!showsBits) }
-    .overlay(alignment: .bottom) { foot.opacity(showsBits ? 1 : 0).accessibilityHidden(!showsBits) }
+    // (put away they aren’t there at all: one that only can’t be seen is still found by what reads the page)
+    .overlay(alignment: .top) { if showsBits { top.transition(.opacity) } }
+    .overlay(alignment: .bottom) { if showsBits { foot.transition(.opacity) } }
     .animation(still ? nil : .easeOut(duration: 0.18), value: showsBits)
     .environment(\.colorScheme, .dark)
     .background { KeyWays(back: { close() }) }
