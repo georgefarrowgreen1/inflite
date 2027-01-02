@@ -1,0 +1,69 @@
+{
+ "at": "/fitness",
+ "title": "Fitness",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "is",
+   "k": "deepSay",
+   "title": "Moving your training here",
+   "text": "You can close this. It carries on by itself.",
+   "acts": [
+    {
+     "id": "bring",
+     "label": "See how it’s going",
+     "href": "/settings/moved"
+    }
+   ]
+  },
+  {
+   "id": "steps",
+   "k": "list",
+   "rows": [
+    {
+     "id": "step:activities",
+     "title": "Activities",
+     "detail": "412 of 412",
+     "glyph": "check"
+    },
+    {
+     "id": "step:files",
+     "title": "Their files",
+     "detail": "96 of 400",
+     "glyph": "repeat"
+    },
+    {
+     "id": "step:plan",
+     "title": "Your plan",
+     "glyph": "clock"
+    }
+   ],
+   "title": "How far it’s got"
+  },
+  {
+   "id": "left",
+   "k": "list",
+   "rows": [
+    {
+     "id": "left:0",
+     "title": "Two rides with no file"
+    }
+   ],
+   "title": "What couldn’t come"
+  },
+  {
+   "id": "still",
+   "k": "list",
+   "rows": [
+    {
+     "id": "still:routes",
+     "title": "Routes",
+     "detail": "Planned, kept and ridden from here already",
+     "glyph": "route",
+     "href": "/fitness/routes"
+    }
+   ],
+   "title": "Here meanwhile"
+  }
+ ]
+}

@@ -9,6 +9,7 @@ import { piece } from '../../../parts/map/engine.ts';
 import { placesBy, type Found, type Kind } from '../../../parts/map/poi.ts';
 import { More, NeedsConnection } from '../../../parts/state.tsx';
 import { whereSaid } from '../route.ts';
+import { SheetIs } from '../../../parts/sheet-is.tsx';
 
 const KINDS: [Kind, string][] = [['cafe', 'Cafés'], ['pub', 'Pubs'], ['shop', 'Shops'], ['water', 'Water'], ['toilet', 'Toilets'], ['bike', 'Bike shops'], ['station', 'Stations']], MOST = 40, PAGE = 12;
 const kindSaid = (kind: Stop['kind']) => stopSaid({ kind }), same = (a: Stop, b: Stop) => a.kind === b.kind && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lon - b.lon) < 1e-5;
@@ -46,7 +47,7 @@ export function Stops({ way, onStops, onThrough, onFound }: { way: RouteWay; onS
       <Rows>{list.map((f) => <Row key={`${f.kind}${f.lat}${f.lon}`} title={stopSaid(f)} detail={whereSaid(f)} onOpen={onStops || onThrough ? () => pick(f) : undefined} end={on(f) ? <Text as="span" size={2} tone="mut">A stop</Text> : undefined} />)}</Rows><More next={some.length > shown ? 'more' : null} onMore={() => show(shown + PAGE)} /></>}
       {now.lost ? <>{error ? <Text tone="bad" live>{error.message}</Text> : <Text size={2} tone="mut">Some may be missed, as not all of the map came.</Text>}<Line><Button onClick={() => { void find(); }}>Look again</Button></Line></> : now.missed && <Text size={2} tone="mut">Some may be missed on a ride this long.</Text>}<Text size={2} tone="mut">{all.length ? 'From OpenStreetMap. Opening times aren’t known, so check before you count on one.' : 'From OpenStreetMap, which may not have them all.'}</Text></Stack>}
     </Stack></div>
-    {open && <Sheet title={stopSaid(open)} onClose={() => pick(null)} footer={onStops && (on(open) ? <Button onClick={() => out(open)}>Take it out</Button> : <Button kind="go" disabled={had.length >= MOST} onClick={() => add(open)}>Add it as a stop</Button>)}><Stack>
+    {open && <Sheet title={stopSaid(open)} onClose={() => pick(null)} footer={onStops && (on(open) ? <Button onClick={() => out(open)}>Take it out</Button> : <Button kind="go" disabled={had.length >= MOST} onClick={() => add(open)}>Add it as a stop</Button>)}><SheetIs a="c" /><Stack>
       <Text strong>{whereSaid(open)}</Text>{onStops && !on(open) && <Text>{had.length >= MOST ? `This route has ${MOST} stops, which is all there’s room for. Take one out first.` : 'It goes on the map and in the route’s file, and it’s counted down to as you ride.'}</Text>}
       {onThrough && <><Text>Or the route can go to its door. It’s planned again, so the rest of it may change.</Text><Line><Button onClick={() => { const s = plain(open); pick(null); onThrough(s); }}>Go through it</Button></Line></>}<Text size={2} tone="mut">Opening times aren’t known, so check before you count on it.</Text></Stack></Sheet>}</Stack>;
 }

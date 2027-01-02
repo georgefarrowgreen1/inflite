@@ -1,0 +1,80 @@
+{
+ "at": "/fitness",
+ "title": "Fitness",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "is",
+   "k": "deepSay",
+   "title": "Your training is still in the older InFlite",
+   "text": "Your activities, their files, your plan and your numbers are still kept in the older InFlite. They’re copied here, and each one is checked against the original.",
+   "acts": [
+    {
+     "id": "start",
+     "label": "Bring it here",
+     "kind": "go"
+    }
+   ]
+  },
+  {
+   "id": "happens",
+   "k": "list",
+   "rows": [
+    {
+     "id": "happens:0",
+     "title": "Nothing changes until all of it is here and you say so",
+     "glyph": "check"
+    },
+    {
+     "id": "happens:1",
+     "title": "Your numbers, workouts, goals and nights come too",
+     "glyph": "check"
+    },
+    {
+     "id": "happens:2",
+     "title": "Nothing in the older InFlite is deleted",
+     "glyph": "check"
+    },
+    {
+     "id": "happens:3",
+     "title": "You can go back",
+     "glyph": "check"
+    }
+   ],
+   "title": "What happens"
+  },
+  {
+   "id": "stays",
+   "k": "list",
+   "rows": [
+    {
+     "id": "stays:0",
+     "title": "Garmin and Strava, if you have them there. Your rides go on coming here through it."
+    },
+    {
+     "id": "stays:1",
+     "title": "Nights from more than 60 days ago. Garmin gives six months of them again."
+    },
+    {
+     "id": "stays:2",
+     "title": "Clubs, posts, and rides with others that are over."
+    }
+   ],
+   "title": "What stays there"
+  },
+  {
+   "id": "still",
+   "k": "list",
+   "rows": [
+    {
+     "id": "still:routes",
+     "title": "Routes",
+     "detail": "Planned, kept and ridden from here already",
+     "glyph": "route",
+     "href": "/fitness/routes"
+    }
+   ],
+   "title": "Here meanwhile"
+  }
+ ]
+}

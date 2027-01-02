@@ -214,6 +214,8 @@ export function weekAfter(spots: Spot[], id: string, to: string): { points: Read
 }
 export const LEVELS = { 2: 'Easier', 5: 'Hard' } as const;
 const GLYPHS: Partial<Record<Planned['sport'], LoadDay['glyph']>> = { ride: 'bike' };
+/** The first day of the month so many on. */
+export const monthAfter = (first: string, n: number): string => { const m = Number(first.slice(0, 4)) * 12 + Number(first.slice(5, 7)) - 1 + n; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}-01`; };
 /** Six weeks, from the Monday before the month's first day. `on`: the day that's been chosen. */
 export function monthLoad(month: string, o: { spots: Spot[]; done: FitBrief[]; weeks: { from: string; phase: Phase }[]; race: { name: string; day: string } | null; today: string; on?: string; hrefOf: (day: string) => string }): { days: LoadDay[]; total: string; phase: string }[] {
   const first = mondayOf(`${month}-01`), phases = new Map(o.weeks.map((w) => [w.from, w.phase]));

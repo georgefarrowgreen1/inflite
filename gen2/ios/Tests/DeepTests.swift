@@ -24,6 +24,9 @@ final class DeepTests: XCTestCase {
     "deep-what-if", "deep-what-if-race", "deep-what-if-first", "deep-what-if-none", "deep-what-if-late", "deep-what-if-long",
     "deep-plan-new", "deep-plan-new-first", "deep-plan-new-days", "deep-plan-new-none", "deep-plan-new-late", "deep-plan-new-long", "deep-plan-new-clash",
     "deep-write", "deep-write-first", "deep-write-none", "deep-write-late", "deep-write-long",
+    "deep-month", "deep-month-first", "deep-month-none", "deep-month-late", "deep-month-long",
+    "deep-numbers-first", "deep-numbers-weight",
+    "deep-older", "deep-older-going", "deep-older-none",
   ]
 
   func testTheyAreAllDrawn() throws {
@@ -31,7 +34,7 @@ final class DeepTests: XCTestCase {
       let one = try paper(name)
       XCTAssertFalse(one.hasMore, name)
       // (one that couldn’t be had is only words and a way to try again)
-      XCTAssertEqual(one.isDeep, name != "deep-training-late", name)
+      XCTAssertEqual(one.isDeep || one.ask != nil, !name.hasSuffix("-late"), name)
       XCTAssertEqual(Set(one.parts.map(\.id)).count, one.parts.count, name)
     }
     for name in asks { XCTAssertNotNil(try paper(name).ask, name) }

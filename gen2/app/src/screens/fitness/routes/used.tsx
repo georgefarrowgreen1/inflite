@@ -5,6 +5,7 @@ import { Button, Label, Line, Sheet, Stack, Text } from '@inflite/ui';
 import { wayOf } from '@inflite/fit/route/route.ts';
 import { routeSaid } from '../route.ts';
 import type { RouteItem } from './keeping.ts'; import { RouteRows, useKept } from './rows.tsx'; import { WayMap, useAlong } from './shown.tsx'; import { giveRoute, useRouteOf } from './used-by.ts';
+import { SheetIs } from '../../../parts/sheet-is.tsx';
 
 /** `by`: the session's or the ride's own id. Nothing for one that's indoors, or isn't on the ground, or has been done without a route. */
 export const Used: ComponentType<{ by: string }> | null = ({ by }) => {
@@ -16,5 +17,5 @@ function Shown({ item }: { item: RouteItem }) { const way = useMemo(() => wayOf(
 const Only = ({ way }: { way: NonNullable<ReturnType<typeof wayOf>> }) => <WayMap of={useAlong(way)} />;
 /** One of those they've kept. */
 export function PickRoute({ now, onPick, onClose }: { now?: string; onPick: (r: RouteItem) => void; onClose: () => void }) {
-  const kept = useKept(); return <Sheet title="Which route?" onClose={onClose}><RouteRows of={kept.all?.filter((i) => i.id !== now) ?? null} ready={kept.ready} onPick={onPick} none={<Text tone="mut">{now ? 'You haven’t kept any others yet.' : 'You haven’t kept any routes yet.'}</Text>} /></Sheet>;
+  const kept = useKept(); return <Sheet title="Which route?" onClose={onClose}><SheetIs a="i" /><RouteRows of={kept.all?.filter((i) => i.id !== now) ?? null} ready={kept.ready} onPick={onPick} none={<Text tone="mut">{now ? 'You haven’t kept any others yet.' : 'You haven’t kept any routes yet.'}</Text>} /></Sheet>;
 }

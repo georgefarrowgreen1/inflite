@@ -90,3 +90,14 @@ deep-write-first
 deep-write-none
 deep-write-late
 deep-write-long
+deep-month
+deep-month-first
+deep-month-none
+deep-month-late
+deep-month-long
+fit-plan-none
+deep-numbers-first
+deep-numbers-weight
+deep-older
+deep-older-going
+deep-older-none

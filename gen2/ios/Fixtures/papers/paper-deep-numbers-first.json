@@ -1,0 +1,39 @@
+{
+ "at": "/fitness/numbers",
+ "title": "Your numbers",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "knows",
+   "k": "ask1",
+   "step": 1,
+   "of": 3,
+   "title": "Do you know your FTP?",
+   "text": "It’s about the most power you could hold for an hour, in watts.",
+   "answer": {
+    "is": "choice",
+    "on": [],
+    "items": [
+     {
+      "id": "yes",
+      "title": "I do"
+     },
+     {
+      "id": "no",
+      "title": "No, work it out as I ride"
+     }
+    ]
+   },
+   "next": {
+    "id": "next",
+    "label": "Next",
+    "kind": "go",
+    "off": true
+   }
+  }
+ ]
+}

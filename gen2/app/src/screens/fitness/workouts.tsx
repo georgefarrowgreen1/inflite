@@ -17,6 +17,7 @@ import { addDays, dayShort, instantOn, isDay } from '../../parts/words.ts';
 import { Top } from './top.tsx';
 import { KINDS, draftFrom, foundSaid, kindSaid, shownOf, whichOf } from './workout-draft.ts';
 import { sportName } from './week.ts';
+import { SheetIs } from '../../parts/sheet-is.tsx';
 
 export default function Workouts(p: ScreenProps) { return p.params.is === 'workout' ? <One id={p.params.id!} /> : <All />; }
 /** "Ride, Tempo, 1 h 8 min, load 72", with Strength said once. */
@@ -76,7 +77,7 @@ function Shown({ w, used }: { w: Kept; used: Used }) {
 }
 function OnDay({ w, doing, today, zone, onPick, onClose }: { w: Kept; doing: ReturnType<typeof useDoing>; today: string; zone: string; onPick: (day: string, starts?: string) => Promise<void>; onClose: () => void }) {
   const [day, set] = useState(addDays(today, 1)), [time, at] = useState(''), [tried, trying] = useState(false), wrong = !isDay(day) ? 'Choose a day.' : day < today ? 'That day has passed. Choose one to come.' : day > addDays(today, 365) ? 'That’s more than a year away.' : '';
-  return <Sheet title="Which day?" onClose={onClose} footer={<Button kind="go" disabled={!!doing.busy || !online.value} onClick={() => { trying(true); if (!wrong) void onPick(day, time ? instantOn(zone, day, time) : undefined); }}>{doing.busy ? 'Putting it in' : 'Put it in'}</Button>}><Stack>
+  return <Sheet title="Which day?" onClose={onClose} footer={<Button kind="go" disabled={!!doing.busy || !online.value} onClick={() => { trying(true); if (!wrong) void onPick(day, time ? instantOn(zone, day, time) : undefined); }}>{doing.busy ? 'Putting it in' : 'Put it in'}</Button>}><SheetIs a="w" /><Stack>
     <Grid min="small"><Field label="Day" type="date" min={today} value={day} onInput={set} error={tried && wrong ? wrong : undefined} /><Field label="Time, if you know it" type="time" value={time} onInput={at} /></Grid>
     <Text size={2} tone="mut">{`If a ${w.sport === 'strength' ? 'strength session' : w.sport} is planned for then, this takes its place. You can undo it.`}</Text><NeedsConnection /><Trouble of={doing.error} /></Stack></Sheet>;
 }

@@ -11,6 +11,7 @@ import type { Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { Not, sheet, usePaper, useShellSaid } from './wires.tsx';
 import { workoutsPaper } from './workouts-paper.ts';
+import { SheetIs } from '../parts/sheet-is.tsx';
 
 const Workouts: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || Object.keys(p.query).length || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <All {...p} />; };
 export default Workouts;
@@ -21,4 +22,4 @@ function All({ at, say }: MakerProps) {
   usePaper(say, ready ? workoutsPaper({ all: of.data!.workouts, numbers: f.data?.numbers, days: f.data?.settings.days, coming, today, finding, notes: [...shell, ...older(of, online.value, clock)] }) : of.error && !of.waiting && !of.data ? lost('Your workouts', of.error, online.value, { up: { href: '/fitness', label: 'Fitness' } }) : undefined, { [AGAIN]: () => of.refresh(), find: () => find(!finding), bring: () => sheet((shut) => <Bring onClose={shut} />) }); return null;
 }
 /** A file's chosen in the web's own sheet: only the page itself can be given one. */
-const Bring = ({ onClose }: { onClose: () => void }) => <Sheet title="Bring one in" onClose={onClose}><Stack><Text>A workout from another app, as a ZWO, ERG, MRC or FIT file. You’ll see it before it’s kept.</Text><BringIn then={onClose} /></Stack></Sheet>;
+const Bring = ({ onClose }: { onClose: () => void }) => <Sheet title="Bring one in" onClose={onClose}><SheetIs a="c" /><Stack><Text>A workout from another app, as a ZWO, ERG, MRC or FIT file. You’ll see it before it’s kept.</Text><BringIn then={onClose} /></Stack></Sheet>;

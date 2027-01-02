@@ -7,6 +7,7 @@ import { call, me, online, refresh, useItem, useRoute } from '../../data.ts';
 import { Trouble, useLatest } from '../doing.tsx'; import { useNow } from '../now.ts'; import { More, NeedsConnection, Ready } from '../state.tsx';
 import { cap, dayShort, distance, lengthName, monthName } from '../words.ts';
 import { Outing } from './outing.tsx'; import { HEADS, boardRows, boardSaid } from './outings.ts'; import { ShareSheet } from './share.tsx';
+import { SheetIs } from '../sheet-is.tsx';
 
 /** This month's table, and whether they're in it. `quiet`: with nobody in it yet, only the way in is shown. */
 export function ThisMonth({ space, name, quiet }: { space: string; name: string; quiet?: boolean }) {
@@ -45,8 +46,8 @@ export function ShareYours({ kind, space }: { kind?: 'go'; /** the one they're i
 /** The sheets of it, for whatever else has a button for them. */
 export function PickYours({ all, space, onClose }: { all: FitBrief[]; space?: string; onClose: () => void }) {
   const [id, pick] = useState<string | null>(null), { today } = useNow(), { item } = useItem(id), said = (a: FitBrief) => [cap(dayShort(a.day, today)), a.distance ? distance(a.distance) : '', lengthName(a.minutes)].filter(Boolean).join(', ');
-  if (!id) return <Sheet of="" title="Which one?" onClose={onClose}><Stack><Rows>{all.map((a) => <Row key={a.id} wrap title={a.title} detail={alone(a) ? `${said(a)}. Strava lets only you see this one. Add its file to share it.` : said(a)} onOpen={alone(a) ? undefined : () => pick(a.id)} />)}</Rows><Text size={2} tone="mut">For an older one, open it in Activities and share it from its menu.</Text></Stack></Sheet>;
-  return item ? <ShareSheet item={item} space={space} onClose={onClose} /> : <Sheet of="" key="opening" title="Share this" onClose={onClose}>{item === null ? <Text>That one isn’t here any more.</Text> : <Waiting lines={3} label="Opening it" />}</Sheet>;
+  if (!id) return <Sheet of="" title="Which one?" onClose={onClose}><SheetIs a="c" /><Stack><Rows>{all.map((a) => <Row key={a.id} wrap title={a.title} detail={alone(a) ? `${said(a)}. Strava lets only you see this one. Add its file to share it.` : said(a)} onOpen={alone(a) ? undefined : () => pick(a.id)} />)}</Rows><Text size={2} tone="mut">For an older one, open it in Activities and share it from its menu.</Text></Stack></Sheet>;
+  return item ? <ShareSheet item={item} space={space} onClose={onClose} /> : <Sheet of="" key="opening" title="Share this" onClose={onClose}><SheetIs a="p" />{item === null ? <Text>That one isn’t here any more.</Text> : <Waiting lines={3} label="Opening it" />}</Sheet>;
 }
 
 /** On the space's own page: the last few, and the month once somebody's in it. */

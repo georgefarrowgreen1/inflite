@@ -4,6 +4,7 @@ import { Button, Card, Detail, Empty, Label, Line, ReadChart, Row, Rows, Sheet, 
 import { call, online, refresh, useRoute } from '../../data.ts'; import { useTitle } from '../../router.ts';
 import { useNow } from '../../parts/now.ts'; import { Ready } from '../../parts/state.tsx'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { addDays, dateName } from '../../parts/words.ts';
 import { useDated } from './going.tsx'; import { beatPoints, daySaid, heartRows, heartSaid, hrvSaid, todaySaid, type Heart as Of } from './heart-said.ts';
+import { SheetIs } from '../../parts/sheet-is.tsx';
 
 export default function Heart() {
   useTitle('Heart'); const { today } = useNow(), [day, go] = useState(today), of = useDated('fitness.heart', `heart ${day}`, { params: { day } }), [sure, ask] = useState(false);
@@ -22,5 +23,5 @@ function Shown({ d, day, today, go }: { d: Of; day: string; today: string; go: (
 }
 function Forget({ onClose }: { onClose: () => void }) {
   const d = useDoing(), go = async () => { const r = await d.run(() => call('fitness.heart.forget', {})); if (!r.ok) return; void refresh((n) => n === 'fitness.heart'); say('Your heart readings are gone'); onClose(); };
-  return <Sheet title="Take your heart readings away?" onClose={onClose} footer={<><Button onClick={onClose}>Keep them</Button><Button kind="bad" disabled={!!d.busy} onClick={() => { void go(); }}>{d.busy ? 'Taking them away' : 'Take them away'}</Button></>}><Stack><Text>Everything your iPhone has sent of your heart through the day goes for good. Your nights stay, and new readings still come in until you disconnect Apple Health.</Text><Trouble of={d.error} /></Stack></Sheet>;
+  return <Sheet title="Take your heart readings away?" onClose={onClose} footer={<><Button onClick={onClose}>Keep them</Button><Button kind="bad" disabled={!!d.busy} onClick={() => { void go(); }}>{d.busy ? 'Taking them away' : 'Take them away'}</Button></>}><SheetIs a="q" /><Stack><Text>Everything your iPhone has sent of your heart through the day goes for good. Your nights stay, and new readings still come in until you disconnect Apple Health.</Text><Trouble of={d.error} /></Stack></Sheet>;
 }

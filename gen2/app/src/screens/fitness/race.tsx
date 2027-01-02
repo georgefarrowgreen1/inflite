@@ -7,6 +7,7 @@ import { load, online } from '../../data.ts'; import { Trouble, useDoing } from 
 import { go, useTitle, type ScreenProps } from '../../router.ts';
 import { askedOf, bestBefore, eachSaid, forecastable, likeliest, quickerSaid, timeSaid, wentSaid, whenSaid, type Paced } from './race.ts'; import { mine, removeRace, useCourse, usePacing, useRace, useRaces, useThatDay, useTheDay } from './race-reads.ts'; import { RaceSheet, ResultSheet } from './race-sheets.tsx'; import { NotYet, kindName } from './races.tsx';
 import type { PacingProps } from './pacing.tsx'; import { comesInto, lightSaid, lookAt, windSaid } from './routes/start.ts'; import { WayClimbs, WayLand, WayMap, useAlong, type Along } from './routes/shown.tsx';
+import { SheetIs } from '../../parts/sheet-is.tsx';
 
 const LIST = '/fitness/races', One: ComponentType<ScreenProps> | null = ({ params }) => {
   const id = params.id!, r = useRace(id); useTitle(r.data?.race.name); if (!mine()) return <NotYet />; if (r.error?.code === 'not_found') return <Gone what="That race" href={LIST} back="Your races" />;
@@ -30,7 +31,7 @@ function Whole({ race: r }: { race: Race }) {
     {waiting ? <Waiting lines={4} label="Loading its course" /> : way ? <Coursed race={r} way={way} past={past} over={over} title={route?.title} href={route ? `/fitness/routes/${encodeURIComponent(route.id)}` : undefined} gone={gone} onChange={() => set('change')} />
       : <>{!past ? <Empty title={gone ? 'Its route isn’t here any more' : 'No course yet'} action={<Button kind={over ? undefined : 'go'} disabled={off} onClick={() => set('course')}>Choose its course</Button>}>{r.kind === 'run' ? 'With one, you see its hills and the wind on the day. Without one it’s still a day your plan builds for.' : 'With one, InFlite works out how to pace it, and the wind on the day. Without one it’s still a day your plan builds for.'}</Empty> : pacing.paced && <Paced_ race={r} />}</>}</Stack></Detail>
     {(open === 'change' || open === 'course') && <RaceSheet race={r} pick={open === 'course'} onClose={shut} onDone={shut} />}{open === 'result' && <ResultSheet race={r} paced={pacing.paced} metres={way?.distance} onClose={shut} />}
-    {open === 'remove' && <Sheet title="Remove this race?" onClose={shut} footer={<><Button onClick={shut}>Keep it</Button><Button kind="bad" disabled={!!doing.busy} onClick={() => { shut(); void remove(); }}>Remove it</Button></>}><Text>{`“${r.name}”${pacing.paced ? ', its pacing' : ''}${r.result ? ' and your time' : ''} can’t be got back. What you recorded that day stays.`}</Text></Sheet>}</>;
+    {open === 'remove' && <Sheet title="Remove this race?" onClose={shut} footer={<><Button onClick={shut}>Keep it</Button><Button kind="bad" disabled={!!doing.busy} onClick={() => { shut(); void remove(); }}>Remove it</Button></>}><SheetIs a="q" /><Text>{`“${r.name}”${pacing.paced ? ', its pacing' : ''}${r.result ? ' and your time' : ''} can’t be got back. What you recorded that day stays.`}</Text></Sheet>}</>;
 }
 /** Where it goes, what the day's like, and how to ride it. A finger along any of its charts moves the spot on the map. */
 function Coursed({ race: r, way, past, over, title, href, gone, onChange }: { race: Race; way: RouteWay; past: boolean; over: boolean; title?: string; href?: string; gone: boolean; onChange: () => void }) {

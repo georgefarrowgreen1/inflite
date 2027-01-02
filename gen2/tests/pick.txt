@@ -1,0 +1,7 @@
+tests/e2e/native-doing.test.ts
+tests/e2e/native-deep.test.ts tests/e2e/native-fit-plan.test.ts
+tests/e2e/native-seven.test.ts tests/e2e/native-read.test.ts
+tests/e2e/native-pages.test.ts tests/e2e/native-planner.test.ts
+tests/e2e/make-plan.test.ts tests/e2e/fitness-pages.test.ts
+tests/e2e/season.test.ts tests/e2e/left-behind-fitness.test.ts
+tests/e2e/fitness-front.test.ts tests/e2e/fitness-whole.test.ts tests/e2e/fit-older.test.ts

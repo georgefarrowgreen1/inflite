@@ -6,6 +6,7 @@ import type { Sport } from '@inflite/contract';
 import { call, did, failed, items, load, me, online, refresh } from '../../data.ts'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { FELT_ENDS } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { FilePick } from '../../parts/pick.tsx'; import { More, NeedsConnection } from '../../parts/state.tsx';
 import * as b from '../../parts/fit/bring.ts'; import type { FileItem } from '../../parts/kept-files.ts'; import { addDays, cap, count, dayAt, dayShort, distance, lengthName, longWay, timeAt } from '../../parts/words.ts';
 import { Mark } from '../../parts/fit/mark.tsx'; import { byHand, hrefTo, isSport, sportChoices, sportOne, type ByHand, type Wrong } from './done.ts'; import { again } from './asked.ts';
+import { SheetIs } from '../../parts/sheet-is.tsx';
 
 const DONE = ['.fit', '.gpx', '.tcx', '.zip'], KINDS = [...DONE, '.zwo', '.erg', '.mrc'], FEW = 60;
 /** `files`: ones they've chosen or dropped already. */
@@ -16,7 +17,7 @@ export function AddFiles({ files, onClose }: { files?: File[]; onClose: () => vo
   const bring = (all: Iterable<File | FileItem>) => { if (over) b.clear(); void b.bring(all); };
   if (library) return <FilePick title="From your Library" own={false} reads kinds={KINDS} onClose={() => look(false)} several={(all) => { look(false); bring(all as FileItem[]); }} />;
   const footer = now.adding ? <Progress label={`Adding ${Math.min(now.adding.of, now.adding.done + 1)} of ${now.adding.of}`} value={now.adding.done / now.adding.of} /> : over ? <Button kind="go" onClick={onClose}>Done</Button> : ready ? <Button kind="go" onClick={() => { void b.add(); }}>{`Add ${count(ready, 'activity', 'activities')}`}</Button> : undefined;
-  return <><Sheet title="Add a file" onClose={onClose} footer={footer}><DropArea says="Drop them to add them" onFiles={bring}><Stack>
+  return <><Sheet title="Add a file" onClose={onClose} footer={footer}><SheetIs a="d" /><DropArea says="Drop them to add them" onFiles={bring}><Stack>
     {!rows.length && !now.reading && <Text>From a watch, a bike computer or another app: FIT, GPX and TCX files, or a zip of them. Workouts can be ZWO, ERG or MRC.</Text>}
     <Line gap={2}><FileButton multiple kind={rows.length || now.reading ? undefined : 'go'} accept={KINDS.join(',')} onPick={bring}>Choose files</FileButton><Button glyph="library" onClick={() => look(true)}>From your Library</Button></Line>
     {now.reading && <Progress label={`Reading ${now.reading}`} />}{now.stopped && <Text tone="bad" live>{now.stopped}</Text>}
@@ -51,7 +52,7 @@ export function AddByHand({ onClose }: { onClose: () => void }) {
         // (taken back already: there's nothing to say it of)
         catch (e) { const f = failed(e); if (f.code !== 'not_found') say(f.code === 'offline' ? 'It’s added. Say how hard it was on its own page, once there’s a connection.' : `It’s added. How hard it was couldn’t be: ${f.message}`); } void again(); }, () => {}); });
   };
-  return <Sheet title="Something you didn’t record" onClose={onClose} footer={<Button kind="go" disabled={!!doing.busy} onClick={() => { void save(); }}>Add it</Button>}><Stack>
+  return <Sheet title="Something you didn’t record" onClose={onClose} footer={<Button kind="go" disabled={!!doing.busy} onClick={() => { void save(); }}>Add it</Button>}><SheetIs a="f" /><Stack>
     <Select label="Sport" value={w.sport} options={sportChoices} onChange={(sport) => put({ sport })} /><Field label="Name" value={w.title} placeholder={sportOne(w.sport) === 'Something else' ? 'Activity' : sportOne(w.sport)} maxLength={200} onInput={(title) => put({ title })} />
     <Grid min="small"><Field label="Day" type="date" value={w.day} min={addDays(today, -36500)} max={today} error={wrong.day} onInput={(day) => put({ day })} /><Field label="Began at" type="time" value={w.time} error={wrong.time} onInput={(time) => put({ time })} /></Grid>
     <Grid min="small"><Field label="Hours" inputMode="decimal" value={w.hours} error={wrong.minutes} onInput={(hours) => put({ hours })} /><Field label="Minutes" inputMode="numeric" value={w.minutes} onInput={(minutes) => put({ minutes })} /></Grid>
