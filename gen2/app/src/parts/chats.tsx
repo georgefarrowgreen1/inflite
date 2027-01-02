@@ -21,7 +21,7 @@ export function ChatsAway({ whole, tell }: { whole?: boolean; /** for the iPhone
   const on = !s ? undefined : { again: ['Try again', () => doing(again)], password: ['Bring them', () => set('password')], none: null,
     open: ['Open them', lock.open],
     setup: ['Make my key', lock.open] }[s.way] as [string, () => void] | null;
-  useEffect(() => { tell?.(s ? { title: s.title, text: s.text, ...(on ? { act: { label: on[0], does: on[1], ...(busy || lock.busy ? { off: true } : {}) } } : {}) } : null); }, [s?.title, s?.text, on?.[0], busy, lock.busy]); useEffect(() => () => tell?.(null), []);
+  useEffect(() => { tell?.(s ? { title: s.title, text: s.text, ...(on ? { act: { label: on[0], does: on[1], ...(busy || lock.busy ? { off: true } : {}) } } : {}) } : null); }, [s?.title, s?.text, on?.[0], busy, lock.busy]); useEffect(() => () => tell?.(null), []); const why = (lock.trouble as { props?: { of?: { message: string } | null } }).props?.of?.message; useEffect(() => { if (tell && why) say(why); }, [why]); /* (the line that says so is under the app's own page) */
   const button = on && <Button kind={whole && s?.way !== 'again' ? 'go' : undefined} disabled={busy || lock.busy} onClick={on[1]}>{on[0]}</Button>;
   return <>{lock.trouble}{s && (whole ? <Empty title={s.title} action={button}>{s.text}</Empty> : (online.value || standing.value !== 'offline') && <Banner action={button}><strong>{s.title}.</strong> {s.text}</Banner>)}
     {sheet === 'password' && <OldMessages bring={bring} onClose={() => set('')} />}{lock.sheet}</>;
