@@ -10,6 +10,8 @@ library-front
 money
 settings
 shelf
+shelf-purse
+shelf-purse-year
 inside-on
 weather
 lock

@@ -19,6 +19,11 @@ enum ShelfInk {
   }
 }
 
+extension AnyTransition {
+  /// One thing in another’s place, lower on a page: what was there goes at once, so that the two are never one over the other.
+  static let inPlace = AnyTransition.asymmetric(insertion: .opacity, removal: .identity)
+}
+
 // MARK: - A page
 
 /// A page as all seven are laid: what’s to be said on it alone, then what’s drawn (with its own rows), or its picture in grey and why there’s nothing, or that grey picture alone while it isn’t known; and at its foot
@@ -256,6 +261,115 @@ struct ShelfDoors: View {
         }
       }
     }
+  }
+}
+
+// MARK: - A strip
+
+/// One strip, as long as each was, and what each came to under it: where money went, or what files there are. Where they can be gone into (`pressed`) each name’s a button, as is its piece of the strip, and the one that’s
+/// open is taller, with the rest pale.
+struct ShelfStrip: View {
+  struct Part: Equatable, Identifiable {
+    var id: String
+    var label: String
+    var value: String
+    /// How much of it all, 0 to 1.
+    var part: Double
+    /// Its colour, 0 to 0.7, and nil is grey.
+    var ink: Double?
+    /// What’s said of it after its name and figure, for whoever’s listening.
+    var says: String?
+
+    var spoken: String { [label, value, says].compactMap { $0 }.joined(separator: ", ") }
+  }
+  let all: [Part]
+  var chosen: String?
+  var pressed: ((String) -> Void)?
+  @ScaledMetric(relativeTo: .footnote) private var small: CGFloat = 14
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  /// The colours of a strip that says none of its own: the largest three have one each, and what’s left of it is grey.
+  static func rank(_ n: Int, id: String) -> Double? {
+    let inks = [0.04, 0.33, 0.6]
+    return id == "other" || n >= inks.count ? nil : inks[n]
+  }
+  private func ink(_ one: Part) -> Color {
+    guard let its = one.ink else { return ShelfInk.grey }
+    return FitsInk.of(its, scheme)
+  }
+  private func isPale(_ one: Part) -> Bool { chosen != nil && chosen != one.id }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 9) {
+      GeometryReader { room in strip(Double(room.size.width)) }
+        .frame(height: 14)
+        .accessibilityHidden(true)
+      // (in a row, or two to a line, or each on its own)
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .top, spacing: 0) {
+          ForEach(all) { one in
+            if one.id != all.first?.id { Spacer(minLength: 12) }
+            name(one)
+          }
+        }
+        Grid(alignment: .topLeading, horizontalSpacing: 24, verticalSpacing: 12) {
+          ForEach(Array(stride(from: 0, to: all.count, by: 2)), id: \.self) { n in
+            GridRow {
+              name(all[n])
+              if n + 1 < all.count { name(all[n + 1]) }
+            }
+          }
+        }
+        VStack(alignment: .leading, spacing: 12) { ForEach(all) { name($0) } }
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, FitsRoom.side)
+    .animation(still ? nil : Animation.small, value: chosen)
+  }
+
+  private func strip(_ wide: Double) -> some View {
+    let parts = all.map(\.part), widths = ShelfSpots.parts(parts, wide: wide)
+    return HStack(spacing: 4) {
+      ForEach(all.indices, id: \.self) { n in
+        RoundedRectangle(cornerRadius: 5, style: .continuous)
+          .fill(ink(all[n]))
+          .opacity(isPale(all[n]) ? 0.32 : 1)
+          .frame(width: CGFloat(widths[n]), height: chosen == all[n].id ? 20 : 14)
+      }
+    }
+    .frame(width: CGFloat(wide), height: 14, alignment: .leading)
+    // (a little of what’s over and under it is pressed as well: it’s only 14 tall)
+    .contentShape(Rectangle().inset(by: -8))
+    .onTapGesture(coordinateSpace: .local) { spot in
+      guard let pressed, let n = ShelfSpots.part(Double(spot.x), parts: parts, wide: wide) else { return }
+      pressed(all[n].id)
+    }
+    .allowsHitTesting(pressed != nil)
+  }
+
+  @ViewBuilder private func name(_ one: Part) -> some View {
+    if let pressed {
+      Button { pressed(one.id) } label: { words(one).frame(minHeight: Look.tap, alignment: .topLeading).contentShape(Rectangle()) }
+        .buttonStyle(Pressing(small: 0.96))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(one.spoken)
+        .accessibilityAddTraits(chosen == one.id ? [.isButton, .isSelected] : .isButton)
+    } else {
+      words(one).accessibilityElement(children: .ignore).accessibilityLabel(one.spoken)
+    }
+  }
+  private func words(_ one: Part) -> some View {
+    VStack(alignment: .leading, spacing: 1) {
+      Text(one.value).font(.body.weight(.bold)).tracking(-0.3).monospacedDigit().foregroundStyle(Ink.main)
+      HStack(spacing: 6) {
+        Circle().fill(ink(one)).frame(width: 9, height: 9)
+        Text(one.label).font(.system(size: small)).foregroundStyle(Ink.soft)
+      }
+    }
+    .lineLimit(1)
+    .fixedSize()
   }
 }
 

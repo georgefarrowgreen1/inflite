@@ -9,13 +9,15 @@ import XCTest
     "route", "activity", "workout", "race", "ride-on", "inside-on", "inside-paused", "mind-day", "talk-1", "talk-4", "talk-9", "read-add", "sign-in",
     "fits", "fits@ready", "fits@week", "fits@shape", "fits@power", "fits@race", "fits@ride",
     "shelf", "shelf@mail", "shelf@money", "shelf@files", "shelf@notes", "shelf@lists", "shelf@trips",
+    "shelf-purse@money", "shelf-purse@money+sort:food", "shelf-purse@money+try", "shelf-purse@money+year", "shelf-purse@files",
   ]
   /// Pages inside a page, each looked at as one of its own: Fitness’s seven and Library’s, which open at All. The paper, and then where in it. And those that are laid out in another way with
-  /// something not known.
+  /// something not known. After a plus is what’s been gone into there (`-IFShow`).
   private static let within = [
     "fits@ready", "fits@week", "fits@shape", "fits@power", "fits@race", "fits@ride", "fits-noheart@ready", "fits-nopower@power", "fits-noplan@shape", "fits-noplan@race", "fits-half@week",
     "shelf@mail", "shelf@money", "shelf@files", "shelf@notes", "shelf@lists", "shelf@trips", "shelf-quiet@mail", "shelf-first@files", "shelf-first@trips", "shelf-hidden@money", "shelf-locked@money", "shelf-locked@mail", "shelf-sealed@notes", "shelf-done@lists", "shelf-away@trips", "shelf-half@mail", "shelf-half@trips", "shelf-few@files", "shelf-few@trips",
     "shelf-kept@files", "shelf-kept@notes", "shelf-kept@lists",
+    "shelf-purse@money", "shelf-purse@money+sort:food", "shelf-purse@money+try", "shelf-purse@money+year", "shelf-purse@files", "shelf-purse-plain@money", "shelf-purse-behind@money", "shelf-purse-over@money", "shelf-purse-loose@money", "shelf-purse-year@money+year",
   ]
   private static let types: [(String, XCUIAccessibilityAuditType)] = [
     ("dynamicType", .dynamicType), ("elementDetection", .elementDetection), ("hitRegion", .hitRegion), ("description", .sufficientElementDescription), ("clipped", .textClipped), ("trait", .trait),
@@ -75,9 +77,10 @@ import XCTest
     return all.map { String($0.dropFirst(6)) }.sorted()
   }
   private func list() throws -> EaseList { EaseList(try String(contentsOf: XCTUnwrap(bundle.url(forResource: "ease-known", withExtension: "txt")), encoding: .utf8)) }
-  /// `fits@ready`: the paper it’s in, and which of its pages.
+  /// `fits@ready`: the paper it’s in, and which of its pages. `shelf-purse@money+try`: and what’s been gone into on that.
   private static func paper(_ name: String) -> String { String(name.prefix { $0 != "@" }) }
-  private static func place(_ name: String) -> String? { name.firstIndex(of: "@").map { String(name[name.index(after: $0)...]) } }
+  private static func place(_ name: String) -> String? { name.firstIndex(of: "@").map { String(name[name.index(after: $0)...].prefix { $0 != "+" }) } }
+  private static func shown(_ name: String) -> String? { name.firstIndex(of: "+").map { String(name[name.index(after: $0)...]) } }
   private func fifth(_ n: Int) throws -> [String] { try (names() + Self.within).enumerated().filter { $0.offset % 5 == n }.map(\.element) }
 
   private func look(_ names: [String], isLarge: Bool) throws {
@@ -87,7 +90,7 @@ import XCTest
     for name in names where !seen.contains(isLarge ? "\(name):large" : name) {
       let app = XCUIApplication(), page = isLarge ? "\(name):large" : name
       let place = Self.place(name)
-      app.launchArguments = ["-IFGallery", Self.paper(name)] + (place.map { ["-IFOpen", $0] } ?? [])
+      app.launchArguments = ["-IFGallery", Self.paper(name)] + (place.map { ["-IFOpen", $0] } ?? []) + (Self.shown(name).map { ["-IFShow", $0] } ?? [])
       app.launch()
       guard app.staticTexts.firstMatch.waitForExistence(timeout: 30) else { continue }
       // (its button in the bar says it’s the one that’s open, and begins with its name)
