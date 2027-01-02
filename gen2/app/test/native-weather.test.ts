@@ -1,7 +1,7 @@
 // The weather as the app has it (../src/native/weather-paper.ts): warnings first, then now, and the rest in the order they've put it in. A made-up place and forecast.
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import { METRIC, type Fcast, type Hour } from '../src/parts/sky.ts'; import { addDays, dayAt, timeAt } from '../src/parts/words.ts';
-import { viewOf, weatherPaper, type Asked } from '../src/native/weather-paper.ts'; import type { Part, Row } from '../src/native/paper.ts';
+import { forSpot, viewOf, weatherPaper, type Asked } from '../src/native/weather-paper.ts'; import type { Part, Row } from '../src/native/paper.ts';
 const ZONE = 'Europe/London', NOW = Date.parse('2026-01-19T09:20:00Z'), D = '2026-01-19', iso = (h: number) => new Date(Date.parse('2026-01-19T09:00:00Z') + h * 36e5).toISOString();
 const hours: Hour[] = Array.from({ length: 40 }, (_, i) => ({ time: timeAt(ZONE, iso(i)), at: iso(i), temp: 4 + i % 5, feels: 2, rain: i > 5 && i < 9, mm: i > 5 && i < 9 ? .6 : 0, chance: i > 5 && i < 9 ? 70 : 5, wind: 14, sky: i > 5 && i < 9 ? 'rain' : 'part', label: i > 5 && i < 9 ? 'Rain' : 'Partly cloudy' }));
 const f = (o: Partial<Fcast> = {}): Fcast => ({ place: 'Larkmere', lat: 54.1, lon: -2.9, zone: ZONE, updated: iso(0), say: 'Dry until 15:00, then rain.', credit: 'Open-Meteo', covered: true, checked: true, warnings: [], soon: [], missing: [], hours, now: { temp: 4.2, feels: 1.1, wind: 14, sky: 'part', label: 'Partly cloudy', humidity: 80 }, days: Array.from({ length: 15 }, (_, i) => ({ date: addDays(D, i), sky: i === 1 ? 'rain' : 'part', high: 8, low: 2, mm: 0, say: i === 1 ? 'Rain from 06:00.' : 'Dry all day.', sunrise: iso(-1), sunset: iso(7) })), ...o }) as unknown as Fcast;
@@ -41,4 +41,8 @@ test('from 14, where it is can be kept, taken off and made home from the corner,
   const old = menu({}); assert.equal(old.label, 'Change this page'); assert.ok(!old.ids.some((x) => ['save', 'off', 'home', 'bin'].includes(x)));
   const found = menu({ deep: true, its: { save: true, home: true } }); assert.deepEqual(found.ids.slice(0, 2), ['save', 'home']); assert.equal(found.ids.at(-1), 'bin'); assert.deepEqual([found.does.save, found.does.home], ['save', 'home']);
   assert.deepEqual(menu({ deep: true, its: { saved: 'Whitby', save: false, home: true } }).ids.slice(0, 2), ['off', 'home']); assert.ok(!menu({ deep: true, its: { save: false, home: false } }).ids.some((x) => ['save', 'off', 'home'].includes(x)));
+});
+test('what’s kept is where’s being looked at, and never the last place, whose forecast is still shown while the next one’s on its way', () => {
+  const whitby = { id: 'w', lat: 54.49, lon: -.61 }, york = { id: 'y', home: true, lat: 53.96, lon: -1.08 }, all = [whitby, york], keswick = { lat: 54.6, lon: -3.13 };
+  assert.ok(!forSpot(whitby, keswick, all)); assert.ok(forSpot({ lat: 54.604, lon: -3.127 }, keswick, all)); assert.ok(forSpot(whitby, { place: 'w' }, all) && !forSpot(york, { place: 'w' }, all)); assert.ok(forSpot(york, null, all) && !forSpot(whitby, null, all)); assert.ok(forSpot(whitby, null, []), 'with no home said, it’s wherever InFlite says');
 });

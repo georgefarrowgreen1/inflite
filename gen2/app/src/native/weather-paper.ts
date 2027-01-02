@@ -1,6 +1,6 @@
 // The weather, for the app to draw: any warning first, then now, the hours, and the rest of the web's page in the order they've put it in (../screens/weather/whole.tsx).
 // Every sentence is one the web's page says. Pure.
-import { chartOf, glyphFor, lower, radarSays, soonChart, soonSays, spanOf, spotHref, sureSays, warmth, LEVELS, type ChartOf, type Fcast, type Seen, type Spot, type Units, type What } from '../parts/sky.ts';
+import { chartOf, glyphFor, lower, near, radarSays, soonChart, soonSays, spanOf, spotHref, sureSays, warmth, LEVELS, type ChartOf, type Fcast, type Seen, type Spot, type Units, type What } from '../parts/sky.ts';
 import { arranged, type Page as Order, type PartId } from '../parts/weather/page.ts';
 import { tipsOf, type Commute } from '../parts/weather/tips.ts';
 import { cap, dayAt, dayShort, timeAt } from '../parts/words.ts';
@@ -25,6 +25,10 @@ export interface Asked { /** (14) a warning is a page of its own, for wherever t
 export type Press = { keep: Good } | { forget: string } | { what: true } | { day: true } | 'more' | 'far' | 'every' | 'places' | 'look' | 'panels' | 'notices' | 'commute' | 'page' | 'units' | 'about' | 'save' | 'home' | 'off';
 /** How many good times show, and how many days, before the rest are asked for. */
 const FEW = 3, DAYS = 10, WEEK = 7;
+/** Whether a forecast is for where's being looked at. While the next place's is on its way the last one's still shown, and it's never that one that's kept or made home. */
+export function forSpot(f: { lat: number; lon: number }, spot: Spot | null | undefined, all: readonly { id?: string; home?: boolean; lat: number; lon: number }[]): boolean {
+  const at = spot?.lat !== undefined && spot.lon !== undefined ? { lat: spot.lat, lon: spot.lon } : all.find((p) => spot?.place ? p.id === spot.place : p.home); return !at || near(at, f);
+}
 /** Where it's looked at from: a shore that's dry has its bank to stand on, and one that's very wet has the reeds under water. */
 export const viewOf = (ground: number | undefined): 'shore' | 'bank' | 'reeds' => ground === undefined ? 'shore' : ground <= -.5 ? 'bank' : ground >= .5 ? 'reeds' : 'shore';
 
