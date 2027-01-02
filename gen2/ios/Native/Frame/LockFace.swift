@@ -224,7 +224,9 @@ private struct LockClock: View {
   /// With nothing moving: there’s no time for it. (Face ID makes the app inactive by itself, and its own button is under this)
   private func up(evenAsked: Bool) {
     let locks = Locks.shared
-    guard !locks.state.on.isEmpty, evenAsked || !locks.asking, locks.state.isOpen || Screen.isOver || Native.shared.over != nil else { return }
+    // (and, whatever’s locked, over what’s only ever seen once: a key, or a picture that goes)
+    let isOnce = Native.shared.over?.isOnce == true || Native.shared.paper?.isOnce == true
+    guard isOnce || !locks.state.on.isEmpty && (evenAsked || !locks.asking) && (locks.state.isOpen || Screen.isOver || Native.shared.over != nil) else { return }
     guard let under = Screen.window, let scene = under.windowScene else { return }
     if !shows.areas.isEmpty { shows.areas = [] }
     if window?.windowScene !== scene {

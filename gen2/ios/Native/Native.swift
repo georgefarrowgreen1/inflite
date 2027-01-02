@@ -289,6 +289,7 @@ import UIKit
     if said != nil { said = nil }
     Stage.shared.from = nil
     Stage.shared.spots = [:]
+    Wholes.shared.forget()
     Mind.shared.forget()
     MindHolds.shared.shut()
     MindSoFar.shared.isOpen = false
@@ -499,6 +500,7 @@ import UIKit
     lastPress = nil
     isLost = false
     for its in pics.values { its.image = nil }
+    Wholes.shared.forget()
     pics = [:]
     packed = []
     early = Untold()

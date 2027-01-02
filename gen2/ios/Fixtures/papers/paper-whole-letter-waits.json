@@ -1,0 +1,28 @@
+{
+ "at": "/mail/message-made",
+ "title": "Your quote",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "who",
+   "k": "list",
+   "rows": [
+    {
+     "id": "from",
+     "title": "Hollin Plumbing",
+     "detail": "Friday at 16:20"
+    }
+   ]
+  },
+  {
+   "id": "framed",
+   "k": "framed",
+   "label": "The letter from Hollin Plumbing",
+   "key": "big:made:none"
+  }
+ ]
+}

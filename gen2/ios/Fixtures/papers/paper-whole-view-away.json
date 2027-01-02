@@ -1,0 +1,19 @@
+{
+ "at": "/~over",
+ "title": "The lake at six",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "view",
+   "k": "view",
+   "items": [
+    {
+     "id": "lake",
+     "title": "The lake at six",
+     "state": "away"
+    }
+   ],
+   "at": "lake"
+  }
+ ]
+}

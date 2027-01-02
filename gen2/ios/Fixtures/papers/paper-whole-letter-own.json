@@ -1,0 +1,29 @@
+{
+ "at": "/mail/message-made",
+ "title": "Saturday",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "who",
+   "k": "list",
+   "rows": [
+    {
+     "id": "from",
+     "title": "Jo Reyes",
+     "detail": "Friday at 16:20"
+    }
+   ]
+  },
+  {
+   "id": "framed",
+   "k": "framed",
+   "label": "Jo’s letter",
+   "key": "big:made:own",
+   "own": true
+  }
+ ]
+}

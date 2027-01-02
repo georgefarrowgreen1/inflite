@@ -1,0 +1,40 @@
+{
+ "at": "/~over",
+ "title": "The very long name of a picture of the old mill by the bridge, taken on the way home from Keswick before the rain came on",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "view",
+   "k": "view",
+   "items": [
+    {
+     "id": "lake",
+     "title": "The very long name of a picture of the old mill by the bridge, taken on the way home from Keswick before the rain came on",
+     "text": "The Saturday lot from the top of Fell Hundred, Saturday 19 December at 15:42, 4.2 MB",
+     "pic": "big:made:lake",
+     "shape": 0.75
+    },
+    {
+     "id": "above",
+     "title": "From the top",
+     "text": "Ada Lind, Saturday",
+     "pic": "big:made:above",
+     "shape": 0.75
+    }
+   ],
+   "at": "lake"
+  }
+ ],
+ "acts": [
+  {
+   "id": "view:do:0",
+   "label": "Share it",
+   "glyph": "share"
+  },
+  {
+   "id": "view:do:1",
+   "label": "Save it",
+   "glyph": "download"
+  }
+ ]
+}

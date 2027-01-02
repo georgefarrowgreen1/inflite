@@ -42,8 +42,8 @@ import WidgetKit
       let ask = await read.value
       await before?.value
       guard page == pages, isKnown || who == whose else { return (nil, BridgeCode.refused.rawValue) }
-      if case .success(.nativePaper(let paper)) = ask, paper.at == "/", Locks.shared.keeps("/"), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), for: whose) }
-      if case .success(.nativeKeep(let paper, let till)) = ask, Locks.shared.keeps(paper.at), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), at: paper.at, till: till, for: whose) }
+      if case .success(.nativePaper(let paper)) = ask, paper.at == "/", !paper.isOnce, Locks.shared.keeps("/"), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), for: whose) }
+      if case .success(.nativeKeep(let paper, let till)) = ask, !paper.isOnce, Locks.shared.keeps(paper.at), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), at: paper.at, till: till, for: whose) }
       // (one this app can’t read, or that isn’t right: the web page is told so, and here it’s said where they’re looking)
       if case .failure = ask, let its = sent.body as? [String: Any], its["do"] as? String == "native.paper", let at = (its["paper"] as? [String: Any])?["at"] as? String { Native.shared.refused(at) }
       return await settled(ask)
@@ -196,6 +196,10 @@ import WidgetKit
     case .nativePic(let key, let jpeg):
       guard who != nil else { throw BridgeCode.refused }
       Native.shared.take(picture: jpeg, key)
+      return NSNull()
+    case .nativeBig(let key, let sort, let at, let whole, let bytes):
+      guard who != nil else { throw BridgeCode.refused }
+      Wholes.shared.take(key, sort, at: at, whole: whole, bytes)
       return NSNull()
     case .nativeSaid(let text, let act):
       guard Locks.shared.takes(Native.shared.path) else { return NSNull() }

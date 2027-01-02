@@ -73,6 +73,8 @@ enum PageAsk: Equatable {
   case nativeKeep(Paper, till: Date)
   case nativeNone(String)
   case nativePic(key: String, jpeg: Data)
+  /// A piece of what’s too big for a paper, and where it goes: Wholes. `whole` is 0 where there won’t be any
+  case nativeBig(key: String, sort: BigPieces.Sort, at: Int, whole: Int, bytes: Data)
   case nativeSaid(String, Act?)
   case nativeUse(Bool)
   /// How fast it is here, in a line; and all of it copied, for them to send, with what only the page knows
@@ -105,6 +107,9 @@ enum PageAsk: Equatable {
   static let most = 64 * 1024
   /// A ride may bring the line of a long route with it, and a page or a week’s sessions can be long.
   static let mostToStart = 256 * 1024
+  /// And for a piece of a picture, a film or a letter, in base64.
+  static let mostOfPiece = 900 * 1024
+  private static func most(of ask: String) -> Int { ask == "native.big" ? mostOfPiece : big.contains(ask) ? mostToStart : most }
   private static let big: Set<String> = ["ride.start", "native.paper", "native.keep", "native.pic", "finds.keep", "watch.keep"]
 
   /// What’s done in the order it was said, as each of them is about what the page had just said: its own pages, and that it knows what’s locked.
@@ -113,7 +118,7 @@ enum PageAsk: Equatable {
   /// Throws a BridgeCode, and nothing else.
   static func read(_ body: Any) throws -> PageAsk {
     guard let m = body as? [String: Any], JSONSerialization.isValidJSONObject(m),
-      let size = try? JSONSerialization.data(withJSONObject: m, options: [.withoutEscapingSlashes]).count, size <= (big.contains(m["do"] as? String ?? "") ? mostToStart : most)
+      let size = try? JSONSerialization.data(withJSONObject: m, options: [.withoutEscapingSlashes]).count, size <= most(of: m["do"] as? String ?? "")
     else { throw BridgeCode.wrong }
     guard number(m["v"]) == 1 else { throw BridgeCode.wrong }
     guard let what = m["do"] as? String else { throw BridgeCode.wrong }
@@ -179,6 +184,11 @@ enum PageAsk: Equatable {
     case "native.pic":
       guard let jpeg = Data(base64Encoded: try words(m, "jpeg", 200_000)) else { throw BridgeCode.wrong }
       return .nativePic(key: try text(m, "key", id), jpeg: jpeg)
+    case "native.big":
+      guard let sort = BigPieces.Sort(rawValue: try text(m, "sort", id)), let said = m["bytes"] as? String, let bytes = Data(base64Encoded: said), bytes.count <= BigPieces.piece else { throw BridgeCode.wrong }
+      let at = try whole(m, "at"), all = try whole(m, "whole")
+      guard at >= 0, at <= all, (all == 0) == bytes.isEmpty else { throw BridgeCode.wrong }
+      return .nativeBig(key: try text(m, "key", id), sort: sort, at: at, whole: all, bytes: bytes)
     case "native.said":
       let act = try m["act"].map { given -> Act in
         guard JSONSerialization.isValidJSONObject(given), let data = try? JSONSerialization.data(withJSONObject: given), let act = try? JSONDecoder().decode(Act.self, from: data)
