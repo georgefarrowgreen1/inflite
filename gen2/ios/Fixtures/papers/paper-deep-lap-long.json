@@ -828,7 +828,7 @@
    "scale": {
     "low": 117,
     "high": 270.36,
-    "unit": "power"
+    "unit": "watts"
    },
    "pick": {
     "id": "lane",

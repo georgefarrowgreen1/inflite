@@ -32,14 +32,14 @@ test('the half year’s shares are the web’s, and what nobody measured is said
   const none = good(made({ got: { ...answers['fitness.progress'], weeks: weeks.map((w) => ({ ...w, power: undefined })) } })), d = part<Deep>(none, 'training'); assert.equal(part(none, 'mix'), undefined); assert.match(part<DeepSay>(none, 'strap').text!, /heart-rate strap/); assert.deepEqual(d.inks, [null]); assert.equal(d.figs.length, 1); assert.equal(d.text, undefined);
 });
 test('weeks in a row, and a square for each thing planned', () => {
-  const [row, plan] = part<DeepFacts>(made(), 'row').items; assert.deepEqual([row!.value, row!.label], ['11', 'weeks in a row']); assert.match(row!.said!, /^Eleven|^11/); const n = sessions.length; assert.equal(plan!.marks!.length, n); assert.equal(plan!.value, `${Math.round((n - 3) / n * 100)}%`); assert.equal(plan!.text, '4 shorter or easier, 3 missed'); assert.match(plan!.said!, /sessions planned/);
-  assert.equal(part<DeepFacts>(made({ row: 1 }), 'row').items[0]!.label, 'week in a row'); assert.match(part<DeepFacts>(made({ row: 0 }), 'row').items[0]!.text!, /starts a run/);
+  const [row, plan] = part<DeepFacts>(made(), 'row').items; assert.deepEqual([row!.value, row!.label], ['11', 'weeks in a row']); assert.match(row!.said!, /^Eleven|^11/); const n = sessions.length; assert.equal(plan!.marks!.length, n); assert.equal(plan!.value, `${Math.round((n - 3) / n * 100)}%`); assert.equal(plan!.text, '4 shorter or easier, 3 not done'); assert.match(plan!.said!, /sessions planned/);
+  assert.equal(part<DeepFacts>(made({ row: 1 }), 'row').items[0]!.label, 'week in a row'); const nought = good(made({ row: 0 })); assert.match(part<DeepSay>(nought, 'run').text!, /starts a run/); assert.deepEqual(part<DeepFacts>(nought, 'row').items.map((x) => x.id), ['plan']);
   const bare = good(made({ plan: [] })); assert.equal(part<DeepFacts>(bare, 'row').items.length, 1); assert.deepEqual(part<DeepSay>(bare, 'plan').acts!.map((a) => a.href), ['/fitness/plan/new']);
   const begun = good(made({ plan: [{ ...yesterday, day: TODAY, state: 'planned' } as Session] })); assert.match(part<DeepSay>(begun, 'plan').text!, /only just begun/); assert.equal(part<DeepSay>(begun, 'plan').acts, undefined);
   assert.equal(part(made({ plan: undefined }), 'plan'), undefined); assert.match(part<DeepSay>(good(made({ plan: 'lost' })), 'plan').title, /couldn’t be opened/);
 });
 test('the first weeks there ever are, one alone, one with nothing in it, and none at all', () => {
-  const of = (ws: Week[]) => good(made({ got: { ...answers['fitness.progress'], weeks: [...Array.from({ length: 20 }, (_, i) => week(i - 30, 0)), ...ws] }, row: 0, plan: [] }));
+  const of = (ws: Week[]) => good(made({ got: { ...answers['fitness.progress'], weeks: ws }, row: 0, plan: [] }));
   const two = part<Deep>(of([week(-1, 120, 20, 10), week(0, 30)]), 'training'); assert.equal(two.stops.length, 2); assert.equal(two.text, 'A few more weeks and this fills in.');
   const first = part<Deep>(of([week(0, 45)]), 'training'); assert.equal(first.stops.length, 1); assert.equal(first.rest, MON); assert.equal(first.title, 'This is your first week');
   const gap = part<Deep>(of([week(-3, 90, 9, 9), week(-2, 0), week(-1, 0), week(0, 0)]), 'training'); assert.equal(gap.stops.length, 4); const empty = gap.stops.at(-3)!; assert.equal(empty.top, 'None'); assert.equal(empty.text, 'Nothing recorded'); assert.ok(gap.stops.flatMap((s) => s.values).every((v) => v === null || v >= 0 && v <= 1)); assert.match(gap.title, /^You’ve trained in/);

@@ -1734,7 +1734,7 @@
    "scale": {
     "low": 111.02,
     "high": 274.13,
-    "unit": "power"
+    "unit": "watts"
    },
    "pick": {
     "id": "kind",
