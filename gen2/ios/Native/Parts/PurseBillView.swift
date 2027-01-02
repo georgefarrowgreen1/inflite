@@ -37,12 +37,17 @@ private struct PurseSplitView: View {
   private var stop: PurseBillPart.Split.Stop? { hand.map { $0.stops[min(max(0, on ?? $0.home), $0.stops.count - 1)] } }
   private var part: Double { stop?.part ?? split.people[0].part }
   private func value(_ n: Int) -> String { stop.map { $0.values[min(n, $0.values.count - 1)] } ?? split.people[n].value }
+  /// Each is by name under the bar too, where there isn’t room on it for all of them: by how it’s kept, so that nothing under it moves with a finger.
+  private var isListed: Bool {
+    let kept = hand.map { $0.stops[$0.home].part } ?? split.people[0].part
+    return type.isAccessibilitySize || split.people.count > 2 || min(kept, 1 - kept) < 0.3
+  }
   private var tall: CGFloat { type.isAccessibilitySize ? 64 : 82 }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       if hand != nil { pulled } else { bar.accessibilityHidden(true) }
-      if type.isAccessibilitySize || split.people.count > 2 { names }
+      if isListed { names }
       foot
     }
     .sensoryFeedback(.selection, trigger: stop?.id) { _, _ in isHeld }
@@ -116,13 +121,16 @@ private struct PurseSplitView: View {
     return ZStack(alignment: Alignment(horizontal: side, vertical: .center)) {
       if isGold { Glow.go } else { PurseInk.theirs }
       if !type.isAccessibilitySize, wide > 96 {
-        VStack(alignment: side, spacing: 0) {
-          Text(value(n)).font(.title2.weight(.bold)).monospacedDigit()
-          Text(split.people[n].name).font(.subheadline.weight(.semibold))
+        HStack(spacing: 10) {
+          VStack(alignment: side, spacing: 0) {
+            Text(value(n)).font(.title2.weight(.bold)).monospacedDigit()
+            Text(split.people[n].name).font(.subheadline.weight(.semibold))
+          }
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+          .foregroundStyle(words)
+          if !isGold, wide > 150 { FaceView(face(n), size: 38) }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .foregroundStyle(words)
         .padding(.horizontal, 18)
       }
     }
