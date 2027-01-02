@@ -83,6 +83,10 @@ test('the made-up Library, Money and Settings are pages these would say', () => 
   for (const n of ['library', 'money', 'settings']) { const p = madeUp(n); isPaper(p); assert.equal(p.at, `/${n}`); assert.doesNotMatch(JSON.stringify(p), /['!]/); }
   const s = madeUp('settings'), web = set({ people: 'x', running: 'x', lock: { title: 'Lock with Face ID', end: 'Money and Chats' } }).flatMap((g) => g.rows), rows = lists(s).filter((l) => l.id !== 'here').flatMap((l) => l.rows); for (const r of rows.filter((r) => !['you', 'iphone', 'look'].includes(r.id))) { const w = web.find((x) => x.id === r.id)!; assert.deepEqual([r.title, r.glyph, r.href], [w.title, w.glyph, w.href]); }
 });
+test('what only they can settle is asked over the page it’s said on, and an app that hasn’t the newest pages is sent to the web’s for it', () => {
+  const see = (here: boolean) => { const p = shellSaid('/fitness/heart', { here, online: true, waiting: 0, slow: false, problems: [{ message: 'One change couldn’t be saved.' }] })[0]!; return p.k === 'list' && p.rows[0]!.acts; };
+  assert.deepEqual(see(true), [{ id: 'problem:see', label: 'Look at it' }]); assert.deepEqual(see(false), [{ id: 'problem:see', label: 'Look at it', href: '/fitness/heart?whole=1' }]);
+});
 test('with no connection it’s said when what’s here is from: the time today, the day this week, the date before that, and today’s words when nothing says', () => {
   const zone = 'Europe/London', now = Date.parse('2027-07-15T14:10:00Z'), of = (at: string | undefined, o: { now?: number; zone?: string } = {}) => /^You’re offline\. This is (.+)\.$/.exec(offlineSaid(at === undefined ? undefined : Date.parse(at), { now, zone, ...o }))![1];
   // (a Thursday, in summer, when the clocks there are an hour on)

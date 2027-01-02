@@ -25,10 +25,12 @@ export function offlineSaid(at: number | undefined, { now, zone }: { now: number
   return `You’re offline. This is from ${n <= 0 ? timeAt(zone, at).replace(/^0/, '') : n === 1 ? 'yesterday' : n < 7 ? weekdayName(day) : dateName(day, today)}.`;
 }
 const many = (n: number) => n === 1 ? '1 change' : `${n} changes`;
+/** What's pressed on a change only they can settle. */
+export const LOOK = 'problem:see';
 /** What the shell says over every page, which can't be seen under the app's: there's no connection, some of what they did hasn't gone yet, or something only they can settle. */
-export function shellSaid(at: string, o: { online: boolean; waiting: number; slow: boolean; problems: { message: string }[]; /** what's said of it with no connection (`offlineSaid`) */ from?: string }): Part[] {
+export function shellSaid(at: string, o: { /** what's to be decided is asked over this page (`usePaper`), and not on the web's */ here?: boolean; online: boolean; waiting: number; slow: boolean; problems: { message: string }[]; /** what's said of it with no connection (`offlineSaid`) */ from?: string }): Part[] {
   const text = !o.online ? o.waiting ? `You’re offline. ${many(o.waiting)} will be sent when you’re back.` : o.from ?? 'You’re offline. This is what InFlite knew last.' : o.slow && o.waiting ? `${many(o.waiting)} still to send. InFlite keeps trying.` : '';
-  return [...(o.problems[0] ? [{ id: 'problems', k: 'list', rows: [{ id: 'problem', title: o.problems[0].message, glyph: 'cloud', tone: 'late', acts: [{ id: 'problem:see', label: 'Look at it', href: wholeOf(at) }] }] } satisfies Part] : []), ...(text ? [{ id: 'offline', k: 'say', text, quiet: true } satisfies Part] : [])];
+  return [...(o.problems[0] ? [{ id: 'problems', k: 'list', rows: [{ id: 'problem', title: o.problems[0].message, glyph: 'cloud', tone: 'late', acts: [{ id: LOOK, label: 'Look at it', ...(o.here ? {} : { href: wholeOf(at) }) }] }] } satisfies Part] : []), ...(text ? [{ id: 'offline', k: 'say', text, quiet: true } satisfies Part] : [])];
 }
 export const more = (id: string, on: boolean): { end?: Act } => on ? { end: { id, label: 'Show more' } } : {};
 /** Only what's there, so that nothing's said of what isn't. */
