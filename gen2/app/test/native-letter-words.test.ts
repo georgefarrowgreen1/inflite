@@ -22,3 +22,7 @@ test('a picture it brought is where it was; one from outside is only opened wher
   assert.deepEqual(said(parts), ['Here:', 'image', 'and after', 'list']); assert.deepEqual(parts[1], { id: 'picture:1', k: 'image', pic: 'key:24', says: 'The barn', shape: 1.5 }); assert.deepEqual(Object.values(went), ['https://fair.example/lamb.png']); assert.deepEqual((parts[3] as { rows: { title: string }[] }).rows.map((r) => r.title), ['A lamb']);
 });
 test('one with nothing in it says so', () => { assert.deepEqual(said(read([e('P', ['  '])]).parts), ['There are no words in this message.']); });
+test('one that’s made of nothing but pictures still leads where they did', () => {
+  const link = (to: string, n: number) => e('A', [t(placeOf(n))], { href: to }), { parts, went } = read([e('P', [link('https://shop.example/sale', 0)]), e('P', [link('https://shop.example/stop', 1)]), e('P', [link('https://shop.example/seen', 2)])], [{ src: 'data:image/png;base64,AA', says: 'The sale', wide: 600, tall: 200 }, { src: 'https://shop.example/a.png', says: '', wide: 0, tall: 0 }, { src: 'https://shop.example/dot.gif', says: '', wide: 1, tall: 1 }]);
+  assert.deepEqual(said(parts), ['image', 'The sale', 'A picture that’s a link', 'list']); const pressed = parts.flatMap((p) => p.k === 'say' ? (p.runs ?? []).map((r) => went[r.press!]) : []); assert.deepEqual(pressed, ['https://shop.example/sale', 'https://shop.example/stop']);
+});

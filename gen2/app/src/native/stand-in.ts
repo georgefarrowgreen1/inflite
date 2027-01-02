@@ -49,7 +49,10 @@ export const missed = (): Record<string, number> => Object.fromEntries(times);
 /* ---- an address as the app can take it ---- */
 const real = new Map<string, string>();
 /** The app draws pages at most addresses, and not at one with an apostrophe in it, say, or that goes on for ever: one it wouldn't take, it would show the web's page for. So it's told of it by another name. */
+/** (the app calls the way in by the address where somebody's finishing signing in, and what was said of that would be taken for it) */
+const SIGNIN = '/signin';
 export function named(path: string): string {
+  if (path === SIGNIN) { real.set(`${SIGNIN}/`, path); return `${SIGNIN}/`; }
   if (path.length <= 512 && /^\/(?!\/)[\w.:~%@+/-]*$/.test(path)) return path;
   let as = path.replace(/[^\w.:~%@+/-]/gu, (c) => { try { const x = encodeURIComponent(c); return x === c ? `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}` : x; } catch { return '_'; } }).replace(/^\/+/, '/'); if (as.length > 512) { let n = 5381; for (let i = 0; i < path.length; i++) n = Math.imul(n, 33) ^ path.charCodeAt(i); as = `${as.slice(0, 480).replace(/%\w?$/, '')}~${(n >>> 0).toString(36)}`; }
   real.set(as, path); return as;

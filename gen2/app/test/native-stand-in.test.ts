@@ -23,6 +23,8 @@ test('an address the app wouldn’t take has another name there, which is always
   for (const at of ['/', '/mail/thr_1', '/week/2031-05-04', '/people/chat/cht_1']) assert.equal(named(at), at); for (const at of ['/library/it’s here', "/library/Sam's", '/library/(1)', `/go/${'é'.repeat(400)}`, '//two']) { const as = named(at); assert.match(as, /^\/(?!\/)[A-Za-z0-9_.:~%@+/-]*$/); assert.ok(as.length <= 512); assert.equal(unnamed(as), at); assert.equal(named(at), as); } assert.notEqual(named(`/go/${'é'.repeat(400)}a`), named(`/go/${'é'.repeat(400)}b`));
 });
 
+test('the address where somebody finishes signing in isn’t what the app calls the way in', () => { assert.notEqual(named('/signin'), '/signin'); assert.equal(unnamed(named('/signin')), '/signin'); });
+
 test('a page that’s too big loses its drawings first, and says so', () => {
   const big = page([{ id: 'c', k: 'drawn', svg: 'x'.repeat(5000) } as unknown as Part, { id: 'l', k: 'list', rows: rows(3) }]), p = smaller(big, 1000)!; assert.deepEqual(p.parts.map((x) => x.id), ['l', 'less:drawn']); assert.ok(size(p) <= 1000); assert.deepEqual(smaller(page(big.parts.slice(1)), 1000), page(big.parts.slice(1)), 'and one that fits is as it was');
 });
@@ -57,6 +59,9 @@ test('one the app won’t have is said more plainly, and then that it couldn’t
 test('nothing to say of the page they’re at is said to be so, and one they aren’t at isn’t spoken of', () => { const { w, c, nones } = world(); c.put('/people', one); c.put('/people', null); assert.match(texts(w.papers['/people']!), /couldn’t be shown here/); c.put('/mail', null); assert.ok(!('/mail' in w.papers)); assert.deepEqual(nones(), []); });
 test('a passkey is still asked for on the web’s own page, and the page is back, or on its way, as that’s done', async () => {
   const { w, c, nones } = world(); c.put('/people', one); await c.open(true); assert.deepEqual(nones(), ['none /people']); await c.open(false); assert.equal(w.papers['/people']!.title, 'People'); w.here = '/fitness'; c.moved(); await c.open(true); await c.open(false); assert.equal(w.papers['/fitness']!.waiting, true); assert.equal(nones().length, 2);
+});
+test('where they were as a passkey was asked for is there again as soon as that’s done, though they’ve gone on', async () => {
+  const { w, c } = world(); c.put('/people', one); await c.open(true); w.here = '/mail'; c.moved(); await turns(); assert.equal(w.papers['/people'], null); await c.open(false); await turns(); assert.equal(w.papers['/people']!.title, 'People'); assert.equal(w.papers['/mail']!.waiting, true);
 });
 test('nobody signed in: it’s told there’s none, as it always was', () => { const { w, c, nones } = world(); w.in = false; c.put('/people', null); c.put('/people', one); c.put('/people', null); assert.deepEqual(nones(), ['none /people', 'none /people']); });
 test('a sheet that’s too big or won’t be had is said again too, and there’s none only once it’s shut', async () => {

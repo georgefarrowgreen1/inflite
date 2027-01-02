@@ -78,7 +78,7 @@ export function coverOf(to: Told, here: () => string, seen: (text: string) => bo
   };
   return {
     on, stood: (path) => papers.get(path)?.step === 2, moved: () => { const now = here(); for (const m of [refused, nth]) for (const path of [...m.keys()]) if (path !== now) m.delete(path); counted.clear(); to.changed?.(); if (open) void tell(now); else if (on()) pass(); },
-    clear: (back) => { const given = back ? [...sent].flatMap(([path, json]) => json ? [path] : []) : []; for (const m of [papers, sent, refused, big, nth]) m.clear(); counted.clear(); for (const path of given) to.none(path).catch(() => {}); last = null; to.changed?.(); }, open: (yes) => { open = yes; return tell(here()); },
+    clear: (back) => { const given = back ? [...sent].flatMap(([path, json]) => json ? [path] : []) : []; for (const m of [papers, sent, refused, big, nth]) m.clear(); counted.clear(); for (const path of given) to.none(path).catch(() => {}); last = null; to.changed?.(); }, open: (yes) => { open = yes; /* (they may have gone on while it was open, and where they'd been was told there's none: that's put right before they go back to it) */ if (!yes) for (const [path, json] of [...sent]) if (!json && path !== here() && never(path)) void tell(path); return tell(here()); },
     turn(path, by) { const page = big.get(path); if (!page) return; nth.set(path, Math.max(0, (nth.get(path) ?? 0) + by)); papers.set(path, given(path, page)); void tell(path); },
     put(path, paper) {
       if (!paper && never(path)) { if (path !== here()) return; once(path, 'silent'); papers.set(path, stand(path, 'cannot')); return void tell(path); }

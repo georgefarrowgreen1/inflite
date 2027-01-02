@@ -7,6 +7,8 @@ import type { Part, Run } from './paper.ts';
 export interface Shown { src: string; says: string; wide: number; tall: number }
 export interface Reading { /** the letter's own picture, on its way to the app by this key */ pic: (src: string) => string | undefined; /** what pressing it does: each has a name of its own */ out: (to: string, name: string) => string }
 const unsafe = (s: string) => s.replace(/&(amp|lt|gt|quot);/g, (_, x: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"' })[x]!);
+/** What a picture that leads somewhere is called, where its letter doesn't say. */
+export const LINK = 'A picture that’s a link';
 /** Where each picture was, among the words: nothing anybody types. */
 export const placeOf = (n: number): string => `\uE000${n}\uE001`;
 const PLACE = /\uE000(\d+)\uE001/;
@@ -20,7 +22,7 @@ export function wordsOf(root: Leaf, pictures: Shown[], r: Reading): Part[] {
   const put = (t: string) => { const last = runs.at(-1), b = how.b > 0, i = how.i > 0, to = press ? { press } : link ? { href: link } : {}; if (last && !!last.b === b && !!last.i === i && last.press === (press || undefined) && last.href === (press ? undefined : link || undefined)) last.t += t; else runs.push({ t, ...(b ? { b } : {}), ...(i ? { i } : {}), ...to }); };
   const picture = (x: Shown | undefined) => {
     // (a dot nobody can see is there to tell its sender that it was opened, and has nothing to show)
-    if (!x || x.wide <= 2 && x.wide > 0 || x.tall <= 2 && x.tall > 0) return; if (!x.src.startsWith('data:')) { if (/^https?:/.test(x.src)) away.push(x); return; } const key = r.pic(x.src); if (!key) return; shut(); out.push({ id: `picture:${n++}`, k: 'image', pic: key, says: x.says, shape: x.wide && x.tall ? Math.round(x.wide / x.tall * 100) / 100 : 1.5 });
+    if (!x || x.wide <= 2 && x.wide > 0 || x.tall <= 2 && x.tall > 0) return; /* (one that's a link says so beside it, or a letter that's all pictures would lead nowhere) */ const leads = () => { if (press || link) put(x.says || LINK); }; if (!x.src.startsWith('data:')) { if (/^https?:/.test(x.src)) away.push(x); return leads(); } const key = r.pic(x.src); if (!key) return leads(); shut(); out.push({ id: `picture:${n++}`, k: 'image', pic: key, says: x.says, shape: x.wide && x.tall ? Math.round(x.wide / x.tall * 100) / 100 : 1.5 }); leads();
   };
   for (const [all, end, tag, to] of tidy(root).matchAll(/<(\/?)(\w+)(?: href="([^"]*)")?>|[^<]+/g)) {
     if (!tag) { const bits = unsafe(all!).split(new RegExp(PLACE, 'g')); bits.forEach((t, i) => { if (i % 2) picture(pictures[Number(t)]); else if (t) put(t); }); continue; }

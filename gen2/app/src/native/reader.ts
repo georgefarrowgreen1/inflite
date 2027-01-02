@@ -9,7 +9,7 @@ import { linesOf, wrote } from './lines.ts';
 import type { Does } from './made.ts';
 import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
 import { letterIn } from '@inflite/ui/more/letter-held.ts';
-import { placeOf, wordsOf, type Shown } from './letter-words.ts';
+import { LINK, placeOf, wordsOf, type Shown } from './letter-words.ts';
 import { openOut } from './out.ts';
 import { NOTES, inside, noted } from './tidy.ts';
 import { SAYS, keptBack, plays, unkept } from './unread.ts';
@@ -184,7 +184,7 @@ export function read(root: Element, eyes: Eyes): Read {
   /** A letter in its frame: its words, its links and the pictures it brought, and those from outside once they've been asked for. Nothing of it is ever put on this page to be read. */
   function letter(e: Element): Part[] | null {
     const its = eyes.whole && e.matches('.i-mail-frame') ? letterIn.get(e) : undefined; if (!its) return null; const t = document.createElement('template'); t.innerHTML = its.html; const all: Shown[] = [], out: Record<string, string> = {};
-    for (const img of t.content.querySelectorAll('img')) { const n = (k: string) => Number.parseFloat(img.getAttribute(k) ?? '') || 0, src = img.getAttribute('src') ?? ''; if (src.startsWith('data:image/') || its.images) img.replaceWith(placeOf(all.push({ src, says: tidy(img.alt), wide: n('width'), tall: n('height') }) - 1)); }
+    for (const img of t.content.querySelectorAll('img')) { const n = (k: string) => Number.parseFloat(img.getAttribute(k) ?? '') || 0, src = img.getAttribute('src') ?? ''; if (src.startsWith('data:image/') || its.images) img.replaceWith(placeOf(all.push({ src, says: tidy(img.alt), wide: n('width'), tall: n('height') }) - 1)); else if (img.closest('a[href]')) img.replaceWith(tidy(img.alt) || LINK); }
     return wordsOf(t.content, all, { pic: (src) => eyes.drew?.(src), out: (to, name) => { const it = can('link', name, () => openOut(to)); out[it] = to; return it; } }).map((p) => ({ ...p, id: id('letter', p.id) }));
   }
   /** A film or a recording: how it looks, where that's known yet, and a row that plays it. */
