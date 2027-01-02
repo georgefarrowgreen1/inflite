@@ -187,6 +187,7 @@ test('what’s left is said in every state there is, and never as so much a day 
 test('a sort is said beside what’s usual by the same day, and nothing’s made of a few pounds', () => {
   const p = MADE.EXAMPLE, of = (id: string, more: object = {}) => S.sortSaid({ ...p, ...more }, p.sorts!.find((s) => s.id === id)!, '2026-12-22').says, food = p.sorts!.find((s) => s.id === 'food')!; assert.equal(of('food'), 'on food, £24 less than usual');
   assert.equal(S.besideSaid(p, { ...food, beside: { by: -2400, than: 'last' }, was: { name: 'November', days: [] } }), '£24 less than by now in November'); assert.equal(S.besideSaid(p, { ...food, beside: { by: 400, than: 'usual' } }), 'about the same as usual'); assert.equal(S.besideSaid(p, { ...food, beside: undefined }), '');
+  assert.equal(S.inBefore('November'), 'in November'); assert.equal(S.inBefore('23 November to 20 December'), 'the time before'); assert.equal(S.inBefore(), 'the time before');
   assert.equal(S.sortSaid({ ...MADE.BEHIND, behind: 8 }, { ...food, out: 15180 }, '2026-12-22').says, 'on food by 14 December, £24 less than usual by then'); assert.equal(S.sortSaid(p, { ...food, id: 'other', label: 'Other', ink: null, beside: undefined }, '2026-12-22').says, 'on everything else');
 });
 test('typing 120 says what the app says', () => {
@@ -203,7 +204,8 @@ test('the year says “kept” only where nothing in it may have been moved', ()
 test('putting by says how far it’s got, and there’s one thing to offer with what each of its buttons does', () => {
   const b = MADE.PUTTING.by!; assert.equal(S.bySaid(MADE.EXAMPLE.by!, 'GBP'), 'Put £115 by from each of the next three paydays and Bike insurance would be covered.'); assert.equal(S.bySaid({ ...MADE.EXAMPLE.by!, each: 34000, on: ['2026-12-31'] }, 'GBP'), 'Put £340 by from the next payday and Bike insurance would be covered.');
   assert.deepEqual([0, 1, 3].map((done) => S.bySaid({ ...b, done }, 'GBP')), ['None done, three to go.', 'One done, two to go.', 'All three done.'].map((x) => `£115 from each payday for Bike insurance. ${x}`));
-  for (const o of OFFERS) { const x = S.offerSaid(MADE.EXAMPLE, o, '2026-12-22', 2752); assert.ok(x?.text && x.yes, o.is); assert.doesNotMatch(JSON.stringify(x), /undefined|NaN|!/); } assert.equal(S.offerSaid(MADE.EXAMPLE, OFFERS[0]!, '2026-12-22', 2752)!.then, 'You thought about £120. It would leave about £28 a day.');
+  for (const o of OFFERS) { const x = S.offerSaid(MADE.EXAMPLE, o, '2026-12-22', 2752); assert.ok(x?.text && x.yes, o.is); assert.doesNotMatch(JSON.stringify(x), /undefined|NaN|!/); } assert.equal(S.offerSaid(MADE.EXAMPLE, OFFERS[0]!, '2026-12-22', 2752)!.then, 'You thought about £120. It would leave about £24 a day.');
+  assert.equal(S.offerSaid(MADE.EXAMPLE, { key: 'x', is: 'today', cost: 12000, day: 2710, tasks: ['itm_t'] }, '2026-12-22')!.text, 'You thought about £120. It would leave about £27 a day.'); assert.equal(S.offerSaid(MADE.EXAMPLE, { key: 'x', is: 'today', cost: 12000, tasks: ['itm_t'] }, '2026-12-22')!.text, 'You thought about £120.');
   assert.equal(S.offerSaid(MADE.EXAMPLE, { key: 'x', is: 'yearly', payment: 'itm_1', title: 'Bike insurance', on: '2026-03-14' }, '2026-12-22', null, -34000)!.text, 'Bike insurance was £340 on 14 March. Is that once a year?');
 });
 
@@ -219,7 +221,7 @@ test('a payday’s chosen from whose money has come in lately, and the next one 
   assert.deepEqual([wrongDay('', T), wrongDay('2026-12-20', T), wrongDay(T, T), wrongDay('2027-03-01', T)], ['Choose a day.', 'That day’s gone by.', '', 'Choose a day in the next two months.']);
 });
 test('files by sort come to all that’s used, or aren’t said at all', () => {
-  const file = (title: string, size: number, mime = '', owner = 'maya') => ({ id: `itm_f${++n}`, type: 'document', title, owner, data: { kind: 'file', size, mime } }) as unknown as Parameters<typeof spaceOf>[0][number], MB = 1e6, all = [file('Tenancy', 200 * MB, 'application/pdf'), file('sums.xlsx', 10 * MB), file('IMG_1.HEIC', 260 * MB), file('whitby.gpx', 2 * MB, 'text/xml'), file('hers.pdf', 90 * MB, 'application/pdf', 'tom')];
-  assert.deepEqual(spaceOf(all, 'maya', 622 * MB)!.parts.map((p) => [p.name, p.bytes / MB]), [['Papers', 210], ['Photos', 260], ['Ride files', 2], ['Other', 150]]); assert.equal(spaceOf([...all, file('a.mov', MB, 'video/quicktime')], 'maya', 622 * MB)!.parts[1]!.name, 'Photos and videos');
-  assert.equal(spaceOf(all, 'maya', 400 * MB), null, 'more than is used: this device and InFlite don’t agree'); assert.equal(spaceOf(all.slice(0, 1), 'maya', 200 * MB), null, 'all of one sort'); assert.equal(spaceOf([], 'maya', 0), null);
+  const file = (title: string, size: number, mime = '', owner = 'maya') => ({ id: `itm_f${++n}`, type: 'document', title, owner, data: { kind: 'file', size, mime } }) as unknown as Parameters<typeof spaceOf>[0][number], MB = 1e6, all = [file('Tenancy', 200 * MB, 'application/pdf'), file('sums.xlsx', 10 * MB), file('IMG_1.HEIC', 260 * MB), file('whitby.gpx', 4 * MB, 'text/xml'), file('hers.pdf', 90 * MB, 'application/pdf', 'tom')];
+  assert.deepEqual(spaceOf(all, 'maya', 622 * MB, 4)!.parts.map((p) => [p.name, p.bytes / MB]), [['Papers', 210], ['Photos', 260], ['Ride files', 4], ['Other', 148]]); assert.equal(spaceOf([...all, file('a.mov', 5 * MB, 'video/quicktime')], 'maya', 622 * MB, 5)!.parts[1]!.name, 'Photos and videos');
+  assert.equal(spaceOf(all, 'maya', 400 * MB, 4), null, 'more than is used: this device and InFlite don’t agree'); assert.equal(spaceOf(all.slice(0, 1), 'maya', 200 * MB, 1), null, 'all of one sort'); assert.equal(spaceOf([], 'maya', 0, 0), null); assert.equal(spaceOf(all, 'maya', 622 * MB, 5), null, 'one of them isn’t here');
 });

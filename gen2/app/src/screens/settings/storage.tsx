@@ -53,7 +53,7 @@ function InAll({ r, of }: { r: Room; of: Read<Room> }) {
 }
 /** What it's made of, by sort: nothing where some of them are in their Drive, as nothing here says which. */
 function Parts({ used, count: n }: { used: number; count: number }) {
-  const [is, set] = useState<SpaceParts | null>(null), mine = me.value?.account ?? ''; useEffect(() => { let on = true; void items.all((i) => i.type === 'document').then((all) => { if (on) set(spaceOf(all, mine, used)); }, () => {}); return () => { on = false; }; }, [used, n, mine]);
+  const [is, set] = useState<SpaceParts | null>(null), mine = me.value?.account ?? ''; useEffect(() => { let on = true; void items.all((i) => i.type === 'document').then((all) => { if (on) set(spaceOf(all, mine, used, n)); }, () => {}); return () => { on = false; }; }, [used, n, mine]);
   return is && <div><Label>What they are</Label><Card><Mix label="What they are" rows={is.parts.map((p) => ({ name: p.name, share: p.bytes / used, said: sizeName(p.bytes) }))} /></Card></div>;
 }
 function Largest({ all }: { all: Room['largest'] }) {

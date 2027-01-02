@@ -38,9 +38,11 @@ export function dueSaid(d: Due, today: string): string {
 /* ---- what it went on ---- */
 /** A sort in the middle of a sentence. One of their own keeps its capitals where it's all capitals. */
 const onIt = (s: Pick<Sort, 'id' | 'label'>) => s.id === 'other' ? 'on everything else' : s.id === 'cash' ? 'in cash' : s.id === 'home' ? 'on the home' : `on ${/^.[A-Z]/.test(s.label) ? s.label : low(s.label)}`;
+/** The time before this one, where it's for comparing with: by its month's name if it has one, as four weeks told by their days are a mouthful. */
+export const inBefore = (name?: string) => name && !/\d/.test(name) ? `in ${name}` : 'the time before';
 /** How much less or more than usual, by the same day. Within £5 or a twentieth it's the same. */
 export function besideSaid(p: Purse, s: Sort): string {
-  const b = s.beside; if (!b) return ''; const then = p.behind > 3 ? ' by then' : '', than = b.than === 'usual' ? `usual${then}` : `by now in ${s.was?.name ?? 'the time before'}`;
+  const b = s.beside; if (!b) return ''; const then = p.behind > 3 ? ' by then' : '', than = b.than === 'usual' ? `usual${then}` : `by now ${inBefore(s.was?.name)}`;
   return Math.abs(b.by) <= Math.max(5 * unitsOf(p.currency), (s.out - b.by) / 20) ? `about the same as ${than}` : `${aDay(Math.abs(b.by), p.currency)} ${b.by < 0 ? 'less' : 'more'} than ${than}`;
 }
 export function sortSaid(p: Purse, s: Sort, today: string): Said { const b = besideSaid(p, s); return { value: money(s.out, p.currency), says: `${onIt(s)}${p.behind > 3 || p.span.waits ? ` by ${dateName(shown(p), today)}` : ''}${b && `, ${b}`}` }; }
@@ -91,7 +93,7 @@ export interface OfferSaid { text: string; then?: string; /** what the gold butt
 export function offerSaid(p: Purse, o: Offer, today: string, /** what a day comes to after the cost they thought of */ after: number | null = null, amount?: number): OfferSaid | null {
   const of = (n: number) => money(n, p.currency);
   switch (o.is) {
-    case 'today': { const cost = o.cost !== undefined ? `You thought about ${of(o.cost)}.${after !== null && after > 0 ? ` It would leave about ${aDay(after, p.currency)} a day.` : ''}` : '', by = o.by ? `Put ${of(o.by.each)} by today for ${o.by.title}.` : ''; return by || cost ? { text: by || cost, then: by && cost || undefined, yes: 'Done' } : null; }
+    case 'today': { const day = o.day ?? after, cost = o.cost !== undefined ? `You thought about ${of(o.cost)}.${day !== null && day > 0 ? ` It would leave about ${aDay(day, p.currency)} a day.` : ''}` : '', by = o.by ? `Put ${of(o.by.each)} by today for ${o.by.title}.` : ''; return by || cost ? { text: by || cost, then: by && cost || undefined, yes: 'Done' } : null; }
     case 'statement': return { text: `Your ${o.account} statement goes up to ${dateName(o.to, today)}. A newer one would bring this up to date.`, yes: 'Read a statement', no: 'Not now' };
     case 'came': return { text: `Has your pay come from ${o.income.title}?`, yes: 'It came', no: 'Not now' };
     case 'payday': return { text: o.found.length > 1 ? 'Which of these is your pay?' : 'When are you paid?', then: o.found.length > 1 ? `${listOf(o.found.slice(0, 4).map((x) => x.title), 'and')} each come round.` : 'It’s how InFlite knows what’s left a day.', yes: 'Tell InFlite', no: 'Not now' };

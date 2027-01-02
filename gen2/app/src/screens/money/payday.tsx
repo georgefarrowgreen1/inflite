@@ -1,10 +1,10 @@
 // Payday: who pays them and when next, which is how InFlite knows how long what's left has to last. And the one thing there is to offer, or to ask, with what each of its buttons does.
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Choice, Field, ReachPick, Sheet, Stack, Text } from '@inflite/ui';
-import { items, useItem } from '../../data.ts'; import { asks } from '../../router.ts';
+import { items, me, useItem } from '../../data.ts'; import { asks } from '../../router.ts';
 import { AddSheet } from '../../parts/add.tsx'; import { useNow } from '../../parts/now.ts'; import { addDays, cap, dateName, money, unitsOf } from '../../parts/words.ts';
 import { didToday, notNow, payIs, putBy, sortAs, usePurse2, type Income, type Offer, type Purse } from '../../parts/purse.ts';
-import { nextPay, payersOf, wrongDay, type Payer } from './payers.ts'; import { ruleSaid } from './said.ts'; import { FormSheet, statementSheet } from './sheets.tsx'; import { sortSheet } from './sort.tsx'; import { isCash, type Cash } from './sums.ts';
+import { nextPay, payersOf, wrongDay, type Payer } from './payers.ts'; import { ruleSaid } from './said.ts'; import { FormSheet, statementSheet } from './sheets.tsx'; import { isCash, type Cash } from './sums.ts';
 
 const shut = () => { asks.value = null; }, typed = (minor: number, currency: string) => { const n = Math.abs(minor) / unitsOf(currency); return Number.isInteger(n) ? String(n) : n.toFixed(2); };
 export const paydaySheet = (): void => { asks.value = <PaydaySheet onClose={shut} />; };
@@ -23,20 +23,19 @@ export function offerDoes(p: Purse, o: Offer, today: string): { yes: () => void;
   const no = () => notNow(o); switch (o.is) {
     case 'today': return { yes: () => didToday(p), no }; case 'statement': return { yes: () => statementSheet(o.account), no }; case 'came': return { yes: () => cameSheet(o.income, p.currency, today), no };
     case 'payday': return { yes: paydaySheet, no }; case 'by': return { yes: () => putBy(p), no }; case 'yearly': return { yes: () => yearlySheet(o.payment), no };
-    // (what it was spent on is theirs to say, as until it's sorted there's no knowing what was kept)
-    case 'moved': return { yes: () => sortAs(o.payment, 'moved', true), no: () => sortSheet(o.payment) };
+    case 'moved': return { yes: () => sortAs(o.payment, 'moved', true), no: () => sortAs(o.payment, 'other', true) };
   }
 }
 
 export function PaydaySheet({ onClose }: { onClose: () => void }) {
-  const { zone, today } = useNow(), { purse } = usePurse2(true), [all, set] = useState<Cash[] | null>(null), [seen, again] = useState(0), [writing, write] = useState(false), [pick, choose] = useState(''), [four, every] = useState<boolean | null>(null), [day, on] = useState<string | null>(null), [tried, tell] = useState(false);
+  const { zone, today } = useNow(), guest = me.value?.role === 'guest', { purse } = usePurse2(true), [all, set] = useState<Cash[] | null>(null), [seen, again] = useState(0), [writing, write] = useState(false), [pick, choose] = useState(''), [four, every] = useState<boolean | null>(null), [day, on] = useState<string | null>(null), [tried, tell] = useState(false);
   useEffect(() => { let here = true; void items.all(isCash).then((x) => { if (here) set(x as Cash[]); }, () => {}); return () => { here = false; }; }, [seen]);
   if (writing) return <FormSheet form="payment" start={{ other: true }} onClose={() => write(false)} onDone={() => { write(false); again(seen + 1); }} />;
   const known = [...(purse?.payday ? [purse.payday] : []), ...(purse?.offer?.is === 'payday' ? purse.offer.found : [])], people = all ? payersOf(all, today, zone, known) : [], told = purse?.payday ? people.find((p) => p.of === purse.payday) : undefined, at = people.find((p) => p.key === pick) ?? told ?? (people.length === 1 ? people[0] : undefined);
   const weeks = four ?? at?.of?.rule === 'four', next = day ?? (at ? four === null && at.of ? at.of.next : nextPay(at.last, weeks, today) : ''), wrong = wrongDay(next, today), does = (is: 'month' | 'four' | 'varies' | 'no', when?: string) => { payIs(at!.item, is, when); onClose(); };
   const detail = (p: Payer) => `${money(p.amount, p.currency)}, ${p.of ? ruleSaid(p.of) : `last on ${dateName(p.last, today)}`}`;
   return <Sheet of="money" title="Payday" onClose={onClose} footer={at ? <Button kind="go" onClick={() => { if (wrong) tell(true); else does(weeks ? 'four' : 'month', next); }}>Save</Button> : undefined}><Stack>
-    {all && !people.length ? <><Text>Nothing has come in lately. Write down your last pay, or read a statement, and choose it here.</Text><Button kind="go" onClick={() => write(true)}>Write down your last pay</Button><Button onClick={() => statementSheet()}>Read a statement</Button></>
+    {all && !people.length ? <><Text>{`Nothing has come in lately. Write down your last pay${guest ? '' : ', or read a statement'}, and choose it here.`}</Text><Button kind="go" onClick={() => write(true)}>Write down your last pay</Button>{!guest && <Button onClick={() => statementSheet()}>Read a statement</Button>}</>
       : all && <><Text>Choose what’s your pay, and InFlite can say what’s left a day until the next.</Text>
         <ReachPick label="Your pay" value={at?.key} options={people.map((p) => ({ id: p.key, label: p.title, detail: cap(detail(p)) }))} onChange={(k) => { choose(k); every(null); on(null); tell(false); }} />
         {at && <><Choice label="How often" value={weeks ? 'four' : 'month'} onChange={(v) => { every(v === 'four'); on(null); }} options={[{ value: 'month', label: 'Each month' }, { value: 'four', label: 'Every four weeks' }]} />
