@@ -1,0 +1,24 @@
+{
+ "at": "/fitness/workouts/new",
+ "title": "That workout isn’t here",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/workouts",
+  "label": "Workouts"
+ },
+ "parts": [
+  {
+   "id": "gone",
+   "k": "deepSay",
+   "title": "It isn’t one of yours now",
+   "text": "It may have been taken out since.",
+   "acts": [
+    {
+     "id": "all",
+     "label": "See the workouts",
+     "href": "/fitness/workouts"
+    }
+   ]
+  }
+ ]
+}

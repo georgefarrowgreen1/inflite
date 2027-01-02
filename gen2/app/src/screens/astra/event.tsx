@@ -16,6 +16,7 @@ import { ago, dayAt } from '../../parts/words.ts';
 import { courseOf } from './courses.ts';
 import { KINDS, LEGS, REASONS, RIDERS, cancellingSaid, inTeams, leavingSaid, lengthSaid, mayJoin, ranked, relaySaid, ridersSaid, stageOf, stranger, tableOf, teamOf, teams, whenSaid, whenShort, winners, type Reason } from './event-words.ts';
 import { eventHref } from './events.tsx';
+import { SheetIs } from '../../parts/sheet-is.tsx';
 
 export type Got = AnswerOf<'astra.event'>; type Team = 1 | 2;
 /** How often it's asked for while it's being ridden. (A note comes when someone joins or finishes, but not for every metre.) */
@@ -64,7 +65,7 @@ export type One = ReturnType<typeof useOne>;
 /** What has to be answered first, or done by whoever arranged it. */
 export function Over({ what, of: d, one: { settled, last, lost, doing, away, leave }, onClose: shut }: { what: Opens; of: Got; one: Pick<One, 'settled' | 'last' | 'lost' | 'doing' | 'away' | 'leave'>; onClose: () => void }) {
   if (what === 'cancel') return <Cancel of={d} begun={settled} last={d.event.id === last.id} onClose={shut} />; if (what === 'captains') return <Captains of={d} onClose={shut} />; if (what === 'review') return <Review of={d} onClose={shut} />;
-  return <Sheet title={`Leave ${d.event.title}?`} onClose={shut} footer={<><Button onClick={shut}>Stay in it</Button><Button kind="bad" disabled={!!doing.busy || away} onClick={() => { void leave(shut); }}>Leave</Button></>}><Stack><Text>{lost}</Text><NeedsConnection>Leaving needs a connection.</NeedsConnection><Trouble of={doing.error} /></Stack></Sheet>;
+  return <Sheet title={`Leave ${d.event.title}?`} onClose={shut} footer={<><Button onClick={shut}>Stay in it</Button><Button kind="bad" disabled={!!doing.busy || away} onClick={() => { void leave(shut); }}>Leave</Button></>}><SheetIs a="q" /><Stack><Text>{lost}</Text><NeedsConnection>Leaving needs a connection.</NeedsConnection><Trouble of={doing.error} /></Stack></Sheet>;
 }
 /** What there is to know of it, and what sort it is. */
 export function factsOf(d: Got, course: ReturnType<typeof courseOf>, space: string | undefined): [name: string, value: string, long?: 'long'][] {
@@ -120,10 +121,10 @@ function Plan({ of: { event: e, plan } }: { of: Got }) {
 /* ---- for whoever arranged it ---- */
 function Cancel({ of: { event: e, rows }, begun, last, onClose }: { of: Got; begun: boolean; last: boolean; onClose: () => void }) {
   const doing = useDoing(), stop = async () => { if ((await doing.run(() => call('astra.event.cancel', { params: { id: e.id } }))).ok) { say(`${e.title} is cancelled`); onClose(); go(LIST, { replace: true }); void refresh((n) => n.startsWith('astra.') || n.startsWith('day.')); } };
-  return <Sheet title={`Cancel ${e.title}?`} onClose={onClose} footer={<><Button onClick={onClose}>Keep it</Button><Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void stop(); }}>Cancel event</Button></>}><Stack><Text>{cancellingSaid(e, rows, begun, last)}</Text><NeedsConnection>Cancelling needs a connection.</NeedsConnection><Trouble of={doing.error} /></Stack></Sheet>;
+  return <Sheet title={`Cancel ${e.title}?`} onClose={onClose} footer={<><Button onClick={onClose}>Keep it</Button><Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void stop(); }}>Cancel event</Button></>}><SheetIs a="q" /><Stack><Text>{cancellingSaid(e, rows, begun, last)}</Text><NeedsConnection>Cancelling needs a connection.</NeedsConnection><Trouble of={doing.error} /></Stack></Sheet>;
 }
 function Captains({ of: { event: e, rows }, onClose }: { of: Got; onClose: () => void }) {
-  return <Sheet title="Choose captains" onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}><Stack><Text>A captain chooses their team’s plan for each round.</Text>
+  return <Sheet title="Choose captains" onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}><SheetIs a="c" /><Stack><Text>A captain chooses their team’s plan for each round.</Text>
     {([1, 2] as const).map((t) => <Captain key={t} id={e.id} team={t} own={rows.filter((r) => r.team === t && !stranger(r.account))} />)}<NeedsConnection>Choosing a captain needs a connection.</NeedsConnection></Stack></Sheet>;
 }
 function Captain({ id, team, own }: { id: string; team: Team; own: AstraEntry[] }) {
@@ -134,7 +135,7 @@ function Captain({ id, team, own }: { id: string; team: Team; own: AstraEntry[] 
 function Review({ of: { event: e, rows }, onClose }: { of: Got; onClose: () => void }) {
   const done = rows.filter((r) => r.finish !== null && !stranger(r.account)), [who, pick] = useState<string>(done.length === 1 ? done[0]!.account : ''), doing = useDoing(), r = done.find((x) => x.account === who), list = ranked(e, rows, 'over');
   const rule = async (reason: Reason | null) => { if ((await doing.run(() => call('astra.event.rule', { params: { id: e.id, account: who }, body: { reason } }))).ok) { say(`${r!.me ? 'Your' : `${r!.name}’s`} finish ${reason ? 'doesn’t count now' : 'counts'}`); onClose(); } await refresh((n) => n.startsWith('astra.')); };
-  if (!r) return <Sheet title="Review a finish" onClose={onClose}><Stack><Text>Whose?</Text><Rows>{done.map((x) => { const l = list.find((y) => y.id === x.account); return <Person key={x.account} id={x.account} you={x.me} name={x.name} detail={l?.note} end={l?.place ? placed(l.place) : undefined} onOpen={() => pick(x.account)} />; })}</Rows></Stack></Sheet>;
-  return <Sheet title={r.me ? 'Your finish' : `${r.name}’s finish`} onClose={onClose} footer={done.length > 1 ? <Line><Button onClick={() => pick('')}>Someone else</Button></Line> : undefined}><Stack><Text>{r.ruling ? 'It doesn’t count at the moment. You can change why, or let it count.' : 'If it shouldn’t count, say why. Everyone in it sees the reason.'}</Text>
+  if (!r) return <Sheet title="Review a finish" onClose={onClose}><SheetIs a="c" /><Stack><Text>Whose?</Text><Rows>{done.map((x) => { const l = list.find((y) => y.id === x.account); return <Person key={x.account} id={x.account} you={x.me} name={x.name} detail={l?.note} end={l?.place ? placed(l.place) : undefined} onOpen={() => pick(x.account)} />; })}</Rows></Stack></Sheet>;
+  return <Sheet title={r.me ? 'Your finish' : `${r.name}’s finish`} onClose={onClose} footer={done.length > 1 ? <Line><Button onClick={() => pick('')}>Someone else</Button></Line> : undefined}><SheetIs a="f" /><Stack><Text>{r.ruling ? 'It doesn’t count at the moment. You can change why, or let it count.' : 'If it shouldn’t count, say why. Everyone in it sees the reason.'}</Text>
     <Options>{r.ruling && <Option title="It counts" detail="Puts it back in the results" disabled={!!doing.busy || !online.value} onOpen={() => { void rule(null); }} />}{(Object.keys(REASONS) as Reason[]).map((k) => <Option key={k} title={REASONS[k].pick} done={r.ruling === k} disabled={!!doing.busy || !online.value} onOpen={() => { void rule(k); }} />)}</Options><NeedsConnection>This needs a connection.</NeedsConnection><Trouble of={doing.error} /></Stack></Sheet>;
 }

@@ -1,0 +1,98 @@
+{
+ "at": "/fitness/plan/new",
+ "title": "Your plan",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/plan",
+  "label": "Plan"
+ },
+ "parts": [
+  {
+   "id": "working",
+   "k": "deepSay",
+   "title": "It needs a connection to work it out",
+   "text": "Your answers are kept."
+  },
+  {
+   "id": "answers",
+   "k": "list",
+   "rows": [
+    {
+     "id": "answer:for",
+     "title": "Fell Hundred",
+     "detail": "A sportive, Sunday 4 April",
+     "press": "to:for",
+     "acts": [
+      {
+       "id": "to:day",
+       "label": "Its day"
+      },
+      {
+       "id": "to:kind",
+       "label": "What kind"
+      },
+      {
+       "id": "to:name",
+       "label": "Its name"
+      }
+     ]
+    },
+    {
+     "id": "answer:when",
+     "title": "7 hours a week",
+     "detail": "Tuesday, Wednesday, Thursday, Saturday and Sunday",
+     "press": "to:when",
+     "acts": [
+      {
+       "id": "to:usual",
+       "label": "Start from a usual week"
+      }
+     ]
+    },
+    {
+     "id": "answer:now",
+     "title": "Most weeks",
+     "detail": "How much you train now",
+     "press": "to:now"
+    },
+    {
+     "id": "answer:numbers",
+     "title": "No numbers yet",
+     "detail": "InFlite works them out as you go",
+     "press": "to:numbers",
+     "acts": [
+      {
+       "id": "to:heart",
+       "label": "Your heart rate"
+      }
+     ]
+    },
+    {
+     "id": "answer:lean",
+     "title": "All-round",
+     "detail": "And a run",
+     "press": "to:lean",
+     "acts": [
+      {
+       "id": "to:also",
+       "label": "A run or a swim"
+      }
+     ]
+    }
+   ],
+   "title": "Your answers"
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "save",
+     "label": "Start this plan",
+     "kind": "go",
+     "off": true
+    }
+   ]
+  }
+ ]
+}

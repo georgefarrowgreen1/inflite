@@ -6,6 +6,7 @@ import type { Kind } from '@inflite/fit/route/files.ts'; import type { RouteWay 
 import { failed, load } from '../../../data.ts';
 import { handed } from '../../../parts/fit/straight.ts'; import { ConnectIt, SendIt, SentThere, useStraight } from '../../../parts/fit/straight.tsx';
 import { usePace } from './shown.tsx';
+import { SheetIs } from '../../../parts/sheet-is.tsx';
 
 type To = 'garmin' | 'wahoo' | 'other';
 /** Whether this device's own Share takes such a file: a phone's often does, and a computer's hardly ever. */
@@ -20,7 +21,7 @@ export function SendRoute({ id, way, onClose }: { id: string; way: RouteWay; onC
   // (some say they'll share a file and then won't, as Chrome does on Android with these: it's saved then, so what to do with one that's saved is said)
   const share = !!ready && !refused && shares(ready.file), give = async () => { if (!ready) return; try { const how = await ready.give(); if (how === 'stopped') return; say(how === 'shared' ? `“${way.title}” is on its way` : `${ready.file.name} is in your downloads`); if (how === 'shared') onClose(); else refuse(true); } catch (e) { say(failed(e).message); } };
   const goes = to === 'wahoo' && straight.can && !byFile, course = async () => { const { fileOf } = await load(() => import('@inflite/fit/route/files.ts')); return handed(id, way, fileOf(way, 'fit', pace).bytes); };
-  return <Sheet title="Send to a bike computer" onClose={onClose} footer={goes ? <SendIt of={straight} make={course} onClose={onClose} /> : <Button kind="go" glyph={share ? 'share' : undefined} disabled={!ready} onClick={() => { void give(); }}>{share ? 'Share the file' : 'Download the file'}</Button>}><Stack>
+  return <Sheet title="Send to a bike computer" onClose={onClose} footer={goes ? <SendIt of={straight} make={course} onClose={onClose} /> : <Button kind="go" glyph={share ? 'share' : undefined} disabled={!ready} onClick={() => { void give(); }}>{share ? 'Share the file' : 'Download the file'}</Button>}><SheetIs a="c" /><Stack>
     <Choice label="What it’s for" value={to} onChange={(x) => { straight.again(); set(x); }} options={[{ value: 'garmin', label: 'Garmin' }, { value: 'wahoo', label: 'Wahoo' }, { value: 'other', label: 'Another' }]} />
     {to === 'other' && <><Choice label="Which sort of file" value={as} onChange={setAs} options={[{ value: 'fit', label: 'FIT' }, { value: 'gpx', label: 'GPX' }, { value: 'tcx', label: 'TCX' }]} /><Text>Most things read GPX. FIT and TCX also carry turns and stops.</Text></>}
     {goes ? <SentThere of={straight} how={'It’s there the next time your Wahoo is on Wi-Fi, under Routes.'} onFile={() => byIt(true)} /> : !ready ? !error && <Progress label="Making the file" /> : to === 'other' ? null : share ? <Text>{APP[to][0]}</Text> : to === 'garmin' ? <Ways all={[['With a cable', 'Plug your Garmin into a computer and put the file in its folder called GARMIN, then NewFiles.'], ['Without one', 'On Garmin Connect’s website, open Courses and import the file. Then send it to your device from there.']]} /> : <Ways all={[['With your phone', 'Send the file to your phone and open it with the Wahoo app. It puts it on your computer the next time they sync.']]} />}{to === 'wahoo' && !goes && straight.could && <ConnectIt />}

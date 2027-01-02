@@ -1,0 +1,1030 @@
+{
+ "at": "/fitness/plan/new",
+ "title": "Your plan",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/plan",
+  "label": "Plan"
+ },
+ "parts": [
+  {
+   "id": "weeks",
+   "k": "deep",
+   "mark": "bars",
+   "name": "Your plan, 52 weeks",
+   "inks": [
+    0.03,
+    0.33,
+    0.84,
+    1
+   ],
+   "stops": [
+    {
+     "id": "2026-12-21",
+     "at": 0,
+     "values": [
+      0,
+      0.889,
+      0,
+      0
+     ],
+     "top": "5 h 30",
+     "foot": "21 Dec",
+     "figs": [],
+     "said": "Week from 21 December. 5 hours 30 minutes"
+    },
+    {
+     "id": "2026-12-28",
+     "at": 0.02,
+     "values": [
+      0,
+      0.943,
+      0,
+      0
+     ],
+     "top": "5 h 50",
+     "foot": "28 Dec",
+     "figs": [],
+     "title": "Week from 28 December",
+     "text": "5 h 50 min, steady riding.",
+     "said": "Week from 28 December. 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-01-04",
+     "at": 0.039,
+     "values": [
+      0,
+      0.943,
+      0,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "4 Jan",
+     "figs": [],
+     "title": "Week from 4 January",
+     "text": "About 5 h 50 min, steady riding.",
+     "said": "Week from 4 January. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-01-11",
+     "at": 0.059,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "11 Jan",
+     "figs": [],
+     "title": "Week from 11 January",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 11 January. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-01-18",
+     "at": 0.078,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "18 Jan",
+     "figs": [],
+     "title": "Week from 18 January",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 18 January. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-01-25",
+     "at": 0.098,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "25 Jan",
+     "figs": [],
+     "title": "Week from 25 January",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 25 January. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-02-01",
+     "at": 0.118,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "1 Feb",
+     "figs": [],
+     "title": "Week from 1 February",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 1 February. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-02-08",
+     "at": 0.137,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "8 Feb",
+     "figs": [],
+     "title": "Week from 8 February",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 8 February. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-02-15",
+     "at": 0.157,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "15 Feb",
+     "figs": [],
+     "title": "Week from 15 February",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 15 February. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-02-22",
+     "at": 0.176,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "22 Feb",
+     "figs": [],
+     "title": "Week from 22 February",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 22 February. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-03-01",
+     "at": 0.196,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "1 Mar",
+     "figs": [],
+     "title": "Week from 1 March",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 1 March. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-03-08",
+     "at": 0.216,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "8 Mar",
+     "figs": [],
+     "title": "Week from 8 March",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 8 March. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-03-15",
+     "at": 0.235,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "15 Mar",
+     "figs": [],
+     "title": "Week from 15 March",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 15 March. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-03-22",
+     "at": 0.255,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "22 Mar",
+     "figs": [],
+     "title": "Week from 22 March",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 22 March. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-03-29",
+     "at": 0.275,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "29 Mar",
+     "figs": [],
+     "title": "Week from 29 March",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 29 March. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-04-05",
+     "at": 0.294,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "5 Apr",
+     "figs": [],
+     "title": "Week from 5 April",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 5 April. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-04-12",
+     "at": 0.314,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "12 Apr",
+     "figs": [],
+     "title": "Week from 12 April",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 12 April. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-04-19",
+     "at": 0.333,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "19 Apr",
+     "figs": [],
+     "title": "Week from 19 April",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 19 April. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-04-26",
+     "at": 0.353,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "26 Apr",
+     "figs": [],
+     "title": "Week from 26 April",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 26 April. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-05-03",
+     "at": 0.373,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "3 May",
+     "figs": [],
+     "title": "Week from 3 May",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 3 May. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-05-10",
+     "at": 0.392,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "10 May",
+     "figs": [],
+     "title": "Week from 10 May",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 10 May. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-05-17",
+     "at": 0.412,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "17 May",
+     "figs": [],
+     "title": "Week from 17 May",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 17 May. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-05-24",
+     "at": 0.431,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "24 May",
+     "figs": [],
+     "title": "Week from 24 May",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 24 May. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-05-31",
+     "at": 0.451,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "31 May",
+     "figs": [],
+     "title": "Week from 31 May",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 31 May. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-06-07",
+     "at": 0.471,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "7 Jun",
+     "figs": [],
+     "title": "Week from 7 June",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 7 June. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-06-14",
+     "at": 0.49,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "14 Jun",
+     "figs": [],
+     "title": "Week from 14 June",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 14 June. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-06-21",
+     "at": 0.51,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "21 Jun",
+     "figs": [],
+     "title": "Week from 21 June 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 21 June 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-06-28",
+     "at": 0.529,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "28 Jun",
+     "figs": [],
+     "title": "Week from 28 June 2027",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 28 June 2027. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-07-05",
+     "at": 0.549,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "5 Jul",
+     "figs": [],
+     "title": "Week from 5 July 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 5 July 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-07-12",
+     "at": 0.569,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "12 Jul",
+     "figs": [],
+     "title": "Week from 12 July 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 12 July 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-07-19",
+     "at": 0.588,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "19 Jul",
+     "figs": [],
+     "title": "Week from 19 July 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 19 July 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-07-26",
+     "at": 0.608,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "26 Jul",
+     "figs": [],
+     "title": "Week from 26 July 2027",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 26 July 2027. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-08-02",
+     "at": 0.627,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "2 Aug",
+     "figs": [],
+     "title": "Week from 2 August 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 2 August 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-08-09",
+     "at": 0.647,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "9 Aug",
+     "figs": [],
+     "title": "Week from 9 August 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 9 August 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-08-16",
+     "at": 0.667,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "16 Aug",
+     "figs": [],
+     "title": "Week from 16 August 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 16 August 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-08-23",
+     "at": 0.686,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "23 Aug",
+     "figs": [],
+     "title": "Week from 23 August 2027",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 23 August 2027. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-08-30",
+     "at": 0.706,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "30 Aug",
+     "figs": [],
+     "title": "Week from 30 August 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 30 August 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-09-06",
+     "at": 0.725,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "6 Sep",
+     "figs": [],
+     "title": "Week from 6 September 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 6 September 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-09-13",
+     "at": 0.745,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "13 Sep",
+     "figs": [],
+     "title": "Week from 13 September 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 13 September 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-09-20",
+     "at": 0.765,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "20 Sep",
+     "figs": [],
+     "title": "Week from 20 September 2027",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 20 September 2027. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-09-27",
+     "at": 0.784,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "27 Sep",
+     "figs": [],
+     "title": "Week from 27 September 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 27 September 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-10-04",
+     "at": 0.804,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "4 Oct",
+     "figs": [],
+     "title": "Week from 4 October 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 4 October 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-10-11",
+     "at": 0.824,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "11 Oct",
+     "figs": [],
+     "title": "Week from 11 October 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 11 October 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-10-18",
+     "at": 0.843,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "18 Oct",
+     "figs": [],
+     "title": "Week from 18 October 2027",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 18 October 2027. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-10-25",
+     "at": 0.863,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "25 Oct",
+     "figs": [],
+     "title": "Week from 25 October 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 25 October 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-11-01",
+     "at": 0.882,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "1 Nov",
+     "figs": [],
+     "title": "Week from 1 November 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 1 November 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-11-08",
+     "at": 0.902,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "8 Nov",
+     "figs": [],
+     "title": "Week from 8 November 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 8 November 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-11-15",
+     "at": 0.922,
+     "values": [
+      0.566,
+      0,
+      0,
+      0
+     ],
+     "top": "About 3 h 30",
+     "foot": "15 Nov",
+     "figs": [],
+     "title": "Week from 15 November 2027",
+     "text": "About 3 h 30 min, a lighter week.",
+     "said": "Week from 15 November 2027. About 3 hours 30 minutes"
+    },
+    {
+     "id": "2027-11-22",
+     "at": 0.941,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "22 Nov",
+     "figs": [],
+     "title": "Week from 22 November 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 22 November 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-11-29",
+     "at": 0.961,
+     "values": [
+      0,
+      0,
+      0.943,
+      0
+     ],
+     "top": "About 5 h 50",
+     "foot": "29 Nov",
+     "figs": [],
+     "title": "Week from 29 November 2027",
+     "text": "About 5 h 50 min, harder work.",
+     "said": "Week from 29 November 2027. About 5 hours 50 minutes"
+    },
+    {
+     "id": "2027-12-06",
+     "at": 0.98,
+     "values": [
+      0.66,
+      0,
+      0,
+      0
+     ],
+     "top": "About 4 h 5",
+     "foot": "6 Dec",
+     "figs": [],
+     "title": "Week from 6 December 2027",
+     "text": "About 4 h 5 min, easing off.",
+     "said": "Week from 6 December 2027. About 4 hours 5 minutes"
+    },
+    {
+     "id": "2027-12-13",
+     "at": 1,
+     "values": [
+      0,
+      0,
+      0,
+      0.472
+     ],
+     "top": "About 2 h 55",
+     "foot": "Race",
+     "figs": [],
+     "title": "Week from 13 December 2027",
+     "text": "About 2 h 55 min, the week of The Fell Hundred, round the head of the lake and home by the old railway.",
+     "said": "Week from 13 December 2027. About 2 hours 55 minutes"
+    }
+   ],
+   "rest": "2026-12-21",
+   "axis": [
+    {
+     "at": 0,
+     "label": "21 Dec"
+    },
+    {
+     "at": 0.255,
+     "label": "22 Mar"
+    },
+    {
+     "at": 0.51,
+     "label": "21 Jun"
+    },
+    {
+     "at": 0.765,
+     "label": "20 Sep"
+    }
+   ],
+   "figs": [],
+   "title": "52 weeks to The Fell Hundred",
+   "text": "52 weeks to The Fell Hundred, round the head of the lake and home by the old railway on 17 December 2027, the longest 5 h 50 min. The weeks still to come are a guide: InFlite chooses each as you get near it.",
+   "scale": {
+    "low": 0,
+    "high": 371,
+    "unit": "minutes"
+   }
+  },
+  {
+   "id": "expect",
+   "k": "deepSay",
+   "title": "What to expect",
+   "text": "About five and a half hours a week, with two hard days.",
+   "small": true
+  },
+  {
+   "id": "first",
+   "k": "list",
+   "rows": [
+    {
+     "id": "ses_today",
+     "title": "Three by twelve",
+     "detail": "Today, 1 h 8 min, load 72",
+     "glyph": "bike"
+    },
+    {
+     "id": "ses_next",
+     "title": "Easy spin",
+     "detail": "Tomorrow, 45 min, load 27",
+     "glyph": "bike"
+    },
+    {
+     "id": "rest:2026-12-24",
+     "title": "Rest",
+     "detail": "Thursday",
+     "tone": "past"
+    },
+    {
+     "id": "rest:2026-12-25",
+     "title": "Rest",
+     "detail": "Friday",
+     "tone": "past"
+    },
+    {
+     "id": "rest:2026-12-26",
+     "title": "Rest",
+     "detail": "Saturday",
+     "tone": "past"
+    },
+    {
+     "id": "rest:2026-12-27",
+     "title": "Rest",
+     "detail": "Sunday",
+     "tone": "past"
+    },
+    {
+     "id": "rest:2026-12-28",
+     "title": "Rest",
+     "detail": "Monday",
+     "tone": "past"
+    }
+   ],
+   "title": "The first seven days"
+  },
+  {
+   "id": "answers",
+   "k": "list",
+   "rows": [
+    {
+     "id": "answer:for",
+     "title": "The Fell Hundred, round the head of the lake and home by the old railway",
+     "detail": "A sportive, Friday 17 December 2027",
+     "press": "to:for",
+     "acts": [
+      {
+       "id": "to:day",
+       "label": "Its day"
+      },
+      {
+       "id": "to:kind",
+       "label": "What kind"
+      },
+      {
+       "id": "to:name",
+       "label": "Its name"
+      }
+     ]
+    },
+    {
+     "id": "answer:when",
+     "title": "7 hours a week",
+     "detail": "Tuesday, Wednesday, Thursday, Saturday and Sunday",
+     "press": "to:when",
+     "acts": [
+      {
+       "id": "to:usual",
+       "label": "Start from a usual week"
+      }
+     ]
+    },
+    {
+     "id": "answer:now",
+     "title": "Most weeks",
+     "detail": "How much you train now",
+     "press": "to:now"
+    },
+    {
+     "id": "answer:numbers",
+     "title": "No numbers yet",
+     "detail": "InFlite works them out as you go",
+     "press": "to:numbers",
+     "acts": [
+      {
+       "id": "to:heart",
+       "label": "Your heart rate"
+      }
+     ]
+    },
+    {
+     "id": "answer:lean",
+     "title": "All-round",
+     "detail": "And a run",
+     "press": "to:lean",
+     "acts": [
+      {
+       "id": "to:also",
+       "label": "A run or a swim"
+      }
+     ]
+    }
+   ],
+   "title": "Your answers"
+  },
+  {
+   "id": "wrong",
+   "k": "list",
+   "rows": [
+    {
+     "id": "wrong:is",
+     "title": "Your plan couldn’t be kept just now. Nothing’s lost: try it again in a moment.",
+     "glyph": "cloud",
+     "tone": "late"
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "save",
+     "label": "Start this plan",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

@@ -4,7 +4,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button, Field, Select } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { Menu, say as tell } from '../patterns.tsx';
-import { KINDS, ZONES, called, dayOf, find, isRepeat, lengthOf, lengthSaid, minutesSaid, minutesShort, nudge, place, put, spareId, without, zoneOf, type EditPart, type EditRepeat, type EditStep, type Length, type Spot, type Zone } from './written.ts';
+import { KINDS, ZONES, called, dayOf, find, isRepeat, lengthOf, lengthSaid, minutesSaid, minutesShort, nudge, place, put, spareId, without, zoneOf, type EditPart, type EditRepeat, type EditStep, type Length, type Spot, type Zone, added, apart, backOf, changed, copied, repeated } from './written.ts';
 export type { EditPart, EditRepeat, EditStep, Zone } from './written.ts'; export { lengthOf, lengthSaid, minutesSaid, minutesShort } from './written.ts';
 
 /** How hard, in the seven steps of the effort ramp. It's only a colour: whatever has one says its name or number beside it. */
@@ -80,15 +80,14 @@ export function StepEditor({ label = 'Steps', steps, onChange, wrong = {}, zones
   // (moved from one list to another it's drawn afresh, so the cursor is put back on what had it, before another key can come)
   useLayoutEffect(() => { const w = next.current; if (!w) return; next.current = null; box.current?.querySelector<HTMLElement>(`${w.id ? `[data-id="${CSS.escape(w.id)}"] ` : ''}${w.at}`)?.focus(); });
   const name = (p: EditPart) => isRepeat(p) ? `the repeat, ${p.repeat} times` : called(p, said), where = (list: EditPart[], id: string) => { const f = find(list, id)!, of = f.spot.in === null ? list : (find(list, f.spot.in)!.part as EditRepeat).steps; return `${f.spot.at + 1} of ${of.length}${f.spot.in === null ? '' : ', in a repeat'}`; };
-  const change = (id: string, to: Partial<EditStep> & { repeat?: number }) => onChange(all.current.map((p) => p.id === id ? { ...p, ...to } as EditPart : isRepeat(p) ? { ...p, steps: p.steps.map((s) => s.id === id ? { ...s, ...to } as EditStep : s) } : p));
+  const change = (id: string, to: Partial<EditStep> & { repeat?: number }) => onChange(changed(all.current, id, to));
   const settle = (list: EditPart[], id: string, at: string) => { if (list === steps || JSON.stringify(list) === JSON.stringify(steps)) return; next.current = { id, at }; tellThem(`${name(find(list, id)!.part)}: ${where(list, id)}`); onChange(list); };
-  const add = (into: string | null, first?: Partial<EditStep>) => { const id = `n${spare()}`, list = into === null ? steps : (find(steps, into)!.part as EditRepeat).steps; next.current = { id, at: 'select, .i-in' }; setOpen(id); onChange(put(steps, { id, kind: 'steady', secs: 600, from: zones[1]?.at ?? .65, ...first }, { in: into, at: list.length })); };
-  const copy = (p: EditPart, spot: Spot) => { const n = spare(isRepeat(p) ? 1 + p.steps.length : 1), id = `n${n}`; next.current = { id, at: '.i-train-name, .i-train-many' }; onChange(put(steps, isRepeat(p) ? { ...p, id, steps: p.steps.map((s, i) => ({ ...s, id: `n${n + 1 + i}` })) } : { ...p, id }, { ...spot, at: spot.at + 1 })); };
+  const add = (into: string | null) => { const id = `n${spare()}`; next.current = { id, at: 'select, .i-in' }; setOpen(id); onChange(added(steps, id, into, zones)); };
+  const copy = (p: EditPart, spot: Spot) => { const n = spare(isRepeat(p) ? 1 + p.steps.length : 1), id = `n${n}`; next.current = { id, at: '.i-train-name, .i-train-many' }; onChange(copied(steps, p, spot, n)); };
   const remove = (p: EditPart, spot: Spot) => { const i = steps.findIndex((x) => x.id === (spot.in ?? p.id)), near = steps[i + 1] ?? steps[i - 1], group = spot.in === null ? null : steps[i] as EditRepeat; next.current = group && group.steps.length > 1 ? { id: group.id, at: '.i-train-many' } : near ? { id: near.id, at: '.i-train-name, .i-train-many' } : { id: '', at: '.i-train-add .i-btn' };
-    // (the last one in a repeat takes the repeat with it, so that's what comes back)
-    const [gone, was] = group?.steps.length === 1 ? [group, { in: null, at: i }] : [p, spot];
+    const [gone, was] = backOf(steps, p, spot);
     onChange(without(steps, p.id)); const what = isRepeat(p) ? 'The repeat' : called(p, said); tell(`${what} is taken out`, () => onChange(put(all.current, gone, was))); };
-  const again = (p: EditStep, spot: Spot, two: boolean) => { const id = `n${spare()}`, with2 = steps[spot.at + 1]; next.current = { id, at: '.i-train-many' }; onChange(steps.toSpliced(spot.at, two ? 2 : 1, { id, repeat: 3, steps: two ? [p, with2 as EditStep] : [p] })); };
+  const again = (p: EditStep, spot: Spot, two: boolean) => { const id = `n${spare()}`; next.current = { id, at: '.i-train-many' }; onChange(repeated(steps, p, spot.at, id, two)); };
   /** The gap nearest a height on the screen, among all those it could go in. */
   const nearest = (id: string, y: number) => {
     const it = find(steps, id)!; let best: { to: Spot; y: number; inside: boolean; by: number } | null = null;
@@ -115,8 +114,8 @@ export function StepEditor({ label = 'Steps', steps, onChange, wrong = {}, zones
   };
   return <div class="i-train-write" ref={box} role="group" aria-label={label}><p class="i-sr" id={help}>Drag it, or use the up and down arrow keys</p>{!steps.length && <p class="i-train-none">No steps yet. Most start with a gentle warm-up.</p>}
     {!!steps.length && <ol>{steps.map((p, at) => isRepeat(p) ? <li key={p.id} class="i-train-rep" data-id={p.id} data-lift={lift?.id === p.id || undefined}><div class="i-train-step-h">{grip(p)}<label><span>Repeat</span><input class="i-in i-train-many" type="number" inputMode="numeric" min={1} max={100} value={p.repeat} aria-label="Times to repeat" onChange={(e) => { const n = Math.min(100, Math.max(1, Math.round(Number(e.currentTarget.value)) || 1)); e.currentTarget.value = String(n); change(p.id, { repeat: n }); }} /><span>times</span></label>
-      <Menu label="More for this repeat" items={[...moves(p.id), { label: 'Add a step to it', glyph: 'plus', onPick: () => add(p.id) }, { label: 'Copy it', onPick: () => copy(p, { in: null, at }) }, { label: 'Don’t repeat', onPick: () => { next.current = { id: p.steps[0]!.id, at: '.i-train-name' }; onChange(steps.toSpliced(at, 1, ...p.steps)); } }, { label: 'Take it all out', glyph: 'bin', onPick: () => remove(p, { in: null, at }) }]} /></div>{wrongs(p.id)}<ol data-in={p.id}>{p.steps.map((s, i) => one(s, { in: p.id, at: i }))}</ol></li> : one(p, { in: null, at }))}</ol>}
-    {lift?.to && <i class="i-train-drop" data-in={lift.inside || undefined} style={{ '--y': `${lift.y}px` }} aria-hidden="true" />}<div class="i-train-add"><Button glyph="plus" onClick={() => add(null, steps.length ? undefined : { kind: 'warmup', from: zones[0]?.at ?? .5, to: zones[1]?.at ?? .65 })}>Add a step</Button></div><p class="i-sr" role="status">{told}</p></div>;
+      <Menu label="More for this repeat" items={[...moves(p.id), { label: 'Add a step to it', glyph: 'plus', onPick: () => add(p.id) }, { label: 'Copy it', onPick: () => copy(p, { in: null, at }) }, { label: 'Don’t repeat', onPick: () => { next.current = { id: p.steps[0]!.id, at: '.i-train-name' }; onChange(apart(steps, p.id)); } }, { label: 'Take it all out', glyph: 'bin', onPick: () => remove(p, { in: null, at }) }]} /></div>{wrongs(p.id)}<ol data-in={p.id}>{p.steps.map((s, i) => one(s, { in: p.id, at: i }))}</ol></li> : one(p, { in: null, at }))}</ol>}
+    {lift?.to && <i class="i-train-drop" data-in={lift.inside || undefined} style={{ '--y': `${lift.y}px` }} aria-hidden="true" />}<div class="i-train-add"><Button glyph="plus" onClick={() => add(null)}>Add a step</Button></div><p class="i-sr" role="status">{told}</p></div>;
 }
 
 /* ---- how it felt ---- */

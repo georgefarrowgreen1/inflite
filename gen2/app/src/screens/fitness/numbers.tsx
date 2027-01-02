@@ -6,7 +6,8 @@ import type { NumberName } from '@inflite/contract';
 import { Banner, Beside, Button, Card, Field, Label, Line, ReadChart, ReadTable, Row, Rows, Sheet, Stack, Text, Waiting, say } from '@inflite/ui';
 import { online, refresh, useRoute } from '../../data.ts'; import { useTitle, type ScreenProps } from '../../router.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx'; import { useNow } from '../../parts/now.ts'; import { Failed, Older } from '../../parts/state.tsx';
-import { notNow, numbers, wasAsked } from './numbers-kept.ts'; import { chartOf, doneSaid, fieldOf, historyOf, laid, midOf, nameOf, readNumber, redoneBy, sinceSaid, standing, suggestedOf, typedOf, untilOf, valueSaid, whyOf, willSaid, wrongDay, wrongIn, zoneTables, zonesWait, type Known } from './numbers-said.ts'; import { Top } from './top.tsx';
+import { firstSaid, keepFirst, notNow, numbers, wasAsked } from './numbers-kept.ts'; import { chartOf, doneSaid, fieldOf, historyOf, laid, midOf, nameOf, readNumber, redoneBy, sinceSaid, standing, suggestedOf, typedOf, untilOf, valueSaid, whyOf, willSaid, wrongDay, wrongIn, zoneTables, zonesWait, type Known } from './numbers-said.ts'; import { Top } from './top.tsx';
+import { SheetIs } from '../../parts/sheet-is.tsx';
 
 const again = () => { void refresh((_, service) => service === 'core'); };
 
@@ -37,7 +38,7 @@ export function One({ what, of: d, onClose }: { what: NumberName; of: Known; onC
   const wrong = { value: wrongIn(what, value), day: wrongDay(day, today) }, theirs = (f: 'value' | 'day') => tried && wrong[f] ? wrong[f] : doing.error?.field === f ? doing.error.message : undefined, r = redoneBy(what), until = wrong.day ? null : untilOf(entries, what, day);
   const touched = useRoute('fitness.activities', r && !wrong.day && online.value ? { query: { ...(r.sport ? { sport: r.sport } : {}), from: day, ...(until ? { to: until } : {}), limit: 1 } } : null);
   const save = () => { const v = readNumber(what, value); if (wrong.value || wrong.day || v === null) return tryIt(true); void doing.run(() => numbers.put({ what, day, value: v })).then((x) => { if (!x.ok) return; again(); say(doneSaid(what, v, day, today, x.got?.redone ?? null)); onClose(); }); };
-  return <Sheet title={now ? nameOf(what) : `Add your ${midOf(what)}`} onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button kind="go" disabled={!!doing.busy} onClick={save}>{doing.busy === 'yes' ? 'Saving' : 'Save'}</Button></>}><Stack gap={4}>
+  return <Sheet title={now ? nameOf(what) : `Add your ${midOf(what)}`} onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button kind="go" disabled={!!doing.busy} onClick={save}>{doing.busy === 'yes' ? 'Saving' : 'Save'}</Button></>}><SheetIs a="f" /><Stack gap={4}>
     <Text tone="mut">{whyOf(what)}</Text><Trouble of={doing.error} but={['value', 'day']} />
     <Field label={fieldOf(what)} value={value} onInput={(v) => { setValue(v); doing.clear(); }} inputMode={what === 'run' || what === 'swim' ? 'text' : what === 'weight' ? 'decimal' : 'numeric'} placeholder={what === 'run' ? '4:20' : what === 'swim' ? '1:48' : undefined} autoComplete="off" error={theirs('value')} onEnter={save} autoFocus />
     <Field label="From" type="date" max={today} value={day} onInput={(v) => { setDay(v); doing.clear(); }} error={theirs('day')} />
@@ -59,7 +60,7 @@ function First({ onDone }: { onDone: () => void }) {
   const field = (w: keyof typeof v, label: string, hint: string, focus = false) => <Field label={label} hint={hint} value={v[w]} onInput={(x) => set({ ...v, [w]: x })} inputMode={w === 'weight' ? 'decimal' : 'numeric'} autoComplete="off" error={wrong(w)} autoFocus={focus} />;
   const save = () => {
     if (its.some((w) => wrongIn(w, v[w])) || knows && !v.ftp.trim()) return tryIt(true);
-    void doing.run(async () => { for (const w of its) await numbers.put({ what: w, day: today, value: readNumber(w, v[w]) }); }).then((r) => { again(); if (r.ok) { say(its.length ? 'Kept. You can change them whenever they do' : 'InFlite works it out as you ride'); onDone(); } });
+    void doing.run(() => keepFirst({ ...v, ...(knows ? {} : { ftp: '' }) }, today)).then((r) => { again(); if (r.ok) { say(firstSaid(its.length > 0)); onDone(); } });
   };
   return <Card title="Three things, if you know them"><Stack gap={4}>
     <Stack gap={2}><Text strong>Do you know your FTP?</Text><Text size={2} tone="mut">It’s about the most power you could hold for an hour, in watts.</Text><Line gap={2}><Button pressed={knows === true} onClick={() => tell(true)}>I do</Button><Button pressed={knows === false} onClick={() => tell(false)}>No, work it out as I ride</Button></Line>

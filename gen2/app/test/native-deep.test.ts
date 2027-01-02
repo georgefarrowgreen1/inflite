@@ -14,7 +14,7 @@ const sessions: Session[] = Array.from({ length: 48 }, (_, i) => ({ ...yesterday
 const made = (o: Partial<Trained> = {}): Paper => ({ at: AT, ...trainingPaper({ got: { ...answers['fitness.progress'], weeks }, row: 11, plan: sessions, today: TODAY, notes: [], ...o }) });
 const part = <T,>(p: Paper, id: string) => p.parts.find((x) => x.id === id) as unknown as T, good = (p: Paper) => { isPaper(p); isDeep(p); return p; };
 
-test('it’s one of the app’s own only from 14, and before that it’s read as it always was', () => { assert.ok(SINCE14.includes(AT) && SINCE14.every((p) => SINCE4.includes(p) && (NATIVE as readonly string[]).includes(p))); assert.ok(SINCE4.includes(AT) && (NATIVE as readonly string[]).includes(AT)); });
+test('it’s one of the app’s own only from 14, and before that it’s read as it always was', () => { assert.ok((SINCE14 as readonly string[]).includes(AT) && SINCE14.every((p) => SINCE4.includes(p) && (NATIVE as readonly string[]).includes(p))); assert.ok(SINCE4.includes(AT) && (NATIVE as readonly string[]).includes(AT)); });
 test('a week each, in its parts, and every figure a finger could land on is there', () => {
   const p = good(made()), d = part<Deep>(p, 'training'); assert.equal(p.title, 'Training'); assert.equal(d.mark, 'bars'); assert.equal(d.stops.length, 26); assert.deepEqual(d.inks, [.03, .33, .84, null]);
   // (this week's only just begun, so it opens at the last that's whole)

@@ -1,0 +1,349 @@
+{
+ "at": "/fitness/season/what-if",
+ "title": "What if?",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/season",
+  "label": "Season"
+ },
+ "parts": [
+  {
+   "id": "what",
+   "k": "choose",
+   "label": "What if",
+   "on": "race",
+   "items": [
+    {
+     "id": "lose",
+     "label": "Lose a week"
+    },
+    {
+     "id": "away",
+     "label": "Away"
+    },
+    {
+     "id": "more",
+     "label": "More time"
+    },
+    {
+     "id": "ill",
+     "label": "I’m ill"
+    },
+    {
+     "id": "race",
+     "label": "A race"
+    }
+   ]
+  },
+  {
+   "id": "hills",
+   "k": "deep",
+   "mark": "hills",
+   "name": "Your fitness to York ten",
+   "inks": [
+    0.33,
+    1
+   ],
+   "stops": [
+    {
+     "id": "0",
+     "at": 0,
+     "values": [
+      0.261,
+      0.261
+     ],
+     "figs": [
+      "41",
+      "41"
+     ],
+     "top": "41",
+     "title": "Now",
+     "text": "Fitness 41 this morning.",
+     "said": "Now. 41 with your plan, 41 with it in"
+    },
+    {
+     "id": "1",
+     "at": 0.0833,
+     "values": [
+      0.304,
+      0.304
+     ],
+     "figs": [
+      "42",
+      "42"
+     ],
+     "top": "42",
+     "title": "Week of 21 December",
+     "text": "Building, about 7 h 50. Fitness 40 to 45.",
+     "said": "Week of 21 December. 42 with your plan, 42 with it in"
+    },
+    {
+     "id": "2",
+     "at": 0.2,
+     "values": [
+      0.348,
+      0.348
+     ],
+     "figs": [
+      "43",
+      "43"
+     ],
+     "top": "43",
+     "title": "Week of 28 December",
+     "text": "An easier week, about 5 h. Fitness 41 to 46.",
+     "said": "Week of 28 December. 43 with your plan, 43 with it in"
+    },
+    {
+     "id": "3",
+     "at": 0.3167,
+     "values": [
+      0.391,
+      0.391
+     ],
+     "figs": [
+      "44",
+      "44"
+     ],
+     "top": "44",
+     "title": "Week of 4 January",
+     "text": "Away, about 7 h 30. Fitness 42 to 47.",
+     "said": "Week of 4 January. 44 with your plan, 44 with it in"
+    },
+    {
+     "id": "4",
+     "at": 0.4333,
+     "values": [
+      0.435,
+      0.435
+     ],
+     "figs": [
+      "45",
+      "45"
+     ],
+     "top": "45",
+     "title": "Week of 11 January",
+     "text": "Away, about 8 h 15. Fitness 43 to 48.",
+     "said": "Week of 11 January. 45 with your plan, 45 with it in"
+    },
+    {
+     "id": "5",
+     "at": 0.55,
+     "values": [
+      0.913,
+      0.913
+     ],
+     "figs": [
+      "56",
+      "56"
+     ],
+     "top": "56",
+     "title": "Spring ten",
+     "text": "24 January. Fitness about 56.",
+     "said": "Spring ten. 56 with your plan, 56 with it in"
+    },
+    {
+     "id": "6",
+     "at": 0.6667,
+     "values": [
+      0.522,
+      0.522
+     ],
+     "figs": [
+      "47",
+      "47"
+     ],
+     "top": "47",
+     "title": "Week of 25 January",
+     "text": "An easier week, about 5 h 35. Fitness 45 to 50.",
+     "said": "Week of 25 January. 47 with your plan, 47 with it in"
+    },
+    {
+     "id": "7",
+     "at": 0.7833,
+     "values": [
+      0.565,
+      0.565
+     ],
+     "figs": [
+      "48",
+      "48"
+     ],
+     "top": "48",
+     "title": "Week of 1 February",
+     "text": "Building, about 8 h 25. Fitness 46 to 51.",
+     "said": "Week of 1 February. 48 with your plan, 48 with it in"
+    },
+    {
+     "id": "8",
+     "at": 0.9,
+     "values": [
+      0.609,
+      0.609
+     ],
+     "figs": [
+      "49",
+      "49"
+     ],
+     "top": "49",
+     "title": "Week of 8 February",
+     "text": "Building, about 9 h 25. Fitness 47 to 52.",
+     "said": "Week of 8 February. 49 with your plan, 49 with it in"
+    },
+    {
+     "id": "9",
+     "at": 1,
+     "values": [
+      0.646,
+      0.609
+     ],
+     "figs": [
+      "50",
+      "49"
+     ],
+     "top": "49",
+     "said": "York ten. 50 with your plan, 49 with it in"
+    }
+   ],
+   "rest": "9",
+   "axis": [
+    {
+     "at": 0,
+     "label": "Now"
+    },
+    {
+     "at": 1,
+     "label": "The day"
+    }
+   ],
+   "figs": [
+    {
+     "id": "plan",
+     "label": "With your plan",
+     "ink": 0.33,
+     "part": 0
+    },
+    {
+     "id": "then",
+     "label": "With it in",
+     "ink": 1,
+     "part": 1
+    }
+   ],
+   "title": "About 49 on the day",
+   "text": "York ten is Saturday 20 February. You’d still make it.",
+   "scale": {
+    "low": 35,
+    "high": 58,
+    "unit": "fitness"
+   }
+  },
+  {
+   "id": "day",
+   "k": "input",
+   "kind": "date",
+   "label": "Day",
+   "value": "2027-02-20",
+   "min": "2026-12-22"
+  },
+  {
+   "id": "name",
+   "k": "input",
+   "kind": "text",
+   "label": "What’s it called?",
+   "value": "York ten",
+   "most": 80,
+   "holds": "A new race"
+  },
+  {
+   "id": "kind",
+   "k": "pick",
+   "label": "What sort is it?",
+   "on": "sportive",
+   "items": [
+    {
+     "id": "sportive",
+     "label": "Sportive"
+    },
+    {
+     "id": "race",
+     "label": "Road race"
+    },
+    {
+     "id": "tt",
+     "label": "Time trial"
+    },
+    {
+     "id": "run",
+     "label": "A run"
+    },
+    {
+     "id": "tri",
+     "label": "Triathlon"
+    },
+    {
+     "id": "other",
+     "label": "Something else"
+    }
+   ]
+  },
+  {
+   "id": "matters",
+   "k": "choose",
+   "label": "How much does it matter?",
+   "title": "How much does it matter?",
+   "on": "main",
+   "items": [
+    {
+     "id": "main",
+     "label": "A big one"
+    },
+    {
+     "id": "some",
+     "label": "On the way"
+    },
+    {
+     "id": "fun",
+     "label": "For fun"
+    }
+   ]
+  },
+  {
+   "id": "then",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "0",
+     "value": "49",
+     "label": "fitness for York ten"
+    },
+    {
+     "id": "1",
+     "value": "53",
+     "label": "fitness for Fells Century"
+    },
+    {
+     "id": "2",
+     "value": "6 h",
+     "label": "a week, about",
+     "text": "6 h 20 with your plan"
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "keep",
+     "label": "Keep my plan",
+     "href": "/fitness/season"
+    },
+    {
+     "id": "real",
+     "label": "Put it in my season",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

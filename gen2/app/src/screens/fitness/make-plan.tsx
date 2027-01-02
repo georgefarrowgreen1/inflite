@@ -1,23 +1,19 @@
 // Making a plan, or changing it, at /fitness/plan/new: a question to a screen, and at the end what the answers come to. What there is to ask
 // and what's sent is in plan-draft.ts. Nothing's kept in InFlite until the end; until then it's on this device, so it can be left and come back to.
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { Banner, Beside, Button, Card, Choice, DayBars, Empty, Field, Grid, Label, Line, ReadChart, Row, Rows, Select, Shape, Stack, Switch, Text, Title, Waiting, say } from '@inflite/ui';
-import type { AnswerOf, FitSettings, Fitness, Race } from '@inflite/contract';
-import { call, failed, kept, newId, online, refresh, useRoute, type CallFailed } from '../../data.ts';
-import { go } from '../../router.ts';
-import { Trouble, useDoing } from '../../parts/doing.tsx';
+import { Banner, Beside, Button, Card, Choice, DayBars, Empty, Field, Grid, Label, Line, ReadChart, Row, Rows, Select, Shape, Stack, Switch, Text, Title, Waiting } from '@inflite/ui';
+import type { Fitness, Race } from '@inflite/contract';
+import { online, useRoute } from '../../data.ts';
+import { Trouble } from '../../parts/doing.tsx';
 import { drawnOf, sizeOf, usedOf } from '../../parts/fit/workout.ts';
 import { useNow } from '../../parts/now.ts';
 import { Failed, NeedsConnection } from '../../parts/state.tsx';
-import { cap, dateName, dayAt, dayShort, weekdayName } from '../../parts/words.ts';
-import { AIMS, DAYS, EVERY, FOLLOW, GOALS, KINDS, LEVELS, STARTS, after, alsoSaid, answersOf, before, changing, closeSaid, daysSaid, elsewhere, firstDays, followSaid, following, keptDraft, lacking, newDraft, numbersOf, raceAs, raceBody, raceName, raceSaid, settingsOf, startsFor, stepSaid, weekSaid, weeksOf, weeksSummary, wrongIn, type Phase, type PlanDraft, type Step } from './plan-draft.ts';
+import { cap, dateName, dayShort, weekdayName } from '../../parts/words.ts';
+import { AIMS, DAYS, EVERY, FOLLOW, GOALS, KINDS, LEVELS, STARTS, after, alsoSaid, answersOf, before, changing, closeSaid, daysSaid, firstDays, followSaid, following, newDraft, raceName, raceSaid, settingsOf, startsFor, stepSaid, weekSaid, weeksOf, weeksSummary, wrongIn, type Phase, type PlanDraft, type Step } from './plan-draft.ts'; import { leftSaid, raceId, useHad, useMaking, usePreview, type Preview, type Previewed } from './making.ts';
 
-// (`draft:` is what's counted before signing out, and what waits for them when a sign-in runs out: packages/client/src/store.ts)
-const KEPT = 'draft:plan', raceId = () => `rac_${newId('key')}`; type Preview = AnswerOf<'plan.preview'>;
 export default function MakePlan() {
-  const of = useRoute('fitness.get', {}), races = useRoute('races.list', {}), f = of.data, all = races.data?.races, bad = !f ? of : !all ? races : null, { today } = useNow(), [had, set] = useState<PlanDraft | null | undefined>(undefined);
-  useEffect(() => { void kept.get(KEPT).then((x) => { const d = keptDraft(x, Date.now(), today); set(d); if (x && !d) void kept.set(KEPT, undefined); }, () => set(null)); }, []);
+  const of = useRoute('fitness.get', {}), races = useRoute('races.list', {}), f = of.data, all = races.data?.races, bad = !f ? of : !all ? races : null, { today } = useNow(), had = useHad(today);
   const inside = bad ? bad.error && !bad.waiting ? <Failed error={bad.error} what="Your plan" onRetry={() => { void bad.refresh(); }} /> : <Waiting lines={6} label="Opening your plan" /> : had === undefined ? <Waiting lines={6} label="Opening your plan" /> : null;
   return inside || !f || !all ? <Stack gap={4}><Head f={f} />{inside}</Stack> : <Making f={f} races={all} had={had ?? null} again={async () => { await Promise.all([of.refresh(), races.refresh()]); }} />;
 }
@@ -25,36 +21,12 @@ const Head = ({ f, detail }: { f: Fitness | undefined; detail?: string }) => <Ti
 
 const ASKS: Record<Step, string> = { for: 'What’s it for?', when: 'When can you train?', now: 'Where are you now?', numbers: 'What can you hold for an hour?', lean: 'What should it lean towards?', see: 'See it' };
 function Making({ f, races, had, again }: { f: Fitness; races: Race[]; had: PlanDraft | null; again: () => Promise<void> }) {
-  const { today, zone, now } = useNow(), [id, another] = useState(raceId), anew = () => newDraft(f, races, { today, now: Date.now(), id }), /* (until something's answered it goes by what InFlite says, which may still be on its way) */ [begun, put] = useState(had), mine = begun ?? anew(), lacks = mine.on === 'see' && lacking(mine, today), d = lacks ? { ...mine, on: lacks } : mine, [old, seen] = useState(!!had), [tried, trying] = useState(false), doing = useDoing(), done = useRef(false), was = useRef(d.on), raced = useRef<{ id: string; had: Race | undefined; revision: number } | null>(null), gave = useRef<{ numbers: string[]; clear: boolean }>({ numbers: [], clear: false });
-  const hold = (x: PlanDraft | null) => { void kept.set(KEPT, x ?? undefined); }, set = (p: Partial<PlanDraft>) => { const x = { ...d, ...p, at: Date.now() }; put(x); hold(x); }, to = (on: Step) => { trying(false); seen(false); doing.clear(); set({ on, been: d.been || on === 'see' }); };
+  const { today, zone, now, d, set, to, old, tried, trying, doing, change, clash, afresh, save, mine } = useMaking({ f, races, had, again }), was = useRef(d.on);
   // (each question starts at its top, and when Next has gone the cursor goes to the page it was on)
   useLayoutEffect(() => { if (was.current === d.on) return; was.current = d.on; scrollTo(0, 0); const main = document.querySelector<HTMLElement>('#main'), on = document.activeElement; main?.parentElement?.scrollTo(0, 0); if (!on || on === document.body) main?.focus({ preventScroll: true }); }, [d.on]);
-  const change = changing(f.settings, today), clash = !done.current && elsewhere(d, f.settings), seeing = d.on === 'see' && !clash, preview = usePreview(seeing ? settingsOf(d, today) : null), wrong = wrongIn(d, d.on, today), next = after(d, d.on), back = before(d, d.on), answers = answersOf(d, today);
-  const onward = () => { if (Object.keys(wrong).length) { trying(true); return; } to(d.been ? 'see' : next ?? 'see'); }, afresh = () => { hold(null); put(null); another(raceId()); seen(false); trying(false); };
-  const race = async (x: PlanDraft) => { const r = raceBody(x, races, zone); if (!r) return; const { race: is } = await call('races.set', { params: { id: r.id }, body: r.body }); raced.current = { id: r.id, had: raced.current?.id === r.id ? raced.current.had : races.find((o) => o.id === r.id), revision: is.revision }; };
-  /** All of it as it was: their numbers, the plan, and the race it's for. Each is the same done twice, so one that's stopped half way can be pressed again. A first plan leaves nothing: what it put today goes too, unless today had something already. */
-  const undo = async () => {
-    const { settings: s } = f, r = raced.current, gone = (...codes: string[]) => (e: unknown) => { if (!codes.includes(failed(e).code)) throw e; };
-    // (a number they've changed again since stays as they've put it)
-    for (const id of gave.current.numbers) await call('journal.undo', { params: { id } }).catch(gone('cannot', 'already_done', 'not_found'));
-    const { version } = await call('fitness.get', {}); await call('fitness.set', { body: { version, settings: { plan: s.plan, days: s.days, level: s.level, aim: s.aim, mode: s.mode, run: s.run, swim: s.swim }, ...(gave.current.clear ? { clear: true } : {}) } });
-    if (r) await (r.had ? call('races.set', { params: { id: r.id }, body: raceAs(r.had, r.revision) }).then(({ race }) => { r.revision = race.revision; }) : call('races.remove', { params: { id: r.id } }).catch(gone('not_found')));
-    void refresh((_, service) => service === 'core'); say(change ? 'Your plan is as it was' : 'Your plan’s been taken out');
-  };
-  const save = async () => {
-    const got = await doing.run(async () => {
-      // (looked at before anything's kept: if their plan is another by now they're asked first. Anything else of theirs may have changed)
-      let at = await call('fitness.get', {}); if (elsewhere(d, at.settings)) return false; gave.current.clear = !change && !at.today.session;
-      for (const { what, value } of numbersOf(d)) { const { journal } = await call('fitness.number.set', { params: { what, day: today }, body: { value } }); if (journal) gave.current.numbers.push(journal); }
-      // (a race that has been taken out since goes in again as another, which its old id can't be)
-      await race(d).catch((e: unknown) => { if (failed(e).code !== 'not_found') throw e; const x = { ...d, race: { ...d.race, id: raceId() } }; put(x); hold(x); return race(x); });
-      const settings = settingsOf(d, today), keep = () => call('fitness.set', { body: { version: at.version, settings } }); try { await keep(); } catch (e) { if (failed(e).code !== 'changed_elsewhere') throw e; at = await call('fitness.get', {}); if (elsewhere(d, at.settings)) return false; await keep(); } return true;
-    });
-    if (!got.ok || !got.got) { await again(); return; } done.current = true; hold(null); void refresh((_, service) => service === 'core');
-    const takeBack = () => { void undo().catch((e: unknown) => say(failed(e).message, takeBack, 'Try again')); }; say(change ? 'Your plan is changed' : d.is === 'follow' && d.follow.from > today ? `Your plan starts on ${weekdayName(d.follow.from)} ${dateName(d.follow.from, today)}` : 'Your plan is ready', takeBack); go('/fitness/plan', { replace: true });
-  };
-  if (clash) return <Stack gap={4}><Head f={f} /><Clash f={f} races={races} mine={d} today={today} onKeep={afresh} onMine={() => { const x = anew(); set({ base: x.base, since: x.since, on: 'see', been: true }); }} /></Stack>;
-  const p = { d, set, wrong: tried || lacks ? wrong : {}, today, races };
+  const seeing = d.on === 'see' && !clash, preview = usePreview(seeing ? settingsOf(d, today) : null), wrong = wrongIn(d, d.on, today), next = after(d, d.on), back = before(d, d.on), answers = answersOf(d, today), onward = () => { if (Object.keys(wrong).length) { trying(true); return; } to(d.been ? 'see' : next ?? 'see'); };
+  if (clash) return <Stack gap={4}><Head f={f} /><Clash f={f} races={races} mine={d} today={today} onKeep={afresh} onMine={mine} /></Stack>;
+  const p = { d, set, wrong: tried ? wrong : {}, today, races };
   return <Stack gap={4}><Head f={f} detail={seeing ? change ? undefined : stepSaid(d, 'see') : d.been ? 'Change what you like, then see what it comes to' : stepSaid(d, d.on)} />
     {old && <Banner action={<Button onClick={afresh}>Start again</Button>}>{`This is as you left it ${leftSaid(had?.at ?? d.at, now, zone, today)}.`}</Banner>}
     {!seeing ? <Beside side={d.on === 'for' && !d.been ? <Card title="How it works"><Stack gap={3}><Text>InFlite plans a fortnight at a time, from the days you have, how your training goes and how you’ve slept.</Text><Text>You can move, swap or rest any day, and change these answers whenever you like. Nothing’s kept until the end.</Text></Stack></Card> : <Answers all={answers.filter((a) => d.been || answers.findIndex((x) => x.step === a.step) < answers.findIndex((x) => x.step === d.on))} on={d.on} title={d.been ? 'Your answers' : 'So far'} onOpen={to} />}>
@@ -62,7 +34,6 @@ function Making({ f, races, had, again }: { f: Fitness; races: Race[]; had: Plan
         <Line>{!d.been && back && <Button onClick={() => to(back)}>Back</Button>}<Button kind="go" onClick={onward}>{d.been || next === 'see' ? 'See the plan' : 'Next'}</Button></Line></Stack></Beside>
       : <See {...p} f={f} of={preview} answers={<Answers all={answers} on={d.on} title="Your answers" onOpen={to} />} end={<Stack gap={3}><Trouble of={doing.error} /><Button kind="go" wide disabled={!!doing.busy || !online.value || !preview.data} onClick={() => { void save(); }}>{doing.busy ? change ? 'Saving it' : 'Starting it' : change ? 'Save changes' : 'Start this plan'}</Button></Stack>} />}</Stack>;
 }
-const leftSaid = (at: number, now: number, zone: string, today: string) => now - at < 36e5 ? 'a little while ago' : dayShort(dayAt(zone, new Date(at).toISOString()), today).replace(/^(?=[A-Z]|\d)/, 'on ');
 const Answers = ({ all, on, title, onOpen }: { all: ReturnType<typeof answersOf>; on: Step; title: string; onOpen: (s: Step) => void }) => all.length ? <div><Label>{title}</Label><Rows>{all.map((a) => <Row key={a.step} wrap title={a.title} detail={a.detail} on={a.step === on} onOpen={() => onOpen(a.step)} />)}</Rows></div> : null;
 
 /* ---- the questions ---- */
@@ -83,15 +54,8 @@ const Lean = ({ d, set }: Q) => <Stack gap={4}><Choice label="What should it lea
   <div><Label>Also</Label><Rows><Row wrap title="A run" detail="A short one each week, where there’s room" end={<Switch label="A run" on={d.run} onChange={(run) => set({ run })} />} /><Row wrap title="A swim" detail="One each week, where there’s room" end={<Switch label="A swim" on={d.swim} onChange={(swim) => set({ swim })} />} /></Rows></div></Stack>;
 
 /* ---- what it comes to ---- */
-interface Preview1 { data: Preview | null; error: CallFailed | null; again: () => void }
-/** What the plan would be, asked again when an answer changes and when there's a connection again. Null: not yet wanted. */
-function usePreview(settings: Partial<FitSettings> | null): Preview1 {
-  const key = settings && JSON.stringify(settings), [got, set] = useState<{ key: string; data?: Preview; error?: CallFailed } | null>(null), [n, more] = useState(0), up = online.value;
-  useEffect(() => { if (!key || !up || got?.key === key && got.data) return; let on = true; set(null); void call('plan.preview', { body: { settings: JSON.parse(key) as Partial<FitSettings> } }).then((data) => { if (on) set({ key, data }); }, (e: unknown) => { if (on) set({ key, error: failed(e) }); }); return () => { on = false; }; }, [key, n, up]);
-  const mine = got?.key === key ? got : null; return { data: mine?.data ?? null, error: mine?.error ?? null, again: () => { set(null); more(n + 1); } };
-}
 const LEVEL: Record<Phase, 1 | 2 | 3 | 5> = { easier: 1, taper: 1, base: 2, build: 3, race: 5 }, NAMES = { 1: 'Lighter', 2: 'Steady', 3: 'Building', 5: 'Race week' };
-function See({ d, today, races, f, of, answers, end }: Q & { f: Fitness; of: Preview1; answers: ComponentChildren; end: ComponentChildren }) {
+function See({ d, today, races, f, of, answers, end }: Q & { f: Fitness; of: Previewed; answers: ComponentChildren; end: ComponentChildren }) {
   const p = of.data, notes = [alsoSaid(d, races, today), closeSaid(d, races, today)].filter((x): x is string => !!x);
   const main = p ? <Seen d={d} today={today} races={races} f={f} p={p} /> : !online.value ? <Empty title="Needs a connection to work it out">Your answers are kept.</Empty> : of.error ? <Empty title="The plan couldn’t be worked out just now" action={<Button onClick={of.again}>Try again</Button>}>{`Nothing’s lost. ${of.error.message}`}</Empty> : <Waiting lines={7} label="Working it out" />;
   return <Beside side={<Stack gap={4}>{p && <Card title="What to expect"><Stack gap={3}><Text>{p.say}</Text>{notes.map((x) => <Text key={x} size={2} tone="mut">{x}</Text>)}</Stack></Card>}{answers}{end}{p && <NeedsConnection>Starting it needs a connection. Your answers are kept.</NeedsConnection>}</Stack>}>{main}</Beside>;

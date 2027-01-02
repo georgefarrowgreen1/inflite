@@ -2,7 +2,7 @@
 import type { AnswerOf, Goal, NumberEntry } from '@inflite/contract';
 import { goalSaid, held } from '../parts/fit/goals.ts';
 import { addDays, cap, count, dateName, daysFrom, monthName } from '../parts/words.ts';
-import { ENOUGH, beatPoints, beatSaid, drawnAt, ftpSaid, goalOf, hourName, inForce, moreNeeded, type Got, type Hour } from '../screens/fitness/says.ts';
+import { ENOUGH, beatPoints, beatSaid, beatsFor, drawnAt, ftpSaid, goalOf, hourName, inForce, moreNeeded, whichHour, type Got, type Hour } from '../screens/fitness/says.ts';
 import { INK, shareOf, tell } from './deep-bits.ts';
 import { list } from './bits.ts';
 import type { Page } from './page-bits.ts';
@@ -14,9 +14,8 @@ export const ENGINE = '/fitness/progress/engine', NAME = 'What you can hold';
 export interface Long { say: string; more: string; share: number | null; when: string; id: string; title: string }
 export interface Engined { got: Got; /** Left out: not known yet */ goals?: Goal[]; suggest: AnswerOf<'fitness.numbers'>['suggest']; /** they only run or swim */ feet: boolean; /** null: no ride that long. Left out: on its way */ long?: Long | null; online: boolean; today: string; notes: Part[] }
 const UP = { href: '/fitness/progress', label: 'Progress' }, LEAST: Record<Hour, number> = { ftp: 20, run: .3, swim: .1 }, MANY = 40;
-export const whatOf = (got: Pick<Got, 'numbers'>, today: string): Hour | null => (['ftp', 'run', 'swim'] as const).find((w) => inForce(got.numbers, w, today)) ?? null;
 /** At how many beats a minute steady riding is set side by side: about five sixths of what the heart does at the hour. */
-const beatsOf = (got: Got, today: string) => Math.round((inForce(got.numbers, 'heart', today)?.value ?? 168) * .83 / 5) * 5;
+const beatsOf = (got: Got, today: string) => beatsFor(inForce(got.numbers, 'heart', today)?.value);
 const said = (what: Hour, v: number) => what === 'ftp' ? count(Math.round(v), 'watt') : hourName(what, v);
 
 function chart({ got, goals, today }: Engined, what: Hour): Deep {
@@ -36,7 +35,7 @@ function chart({ got, goals, today }: Engined, what: Hour): Deep {
 const plainly = (more: string): string => /^.+?\.(?= |$)/.exec(more)?.[0] ?? '';
 const Same = /^(?:Now )?(\S+ W) at (\d+ beats a minute), (?:(\d+) (more|fewer) than at the start|all the way through)\.$/;
 export function enginePaper(o: Engined): Page {
-  const { got, today, goals, online, long } = o, what = whatOf(got, today), base = { title: NAME, look: 'plain' as const, up: UP }, s = o.suggest && (o.suggest.what === 'ftp' || o.suggest.what === 'run') ? o.suggest : null, fresh = s && hourName(s.what as Hour, s.value), its = (goals ?? []).filter((g) => held(g.kind)), first = its[0], ftp = inForce(got.numbers, 'ftp', today)?.value, kilos = inForce(got.numbers, 'weight', today)?.value;
+  const { got, today, goals, online, long } = o, what = whichHour(got.numbers, today), base = { title: NAME, look: 'plain' as const, up: UP }, s = o.suggest && (o.suggest.what === 'ftp' || o.suggest.what === 'run') ? o.suggest : null, fresh = s && hourName(s.what as Hour, s.value), its = (goals ?? []).filter((g) => held(g.kind)), first = its[0], ftp = inForce(got.numbers, 'ftp', today)?.value, kilos = inForce(got.numbers, 'weight', today)?.value;
   const none = o.feet ? tell('none', 'No pace yet', { text: 'It’s about how fast you could go for an hour, and how hard everything was is worked out from it. Say what yours is.', acts: [{ id: 'say', label: 'Your numbers', href: '/fitness/numbers' }] }) : tell('none', 'No FTP yet', { text: 'It’s about what you could hold for an hour, and everything here is worked out from it. Say what yours is, or let InFlite see it in your rides.', acts: [{ id: 'say', label: 'Your numbers', href: '/fitness/numbers' }] });
   // (somebody who only runs is told nothing of watts)
   const watts = got.curve.length > 0 || got.efficiency.length > 0 || what === 'ftp' || !what && !o.feet, beats = beatsOf(got, today), enough = got.efficiency.length >= ENOUGH, m = enough ? Same.exec(beatSaid(got.efficiency, beats)) : null, facts: DeepFacts['items'] = [];

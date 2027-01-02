@@ -138,7 +138,7 @@ enum LateSums {
     "/fitness/friends": "Friends", "/fitness/routes": "Routes", "/fitness/season": "Season", "/fitness/heart": "Heart",
     "/fitness/progress/training": "Training", "/fitness/progress/power": "Power", "/fitness/progress/engine": "What you can hold", "/fitness/progress/explore": "Explore", "/fitness/progress/heart": "Heart",
     "/fitness/you": "This year", "/fitness/ride": "Ride",
-    "/fitness/season/what-if": "What if?", "/fitness/workouts/new": "Write a workout",
+    "/fitness/season/what-if": "What if?", "/fitness/workouts/new": "Write a workout", "/fitness/plan/new": "Make a plan",
   ]
 }
 

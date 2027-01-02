@@ -10,6 +10,7 @@ import { TO, kindsFor, type To } from './send.ts';
 import { useNow } from '../now.ts';
 import { follows, whenThere } from './straight.ts';
 import { ConnectIt, SendIt, SentThere, useStraight } from './straight.tsx';
+import { SheetIs } from '../sheet-is.tsx';
 
 const keep = (file: File) => { const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60e3); };
 /** `id` is the workout's, or a session's: a session's own workout may be one that's nowhere else. */
@@ -22,7 +23,7 @@ export function SendWorkout({ id, workout, day, starts, onClose }: { id: string;
   // (the shape of it only: what else is known of one is InFlite's)
   const make = () => { const { sport, kind, name, about, steps } = workout; return { kind: 'workout' as const, workout: { id, sport, kind, name, about, steps }, ...(day ? { day } : {}), ...(starts ? { starts } : {}) }; };
   const give = async () => { if (!file) return; if (hands) { const how = await giveAway(file, workout.name); if (how !== 'stopped') say(how === 'shared' ? 'It’s on its way' : `${file.name} is in your downloads`); return; } keep(file); say(`${file.name} is in your downloads`); };
-  return <Sheet of="" title={`Send “${workout.name}”`} onClose={onClose} footer={goes ? <SendIt of={straight} make={make} onClose={onClose} /> : error ? <Button onClick={() => again(go + 1)}>Try again</Button> : <Button kind="go" disabled={!file || !online.value} onClick={() => { void give(); }}>{online.value && !file ? 'Getting the file' : hands ? 'Share the file' : 'Download the file'}</Button>}><Stack>
+  return <Sheet of="" title={`Send “${workout.name}”`} onClose={onClose} footer={goes ? <SendIt of={straight} make={make} onClose={onClose} /> : error ? <Button onClick={() => again(go + 1)}>Try again</Button> : <Button kind="go" disabled={!file || !online.value} onClick={() => { void give(); }}>{online.value && !file ? 'Getting the file' : hands ? 'Share the file' : 'Download the file'}</Button>}><SheetIs a="c" /><Stack>
     <Select label="Where to" value={to} onChange={(x) => { straight.again(); pick(x); }} hint={goes ? undefined : about} options={all.map((x) => ({ value: x, label: TO[x].name }))} />
     {goes ? <SentThere of={straight} how={whenThere(day, today)} onFile={() => byIt(true)} /> : error ? <Text tone="bad" live>{error.message}</Text> : <><Steps>{steps(hands)}</Steps>{to === 'wahoo' && there && straight.could && <ConnectIt />}</>}<NeedsConnection>{goes ? 'Sending it needs a connection.' : 'The file needs a connection.'}</NeedsConnection></Stack></Sheet>;
 }
