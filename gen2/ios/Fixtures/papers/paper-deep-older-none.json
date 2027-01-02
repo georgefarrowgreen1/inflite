@@ -1,0 +1,34 @@
+{
+ "at": "/fitness",
+ "title": "Fitness",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "is",
+   "k": "deepSay",
+   "title": "Your training is still in the older InFlite",
+   "text": "It can be brought here, and nothing there is deleted.",
+   "acts": [
+    {
+     "id": "bring",
+     "label": "See what comes",
+     "href": "/settings/moved"
+    }
+   ]
+  },
+  {
+   "id": "still",
+   "k": "list",
+   "rows": [
+    {
+     "id": "still:routes",
+     "title": "Routes",
+     "detail": "Planned, kept and ridden from here already",
+     "glyph": "route",
+     "href": "/fitness/routes"
+    }
+   ],
+   "title": "Here meanwhile"
+  }
+ ]
+}

@@ -9,6 +9,7 @@ import { AddSheet } from '../../parts/add.tsx'; import { Trouble, useDoing } fro
 import { addDays, dayName, daysFrom, instantOn, timeAt, weekdayName } from '../../parts/words.ts';
 import { endPlan, giveBack, instead, move, moveDay, rest, swap, useFitness, usePlan, useSession, useSky, useWorkouts, went } from './reads.ts';
 import { LEVELS, REASONS, badStart, betterTime, clashOf, mondayOf, outThen, spotsOf, swapOf, weekAfter, type Spot, type Swap } from './week.ts';
+import { SheetIs } from '../../parts/sheet-is.tsx';
 
 /** What's needed of a session here. One moved on this device a moment ago has its new day and time. */
 export type Of = Pick<Session, 'id' | 'day' | 'starts' | 'sport' | 'workout' | 'is'>;
@@ -51,19 +52,19 @@ function MoveIt({ of, onClose }: { of: Of; onClose: () => void }) {
   // (what it's like out, for something that's done out there)
   const home = me.value?.home, inside = of.sport === 'strength' || of.sport === 'swim' || /-in$/.test(of.workout.id), sky = useSky(home && !inside ? day : null), hours = sky.data?.hours ?? [], then = starts ? outThen(hours, Date.parse(starts), of.is.minutes) : null, better = starts ? betterTime(hours, day, time, of.is.minutes, zone, now) : null;
   const go = () => { if (bad) return setTried(true); if (move(of, day, time || null)) onClose(); };
-  return <Sheet title={`Move “${of.workout.name}”`} onClose={onClose} footer={<Button kind="go" disabled={same} onClick={go}>{same ? 'It’s here now' : clash ? 'Move it anyway' : 'Move it'}</Button>}><Stack>
+  return <Sheet title={`Move “${of.workout.name}”`} onClose={onClose} footer={<Button kind="go" disabled={same} onClick={go}>{same ? 'It’s here now' : clash ? 'Move it anyway' : 'Move it'}</Button>}><SheetIs a="w" /><Stack>
     <Select label="Day" value={day} onChange={setDay} options={Array.from({ length: far }, (_, n) => addDays(today, n)).map((d) => ({ value: d, label: dayName(d, today) }))} /><Field label="Start" type="time" value={time} onInput={setTime} error={tried && bad ? bad : undefined} hint="Leave it empty for any time that day." />
     {then && <div role="status"><Text strong tone={then.wet ? 'bad' : undefined}>{then.say}</Text><Text size={2} tone="mut">{`${minutesSaid(of.is.minutes)} from ${time}, near ${home!.label}.`}</Text></div>}
     {better && <Button wide glyph="weather" onClick={() => setTime(better.time)}>{`${better.time} looks better: ${better.say.charAt(0).toLowerCase()}${better.say.slice(1)}`}</Button>}
     {clash && <Banner>{clash.replace(' Move it anyway?', '')}</Banner>}{spots?.some((s) => s.id === of.id) && <After spots={spots} id={of.id} to={day} />}</Stack></Sheet>;
 }
 function Clash({ of, to, onClose }: { of: Of; to: string; onClose: () => void }) {
-  const { today } = useNow(), spots = useSpots(today, of.day > to ? of.day : to), says = spots && clashOf(spots, of.id, to); return <Sheet title={`“${of.workout.name}”${onDay(to, today)}`} onClose={onClose} footer={<><Button onClick={onClose}>Leave it</Button><Button kind="go" onClick={() => { if (moveDay(of, of.starts, to)) onClose(); }}>Move it</Button></>}><Stack><Text>{says ?? 'Move it there?'}</Text>{spots && <After spots={spots} id={of.id} to={to} />}</Stack></Sheet>;
+  const { today } = useNow(), spots = useSpots(today, of.day > to ? of.day : to), says = spots && clashOf(spots, of.id, to); return <Sheet title={`“${of.workout.name}”${onDay(to, today)}`} onClose={onClose} footer={<><Button onClick={onClose}>Leave it</Button><Button kind="go" onClick={() => { if (moveDay(of, of.starts, to)) onClose(); }}>Move it</Button></>}><SheetIs a="q" /><Stack><Text>{says ?? 'Move it there?'}</Text>{spots && <After spots={spots} id={of.id} to={to} />}</Stack></Sheet>;
 }
 function WentIt({ of, onClose }: { of: Of; onClose: () => void }) {
   const [all, setAll] = useState<'completed' | 'reduced'>('completed'), [effort, setEffort] = useState<number | null>(null), [reason, setReason] = useState<Went['reason']>('none'), d = useDoing();
   const save = async () => { const r = await d.run(() => went(of.id, { completion: all, reason: all === 'reduced' ? reason : 'none', effort: effort ?? 0 })); if (r.ok) { say(r.got ?? `“${of.workout.name}” is done`); onClose(); } };
-  return <Sheet title="How did it go?" onClose={onClose} footer={<Button kind="go" disabled={!!d.busy || !online.value || effort === null} onClick={() => { void save(); }}>{d.busy ? 'Saving it' : 'Save'}</Button>}><Stack>
+  return <Sheet title="How did it go?" onClose={onClose} footer={<Button kind="go" disabled={!!d.busy || !online.value || effort === null} onClick={() => { void save(); }}>{d.busy ? 'Saving it' : 'Save'}</Button>}><SheetIs a="f" /><Stack>
     <Text tone="mut">{`${of.workout.name}, ${sizeOf(of.is, of.sport)}`}</Text><Choice label="Did you do all of it?" value={all} onChange={setAll} options={[{ value: 'completed', label: 'I did all of it' }, { value: 'reduced', label: 'I cut it short' }]} />
     {all === 'reduced' && <Select label="Why" value={reason} onChange={setReason} options={[...REASONS]} />}<Scale label="How hard was it?" value={effort} onChange={setEffort} ends={FELT_ENDS} /><NeedsConnection>Saying how it went needs a connection.</NeedsConnection><Trouble of={d.error} /></Stack></Sheet>;
 }
@@ -71,7 +72,7 @@ function WentIt({ of, onClose }: { of: Of; onClose: () => void }) {
 function Another({ of, onClose }: { of: Of; onClose: () => void }) {
   const all = useWorkouts(of.sport), f = useFitness(), n = usedOf(f.data?.numbers), [q, set] = useState(''), [most, more] = useState(12), d = useDoing(), words = q.trim().toLowerCase();
   const pick = async (id: string) => { const r = await d.run(() => swap(of.id, id), id); if (r.ok) onClose(); };
-  return <Sheet title="Another workout" onClose={onClose}><Stack><Field label="Find one" type="search" value={q} onInput={(v) => { set(v); more(12); }} /><NeedsConnection>Changing it needs a connection.</NeedsConnection><Trouble of={d.error} />
+  return <Sheet title="Another workout" onClose={onClose}><SheetIs a="i" /><Stack><Field label="Find one" type="search" value={q} onInput={(v) => { set(v); more(12); }} /><NeedsConnection>Changing it needs a connection.</NeedsConnection><Trouble of={d.error} />
     <Ready of={all} what="Workouts" lines={8}>{({ workouts }) => { const found = workouts.filter((w) => w.id !== of.workout.id && (!words || `${w.name} ${w.kind} ${w.about}`.toLowerCase().includes(words))); return !found.length ? words ? <NoMatch words={q} /> : <Text tone="mut">There are no others for this sport yet.</Text> :
       <Stack gap={2}><Rows>{found.slice(0, most).map((w) => <Row key={w.id} wrap title={w.name} detail={`${sizeOf(w.is, w.sport)}${w.mine ? ', yours' : ''}`} end={d.busy === w.id ? 'Choosing' : <Shape small label={`The shape of ${w.name}`} steps={drawnOf(w, n)} />} onOpen={online.value ? () => { void pick(w.id); } : undefined} />)}</Rows><More next={found.length > most ? 'more' : null} onMore={() => more(most + 24)} /></Stack>; }}</Ready></Stack></Sheet>;
 }
@@ -79,20 +80,20 @@ function Another({ of, onClose }: { of: Of; onClose: () => void }) {
 function ChangeIt({ of, onClose, onRest }: { of: Of; onClose: () => void; onRest?: () => void }) {
   const { today } = useNow(), all = useSession(of.id), [moving, set] = useState(false), d = useDoing(), off = !online.value; if (moving) return <MoveIt of={of} onClose={onClose} />;
   const to = (is: Swap, title: string) => { const x = all.data && swapOf(all.data.instead, is); return x && <Row key={is} wrap title={title} detail={off ? 'Needs a connection' : `${is === 'indoors' ? 'The same, on a trainer or a treadmill' : x.workout.name}, ${sizeOf(x.is, of.sport)}`} end={d.busy === is ? 'Changing it' : undefined} onOpen={off ? undefined : () => { void d.run(() => swap(of.id, x.workout), is).then((r) => { if (r.ok) onClose(); }); }} />; };
-  return <Sheet title={`Change “${of.workout.name}”`} onClose={onClose}><Stack><Trouble of={d.error} />{all.waiting ? <Waiting lines={4} /> : null}<Rows>{to('was', 'What it was going to be')}{to('shorter', 'Shorter')}{to('easier', 'Easier')}{to('indoors', 'Indoors')}
+  return <Sheet title={`Change “${of.workout.name}”`} onClose={onClose}><SheetIs a="c" /><Stack><Trouble of={d.error} />{all.waiting ? <Waiting lines={4} /> : null}<Rows>{to('was', 'What it was going to be')}{to('shorter', 'Shorter')}{to('easier', 'Easier')}{to('indoors', 'Indoors')}
     {!all.waiting && <Row wrap title="Move it" detail="Another day, or another time" onOpen={() => set(true)} />}{!all.waiting && <Row wrap title={of.day === today ? 'Rest today' : 'Rest instead'} detail="It’s taken out, and you can undo that" onOpen={() => { if (rest(of, today)) { onRest?.(); onClose(); } }} />}</Rows></Stack></Sheet>;
 }
 /** A plan with whoever's in one of their spaces, on the same day and for as long. */
 function Along({ of, onClose }: { of: Of; onClose: () => void }) {
-  const { zone } = useNow(), { spaces, ready } = useSpaces(), all = writable(spaces), from = of.starts ? timeAt(zone, of.starts) : '09:00', to = timeAt(zone, Date.parse(instantOn(zone, of.day, from)) + of.is.minutes * 6e4); if (!ready) return <Sheet title="Ask someone along" onClose={onClose}><Waiting lines={3} /></Sheet>;
-  if (!all.length) return <Sheet title="Ask someone along" onClose={onClose} footer={<Button kind="go" href="/people">Go to People</Button>}><Text>This makes a plan that you and someone else both see. You don’t share a space with anyone yet: start one in People first.</Text></Sheet>;
+  const { zone } = useNow(), { spaces, ready } = useSpaces(), all = writable(spaces), from = of.starts ? timeAt(zone, of.starts) : '09:00', to = timeAt(zone, Date.parse(instantOn(zone, of.day, from)) + of.is.minutes * 6e4); if (!ready) return <Sheet title="Ask someone along" onClose={onClose}><SheetIs a="p" /><Waiting lines={3} /></Sheet>;
+  if (!all.length) return <Sheet title="Ask someone along" onClose={onClose} footer={<Button kind="go" href="/people">Go to People</Button>}><SheetIs a="p" /><Text>This makes a plan that you and someone else both see. You don’t share a space with anyone yet: start one in People first.</Text></Sheet>;
   return <AddSheet kind="event" over={{ title: of.workout.name, space: all[0]!.id, day: of.day, from, to, notes: `${sizeOf(of.is, of.sport)}. ${of.workout.about}`.trim() }} onClose={onClose} onDone={() => { say('They can see it now'); }} />;
 }
 /** (made with a file for a bike computer, so it's fetched when it's asked for) */
 function Sending({ of, onClose }: { of: Of; onClose: () => void }) {
   const [Send, set] = useState<ComponentType<{ id: string; workout: Session['workout']; day?: string; starts?: string; onClose: () => void }> | null>(null); useEffect(() => { let on = true; void load(() => import('../../parts/fit/send.tsx')).then((m) => { if (on) set(() => m.SendWorkout); }, () => { if (on) onClose(); }); return () => { on = false; }; }, []);
-  return Send ? <Send id={of.id} workout={of.workout} day={of.day} starts={of.starts ?? undefined} onClose={onClose} /> : <Sheet title="Send it" onClose={onClose}><Waiting lines={4} /></Sheet>;
+  return Send ? <Send id={of.id} workout={of.workout} day={of.day} starts={of.starts ?? undefined} onClose={onClose} /> : <Sheet title="Send it" onClose={onClose}><SheetIs a="c" /><Waiting lines={4} /></Sheet>;
 }
 function EndIt({ onClose }: { onClose: () => void }) {
-  const d = useDoing(); return <Sheet title="End this plan?" onClose={onClose} footer={<><Button onClick={onClose}>Keep it</Button><Button kind="go" disabled={!!d.busy || !online.value} onClick={() => { void d.run(endPlan).then((r) => { if (r.ok) onClose(); }); }}>{d.busy ? 'Ending it' : 'End this plan'}</Button></>}><Stack><Text>Your activities stay. What’s planned from tomorrow goes.</Text><NeedsConnection>Ending it needs a connection.</NeedsConnection><Trouble of={d.error} /></Stack></Sheet>;
+  const d = useDoing(); return <Sheet title="End this plan?" onClose={onClose} footer={<><Button onClick={onClose}>Keep it</Button><Button kind="go" disabled={!!d.busy || !online.value} onClick={() => { void d.run(endPlan).then((r) => { if (r.ok) onClose(); }); }}>{d.busy ? 'Ending it' : 'End this plan'}</Button></>}><SheetIs a="q" /><Stack><Text>Your activities stay. What’s planned from tomorrow goes.</Text><NeedsConnection>Ending it needs a connection.</NeedsConnection><Trouble of={d.error} /></Stack></Sheet>;
 }

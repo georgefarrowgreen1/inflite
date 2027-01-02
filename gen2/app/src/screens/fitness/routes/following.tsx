@@ -10,6 +10,7 @@ import { online, useRoute } from '../../../data.ts';
 import { keptFor } from '../../../parts/map/here.ts'; import { MapView } from '../../../parts/map/map.tsx'; import { useNow } from '../../../parts/now.ts'; import { recorder } from '../../../parts/ride/here.ts'; import { Road } from '../../../parts/ride/road.tsx'; import { distance, timeAt } from '../../../parts/words.ts';
 import { drawn } from '../route.ts';
 import { foundBy } from './draft.ts'; import { figuresOf, minutesLeft, parted, saidOf } from './follow-say.ts'; import { back, chime, findBack, follow, followed, how, leaveBack, readHow, setHow, told, wakeSound } from './followed.ts'; import { stopPoints } from './stops.tsx';
+import { SheetIs } from '../../../parts/sheet-is.tsx';
 
 /** Where someone was: `at` in ms, `near` how close that is in metres, `speed` in metres a second. */
 export interface Fix { at: number; lat: number; lon: number; near: number; speed?: number }
@@ -44,5 +45,5 @@ function On({ sport, route, way, fixes, north, phone, quiet, take }: { sport: st
     map={<MapView label={`Where you are on ${way.title}`} size="fill" use="open" wanted lines={lines} points={ends} view={whole || !z ? { is: 'fit' } : { is: 'follow', turn: !north }} me={z && { at: [z.lat, z.lon], near: z.near, course }} kept={keptFor(route)} credit={found ? foundBy(found.credit) : undefined} instead={d && <RouteLine {...d} label={here > 0 && s.left ? `What’s left of ${way.title}, from where you are: ${distance(s.left)}` : `${way.title}, ${distance(way.distance)}`} />} />}
     act={!off || found || !online.value && b?.is !== 'busy' ? undefined : b?.is === 'busy' ? <Button wide onClick={() => { pressed.current = true; leaveBack(); }}>Stop looking</Button> : <Button wide glyph="route" onClick={() => { pressed.current = true; void findBack(); }}>{b?.is === 'no' ? 'Try again' : 'Find a way back'}</Button>}
     does={<><Button inputRef={first} onClick={() => { setHow({ north: !north }); all(false); }}>{north ? 'Way up' : 'North up'}</Button><Button onClick={() => all(!whole)}>{whole ? 'Follow me' : 'Whole route'}</Button><RoundButton glyph="more" label="More about following" popup="dialog" onClick={() => open(true)} /></>} />
-    {more && <Sheet title={way.title} onClose={() => open(false)}><Stack><Rows><Row wrap title={SOUND} detail={phone ? 'While InFlite’s open. For a locked phone, turn on Say it aloud before you start.' : 'While the screen’s on. A browser can’t make one once it’s off.'} end={<Sound />} /></Rows><Text size={2} tone="mut">{CARE}</Text></Stack></Sheet>}</>;
+    {more && <Sheet title={way.title} onClose={() => open(false)}><SheetIs a="c" /><Stack><Rows><Row wrap title={SOUND} detail={phone ? 'While InFlite’s open. For a locked phone, turn on Say it aloud before you start.' : 'While the screen’s on. A browser can’t make one once it’s off.'} end={<Sound />} /></Rows><Text size={2} tone="mut">{CARE}</Text></Stack></Sheet>}</>;
 }

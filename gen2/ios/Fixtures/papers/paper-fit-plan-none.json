@@ -1,0 +1,201 @@
+{
+ "at": "/fitness/plan",
+ "title": "This week",
+ "says": "1 h 14 done",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "acts": [
+  {
+   "id": "change",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "month",
+     "label": "See the month",
+     "glyph": "calendar",
+     "href": "/fitness/plan?as=month"
+    },
+    {
+     "id": "workouts",
+     "label": "Workouts",
+     "glyph": "list",
+     "href": "/fitness/workouts"
+    },
+    {
+     "id": "ill",
+     "label": "I’m ill",
+     "glyph": "ill"
+    },
+    {
+     "id": "hurt",
+     "label": "Something hurts",
+     "glyph": "plaster"
+    },
+    {
+     "id": "away",
+     "label": "Time off",
+     "glyph": "trip"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "none",
+   "k": "none",
+   "title": "No plan yet",
+   "text": "InFlite can make one that fits your week, and change it as you go.",
+   "glyph": "calendar",
+   "acts": [
+    {
+     "id": "make",
+     "label": "Make a plan",
+     "kind": "go",
+     "href": "/fitness/plan/new"
+    },
+    {
+     "id": "choose",
+     "label": "Choose a workout",
+     "href": "/fitness/workouts"
+    }
+   ]
+  },
+  {
+   "id": "days",
+   "k": "skyline",
+   "from": "2026-12-21",
+   "on": "2026-12-22",
+   "says": "Your week, a day at a time",
+   "days": [
+    {
+     "day": "2026-12-21",
+     "short": "M",
+     "name": "Monday, 21 December",
+     "says": "Monday: Round the head of the lake, done",
+     "past": true,
+     "ticked": true,
+     "cards": [
+      {
+       "id": "itm_loop",
+       "title": "Round the head of the lake",
+       "says": "10:02, 1 h 14 min, load 61",
+       "glyph": "bike",
+       "state": "done",
+       "bits": [
+        [
+         45,
+         0.34,
+         2
+        ]
+       ],
+       "href": "/fitness/activities/itm_loop",
+       "note": "Planned as Easy spin. 29 minutes longer than planned."
+      }
+     ],
+     "none": "Nothing recorded"
+    },
+    {
+     "day": "2026-12-22",
+     "short": "T",
+     "name": "Today, 22 December",
+     "says": "Today: Nothing planned",
+     "today": true,
+     "cards": [],
+     "none": "Nothing planned",
+     "acts": [
+      {
+       "id": "train",
+       "label": "I want to train",
+       "href": "/fitness/workouts"
+      },
+      {
+       "id": "off",
+       "label": "I’m not up to it",
+       "glyph": "ill",
+       "small": true,
+       "acts": [
+        {
+         "id": "ill",
+         "label": "I’m ill",
+         "glyph": "ill"
+        },
+        {
+         "id": "hurt",
+         "label": "Something hurts",
+         "glyph": "plaster"
+        },
+        {
+         "id": "away",
+         "label": "Time off",
+         "glyph": "trip"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "day": "2026-12-23",
+     "short": "W",
+     "name": "Wednesday, 23 December",
+     "says": "Wednesday: Nothing planned",
+     "cards": [],
+     "none": "Nothing planned"
+    },
+    {
+     "day": "2026-12-24",
+     "short": "T",
+     "name": "Thursday, 24 December",
+     "says": "Thursday: Nothing planned",
+     "cards": [],
+     "none": "Nothing planned"
+    },
+    {
+     "day": "2026-12-25",
+     "short": "F",
+     "name": "Friday, 25 December",
+     "says": "Friday: Nothing planned",
+     "cards": [],
+     "none": "Nothing planned"
+    },
+    {
+     "day": "2026-12-26",
+     "short": "S",
+     "name": "Saturday, 26 December",
+     "says": "Saturday: Nothing planned",
+     "cards": [],
+     "none": "Nothing planned"
+    },
+    {
+     "day": "2026-12-27",
+     "short": "S",
+     "name": "Sunday, 27 December",
+     "says": "Sunday: Nothing planned",
+     "cards": [],
+     "none": "Nothing planned"
+    }
+   ]
+  },
+  {
+   "id": "turn",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "before",
+     "label": "The week before",
+     "glyph": "back",
+     "small": true
+    },
+    {
+     "id": "after",
+     "label": "The week after",
+     "glyph": "next",
+     "small": true
+    }
+   ]
+  }
+ ]
+}
