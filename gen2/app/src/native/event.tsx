@@ -2,9 +2,9 @@
 import { useEffect } from 'preact/hooks'; import { say as pass } from '@inflite/ui';
 import { ago } from '../parts/words.ts'; import { me, online, seen, useRoute } from '../data.ts'; import { useSpaces } from '../parts/where.tsx';
 import { mayJoin } from '../screens/astra/event-words.ts'; import { EVERY, LIST, Over, PLANS, PLAN_HINT, UNSCORED, factsOf, seenSaid, useOne, usePlan, useTable, type Got, type Opens } from '../screens/astra/event.tsx';
-import { older } from './bits.ts'; import { eventPaper } from './events-paper.ts'; import type { Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import type { Part } from './paper.ts'; import { Not, sheet, usePaper, useShellSaid } from './wires.tsx';
+import { older } from './bits.ts'; import { eventPaper } from './events-paper.ts'; import { asksMore } from './here.ts'; import type { Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import type { Part } from './paper.ts'; import { Not, sheet, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => !me.value || !p.id || Object.keys(p.query).length ? <Not say={p.say} wait={false} /> : <Asks key={p.id} {...p} />;
+const Page: Maker = (p) => !me.value || !p.id || asksMore(p.query, ['on']) ? <Not say={p.say} wait={false} /> : <Asks key={p.id} {...p} />;
 export default Page;
 function Asks({ at, id, shows, say }: MakerProps) {
   const r = useRoute('astra.event', { params: { id: id! } }), shell = useShellSaid(at), again = () => r.refresh(), on = shows && seen.value && online.value && r.data?.slot !== undefined;

@@ -4,6 +4,8 @@ import type { Act, Part, Row } from './paper.ts';
 
 /** The web's own page for a place the app draws: any maker that's asked for it says it has none. */
 export const wholeOf = (at: string): string => `${at}?whole=1`;
+/** A row for what used to be that page: pressed, it's a sheet over this one in an app that draws every page (`opens`). */
+export const onward = (at: string, id: string, opens: boolean | undefined): Pick<Row, 'href' | 'press'> => opens ? { press: id } : { href: wholeOf(at) };
 /** What a picture's known to the app by. It's its address made short: another picture has another address. */
 export function keyOf(src: string): string { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < src.length; i++) { const c = src.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return `pic:${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; }
 
@@ -25,10 +27,10 @@ export function offlineSaid(at: number | undefined, { now, zone }: { now: number
   return `You’re offline. This is from ${n <= 0 ? timeAt(zone, at).replace(/^0/, '') : n === 1 ? 'yesterday' : n < 7 ? weekdayName(day) : dateName(day, today)}.`;
 }
 const many = (n: number) => n === 1 ? '1 change' : `${n} changes`;
-/** What the shell says over every page, which can't be seen under the app's: there's no connection, some of what they did hasn't gone yet, or something only they can settle. */
+/** What the shell says over every page (`?settle` is the sheet that settles it, which ./reads.ts opens wherever they are; in an app from before, it's the web's page that's shown). None of it can be seen under the app's page: there's no connection, some of what they did hasn't gone yet, or something only they can settle. */
 export function shellSaid(at: string, o: { online: boolean; waiting: number; slow: boolean; problems: { message: string }[]; /** what's said of it with no connection (`offlineSaid`) */ from?: string }): Part[] {
   const text = !o.online ? o.waiting ? `You’re offline. ${many(o.waiting)} will be sent when you’re back.` : o.from ?? 'You’re offline. This is what InFlite knew last.' : o.slow && o.waiting ? `${many(o.waiting)} still to send. InFlite keeps trying.` : '';
-  return [...(o.problems[0] ? [{ id: 'problems', k: 'list', rows: [{ id: 'problem', title: o.problems[0].message, glyph: 'cloud', tone: 'late', acts: [{ id: 'problem:see', label: 'Look at it', href: wholeOf(at) }] }] } satisfies Part] : []), ...(text ? [{ id: 'offline', k: 'say', text, quiet: true } satisfies Part] : [])];
+  return [...(o.problems[0] ? [{ id: 'problems', k: 'list', rows: [{ id: 'problem', title: o.problems[0].message, glyph: 'cloud', tone: 'late', acts: [{ id: 'problem:see', label: 'Look at it', href: `${at}?settle=1` }] }] } satisfies Part] : []), ...(text ? [{ id: 'offline', k: 'say', text, quiet: true } satisfies Part] : [])];
 }
 export const more = (id: string, on: boolean): { end?: Act } => on ? { end: { id, label: 'Show more' } } : {};
 /** Only what's there, so that nothing's said of what isn't. */

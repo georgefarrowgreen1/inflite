@@ -7,12 +7,12 @@ import { useFitness, useFitnessHome, useTraining } from '../screens/fitness/read
 import { asNow, mondayOf } from '../screens/fitness/week.ts';
 import { BringIn } from '../screens/fitness/workouts.tsx';
 import { older } from './bits.ts';
-import type { Maker, MakerProps } from './made.ts';
+import { asksMore } from './here.ts'; import type { Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { Not, sheet, usePaper, useShellSaid } from './wires.tsx';
 import { workoutsPaper } from './workouts-paper.ts';
 
-const Workouts: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || Object.keys(p.query).length || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <All {...p} />; };
+const Workouts: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || asksMore(p.query) || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <All {...p} />; };
 export default Workouts;
 function All({ at, say }: MakerProps) {
   const clock = useNow(), { today, zone } = clock, of = useRoute('workouts.list', {}), f = useFitness(), w = useTraining(mondayOf(today)), shell = useShellSaid(at), [finding, find] = useState(false);

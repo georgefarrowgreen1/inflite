@@ -1,17 +1,15 @@
 // About a chat, for the app to draw. It's read from what's open on this device, as the web's page is (../screens/chat/about.tsx), changes the same things and opens its sheets. A chat that's over, one with somebody who's blocked or whose key has changed, or a group whose list doesn't match, is the web's, which says what's wrong.
 import type { ComponentChildren } from 'preact'; import { useEffect, useRef, useState } from 'preact/hooks'; import { Sheet, say as pass } from '@inflite/ui';
 import { allOf, chats, fade, forward, keywarn, lookingBack, mine, say as send, setChat, standing, useTalk, usePhoto, type Card, type Chat as Of } from '../chat/index.ts'; import { home } from '../chat/home.ts'; import { failed, online } from '../data.ts';
-import { AddToGroup } from '../parts/chats.tsx'; import { useBlocked } from '../parts/chats-here.tsx'; import { nowHere, useNow } from '../parts/now.ts'; import { chatHref, lookingBackSaid, quietFor, standingSaid } from '../parts/talk.ts'; import { dateName, dayAt } from '../parts/words.ts'; import { at as where, go } from '../router.ts';
+import { AddToGroup } from '../parts/chats.tsx'; import { useBlocked } from '../parts/chats-here.tsx'; import { nowHere, useNow } from '../parts/now.ts'; import { chatHref, lookingBackSaid, quietFor, standingSaid } from '../parts/talk.ts'; import { dateName, dayAt } from '../parts/words.ts'; import { go } from '../router.ts';
 import { Had, Picture, Rename } from '../screens/chat/about.tsx'; import { MakeCard } from '../screens/chat/cards.tsx'; import { Large } from '../screens/chat/photos.tsx'; import { ChatPick } from '../screens/chat/pick.tsx'; import { Block, Report } from '../screens/chat/report.tsx'; import { Safety } from '../screens/chat/safety.tsx'; import { Leaving } from '../screens/chat/sure.tsx'; import { Everyone, Member, aboutThem, useHue } from '../screens/chat/who.tsx'; import { whoSaid } from '../screens/chat/words.ts';
-import { quietly } from './bits.ts'; import { FADE, HERE, PICS, QUIET, chatAboutPaper, type SharedOne } from './chat-about-paper.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { sendPic } from './run.tsx'; import { Not, picOf, sheet as open, tried, usePaper, useShellSaid } from './wires.tsx';
+import { quietly } from './bits.ts'; import { FADE, HERE, PICS, QUIET, chatAboutPaper, type SharedOne } from './chat-about-paper.ts'; import { whole } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { sendPic } from './run.tsx'; import { Till } from './till.tsx'; import { Not, picOf, sheet as open, tried, usePaper, useShellSaid } from './wires.tsx';
 
 const Page: Maker = (p) => {
-  const all = home.value === 'here' ? chats.value : null, c = all?.find((x) => x.id === p.id), odd = Object.keys(p.query).length > 0, soon = home.value === null || home.value === 'here' && !all && (standing.value === 'opening' || standing.value === 'ready');
+  const all = home.value === 'here' ? chats.value : null, c = all?.find((x) => x.id === p.id), odd = !whole() && Object.keys(p.query).length > 0, soon = home.value === null || home.value === 'here' && !all && (standing.value === 'opening' || standing.value === 'ready');
   return c && !odd && c.kind === (p.at.startsWith('/people/group/') ? 'group' : 'friend') ? <About key={c.id} {...p} chat={c} /> : <Not say={p.say} wait={soon && !odd} />;
 };
 export default Page;
-/** One of the web's sheets, shut when something in it leads somewhere else: on the web it goes with its page. */
-function Till({ shut, children }: { shut: () => void; children: ComponentChildren }) { const from = useRef(where.value.path); useEffect(() => { if (where.value.path !== from.current) shut(); }, [where.value.path]); return <>{children}</>; }
 const sheet = (made: (shut: () => void) => ComponentChildren) => open((shut) => <Till shut={shut}>{made(shut)}</Till>);
 type One = Awaited<ReturnType<typeof allOf>>[number];
 /** Gives the app one photo, once it's been opened here. It stays between this page and the app, by the name the chat's own page has for it. */
@@ -39,6 +37,6 @@ function About({ at, say, chat }: MakerProps & { chat: Of }) {
   for (const p of chat.people) does[`who:${p.account}`] = () => sheet((shut) => <Member chat={chat} who={talk.who} account={p.account} onClose={shut} />);
   for (const x of some) does[`see:${x.line}:${x.file!.id}`] = () => sheet((shut) => <Large chat={id} line={x.line} file={x.file!.id} onForward={(l) => on(l)} onClose={shut} />);
   usePaper(say, talk.chat === undefined ? undefined : !ok ? null : chatAboutPaper({ chat, who: talk.who, clock, says: group ? whoSaid(chat, talk.who) : them ? aboutThem(them, clock) : '', face, aboutOf: (p) => [chat.runs === p.account ? 'Runs this group' : '', p.came ? aboutThem(p, clock) : 'Hasn’t opened the new InFlite yet'].filter(Boolean).join('. '), ...(its ? { pic: its } : {}), ...(group && me ? { me: { name: 'You', face: face({ ...me, name: 'You' }), runs: !!runs } } : {}),
-    shared: got && { pics, files: got.files, links: got.links }, back: lookingBackSaid(back), every, off: !online.value, notes: [...shell, ...quietly('standing', stands && online.value && `${stands.title}. ${stands.text}`)] }), does);
+    shared: got && { pics, files: got.files, links: got.links }, back: lookingBackSaid(back), every, whole: whole(), off: !online.value, notes: [...shell, ...quietly('standing', stands && online.value && `${stands.title}. ${stands.text}`)] }), does);
   return <>{pics.filter((x) => !x.film).map((x) => <Pic key={x.file} line={x.line} file={x.file} on={(f) => have((was) => was.has(f) ? was : new Set([...was, f]))} />)}</>;
 }

@@ -9,12 +9,12 @@ import { useAstra, useFitness, useFitnessHome } from '../screens/fitness/reads.t
 import { startOf } from '../screens/fitness/starts.ts';
 import { KNOWN, PutOnDay, usePutting } from '../screens/fitness/workouts.tsx';
 import { older } from './bits.ts';
-import type { Maker, MakerProps } from './made.ts';
+import { asksMore } from './here.ts'; import type { Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { Not, sheet, usePaper, useShellSaid } from './wires.tsx';
 import { workoutPaper } from './workout-paper.ts';
 
-const Workout: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || Object.keys(p.query).length || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <One key={p.at} {...p} />; };
+const Workout: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || asksMore(p.query) || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <One key={p.at} {...p} />; };
 export default Workout;
 const inAstra = (s: Pick<Session, 'id'>) => `/astra/ride?session=${s.id}`;
 function One({ at, id = '', say }: MakerProps) {

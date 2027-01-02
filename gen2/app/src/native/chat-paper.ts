@@ -12,15 +12,29 @@ import { list, quietly, wholeOf } from './bits.ts';
 import type { Act, Paper, Part, Row, Said } from './paper.ts';
 
 export interface ChatIn {
+  /** something's wrong here, or there's nothing to write: said in place of the box (`insteadOf`) */ instead?: Part[]; /** they've gone to a message further up, and what's been said since isn't here */ back?: boolean;
   chat: Chat; talk: Talk; clock: { zone: string; now: number }; me: string | undefined; /** this page's own address: a link to something in InFlite is known by it */ home: string; /** how many of the newest to say */ most: number; newFrom?: string;
   readBy: (id: string) => ReadBy; /** the photo of a line, once the app has it */ photo: (line: string, file: string) => string | undefined; face: (l: Line) => { id: string; pic?: string }; /** what couldn't be sent, to go back in the box */ text?: string; /** said over every page, and that chats can't be reached */ notes: Part[];
   /** the app has the glass look (./here.ts): who it's with is at the top with their face, which is the way to all about the chat, and what else can be sent is beside the box */ glass?: boolean; top?: { id: string; pic?: string };
   /** the app built from the ground up (`whole()`): an invitation's answered where it is, and somebody typing is seen to be. `day`: how their own day looks then, once it's known */ whole?: boolean; day?: (line: string) => { has: boolean; say: string } | undefined;
 }
-/** Whether it's a chat the app may draw: open here, everyone in it who they should be, nobody blocked, nothing ended, and nothing in the box that the app's couldn't hold. Whatever isn't known to be so is the web's page, which says what's wrong and what to do about it. */
+/** Whether it's a chat the app may draw: open here, everyone in it who they should be, nobody blocked, nothing ended, and nothing in the box that the app's couldn't hold. Whatever isn't known to be so is the web's page in an app from before, which says what's wrong and what to do about it. One that draws every page has that said on its own (`insteadOf`). */
 export const plainOne = (chat: Chat, talk: Pick<Talk, 'chat' | 'who' | 'draft'>, blocked: ReadonlySet<string>, o: { mine: boolean; late: boolean }): boolean =>
   !!talk.chat && !chat.over && !talk.chat.over && !chat.keyChanged && !chat.people.some((p) => p.keyChanged || blocked.has(p.account)) && (talk.who.state === 'right' || talk.who.state === 'looking' && !o.late) && !talk.who.unknown.length && !o.mine
   && !talk.draft.files?.length && !talk.draft.card && !talk.draft.re && !talk.draft.at?.length;
+
+/** What's in place of the box, where nothing can be sent: why, and what to do about it, as the web's page says it (../screens/chat/open.tsx, who.tsx). Undefined while there's nothing wrong. */
+export function insteadOf(chat: Chat, talk: Pick<Talk, 'chat' | 'who' | 'lines' | 'older'>, blocked: ReadonlySet<string>, o: { late: boolean; online: boolean }): Part[] | undefined {
+  const group = chat.kind === 'group', called = first(chat.name), them = group ? undefined : chat.people[0], ended = chat.over ?? talk.chat?.over, { who } = talk, note = (id: string, text: string, acts: Act[], bad?: true): Part => ({ id, k: 'note', text, ...(bad ? { bad } : {}), ...(acts.length ? { acts } : {}) });
+  if (ended) { const some = !!talk.older || talk.lines.some((l) => !l.happened); return [note('over', `${ended === 'left' ? 'You’re not in this group any more.' : group ? 'This group has ended.' : `You and ${called} can’t chat now.`}${!some ? '' : ended === 'left' ? ' What was said while you were is still here.' : ' What’s been said is still here.'}`, [])]; }
+  if (them && blocked.has(them.account)) return [note('blocked', `You’ve blocked ${called}. They aren’t told.`, [{ id: 'unblock', label: 'Unblock', ...(o.online ? {} : { off: true as const }) }])];
+  const changed = chat.people.filter((p) => p.keyChanged); if (changed.length) return changed.map((p) => note(`key:${p.account}`, `${group ? p.name : called}’s key has changed, as it does on a new device. Check it’s them before you send anything.`, [{ id: `safety:${p.account}`, label: 'Check it’s them' }], true));
+  if (who.state === 'wrong' || who.unknown.length) return [note('wrong', `InFlite’s list of who’s here doesn’t match the group’s own. Nothing will be sent until it does.${who.unknown.map((p) => ` ${p.name} is on InFlite’s list, but nobody here added them.`).join('')}${o.online ? '' : ' This will be looked at again when you’re back online.'}`, [...(o.online ? [{ id: 'again', label: 'Look again' }] : []), { id: 'here', label: 'See who’s here' }, ...who.unknown.map((p): Act => ({ id: `report:${p.account}`, label: who.unknown.length > 1 ? `Report ${p.name}` : 'Report', kind: 'danger' }))], true)];
+  if (who.state === 'looking' && o.late) return [{ id: 'looking', k: 'say', quiet: true, text: o.online ? 'Checking who’s here' : 'Who’s here will be checked when you’re back online.' }];
+  return undefined;
+}
+/** What's to go with their words, which the app's box can't show. */
+export const withSaid = (d: Talk['draft']): string => { const n = d.files?.length ?? 0; return [n || d.card ? n > 1 ? `${n} things are to go with what you write` : 'Something’s to go with what you write' : '', d.re ? 'You’re answering a message' : ''].filter(Boolean).join('. '); };
 
 const KIND = { event: 'Event', times: 'Vote on a time', note: 'Note', place: 'Place', item: 'In InFlite' } as const;
 /** What the app doesn't draw itself, each in a few words. The rest of it is on the web's page, at this message. */
@@ -30,9 +44,11 @@ function restOf(l: Line, shown: boolean, carded: boolean): string[] {
     ...others.map((f) => f.kind === 'video' ? 'Video' : f.kind === 'voice' ? 'Recording' : f.name ?? 'File'), ...(c && !carded ? [c.is === 'note' && c.list?.length ? `List: ${c.title}` : `${KIND[c.is]}: ${c.is === 'place' ? c.name : c.title}`] : [])];
 }
 const reasons = (l: Line): string => { const g = l.going; if (g?.state !== 'stopped') return ''; const out = isOut(l); return g.why === 'key' ? 'Waiting: check it’s them' : g.why === 'who' ? 'Waiting: check who’s here' : `${out ? 'Not sent. ' : 'That change wasn’t made. '}${g.said ?? (out ? 'InFlite couldn’t take it.' : '')}`.trim(); };
+/** All of one message, and what can be done with it: a sheet of this page, or in an app from before the web's page at it. */
+const seeing = (o: ChatIn, line: string): string => o.whole ? `${chatHref(o.chat.id, o.chat.kind === 'group')}?see=${encodeURIComponent(line)}` : chatHref(o.chat.id, o.chat.kind === 'group', line);
 /** An invitation, a time that was chosen, or something that's in a space, for the app to draw as it is. The answers' ids begin with which it is, so that the app can turn it over as it's pressed. */
 export function planOf(l: Line, o: ChatIn): Said['plan'] {
-  const c = l.body?.card, { zone, now } = o.clock, today = dayAt(zone, now), here = chatHref(o.chat.id, o.chat.kind === 'group', l.id); if (!o.whole || l.not || !c) return;
+  const c = l.body?.card, { zone, now } = o.clock, today = dayAt(zone, now), here = seeing(o, l.id); if (!o.whole || l.not || !c) return;
   if (c.is === 'item') { const x = { id: c.id, type: c.type } as Parameters<typeof hrefOf>[0]; return { title: c.title, glyph: glyphOf(x), href: hrefOf(x) }; }
   const day = o.day?.(l.id), its = day?.has && 'It’s in your day';
   if (c.is === 'times') {
@@ -47,7 +63,7 @@ export function planOf(l: Line, o: ChatIn): Said['plan'] {
 }
 /** One thing said. `newest`: it's the last of yours, which says how far it's got. */
 export function saidOf(l: Line, o: ChatIn, newest: boolean): Said {
-  const { chat, clock } = o, group = chat.kind === 'group', path = chatHref(chat.id, group), here = chatHref(chat.id, group, l.id), t = l.body?.t, pic = l.not ? undefined : l.files.map((f) => f.kind === 'photo' && !f.once && !f.gone ? o.photo(l.id, f.id) : undefined).find((x) => x), out = isOut(l);
+  const { chat, clock } = o, group = chat.kind === 'group', here = seeing(o, l.id), t = l.body?.t, pic = l.not ? undefined : l.files.map((f) => f.kind === 'photo' && !f.once && !f.gone ? o.photo(l.id, f.id) : undefined).find((x) => x), out = isOut(l);
   const re = l.body?.re, nameOf = (a: string) => a === o.me ? 'you' : chat.people.find((p) => p.account === a)?.name ?? o.talk.lines.find((x) => x.by === a)?.name ?? 'someone who’s left', link = t && !l.body?.at && !re ? bareLink(t, o.home) : null, item = itemIn(link?.path);
   const plan = planOf(l, o), rest = l.not ? [] : restOf(l, !!pic, !!plan), marks = new Map<string, number>(); for (const { mark: { r } } of l.marks) if (r) marks.set(r, (marks.get(r) ?? 0) + 1);
   const labels = [...(re ? [`Answering ${group ? nameOf(re.by) : first(nameOf(re.by))}: ${re.t}`] : []), ...rest, ...(l.body?.fwd && !l.not ? ['Forwarded'] : []), ...(l.edited && !l.not ? ['Edited'] : []), ...(marks.size ? [[...marks].map(([r, n]) => n > 1 ? `${r} ${n}` : r).join(' ')] : [])];
@@ -77,12 +93,12 @@ const stopped = (lines: Line[]): Row[] => lines.filter((l) => l.going?.state ===
 const held = (l: Later): boolean => !!l.stuck || l.going?.state === 'stopped';
 export function chatPaper(o: ChatIn): Omit<Paper, 'at'> {
   const { chat, talk } = o, group = chat.kind === 'group', path = chatHref(chat.id, group), called = first(chat.name), head = headSaid(chat, talk.typing, o.clock, talk.who), items = saidAll(o), bare = !talk.older && !talk.lines.some((l) => !l.happened), earlier = talk.lines.length > o.most || !!talk.older, nHeld = talk.later.filter(held).length;
-  const nobody = !bare ? '' : !chat.fresh ? `Nothing’s been said in the last ${chatDays} days. Messages go ${chatDays} days after they’re sent.` : `Nothing’s been said yet. ${group && chat.fresh.by ? `${first(chat.people.find((p) => p.account === chat.fresh!.by)?.name ?? 'Someone')} added you. You can read what’s said from now on.` : `What you write is sealed on this device. Only ${group ? 'the people in this group' : `you and ${called}`} can read it.`}`, text = o.text ?? talk.draft.t;
+  const nobody = !bare || o.instead && chat.fresh ? '' : !chat.fresh ? `Nothing’s been said in the last ${chatDays} days. Messages go ${chatDays} days after they’re sent.` : `Nothing’s been said yet. ${group && chat.fresh.by ? `${first(chat.people.find((p) => p.account === chat.fresh!.by)?.name ?? 'Someone')} added you. You can read what’s said from now on.` : `What you write is sealed on this device. Only ${group ? 'the people in this group' : `you and ${called}`} can read it.`}`, text = o.text ?? talk.draft.t, withs = o.whole ? withSaid(talk.draft) : '';
   const whole: Act = { id: 'whole', label: 'Photos, voice and more', glyph: 'plus', /* (pressed, it takes what's been typed with it: chat.tsx) */ ...(o.whole && o.glass ? {} : { href: wholeOf(path) }) }, about = `${path}/about`, on = !group && !!chat.people[0]?.online, face = { id: o.top?.id ?? chat.id, name: chat.name, ...(o.top?.pic ? { pic: o.top.pic } : {}) };
   // (there's a line at the top for one thing. Every chat that's drawn here is sealed, so where they are says more)
   return { title: chat.name, says: o.glass && head.said || `${head.sealed ? 'Sealed' : ''}${head.sealed && head.said ? '. ' : ''}${head.said}`, look: o.whole ? 'plain' : 'strip', parts: [
     ...(o.glass ? [{ id: 'who', k: 'faces', items: [{ id: 'who', name: chat.name, face, ...(on ? { on } : {}), href: about }] } satisfies Part] : []), ...quietly('bare', nobody), ...(items.length || earlier ? [{ id: 'talk', k: 'talk', items, ...(earlier ? { more: { id: 'earlier', label: talk.older?.error && talk.lines.length <= o.most ? 'The rest can’t be reached just now. Try again' : 'Earlier messages', ...(talk.older?.waiting && talk.lines.length <= o.most ? { off: true } : {}) } } : {}) } satisfies Part] : []),
-    ...list('stopped', stopped(talk.lines)), ...(talk.later.length ? list('later', [{ id: 'later', title: nHeld ? `${count(nHeld, 'message')} to be sent later ${nHeld === 1 ? 'needs' : 'need'} you` : `${talk.later.length} to be sent later`, glyph: 'clock', ...(nHeld ? { tone: 'late' as const } : {}), href: wholeOf(path) }]) : []),
-    ...o.notes, ...quietly('notyet', !group && chat.people[0]?.came === false && notYetSaid(chat.name)), ...(o.glass ? [{ id: 'add', k: 'acts', acts: [whole] } satisfies Part] : []), { id: 'say', k: 'field', hint: group ? 'Message' : `Message ${called}`, send: 'Send', ...(text ? { text } : {}) }],
-    ...(o.glass ? {} : { acts: [whole, { id: 'about', label: 'About this chat', glyph: 'more', href: about }] }), up: { href: '/people', label: 'People' } };
+    ...(o.back ? list('newest', [{ id: 'newest', title: 'Go to the newest', glyph: 'down', press: 'newest' }]) : []), ...list('stopped', stopped(talk.lines)), ...(talk.later.length ? list('later', [{ id: 'later', title: nHeld ? `${count(nHeld, 'message')} to be sent later ${nHeld === 1 ? 'needs' : 'need'} you` : `${talk.later.length} to be sent later`, glyph: 'clock', ...(nHeld ? { tone: 'late' as const } : {}), ...(o.whole ? { press: 'later' } : { href: wholeOf(path) }) }]) : []),
+    ...o.notes, ...quietly('notyet', !group && chat.people[0]?.came === false && notYetSaid(chat.name)), ...(o.instead ? o.instead : [...(withs ? list('with', [{ id: 'with', title: withs, glyph: 'attach', press: 'whole' }]) : []), ...(o.glass ? [{ id: 'add', k: 'acts', acts: [whole] } satisfies Part] : []), { id: 'say', k: 'field', hint: group ? 'Message' : `Message ${called}`, send: 'Send', ...(text ? { text } : {}) } satisfies Part])],
+    ...(o.glass ? {} : { acts: [...(o.instead ? [] : [whole]), { id: 'about', label: 'About this chat', glyph: 'more', href: about }] }), up: { href: '/people', label: 'People' } };
 }

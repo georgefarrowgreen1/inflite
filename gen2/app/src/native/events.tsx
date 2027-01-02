@@ -2,9 +2,9 @@
 import { useState } from 'preact/hooks'; import { say as pass } from '@inflite/ui';
 import { call, me, online, refresh, useRoute } from '../data.ts'; import { useNow } from '../parts/now.ts'; import { useSpaces } from '../parts/where.tsx'; import { go } from '../router.ts';
 import { cafes } from '../screens/astra/courses.ts'; import { parted } from '../screens/astra/event-words.ts'; import { Meet, eventHref } from '../screens/astra/events.tsx'; import { MakeEvent } from '../screens/astra/make.tsx';
-import { older } from './bits.ts'; import { eventsPaper, nextOf } from './events-paper.ts'; import type { Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
+import { older } from './bits.ts'; import { eventsPaper, nextOf } from './events-paper.ts'; import { asksMore } from './here.ts'; import type { Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => !me.value || Object.keys(p.query).length ? <Not say={p.say} wait={false} /> : <All {...p} />;
+const Page: Maker = (p) => !me.value || asksMore(p.query, ['new']) ? <Not say={p.say} wait={false} /> : <All {...p} />;
 export default Page;
 const FEW = 10, MORE = 40;
 function All({ at, say }: MakerProps) {

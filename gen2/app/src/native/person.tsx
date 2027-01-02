@@ -23,7 +23,7 @@ import { ago, dayName } from '../parts/words.ts';
 import { go } from '../router.ts';
 import { Join, joinThem } from '../screens/person.tsx';
 import { older } from './bits.ts';
-import { whole } from './here.ts';
+import { asksMore, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { dials, personPaper, type Got } from './person-paper.ts';
 import { openOut } from './out.ts';
@@ -31,8 +31,8 @@ import { Not, picOf, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
 type Them = Extract<Item, { type: 'person' }>;
 const Page: Maker = (p) => {
-  const of = useRoute('people.get', p.id && whole() && !Object.keys(p.query).length ? { params: { id: p.id } } : null), d = of.data, clock = useNow();
-  return !me.value || !p.id || !whole() || Object.keys(p.query).length || d && d.person?.type !== 'person' || !d && of.error && !of.waiting ? <Not say={p.say} wait={false} />
+  const of = useRoute('people.get', p.id && whole() && !asksMore(p.query, ['on']) ? { params: { id: p.id } } : null), d = of.data, clock = useNow();
+  return !me.value || !p.id || !whole() || asksMore(p.query, ['on']) || d && d.person?.type !== 'person' || !d && of.error && !of.waiting ? <Not say={p.say} wait={false} />
     : d ? <One key={p.id} {...p} them={d.person as Them} got={d} notes={older(of, online.value, clock, 'person:again')} again={() => of.refresh()} /> : <Not say={p.say} wait />;
 };
 function One({ at, say, them, got, notes, again }: MakerProps & { them: Them; got: Got; notes: ReturnType<typeof older>; again: () => Promise<void> }) {

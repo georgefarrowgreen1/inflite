@@ -1,9 +1,9 @@
 // What Ask remembers, for the app to draw: said, changed, taken away and answered as the web's own page does (../screens/likes.tsx), whose sheets it opens.
 import { useRef, useState } from 'preact/hooks'; import { say as pass } from '@inflite/ui';
 import { call, failed, me, online, refresh, useRoute } from '../data.ts'; import { useNow } from '../parts/now.ts'; import type { LikeTimes } from '../parts/likes.ts'; import { Before, Clear, Room, Write } from '../screens/likes.tsx';
-import { older } from './bits.ts'; import { LONG, likesPaper, without } from './likes-paper.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
+import { older } from './bits.ts'; import { LONG, likesPaper, without } from './likes-paper.ts'; import { asksMore } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => !me.value || Object.keys(p.query).length ? <Not say={p.say} wait={false} /> : <All {...p} />;
+const Page: Maker = (p) => !me.value || asksMore(p.query) ? <Not say={p.say} wait={false} /> : <All {...p} />;
 export default Page;
 const again = () => refresh((n) => n === 'likes.get' || n === 'likes.waiting');
 /** One of the three InFlite checks, in the web's own sheet: as it is now, so that a second time kept clear goes with the first and not in place of it. */

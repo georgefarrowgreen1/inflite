@@ -2,9 +2,9 @@
 import { useRef, useState } from 'preact/hooks'; import { say as pass } from '@inflite/ui';
 import { call, failed, me, online, refresh, useRoute } from '../data.ts'; import { approving, undoPlan } from '../parts/acts.tsx'; import { useNow } from '../parts/now.ts';
 import { approveAll } from '../screens/ask/together.ts'; import { useClashes } from '../screens/ask/clashes.ts';
-import { older } from './bits.ts'; import { backOf, here, jobsPaper, leftOf, ticked, turned, unkept, type CameOf } from './jobs-paper.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, tried, usePaper, useShellSaid } from './wires.tsx';
+import { older } from './bits.ts'; import { backOf, here, jobsPaper, leftOf, ticked, turned, unkept, type CameOf } from './jobs-paper.ts'; import { asksMore } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, tried, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => !me.value || Object.keys(p.query).length ? <Not say={p.say} wait={false} /> : <All {...p} />;
+const Page: Maker = (p) => !me.value || asksMore(p.query, ['start', 'to']) ? <Not say={p.say} wait={false} /> : <All {...p} />;
 export default Page;
 const UP = { href: '/settings', label: 'Settings' }, again = () => refresh((n) => n === 'jobs.list');
 function All({ at, say }: MakerProps) {

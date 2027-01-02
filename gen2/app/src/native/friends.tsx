@@ -2,9 +2,9 @@
 import { useMemo, useState } from 'preact/hooks'; import { keepable, lengthOf } from '@inflite/fit/route/line.ts';
 import { failed, me, online, useItem, useRoute } from '../data.ts'; import { act } from '../parts/acts.tsx'; import { useRouteLine } from '../parts/day-pictures.tsx'; import { ahead } from '../parts/days.ts'; import { useDays } from '../parts/days.tsx'; import { faceOf } from '../parts/faces.ts'; import { votesOf } from '../parts/facts.ts';
 import { Words } from '../parts/fit/outing.tsx'; import { like, waiting } from '../parts/fit/said.ts'; import { PickYours } from '../parts/fit/together.tsx'; import { useNames } from '../parts/names.ts'; import { useNow } from '../parts/now.ts'; import { whoIsIn } from '../parts/rights.ts';
-import { older } from './bits.ts'; import { friendsPaper, optionOf, outingsIn, shareOf, type Next } from './friends-paper.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import type { Face } from './paper.ts'; import { Not, picOf, sheet, usePages, usePaper, useShellSaid } from './wires.tsx';
+import { older } from './bits.ts'; import { friendsPaper, optionOf, outingsIn, shareOf, type Next } from './friends-paper.ts'; import { asksMore } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import type { Face } from './paper.ts'; import { Not, picOf, sheet, usePages, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => !me.value || Object.keys(p.query).length ? <Not say={p.say} wait={false} /> : <Everyone {...p} />;
+const Page: Maker = (p) => !me.value || asksMore(p.query) ? <Not say={p.say} wait={false} /> : <Everyone {...p} />;
 export default Page;
 const LINE = 40_000, PAGE = 20, UP = { href: '/fitness', label: 'Fitness' };
 function Everyone({ at, say }: MakerProps) {

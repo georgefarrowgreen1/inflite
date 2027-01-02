@@ -15,6 +15,9 @@ export const glassy = (): boolean => (hello.value?.can.native ?? 0) >= 2;
 export const daily = (): boolean => (hello.value?.can.native ?? 0) >= 3;
 /** Whether it's the app that was built from the ground up: a month, a plan, a person and an activity are its own pages too. */
 export const whole = (): boolean => (hello.value?.can.native ?? 0) >= 4;
+/** Whether a `?` after an address is for the web's page to answer, which is then read. `knows`: what that page does something with. An app that draws every page takes no notice of any other, as from a link that's been through
+ *  somewhere else, or an address that's out of date; for one from before, any at all is the web's. */
+export const asksMore = (query: Record<string, string>, knows: readonly string[] = []): boolean => Object.keys(query).some((k) => !whole() || knows.includes(k));
 /** Whether it draws the weather a day at a time, and anywhere's as well as home's. */
 export const skied = (): boolean => (hello.value?.can.native ?? 0) >= 5;
 /** Whether recording a ride is its own page, and it looks for their sensors as that opens. */
