@@ -1,4 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { MADE, OFFERS, TRIED } from '../../packages/purse/test/made.ts';
+import * as S from '../src/screens/money/said.ts';
 import type { Cash, Answer } from '../src/screens/money/sums.ts';
 import { ageSaid, between, costAll, costOf, currenciesOf, dueNow, heldTotals, holdingsOf, monthSaid, monthsOf, outBy, owedAfter, paidPatch, settledUp, shared, sharesOf, soldOf, sumsSaid, totals, watchingOf, type Holding } from '../src/screens/money/sums.ts';
 import { coins } from '../src/parts/words.ts'; import { paidPatch as corePaid } from '../../services/core/src/views/day.ts';
@@ -170,4 +172,37 @@ test('what a holding in dollars has made is said in pounds too, and where it’s
   const of = (d: Partial<Cash['data']>) => H.accountOf(share('x', 'X.L', 1, d).data); assert.deepEqual([of({ held: 'isa', account: 'Broker' }), of({ held: 'isa', account: 'My ISA' }), of({ held: 'sipp' }), of({ account: 'Broker' }), of({})], ['ISA, Broker', 'My ISA', 'Pension', 'Broker', undefined]);
   assert.deepEqual(['Its prices don’t cover all the days it’s been held', 'Your connection only says what it’s worth now', 'There’s only what you last wrote down for it', 'It comes to more than InFlite can add up'].map((why) => H.undrawn([{ name: 'A', why }, { name: 'B', why }])[0]!.slice(27)), ['Their prices don’t cover all the days they’ve been held.', 'Your connection only says what they’re worth now.', 'There’s only what you last wrote down for them.', 'They come to more than InFlite can add up.']);
   assert.deepEqual([120, 61.42, .0000005].map(Tr.typedMany), ['120', '61.42', '0.0000005']); assert.equal(unitsFrom(Tr.typedMany(.0000005)), .0000005);
+});
+
+/* ---- what's left until payday, and a cost (packages/purse, said by screens/money/said.ts). The same made-up month the sums are proved with. ---- */
+test('what’s left is said in every state there is, and never as so much a day where that isn’t known', () => {
+  const at: Record<string, string> = { JANUARY: '2027-01-12', PUTTING: '2026-12-31', WAITS: '2026-12-31', LAST: '2026-12-30' }, said = (k: keyof typeof MADE) => { const x = S.headSaid(MADE[k], at[k] ?? '2026-12-22'); return `${x.value} ${x.says}`; };
+  assert.deepEqual((['EXAMPLE', 'BALANCE', 'PUTTING', 'LAST', 'OVERDRAWN', 'OVER', 'BEHIND', 'WAITS', 'PLAIN', 'OUT'] as const).map(said), ['£412 about £40 a day after bills', '£412 about £12 a day after bills, going by your balance', '£918 about £28 a day after bills and £115 put by', '£250 £200 after bills, until tomorrow',
+    '£412 left, but Joint is £388 overdrawn', '£412 left, with £620 of bills before the 31st', '£652 left on 14 December', '£412 left on 30 December', '£412 left this month', '£120 more out than in since the 30th']);
+  for (const k of Object.keys(MADE) as (keyof typeof MADE)[]) { if (!MADE[k].rate || MADE[k].rate!.days <= 3) assert.doesNotMatch(said(k), /a day/, k); assert.doesNotMatch(said(k), /undefined|NaN|null/); }
+  const rent = { id: 'itm_r', title: 'Hollin Lettings', on: '2026-12-05', amount: 90000, is: 'regular' as const }; assert.equal(S.headSaid({ ...MADE.EXAMPLE, due: [...MADE.EXAMPLE.due, rent] }, '2026-12-22').says, 'about £40 a day after bills and £900 that usually goes on the 5th');
+  assert.equal(S.headSaid({ ...MADE.EXAMPLE, due: [], up: {}, by: null, ahead: [], sorts: null }, '2026-12-22').says, 'about £40 a day', 'with no bills in Money, none are said to be off it'); assert.equal(S.alsoSaid(MADE.ALSO), '€400 is due on the 28th, and £700 usually comes on the 28th.');
+  assert.deepEqual([...MADE.OVER.due, rent, { ...rent, is: 'taken' as const, on: '2026-12-20' }].map((d) => S.dueSaid(d, '2026-12-22')), ['Marked paid, and not on a statement yet', 'Due Sunday', 'Due 29 December', 'Usually goes on the 5th', 'Taken on 20 December, and not on a statement yet'].map((x) => x.replace('Taken on', 'Taken')));
+});
+test('a sort is said beside what’s usual by the same day, and nothing’s made of a few pounds', () => {
+  const p = MADE.EXAMPLE, of = (id: string, more: object = {}) => S.sortSaid({ ...p, ...more }, p.sorts!.find((s) => s.id === id)!, '2026-12-22').says, food = p.sorts!.find((s) => s.id === 'food')!; assert.equal(of('food'), 'on food, £24 less than usual');
+  assert.equal(S.besideSaid(p, { ...food, beside: { by: -2400, than: 'last' }, was: { name: 'November', days: [] } }), '£24 less than by now in November'); assert.equal(S.besideSaid(p, { ...food, beside: { by: 400, than: 'usual' } }), 'about the same as usual'); assert.equal(S.besideSaid(p, { ...food, beside: undefined }), '');
+  assert.equal(S.sortSaid({ ...MADE.BEHIND, behind: 8 }, { ...food, out: 15180 }, '2026-12-22').says, 'on food by 14 December, £24 less than usual by then'); assert.equal(S.sortSaid(p, { ...food, id: 'other', label: 'Other', ink: null, beside: undefined }, '2026-12-22').says, 'on everything else');
+});
+test('typing 120 says what the app says', () => {
+  const say = (n: number, p = MADE.EXAMPLE) => { const x = S.triedSaid(p, TRIED.find((t) => t.cost === n)!, '2026-12-22'); return [x.value, x.says, x.title, x.then]; };
+  assert.deepEqual(say(12000), ['£27', 'a day, if you spend £120', 'Just about. £28 a day is usual.', 'Wait until payday on the 31st and it’s easy.']); assert.deepEqual(say(10000), ['£29', 'a day, if you spend £100', 'Comfortable. £28 a day is usual.', undefined]);
+  assert.deepEqual(say(20000), ['£18', 'a day, if you spend £200', 'That’s tight. £28 a day is usual.', 'Payday’s the 31st.']); assert.deepEqual(say(40000), ['£0', 'a day, if you spend £400', 'That’s £38 more than there is after bills.', 'Payday’s the 31st.']);
+  const plain = { cost: 12000, day: 2689, is: 'plain' as const, wait: false }; assert.equal(S.triedSaid({ ...MADE.EXAMPLE, usual: null }, plain, '2026-12-22').title, 'That leaves £27 a day until the 31st.'); assert.equal(S.triedSaid(MADE.ALSO, plain, '2026-12-22').then, '€400 is due on the 28th, and £700 usually comes on the 28th.');
+  assert.equal(S.triedSaid(MADE.LAST, { cost: 15000, day: 5000, is: 'plain', wait: false }, '2026-12-30').title, 'That leaves £50 until payday tomorrow.'); assert.equal(S.triedSaid(MADE.EXAMPLE, TRIED[1]!, '2026-12-22').note, undefined); assert.equal(S.triedSaid(MADE.UNCHECKED, TRIED[1]!, '2026-12-22').note, 'This goes by what’s come in and gone out since the 30th. There’s no balance to check it with.');
+});
+test('the year says “kept” only where nothing in it may have been moved', () => {
+  const p = MADE.EXAMPLE, y = p.year!; assert.deepEqual(S.yearSaid(p, y), { value: '£1,750', says: 'kept this year so far' }); assert.equal(S.yearSaid(p, { ...y, sure: false }).says, 'more in than out this year so far'); assert.deepEqual(S.yearSaid(p, { ...y, kept: -9000, from: '2026-02' }), { value: '£90', says: 'more out than in since February' });
+  const bar = (id: number, sure = true) => S.monthKept(p, { ...y, sure }, y.months[id]!); assert.deepEqual([bar(0), bar(0, false), bar(6), bar(11), S.monthKept(p, y, { id: '2026-02', name: 'February', kept: null }), S.monthKept(p, y, { id: '2026-02', name: 'February', kept: 5000, partly: true })], ['£205 kept', '£205 more in than out', '£100 more out than in', 'Not over yet. £412 left so far', 'No payments', '£50 kept. Only part of it is here']);
+});
+test('putting by says how far it’s got, and there’s one thing to offer with what each of its buttons does', () => {
+  const b = MADE.PUTTING.by!; assert.equal(S.bySaid(MADE.EXAMPLE.by!, 'GBP'), 'Put £115 by from each of the next three paydays and Bike insurance would be covered.'); assert.equal(S.bySaid({ ...MADE.EXAMPLE.by!, each: 34000, on: ['2026-12-31'] }, 'GBP'), 'Put £340 by from the next payday and Bike insurance would be covered.');
+  assert.deepEqual([0, 1, 3].map((done) => S.bySaid({ ...b, done }, 'GBP')), ['None done, three to go.', 'One done, two to go.', 'All three done.'].map((x) => `£115 from each payday for Bike insurance. ${x}`));
+  for (const o of OFFERS) { const x = S.offerSaid(MADE.EXAMPLE, o, '2026-12-22', 2752); assert.ok(x?.text && x.yes, o.is); assert.doesNotMatch(JSON.stringify(x), /undefined|NaN|!/); } assert.equal(S.offerSaid(MADE.EXAMPLE, OFFERS[0]!, '2026-12-22', 2752)!.then, 'You thought about £120. It would leave about £28 a day.');
+  assert.equal(S.offerSaid(MADE.EXAMPLE, { key: 'x', is: 'yearly', payment: 'itm_1', title: 'Bike insurance', on: '2026-03-14' }, '2026-12-22', null, -34000)!.text, 'Bike insurance was £340 on 14 March. Is that once a year?');
 });
