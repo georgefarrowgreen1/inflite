@@ -1,0 +1,24 @@
+{
+ "at": "/money/ahead",
+ "title": "Looking ahead",
+ "look": "plain",
+ "up": {
+  "href": "/money/held",
+  "label": "Investments"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "Nothing of yours pays dividends yet",
+   "text": "When something you hold does, you can see here where it could get to.",
+   "acts": [
+    {
+     "id": "income",
+     "label": "Go to Dividends",
+     "href": "/money/income"
+    }
+   ]
+  }
+ ]
+}

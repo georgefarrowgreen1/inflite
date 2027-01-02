@@ -1,0 +1,29 @@
+{
+ "at": "/money/isa",
+ "title": "ISA",
+ "look": "plain",
+ "up": {
+  "href": "/money/held",
+  "label": "Investments"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "Nothing paid in yet, 2026–27",
+   "text": "Say what you’ve paid in this tax year, to any ISA."
+  },
+  {
+   "id": "add",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "add",
+     "label": "Add a payment in",
+     "glyph": "plus",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

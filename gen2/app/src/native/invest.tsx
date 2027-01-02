@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { say as pass } from '@inflite/ui';
 import { failed, me, online, useRoute } from '../data.ts'; import { putBack } from '../parts/acts.tsx'; import { useNames } from '../parts/names.ts'; import { useNow } from '../parts/now.ts'; import { keptAs } from '../parts/rights.ts'; import { changedSaid, stillNews } from '../parts/said.ts'; import { MoveSheet, useSpaces, useWhyNot } from '../parts/where.tsx'; import { dayAt } from '../parts/words.ts'; import { go } from '../router.ts';
 import { HoldingSheet, learn, pathOf, spent } from '../screens/money/add.tsx'; import { AlertSheet, alertSaid, ownAlert } from '../screens/money/alert.tsx'; import { Past, followIt, removeAsk, removeIt, useSplit, whichOf } from '../screens/money/company.tsx'; import { boughtIn, type Over } from '../screens/money/held.ts'; import { useAgain } from '../screens/money/invest.tsx'; import { FormSheet } from '../screens/money/sheets.tsx'; import { isSold, type Answer } from '../screens/money/sums.ts'; import { TradeSheet } from '../screens/money/trade.tsx'; import { quotedOf } from '../screens/money/trades.ts';
-import { older as aged } from './bits.ts'; import { SPANS, drawnOf, investPaper } from './invest-paper.ts'; import type { Does, MakerProps } from './made.ts'; import { openOut } from './out.ts'; import { AGAIN, lost } from './page-bits.ts'; import type { Part } from './paper.ts'; import type { PriceDrawn } from './parts-invest.ts'; import { sheet, usePaper, useShellSaid } from './wires.tsx';
+import { older as aged } from './bits.ts'; import { veiled } from './held-bits.ts'; import { deep14 } from './here.ts'; import { SPANS, drawnOf, investPaper } from './invest-paper.ts'; import type { Does, MakerProps } from './made.ts'; import { openOut } from './out.ts'; import { AGAIN, lost } from './page-bits.ts'; import type { Part } from './paper.ts'; import type { PriceDrawn } from './parts-invest.ts'; import { sheet, usePaper, useShellSaid } from './wires.tsx';
 
 const UP = { href: '/money/held', label: 'Investments' };
 type Props = MakerProps & { symbol?: string };
@@ -37,8 +37,10 @@ function One({ say, id, symbol: wants, m, notes, again }: Props & { m: Answer; n
     } : {}),
   };
   const error = !read.waiting && read.error || null, blank = !!symbol && !c && !item && !of;
-  usePaper(say, !x ? lost('That investment', { code: 'not_found', message: '' }, online.value, { up: UP }) : blank ? error ? spent(error) ? { title: symbol, says: error.message, look: 'plain', up: UP, parts: [] } : lost(symbol, error, online.value, { up: UP }) : { title: symbol, look: 'plain', up: UP, waiting: true, parts: [] } : investPaper({
+  // (with Money hidden every amount is dots, as on the pages it's come to from)
+  const hide = (page: ReturnType<typeof investPaper>) => veiled(page, deep14() && !!me.value?.day?.off?.includes('money'));
+  usePaper(say, !x ? lost('That investment', { code: 'not_found', message: '' }, online.value, { up: UP }) : blank ? error ? spent(error) ? { title: symbol, says: error.message, look: 'plain', up: UP, parts: [] } : lost(symbol, error, online.value, { up: UP }) : { title: symbol, look: 'plain', up: UP, waiting: true, parts: [] } : hide(investPaper({
     ...(symbol ? {} : { written: true as const }), symbol, name, item, of, every: x.every, c, ...(error ? { trouble: failed(error).message } : {}), over, ...(shown ? { line: shown } : {}), ...(none ? { none } : {}), split: split?.says, income: income.data, news: news.data, allNews, allTrades, ...(because ? { because: { text: changedSaid(because, zone, now, whose), undo: !!because.undo && !!because.journal && !noUndo } } : {}),
     fixed, older, sold: !!item && isSold(item), alert: alertSaid(ownAlert(item), quoted), kept: item ? keptAs(item, spaces, me.value?.account ?? '') : '', ...(item ? { ask: removeAsk(item) } : {}), online: online.value, now, zone, today, notes: [...notes, ...(c ? aged(read, online.value, clock, 'price:again') : [])],
-  }), { ...does, 'price:again': () => read.refresh() }); return null;
+  })), { ...does, 'price:again': () => read.refresh() }); return null;
 }

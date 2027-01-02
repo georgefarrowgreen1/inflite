@@ -1,0 +1,217 @@
+{
+ "at": "/money/isa",
+ "title": "ISA",
+ "look": "plain",
+ "up": {
+  "href": "/money/held",
+  "label": "Investments"
+ },
+ "parts": [
+  {
+   "id": "isa",
+   "k": "deep",
+   "mark": "steps",
+   "name": "Paid into your ISA, 2026–27",
+   "inks": [
+    0.03
+   ],
+   "stops": [
+    {
+     "id": "2026-04-06",
+     "at": 0,
+     "values": [
+      0
+     ],
+     "top": "£0",
+     "foot": "6 Apr",
+     "figs": [],
+     "title": "The tax year began",
+     "text": "6 April",
+     "said": "6 April. £0 so far"
+    },
+    {
+     "id": "2026-04-20",
+     "at": 0.0385,
+     "values": [
+      0.236
+     ],
+     "top": "£5,000",
+     "foot": "20 Apr",
+     "figs": [],
+     "title": "£5,000 paid in",
+     "text": "20 April",
+     "said": "20 April. £5,000 paid in, £5,000 so far"
+    },
+    {
+     "id": "2026-09-01",
+     "at": 0.4066,
+     "values": [
+      0.453
+     ],
+     "top": "£9,600",
+     "foot": "1 Sep",
+     "figs": [],
+     "title": "£4,600 paid in",
+     "text": "1 September",
+     "said": "1 September. £4,600 paid in, £9,600 so far"
+    },
+    {
+     "id": "2026-12-01",
+     "at": 0.6566,
+     "values": [
+      0.642
+     ],
+     "top": "£13,600",
+     "foot": "1 Dec",
+     "figs": [],
+     "title": "£4,000 paid in",
+     "text": "1 December",
+     "said": "1 December. £4,000 paid in, £13,600 so far"
+    },
+    {
+     "id": "2026-12-30",
+     "at": 0.7363,
+     "values": [
+      0.642
+     ],
+     "top": "£13,600",
+     "foot": "30 Dec",
+     "figs": [],
+     "said": "30 December. £13,600 so far"
+    }
+   ],
+   "rest": "2026-12-30",
+   "axis": [
+    {
+     "at": 0.1538,
+     "label": "Jun"
+    },
+    {
+     "at": 0.4066,
+     "label": "Sep"
+    },
+    {
+     "at": 0.6566,
+     "label": "Dec"
+    },
+    {
+     "at": 0.9038,
+     "label": "Mar"
+    }
+   ],
+   "lead": {
+    "value": "£6,400",
+    "text": "left to pay in until 5 April"
+   },
+   "figs": [],
+   "tall": 240,
+   "title": "£13,600 of £20,000 paid in",
+   "text": "4 payments in 2026–27",
+   "band": {
+    "low": 0.943,
+    "high": 0.943,
+    "label": "£20,000"
+   },
+   "scale": {
+    "low": 0,
+    "high": 21200,
+    "unit": "pounds"
+   }
+  },
+  {
+   "id": "sorts",
+   "k": "deepSplit",
+   "title": "Paid in, 2026–27",
+   "end": "£13,600",
+   "items": [
+    {
+     "id": "cash",
+     "part": 0.23,
+     "ink": 0.03,
+     "value": "£4,600",
+     "label": "Cash ISA"
+    },
+    {
+     "id": "shares",
+     "part": 0.25,
+     "ink": 0.33,
+     "value": "£5,000",
+     "label": "Stocks and shares ISA"
+    },
+    {
+     "id": "unsaid",
+     "part": 0.2,
+     "value": "£4,000",
+     "label": "Not said which"
+    }
+   ]
+  },
+  {
+   "id": "paid",
+   "k": "list",
+   "rows": [
+    {
+     "id": "isa:d",
+     "title": "Paid into your ISA",
+     "detail": "1 December",
+     "end": "£4,000",
+     "press": "isa:d"
+    },
+    {
+     "id": "isa:c",
+     "title": "Cash ISA",
+     "detail": "1 September",
+     "end": "£1,000",
+     "press": "isa:c"
+    },
+    {
+     "id": "isa:b",
+     "title": "Cash ISA",
+     "detail": "1 September",
+     "end": "£3,600",
+     "press": "isa:b"
+    },
+    {
+     "id": "isa:a",
+     "title": "Stocks and shares ISA",
+     "detail": "20 April",
+     "end": "£5,000",
+     "press": "isa:a"
+    }
+   ],
+   "title": "What you’ve paid in"
+  },
+  {
+   "id": "year:2025",
+   "k": "list",
+   "fold": "2025–26: £12,000 paid in",
+   "rows": [
+    {
+     "id": "isa:e",
+     "title": "Stocks and shares ISA",
+     "detail": "10 June 2025",
+     "end": "£12,000",
+     "press": "isa:e"
+    }
+   ]
+  },
+  {
+   "id": "but",
+   "k": "say",
+   "text": "This is what you’ve written down, for all your ISAs together. Check with your provider if you’ve taken money out and put it back.",
+   "quiet": true
+  },
+  {
+   "id": "add",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "add",
+     "label": "Add a payment in",
+     "glyph": "plus",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

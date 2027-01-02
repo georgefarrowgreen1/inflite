@@ -1,0 +1,405 @@
+{
+ "at": "/money/ahead",
+ "title": "Looking ahead",
+ "look": "plain",
+ "up": {
+  "href": "/money/held",
+  "label": "Investments"
+ },
+ "parts": [
+  {
+   "id": "ahead",
+   "k": "deep",
+   "mark": "dots",
+   "name": "Dividends a month, for twenty years",
+   "inks": [
+    0.03
+   ],
+   "rest": "2046",
+   "tall": 260,
+   "axis": [
+    {
+     "at": 0,
+     "label": "Now"
+    },
+    {
+     "at": 0.25,
+     "label": "2031"
+    },
+    {
+     "at": 0.5,
+     "label": "2036"
+    },
+    {
+     "at": 0.75,
+     "label": "2041"
+    },
+    {
+     "at": 1,
+     "label": "2046"
+    }
+   ],
+   "figs": [],
+   "lead": {
+    "value": "About 12 years",
+    "text": "until £50 a month, on these sums"
+   },
+   "stops": [
+    {
+     "id": "Now",
+     "at": 0,
+     "values": [
+      0.105
+     ],
+     "top": "About £11",
+     "foot": "Now",
+     "figs": [],
+     "title": "About £11 a month now",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "Now. About £11 a month"
+    },
+    {
+     "id": "2027",
+     "at": 0.05,
+     "values": [
+      0.127
+     ],
+     "top": "About £13",
+     "foot": "2027",
+     "figs": [],
+     "title": "About £13 a month in 2027",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2027. About £13 a month"
+    },
+    {
+     "id": "2028",
+     "at": 0.1,
+     "values": [
+      0.152
+     ],
+     "top": "About £16",
+     "foot": "2028",
+     "figs": [],
+     "title": "About £16 a month in 2028",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2028. About £16 a month"
+    },
+    {
+     "id": "2029",
+     "at": 0.15,
+     "values": [
+      0.177
+     ],
+     "top": "About £18",
+     "foot": "2029",
+     "figs": [],
+     "title": "About £18 a month in 2029",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2029. About £18 a month"
+    },
+    {
+     "id": "2030",
+     "at": 0.2,
+     "values": [
+      0.204
+     ],
+     "top": "About £21",
+     "foot": "2030",
+     "figs": [],
+     "title": "About £21 a month in 2030",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2030. About £21 a month"
+    },
+    {
+     "id": "2031",
+     "at": 0.25,
+     "values": [
+      0.233
+     ],
+     "top": "About £24",
+     "foot": "2031",
+     "figs": [],
+     "title": "About £24 a month in 2031",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2031. About £24 a month"
+    },
+    {
+     "id": "2032",
+     "at": 0.3,
+     "values": [
+      0.264
+     ],
+     "top": "About £27",
+     "foot": "2032",
+     "figs": [],
+     "title": "About £27 a month in 2032",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2032. About £27 a month"
+    },
+    {
+     "id": "2033",
+     "at": 0.35,
+     "values": [
+      0.296
+     ],
+     "top": "About £30",
+     "foot": "2033",
+     "figs": [],
+     "title": "About £30 a month in 2033",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2033. About £30 a month"
+    },
+    {
+     "id": "2034",
+     "at": 0.4,
+     "values": [
+      0.33
+     ],
+     "top": "About £34",
+     "foot": "2034",
+     "figs": [],
+     "title": "About £34 a month in 2034",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2034. About £34 a month"
+    },
+    {
+     "id": "2035",
+     "at": 0.45,
+     "values": [
+      0.367
+     ],
+     "top": "About £38",
+     "foot": "2035",
+     "figs": [],
+     "title": "About £38 a month in 2035",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2035. About £38 a month"
+    },
+    {
+     "id": "2036",
+     "at": 0.5,
+     "values": [
+      0.405
+     ],
+     "top": "About £42",
+     "foot": "2036",
+     "figs": [],
+     "title": "About £42 a month in 2036",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2036. About £42 a month"
+    },
+    {
+     "id": "2037",
+     "at": 0.55,
+     "values": [
+      0.446
+     ],
+     "top": "About £46",
+     "foot": "2037",
+     "figs": [],
+     "title": "About £46 a month in 2037",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2037. About £46 a month"
+    },
+    {
+     "id": "2038",
+     "at": 0.6,
+     "values": [
+      0.489
+     ],
+     "top": "About £50",
+     "foot": "2038",
+     "figs": [],
+     "title": "About £50 a month in 2038",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2038. About £50 a month"
+    },
+    {
+     "id": "2039",
+     "at": 0.65,
+     "values": [
+      0.535
+     ],
+     "top": "About £55",
+     "foot": "2039",
+     "figs": [],
+     "title": "About £55 a month in 2039",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2039. About £55 a month"
+    },
+    {
+     "id": "2040",
+     "at": 0.7,
+     "values": [
+      0.584
+     ],
+     "top": "About £60",
+     "foot": "2040",
+     "figs": [],
+     "title": "About £60 a month in 2040",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2040. About £60 a month"
+    },
+    {
+     "id": "2041",
+     "at": 0.75,
+     "values": [
+      0.635
+     ],
+     "top": "About £65",
+     "foot": "2041",
+     "figs": [],
+     "title": "About £65 a month in 2041",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2041. About £65 a month"
+    },
+    {
+     "id": "2042",
+     "at": 0.8,
+     "values": [
+      0.69
+     ],
+     "top": "About £71",
+     "foot": "2042",
+     "figs": [],
+     "title": "About £71 a month in 2042",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2042. About £71 a month"
+    },
+    {
+     "id": "2043",
+     "at": 0.85,
+     "values": [
+      0.748
+     ],
+     "top": "About £77",
+     "foot": "2043",
+     "figs": [],
+     "title": "About £77 a month in 2043",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2043. About £77 a month"
+    },
+    {
+     "id": "2044",
+     "at": 0.9,
+     "values": [
+      0.809
+     ],
+     "top": "About £83",
+     "foot": "2044",
+     "figs": [],
+     "title": "About £83 a month in 2044",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2044. About £83 a month"
+    },
+    {
+     "id": "2045",
+     "at": 0.95,
+     "values": [
+      0.874
+     ],
+     "top": "About £90",
+     "foot": "2045",
+     "figs": [],
+     "title": "About £90 a month in 2045",
+     "text": "It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+     "said": "2045. About £90 a month"
+    },
+    {
+     "id": "2046",
+     "at": 1,
+     "values": [
+      0.943
+     ],
+     "top": "About £97",
+     "foot": "2046",
+     "figs": [],
+     "said": "2046. About £97 a month"
+    }
+   ],
+   "band": {
+    "low": 0.486,
+    "high": 0.486,
+    "label": "£50 a month"
+   },
+   "title": "On these sums, about £97 a month in 2046",
+   "text": "Taken out, they come to £10,456 over the 20 years. It’s arithmetic, not a forecast: prices and dividends fall as well as rise.",
+   "scale": {
+    "low": 0,
+    "high": 102.85,
+    "unit": "pounds"
+   }
+  },
+  {
+   "id": "way",
+   "k": "deepSplit",
+   "title": "Your goal",
+   "end": "£50 a month",
+   "items": [
+    {
+     "id": "now",
+     "part": 0.2146,
+     "ink": 0.03,
+     "value": "£11",
+     "label": "a month now"
+    }
+   ]
+  },
+  {
+   "id": "sets",
+   "k": "list",
+   "rows": [
+    {
+     "id": "goal",
+     "title": "Change your goal",
+     "detail": "Or take it away",
+     "press": "goal"
+    },
+    {
+     "id": "adding",
+     "title": "Added each month",
+     "end": "£200",
+     "press": "adding"
+    }
+   ],
+   "title": "What this assumes"
+  },
+  {
+   "id": "reinvest",
+   "k": "choose",
+   "label": "What happens to the dividends",
+   "items": [
+    {
+     "id": "in",
+     "label": "Dividends put back in"
+    },
+    {
+     "id": "out",
+     "label": "Taken out"
+    }
+   ],
+   "on": "out"
+  },
+  {
+   "id": "growth",
+   "k": "slide",
+   "label": "Growth a year",
+   "value": 6,
+   "from": -5,
+   "to": 10,
+   "step": 0.5,
+   "says": "6%",
+   "hint": "Of prices and dividends alike. Yours have grown 4% a year."
+  },
+  {
+   "id": "theirs",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "theirs",
+     "label": "Use 4%, as yours have"
+    }
+   ]
+  }
+ ]
+}
