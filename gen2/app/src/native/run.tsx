@@ -17,7 +17,7 @@ import { at, back, go, heed } from '../router.ts';
 import { behindOf } from './behind.ts';
 import { coverOf, sheetOf } from './cover.ts';
 import { daily, glassy, mind11, rides, fits7, rest8, shelf13, whole } from './here.ts';
-import { keeping } from './keep.ts';
+import { KEEPS, keeping } from './keep.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
 import { NATIVE, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
@@ -50,6 +50,12 @@ const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (r
 const left = new Set<string>(), newest = (path: string): boolean => SINCE4.includes(fits(path)?.way ?? '');
 /** Whether a maker says what's on it, and nothing's read there. */
 const made = (path: string): boolean => isNative(path) && !left.has(path) && since(fits(path)?.way ?? '');
+/** Those that are the web's own where their maker has nothing to say, as they can't be read: Ask as it was, Astra's picture of the road, and a chat. Any other is read, so the app always has a page of its own for it. */
+const WEBS = ['/ask', '/astra', '/astra/ride', '/people/chat/:id', '/people/group/:id'], read = (way: string): boolean => SINCE4.includes(way) || whole() && !WEBS.includes(way);
+/** How long the page they're at may say nothing before the app's told it's on its way, and before they are. An app that's out shows the web's own page over it after six seconds of nothing, as on a slow connection. */
+const QUIET = 1500, LATE = 12_000;
+/** What's said of a page that hasn't been got to: what it's called, where that's known without it. */
+export const onItsWay = (title: string, late: boolean): Omit<Paper, 'at'> => ({ title, look: 'plain', waiting: true, parts: late ? [{ id: 'late', k: 'say', text: 'Still on its way. The connection’s slow.' }] : [] });
 const none = (path: string) => { early.drop(path); does.delete(path); cover.put(path, null); keep.put(path, null); };
 function said(path: string, paper: Omit<Paper, 'at'> | null, what: Does = {}, kept?: Omit<Paper, 'at'>) { if (!paper) return none(path); does.set(path, what); cover.put(path, paper); keep.put(path, made(path) && kept || null); ready.add(path); /* (one that's still on its way may not have what was pressed on it yet) */ early.here(path, (id) => !!what[id]); }
 /** Small, and as a JPEG: the app only ever shows them small. */
@@ -96,9 +102,14 @@ export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string 
 }
 class Safe extends Component<{ path: string; children?: ComponentChildren }> { override state = { gone: false }; static override getDerivedStateFromError() { return { gone: true }; } override componentDidCatch() { none(this.props.path); } override render() { return this.state.gone ? null : this.props.children; } }
 function One({ url, shows }: { url: string; shows: boolean }) {
-  const path = plain(url), f = useMemo(() => fits(path), [path]), [M, set] = useState<{ is: Maker } | null>(null), query = useMemo(() => Object.fromEntries(new URL(url, location.origin).searchParams), [url]), open = f && (daily() || f.way !== '/day/:id' && f.way !== '/week/:id') && since(f.way) && PAGES[f.way], live = useRef(true), leave = () => { if (f && SINCE4.includes(f.way)) left.add(path); /* (one that's to be read is on its way: to say there's none would show this page for a moment first) */ if (made(path) || !daily()) return none(path); reads?.soon(); };
+  const path = plain(url), f = useMemo(() => fits(path), [path]), [M, set] = useState<{ is: Maker } | null>(null), query = useMemo(() => Object.fromEntries(new URL(url, location.origin).searchParams), [url]), open = f && (daily() || f.way !== '/day/:id' && f.way !== '/week/:id') && since(f.way) && PAGES[f.way], live = useRef(true), leave = () => { if (f && read(f.way)) left.add(path); /* (one that's to be read is on its way: to say there's none would show this page for a moment first) */ if (made(path) || !daily()) return none(path); reads?.soon(); };
   useEffect(() => { live.current = true; ready.delete(path); left.delete(path); if (!open) leave(); else void load.quietly(open).then((x) => { if (live.current) set({ is: x.default }); }, () => { if (live.current) leave(); }); return () => { live.current = false; ready.delete(path); early.drop(path); }; }, [path, open]);
-  if (!M) return null; const Is = M.is; return <Safe key={path} path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d, kept, only) => { if (only) { if (live.current && ready.has(path) && path !== held) does.set(path, d ?? {}); return; } if (!live.current || !p && path === held) return; if (!p && SINCE4.includes(f!.way)) return leave(); left.delete(path); said(path, p, d, kept); }} /></Safe>;
+  // (never over one that the app may have kept, or has had from here already, and not where nobody is)
+  useEffect(() => {
+    if (!open || !shows || !whole() || path === '/' || KEEPS.includes(path)) return; const w = at.peek(), title = !f.id ? (w.pane ?? w.list).title : '';
+    const say = (late: boolean) => { if (live.current && !ready.has(path) && made(path) && path !== held && path === plain(at.peek().path) && (late || !cover.on())) cover.put(path, onItsWay(title, late)); }, a = setTimeout(() => say(false), QUIET), b = setTimeout(() => say(true), LATE); return () => { clearTimeout(a); clearTimeout(b); };
+  }, [path, open, shows]);
+  if (!M) return null; const Is = M.is; return <Safe key={path} path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d, kept, only) => { if (only) { if (live.current && ready.has(path) && path !== held) does.set(path, d ?? {}); return; } if (!live.current || !p && path === held) return; if (!p && read(f!.way)) return leave(); left.delete(path); said(path, p, d, kept); }} /></Safe>;
 }
 /** The places the menu goes to, and the week and the month round today, are made ready one at a time once the page has settled: each opens as it is at once, and is put right as it's got to. They're drawn from what's here (Quiet), so they ask for nothing that is.
  *  `anew`: something's been taken back, and what the app keeps is to be drawn again without it. What each is made from may have it on it still, so then each asks for what isn't good any more. */
