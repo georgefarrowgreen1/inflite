@@ -1,0 +1,7 @@
+tests/e2e/own-wayin.test.ts tests/e2e/signed-out.test.ts
+tests/e2e/native-view.test.ts tests/e2e/native-deep.test.ts tests/e2e/native-read.test.ts
+tests/e2e/native-whole.test.ts tests/e2e/native.test.ts
+tests/e2e/native-locks.test.ts tests/e2e/native-trust.test.ts tests/e2e/native-slow.test.ts
+tests/e2e/native-seven.test.ts tests/e2e/native-shelf.test.ts
+tests/e2e/come-back.test.ts tests/e2e/glass.test.ts
+app/test/native*.test.ts packages/ui/test/*.test.ts
