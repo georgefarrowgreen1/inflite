@@ -23,7 +23,10 @@ struct WayInPage: View {
     .environment(\.paperLook, .full)
     .foregroundStyle(.white)
     .animation(.easeInOut(duration: still ? 0.15 : 0.32), value: its.step)
-    .onAppear { StatusWords.shared.use(white: true, by: "way in step") }
+    .onAppear {
+      StatusWords.shared.use(white: true, by: "way in step")
+      AccessibilityNotification.ScreenChanged().post()
+    }
     .onDisappear { StatusWords.shared.use(white: false, by: "way in step") }
     .onChange(of: its.step) { _, _ in AccessibilityNotification.ScreenChanged().post() }
     .accessibilityIdentifier("way-in")
@@ -70,7 +73,7 @@ private struct WayStep: View {
     HStack {
       if let back = frame.back {
         Button { press(back) } label: {
-          Image(systemName: Glyph.symbol(back.label == "Close" ? "close" : "back")).font(.body.weight(.semibold)).frame(width: 48, height: 48).glass(24, live: true)
+          Image(systemName: Glyph.symbol(back.label == "Close" ? "close" : "back")).font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 48, height: 48).glass(24, live: true)
         }
         .buttonStyle(Pressing())
         .accessibilityLabel(back.label)
@@ -95,7 +98,7 @@ private struct WayStep: View {
     let acts: [Act] = frame.foot ?? [], links: [Act] = frame.links ?? []
     if !acts.isEmpty || !links.isEmpty {
       VStack(spacing: 10) {
-        ForEach(acts) { act in WayButton(act: act, isWorking: paper.waiting == true && act.kind == .go) { press(act) } }
+        WayButtons(acts: acts, isWorking: paper.waiting == true, press: press)
         if !links.isEmpty { WayLinks(acts: links, press: press) }
       }
       .padding(.top, 12)
@@ -246,7 +249,7 @@ private struct WayVerdictView: View {
 
   var body: some View {
     HStack(alignment: .top, spacing: 14) {
-      Image(systemName: Glyph.symbol(glyph)).font(.title3.weight(.bold)).foregroundStyle(Glow.onAccent).frame(width: 46, height: 46).background(ink, in: Circle()).accessibilityHidden(true)
+      Image(systemName: Glyph.symbol(glyph)).font(.title3.weight(.bold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge).foregroundStyle(Glow.onAccent).frame(width: 46, height: 46).background(ink, in: Circle()).accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 4) {
         Text(part.title).font(.title3.weight(.bold)).foregroundStyle(Ink.main)
         if let text = part.text { Text(text).font(.subheadline).foregroundStyle(Ink.soft) }
@@ -341,12 +344,14 @@ private struct WayCopy: View {
       }
       .buttonStyle(Pressing())
       .accessibilityLabel(copied == 0 ? "Copy: \(label)" : says)
-      .sensoryFeedback(.success, trigger: copied)
+      .sensoryFeedback(.success, trigger: copied) { _, now in now > 0 }
       if let hint { Text(hint).font(.footnote).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true) }
     }
     .padding(18)
     .frame(maxWidth: .infinity, alignment: .leading)
     .card(22)
+    // (another one in its place hasn’t been copied)
+    .onChange(of: text) { _, _ in copied = 0 }
   }
 
   private func copy() {
@@ -402,7 +407,7 @@ private struct WayRow: View {
   private var inside: some View {
     HStack(spacing: 12) {
       if row.tick != nil { mark("checkmark.square.fill", "square") }
-      if let glyph = row.glyph { Image(systemName: Glyph.symbol(glyph)).font(.body.weight(.medium)).foregroundStyle(Glow.accent).frame(width: 26).accessibilityHidden(true) }
+      if let glyph = row.glyph { Image(systemName: Glyph.symbol(glyph)).font(.body.weight(.medium)).foregroundStyle(Glow.accent).frame(minWidth: 26).accessibilityHidden(true) }
       VStack(alignment: .leading, spacing: 3) {
         Text(row.title).font(.body.weight(.semibold)).foregroundStyle(Ink.main)
         if let detail = row.detail { Text(detail).font(.subheadline).foregroundStyle(Ink.soft) }
@@ -420,7 +425,7 @@ private struct WayRow: View {
     .contentShape(Rectangle())
   }
   private func mark(_ on: String, _ off: String) -> some View {
-    Image(systemName: isOn ? on : off).font(.title3).foregroundStyle(isOn ? AnyShapeStyle(Glow.accent) : AnyShapeStyle(Ink.soft)).frame(width: 26).accessibilityHidden(true)
+    Image(systemName: isOn ? on : off).font(.title3).foregroundStyle(isOn ? AnyShapeStyle(Glow.accent) : AnyShapeStyle(Ink.soft)).frame(minWidth: 26).accessibilityHidden(true)
   }
 }
 
@@ -453,10 +458,24 @@ private struct WayActs: View {
   var body: some View {
     let loud: [Act] = acts.filter { $0.kind != .plain }, quiet: [Act] = acts.filter { $0.kind == .plain }
     VStack(spacing: 10) {
-      ForEach(loud) { act in WayButton(act: act, isWorking: isWorking && act.kind == .go) { press(act) } }
+      WayButtons(acts: loud, isWorking: isWorking, press: press)
       if !quiet.isEmpty { WayLinks(acts: quiet, press: press) }
     }
   }
+}
+
+/// Each is known by where it is and not by what it says: “Get back in” is the same button once it’s “Getting you back in”, and whoever’s on it with VoiceOver stays on it.
+struct WayButtons: View {
+  let acts: [Act]
+  let isWorking: Bool
+  let press: (Act) -> Void
+
+  var body: some View {
+    ForEach(acts.indices, id: \.self) { at in
+      if acts.indices.contains(at) { one(acts[at]) }
+    }
+  }
+  private func one(_ act: Act) -> some View { WayButton(act: act, isWorking: isWorking && act.kind == .go) { press(act) } }
 }
 
 /// The quieter ones, in words: side by side where there’s room.

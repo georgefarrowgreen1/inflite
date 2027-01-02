@@ -130,6 +130,8 @@ enum WayRule {
 
 /// What’s typed on the way in. It’s in the field itself and nowhere else here: not among what’s half written (Drafts), nor in what waits for a page that isn’t there yet.
 enum WayTyping {
+  /// An address has no capitals that anybody meant.
+  static func isAddress(_ part: InputPart) -> Bool { ["email", "url"].contains(part.kind) }
   /// Six figures, a key that’s typed as it’s written, a password, several lines, or a word or two.
   enum Look: Equatable { case digits, key, password, long, line }
 
@@ -143,8 +145,10 @@ enum WayTyping {
   static func takes(_ part: InputPart, over typed: String, since: Double) -> String? {
     // (there’s something in it, which only this has)
     if part.typed == true || part.value == typed { return nil }
-    return since < 1 ? nil : part.value
+    return since < settles ? nil : part.value
   }
+  /// How long what the page says of a field may be from before the last letter typed there. After that it’s what’s so, and if the field’s been emptied there it’s emptied here.
+  static let settles = 1.0
   /// What was typed, as it’s kept: Return isn’t a part of it, but where there are lines. `enters`: it was pressed.
   static func put(_ words: String, _ part: InputPart) -> (words: String, enters: Bool) {
     let look = look(part)
