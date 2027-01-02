@@ -26,3 +26,8 @@ test('a sheet’s own part is there while it’s open and gone after', () => {
   const over = { querySelector: () => ({ getAttribute: () => 'way' }) } as unknown as Element, p = { title: 'x', look: 'plain' as const, parts: [] }; assert.equal(nearOver(p, over), p);
   const gone = keepOwn('way', { set: first({ id: 'way', k: 'nearWay', ...part() }), does: { 'way:go': () => 1 } }); assert.equal(nearOver(p, over).parts[0]!.id, 'way'); assert.ok(overDoes(over)['way:go']); gone(); assert.equal(nearOver(p, over), p); assert.deepEqual(overDoes(over), {});
 });
+test('one time, one that’s gone, a flat route, no length, and hundreds of things on: each is still sound', () => {
+  const tries: [string, Partial<WayIn>][] = [['one time', { range: { first: '10:30', last: '10:30' } }], ['a time that isn’t among them', { at: '23:45' }], ['its own, out of them all', { own: '05:10', mine: true }], ['flat', { heights: Array.from({ length: 50 }, () => 12) }], ['below the sea', { heights: [-20, -400, 30] }], ['no length', { riding: riding({ distance: 0 }) }], ['no time', { riding: riding({ minutes: 0 }) }],
+    ['a day long', { riding: riding({ minutes: 1500, distance: 900000 }) }], ['hundreds of things on', { riding: riding({ busy: Array.from({ length: 400 }, (_, i) => ({ at: Date.parse(at('09:00')) + i * 6e4, until: Date.parse(at('09:00')) + i * 6e4 + 6e5, title: 'Ada Lind '.repeat(50) })) }) }], ['no forecast', { riding: riding({ along: { ...along(), spots: asked.map(() => ({ hours: [] })) } as unknown as Riding['along'] }) }], ['all night', { range: { first: '00:00', last: '23:45' } }]];
+  for (const [name, o] of tries) try { sheet(part(o)); } catch (e) { assert.fail(`${name}: ${(e as Error).message.slice(0, 300)}`); }
+});

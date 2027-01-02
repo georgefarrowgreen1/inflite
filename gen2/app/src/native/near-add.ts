@@ -12,14 +12,14 @@ export function putsOf(s: Sheet): { day: string; from: number; to: number; title
   const a = hours(from.value), b = TIME.test(to.value) ? hours(to.value) : a + 1; return { day: day.value, from: a, to: b > a ? b : b + 24, title: title.value.trim(), press: { from: from.id, to: to.id }, after: title.id };
 }
 /** What's on that day at a time, in hours from its midnight. `own`: the one that's being changed, which is what's moved. */
-export function thereOf(moments: readonly Pick<Moment, 'id' | 'slot' | 'at' | 'until' | 'item' | 'title'>[], day: string, zone: string, own?: string | null): NearAdd['there'] {
+export function thereOf(moments: readonly Pick<Moment, 'id' | 'slot' | 'at' | 'until' | 'item' | 'title' | 'sealed'>[], day: string, zone: string, own?: string | null): NearAdd['there'] {
   const starts = Date.parse(instantOn(zone, day, '00:00')); return moments.flatMap((m) => {
     if (m.slot !== 'timed' || !m.at || own && m.item === own) return []; const at = Date.parse(m.at), until = m.until ? Date.parse(m.until) : at + 30 * 60e3, clock = (ms: number) => dayAt(zone, ms) === day ? hours(timeAt(zone, ms)) : ms < starts ? 0 : 24, from = clock(at), to = Math.max(from + .25, clock(until)); if (from >= 24 || until <= starts) return [];
-    return [{ id: m.id, title: m.title || 'Something', time: `${timeAt(zone, at)}${m.until ? ` to ${timeAt(zone, until)}` : ''}`, from, to: Math.min(24, to) }];
-  }).slice(0, 40);
+    return [{ id: m.id, title: m.sealed ? 'Sealed' : m.title || 'Something', time: `${timeAt(zone, at)}${m.until ? ` to ${timeAt(zone, until)}` : ''}`, from, to: Math.min(24, to) }];
+  });
 }
 /** The sheet with its day in it, under what it's called. `there` undefined: what's on isn't known yet. Null: it can't be, so nothing's said of it. */
 export function withDay(s: Sheet, label: string, there: NearAdd['there'] | null | undefined): Sheet {
   const puts = putsOf(s); if (!puts) return s; const { day: _, after, title, ...rest } = puts, clear = !!there && !there.some((t) => t.from < puts.to && t.to > puts.from), at = s.parts.findIndex((p) => p.id === after) + 1;
-  const part: Part = { id: 'add:day', k: 'nearAdd', day: label, title: title || 'New', there: there ?? [], ...rest, ...(clear ? { free: 'Nothing else is on then.' } : {}), ...(there === undefined ? { wait: true as const } : {}) }; return { ...s, parts: [...s.parts.slice(0, at), part, ...s.parts.slice(at)] };
+  const part: Part = { id: 'add:day', k: 'nearAdd', day: label, title: title || 'New', there: (there ?? []).slice(0, 40), ...rest, ...(clear ? { free: 'Nothing else is on then.' } : {}), ...(there === undefined ? { wait: true as const } : {}) }; return { ...s, parts: [...s.parts.slice(0, at), part, ...s.parts.slice(at)] };
 }

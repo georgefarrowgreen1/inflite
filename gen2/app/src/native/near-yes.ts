@@ -50,7 +50,7 @@ export const dayOfIt = (steps: Step[], here: Map<string, Item>, zone: string): s
 type Shown = { s: Step; id: string; on: boolean; was: Span | null; will: Span | null; title: string };
 function stripOf(all: Shown[], day: string, moments: readonly Moment[] | undefined, c: Clock, lo: number, hi: number): NearYes['day'] {
   const at = (h: number) => two((h - lo) / (hi - lo)), held = new Map(all.flatMap((x) => x.s.target ? [[x.s.target, x] as const] : [])), blocks: NonNullable<NearYes['day']>['blocks'] = [];
-  for (const m of moments ?? []) { const t = m.slot === 'timed' ? spanOf({ starts: m.at, ends: m.until }, c.zone, 45) : null; if (!t || t.day !== day || m.item && held.has(m.item)) continue; blocks.push({ id: m.id, from: at(t.from), to: at(t.to), title: m.sealed ? 'Sealed' : m.title, time: t.time, as: 'there' }); }
+  for (const m of moments ?? []) { const t = m.slot === 'timed' ? spanOf({ starts: m.at, ends: m.until }, c.zone, 45) : null; if (!t || t.day !== day || m.item && held.has(m.item)) continue; blocks.push({ id: m.id, from: at(t.from), to: at(t.to), title: m.sealed ? 'Sealed' : m.title || 'Something', time: t.time, as: 'there' }); }
   for (const x of all) { const put = (t: Span | null, as: 'was' | 'will' | 'there') => { if (t?.day === day) blocks.push({ id: `${x.id}:${as}`, from: at(t.from), to: at(t.to), title: x.title, time: t.time, as }); }; if (x.on) { put(x.was, 'was'); put(x.will, 'will'); } else put(x.was, 'there'); }
   if (!blocks.some((b) => b.as !== 'there')) return undefined; blocks.sort((a, b) => a.from - b.from || a.to - b.to);
   const step = hi - lo > 12 ? 4 : hi - lo > 7 ? 3 : 2, ticks = Array.from({ length: Math.floor((hi - lo) / step) + 1 }, (_, i) => lo + i * step).filter((h) => h < hi).map((h) => ({ at: at(h), label: `${String(h).padStart(2, '0')}:00` })), name = dayName(day, c.today);
@@ -73,7 +73,7 @@ export function yesPage(a: YesAsked): Page {
     title: 'Waiting for you', look: 'plain', up: UP, acts: a.busy ? [] : [CHANGE],
     parts: [
       ...(a.notes ?? []), ...(a.unread ? [{ id: 'unread', k: 'note', text: 'This has changed since you saw it. Have another look.', acts: [{ id: 'read', label: 'Got it' }] } satisfies Part] : []), ...a.heeds.map((t, i): Part => ({ id: `heed:${i}`, k: 'note', text: t, bad: true })),
-      tell('top', o.title, text ? { text } : {}), { id: 'yes', k: 'nearYes', items: first, ...(strip ? { day: strip } : {}) },
+      tell('top', o.title, text ? { text } : {}), ...(first.length ? [{ id: 'yes', k: 'nearYes', items: first, ...(strip ? { day: strip } : {}) } satisfies Part] : []),
       ...(rest.length ? [tell('also', 'Also waiting, from earlier', { small: true, ...(a.cut ? { text: 'Some of these were asked for together. What you leave out of those is over, and won’t go on waiting.' } : {}) }), { id: 'more', k: 'nearYes', items: rest } satisfies Part] : []),
       ...(a.under ? [{ id: 'under', k: 'say', text: a.under, quiet: true } satisfies Part] : []), ...(held ? [{ id: 'held', k: 'note', bad: true, text: all.length > 1 ? 'Part of this can’t be approved as it is. Change it, or leave it out.' : 'It can’t be approved as it is. Change it, or ask again.' } satisfies Part] : []),
       ...(a.plan.checked ? [{ id: 'checks', k: 'list', rows: [{ id: 'checked', title: 'What was checked', href: `/ask/checked/${a.plan.id}` }] } satisfies Part] : []), ...(a.wrong ? [{ id: 'wrong', k: 'note', text: a.wrong, bad: true } satisfies Part] : []), ...(a.online ? [] : [{ id: 'away', k: 'say', text: 'Saying yes needs a connection.', quiet: true } satisfies Part]),
