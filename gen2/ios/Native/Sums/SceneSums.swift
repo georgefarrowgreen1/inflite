@@ -567,18 +567,28 @@ enum SceneSums {
   /// What’s laid over it, blue as the sky is and never grey, and how white the smaller words there are: together they’re 4.5 to 1 on the lightest there is.
   static let dusk = V3(0.04, 0.085, 0.21)
   static let quiet = 0.94
+  /// And how bright the moon’s own face is there, of what it is anywhere else: still the lightest thing in the sky, and 3 to 1 under the large figures. Small words only ever go over it as the page is scrolled, with the frost over it too.
+  static let quietMoon = 0.15
 
-  /// No more of it than the words need: next to none by night, and the most under broken cloud or in mist at midday. What the lightest there is comes to was measured
+  /// No more of it than the words need: little by night, but over the water the moon’s on, and the most under broken cloud or in mist at midday. What the lightest there is comes to was measured
   /// from the lake itself (tools/valley/look.py) at every hour, and under every sky: NearTests has it.
   static func shade(_ scene: Scene, hour: Double? = nil) -> Shade {
     let s = state(scene, hour: hour), l = light(s)
     let mist: Double = clamp(s.fog / 0.35)
     let broken: Double = 1 - ramp(0.6, 1, s.cloud) * (1 - mist)
+    // (by night it’s thin cloud with the moon on it that’s the lightest)
+    let lit: Double = ramp(0.05, 0.3, s.cloud) * (1 - ramp(0.58, 0.76, s.cloud))
     // (a whole lid’s darker than the plain sky that’s there for a moment before the lake is, and both have to do)
-    let most: Double = bright(gradient(s)[3]) * max(1, 0.89 + 0.1 * l.dusk + 0.34 * broken) + 0.06 * broken * l.night
+    let most: Double = bright(gradient(s)[3]) * max(1, 0.89 + 0.1 * l.dusk + 0.34 * broken) + l.night * (0.06 * broken + 0.085 * lit)
     // (under the sky it’s darker, but for snow that’s come down to the water, mist, rain and the moon. From anywhere but the shore the sky isn’t only at the top)
     let pale: Double = max(mist, 1 - clamp(s.snowline), 0.4 * s.rain, l.night)
-    return Shade(sky: laid(most), low: laid(scene.view == .shore ? most * (0.66 + 0.32 * pale) : most))
+    // (the moon’s path over the water is bright however dark it is round it: only the water’s any darker for that, or all of it where there’s water half way up)
+    let path: Double = l.night > 0.5 ? bright(tone(l.horizon * 0.6 + l.sun * (0.44 * s.moon * (1 - 0.94 * ramp(0.35, 1, s.cloud))), l.exposure)) : 0
+    guard scene.view == .shore else {
+      let all: Double = laid(max(most * 1.04, path))
+      return Shade(sky: all, low: all)
+    }
+    return Shade(sky: laid(most), low: laid(max(most * (0.66 + 0.32 * pale), path)))
   }
   /// How much of `dusk` brings something so light down to what the words can be read on.
   private static func laid(_ light: Double) -> Double {

@@ -23,25 +23,28 @@ import UIKit.UIGestureRecognizerSubclass
 }
 
 /// The valley, live, behind a page. `hour` draws the scene as at that hour, from its own hours, and `day` is which of its days is open. A `height`
-/// shows only that much of the top of it, the sky and the mountains, and draws no more. Going from one of these to another goes on from where it was.
+/// shows only that much of the top of it, the sky and the mountains, and draws no more. `moon` is how bright its own face is, 0 to 1. Going from one of these
+/// to another goes on from where it was.
 struct ValleyView: View {
   let scene: Scene
   let hour: Double?
   let day: Int?
   let height: CGFloat?
+  let moon: Double
   @Environment(\.valleyRests) private var rests
   @Environment(\.valleyIsUnder) private var isUnder
   @Environment(\.pageShows) private var shows
 
-  init(scene: Scene, hour: Double? = nil, day: Int? = nil, height: CGFloat? = nil) {
+  init(scene: Scene, hour: Double? = nil, day: Int? = nil, height: CGFloat? = nil, moon: Double = 1) {
     self.scene = scene
     self.hour = hour
     self.day = day
     self.height = height
+    self.moon = moon
   }
 
   var body: some View {
-    ValleyCanvasView(scene: scene, hour: hour, day: day, isStrip: height != nil, rests: rests, isUnder: isUnder, shows: shows)
+    ValleyCanvasView(scene: scene, hour: hour, day: day, isStrip: height != nil, moon: moon, rests: rests, isUnder: isUnder, shows: shows)
       .frame(height: height)
       .allowsHitTesting(false)
       .accessibilityHidden(true)
@@ -53,6 +56,7 @@ private struct ValleyCanvasView: UIViewRepresentable {
   let hour: Double?
   let day: Int?
   let isStrip: Bool
+  let moon: Double
   let rests: Bool
   let isUnder: Bool
   let shows: Bool
@@ -67,7 +71,7 @@ private struct ValleyCanvasView: UIViewRepresentable {
     view.rests = rests
     view.isUnder = isUnder
     view.shows = shows
-    view.take(scene, hour: hour, day: day, isStrip: isStrip)
+    view.take(scene, hour: hour, day: day, isStrip: isStrip, moon: moon)
   }
   static func dismantleUIView(_ view: ValleyCanvas, coordinator: ()) { ValleyStage.shared.leave(view) }
 }
@@ -124,13 +128,14 @@ private struct ValleyCanvasView: UIViewRepresentable {
   }
   required init?(coder: NSCoder) { return nil }
 
-  fileprivate func take(_ scene: Scene, hour: Double?, day: Int?, isStrip: Bool) {
-    if let asked, asked.scene == scene, asked.hour == hour, asked.day == day, self.isStrip == isStrip { return }
+  fileprivate func take(_ scene: Scene, hour: Double?, day: Int?, isStrip: Bool, moon: Double) {
+    if let asked, asked.scene == scene, asked.hour == hour, asked.day == day, self.isStrip == isStrip, want.face == moon { return }
     // Dragging the hour is followed closely. Anything else takes its time.
     let quick = asked.map { $0.scene == scene && $0.day == day && $0.hour != nil && hour != nil } ?? false
     asked = (scene, hour, day)
     self.isStrip = isStrip
     want = SceneSums.state(scene, hour: hour, day: day, strip: isStrip)
+    want.face = moon
     owes = true
     if !isDrawn { paint(want) }
     ValleyStage.shared.changed(self, quick: quick)
@@ -411,7 +416,7 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   private func aim(_ canvas: ValleyCanvas, quick: Bool) {
     aimed = canvas
     want = canvas.want
-    want.face = ValleyPlace.shared.hasOwnMoon ? 0 : 1
+    if ValleyPlace.shared.hasOwnMoon { want.face = 0 }
     self.quick = quick
     lift()
     if !hasState {
@@ -435,7 +440,7 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     guard let renderer, canvas.owes, canvas.window != nil, canvas.picture.drawableSize.width >= 8 else { return }
     var its = state
     var goal = canvas.want
-    goal.face = ValleyPlace.shared.hasOwnMoon ? 0 : 1
+    if ValleyPlace.shared.hasOwnMoon { goal.face = 0 }
     goal.camera = SceneSums.lifted(goal.camera, ground: renderer.ground.at(goal.camera.at.x, goal.camera.at.z), level: goal.level)
     _ = SceneSums.step(&its, towards: goal, by: 0, still: true)
     var shot = self.shot(canvas, Self.resting[step(1)])

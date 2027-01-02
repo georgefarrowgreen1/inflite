@@ -99,6 +99,10 @@ final class NearTests: XCTestCase {
       Lake(name: "mist", month: winter.month, up: winter.up, down: winter.down, at: 12, cloud: 0.5, see: 4, temp: 7, seen: [0xdddee0, 0xdedfe1, 0xd9dbdf, 0xd9dbdf, 0xd0d5dc, 0xccd5dc, 0xcfd7de, 0xc9d2da, 0xb1beca, 0x9eaab8]),
       Lake(name: "as the sun goes down", month: winter.month, up: winter.up, down: winter.down, at: 15.77, cloud: 0.45, temp: 7, seen: [0xedccad, 0xebc8aa, 0xe9c3ad, 0xedccaf, 0xebc8af, 0x89534f, 0x7a4237, 0x6e3d37, 0xcd9277, 0xc48772]),
       Lake(name: "once it has", month: winter.month, up: winter.up, down: winter.down, at: 16.5, cloud: 0.7, temp: 7, seen: [0xa7758a, 0xb9838f, 0xb58090, 0xc38c97, 0xc690a5, 0x362a42, 0x2d2230, 0x281f2d, 0x8e576d, 0x814f67]),
+      // (nights with a full moon, each but for the moon’s own face, which has a test to itself)
+      Lake(name: "the moon on clear dark water", month: winter.month, up: winter.up, down: winter.down, at: 23.55, cloud: 0.1, temp: -2, seen: [0x4c5f8d, 0x5f739f, 0x5c709d, 0x4c5f8f, 0x455486, 0x212f5e, 0x4e6085, 0x5a6e93, 0x8498b8, 0x7185a7]),
+      Lake(name: "the moon through broken cloud", month: 0.5, up: 8.6, down: 16.4, at: 22.95, cloud: 0.34, temp: -3, seen: [0x697ca6, 0x7185ad, 0x61759f, 0x5f719e, 0x546595, 0x232f60, 0x4b5f8d, 0x5d6e8f, 0x869ab9, 0x7388a9]),
+      Lake(name: "the moon from the bank", view: .bank, month: 7.26, up: 4.66, down: 20.54, at: 23, cloud: 0.3, temp: 12, seen: [0x7185ad, 0x5f719e, 0x4f6091, 0x171f3e, 0x3f4c64, 0x57698f, 0x576a8d, 0x485a7c, 0x6c81a1, 0x788dac]),
       Lake(name: "from the bank, in a drought", view: .bank, month: summer.month, up: summer.up, down: summer.down, at: 13, cloud: 0.45, temp: 18, seen: [0xdfe3e7, 0xd9dfe5, 0xd7dde4, 0xaaacb2, 0x7c8898, 0x9aadc0, 0x8fa4b8, 0x718ca1, 0x57748c, 0x436079]),
       Lake(name: "from the reeds, in mist", view: .reeds, month: winter.month, up: winter.up, down: winter.down, at: 12, cloud: 0.5, see: 4, temp: -0.98, seen: [0xdddee0, 0xdbdce0, 0xdadbdf, 0xd8dadf, 0xced6dd, 0xcfd7de, 0xbdc8d2, 0xa1a9b4, 0x7f8895, 0x5c6775]),
     ]
@@ -107,6 +111,24 @@ final class NearTests: XCTestCase {
       for (tenth, light) in lake.seen.enumerated() { XCTAssertGreaterThanOrEqual(reads(MindSaidSums.Ink(light), at: (Double(tenth) + 0.5) / 10, under: shade), 4.5, "\(lake.name), \(tenth) tenths down") }
       // (and it’s still a picture: never so dark as to hide it)
       XCTAssertLessThanOrEqual(max(shade.sky, shade.low), 0.65, lake.name)
+    }
+  }
+  /// The large figures can be over the moon’s own face, which is a fifth of the way down from the shore: 3 to 1, as large ones need. It’s still lighter than any of the sky round it.
+  func testTheMoonsOwnFaceIsNoBrighterThanTheFiguresCanStand() {
+    for (at, cloud) in [(23.5, 0.0), (2, 0.1), (23, 0.34), (21, 0.55)] {
+      let scene = Scene(view: .shore, now: Sky(at: at, cloud: cloud, rain: 0, snow: 0, see: 25, wind: 10, temp: 3), month: 11.77, up: 8.37, down: 15.77, moon: 0.5)
+      let s = SceneSums.state(scene), l = SceneSums.light(s), shade = SceneSums.shade(scene)
+      // (what `sky` in Valley.metal gives a full one, over the glow that’s round it)
+      let round: SIMD3<Double> = l.horizon * 0.6 + l.sun * 0.18
+      func face(_ much: Double) -> MindSaidSums.Ink {
+        let c = SceneSums.tone(round + SIMD3<Double>(0.42, 0.43, 0.42) * much, l.exposure), y = 0.19
+        let evening = 0.22 * (0.34 - y) / 0.18, under = MindSaidSums.Ink(c.x, c.y, c.z).to(MindSaidSums.Ink(0.05, 0.055, 0.13), evening)
+        return under.to(MindSaidSums.Ink(SceneSums.dusk.x, SceneSums.dusk.y, SceneSums.dusk.z), shade.at(y))
+      }
+      let white = MindSaidSums.Ink(1, 1, 1)
+      XCTAssertLessThan(MindSaidSums.contrast(white, face(1)), 3, "it’s as bright as it is anywhere else, \(at)")
+      XCTAssertGreaterThanOrEqual(MindSaidSums.contrast(white, face(SceneSums.quietMoon)), 3, "\(at)")
+      XCTAssertGreaterThan(MindSaidSums.contrast(face(SceneSums.quietMoon), face(0)), 1.5, "it can’t be seen for the sky, \(at)")
     }
   }
   /// For a moment, before the lake’s drawn, there’s only the plain sky of its light.
@@ -133,6 +155,11 @@ final class NearTests: XCTestCase {
       let its = try paper(name)
       XCTAssertGreaterThan(SceneSums.shade(try XCTUnwrap(its.scene), hour: try XCTUnwrap(its.nearDay).lake + 13).sky, 0.5, name)
     }
+    // (a night with no moon needs next to none, and one with a full moon only over the water it’s on)
+    func dark(_ moon: Double) -> SceneSums.Shade { SceneSums.shade(Scene(view: .shore, now: Sky(at: 23.5, cloud: 0.02, rain: 0, snow: 0, see: 25, wind: 10, temp: 8), month: 11.77, up: 8.37, down: 15.77, moon: moon)) }
+    XCTAssertLessThanOrEqual(max(dark(0).sky, dark(0).low), 0.16)
+    XCTAssertEqual(dark(0.5).sky, dark(0).sky, accuracy: 0.001)
+    XCTAssertGreaterThan(dark(0.5).low, 0.35)
     // (rain’s dark enough already to need less of it)
     func much(_ cloud: Double, _ rain: Double) -> Double { SceneSums.shade(Scene(view: .shore, now: Sky(at: 12, cloud: cloud, rain: rain, snow: 0, see: 20, wind: 10, temp: 8), month: 6, up: 5, down: 21, moon: 0.5)).sky }
     XCTAssertGreaterThan(much(0.45, 0), much(1, 0))

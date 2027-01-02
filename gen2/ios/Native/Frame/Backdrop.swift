@@ -17,7 +17,7 @@ struct Backdrop: View {
       if look == .full {
         PlainSky()
         if let shown = scene ?? last {
-          ValleyView(scene: shown, hour: scene == nil ? nil : stage.hour, day: scene == nil ? nil : stage.day)
+          ValleyView(scene: shown, hour: scene == nil ? nil : stage.hour, day: scene == nil ? nil : stage.day, moon: isRead ? SceneSums.quietMoon : 1)
             .environment(\.valleyRests, rests || scene == nil)
             .opacity(scene == nil ? 0 : 1)
         }
