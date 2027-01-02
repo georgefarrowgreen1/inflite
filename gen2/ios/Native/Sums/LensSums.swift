@@ -461,8 +461,10 @@ enum LensSums {
   /// How tall a week to pull up is: as it usually is, or as much less as leaves the words under it in sight. `besides` is all that’s over it and under it. Nil, or nothing yet: nobody knows how much room there is.
   static func days(within room: Double?, besides: Double, usual: Double) -> Double {
     guard let room, room > 0 else { return usual }
-    return min(usual, max(130, room - besides))
+    return min(usual, max(110, room - besides))
   }
+  /// There’s little room for a question: an iPhone SE has about 460 between the top of the page and Back and Next, and a mini 540.
+  static func isShort(_ room: Double?) -> Bool { room.map { $0 > 0 && $0 < 500 } ?? false }
 
   /// How many steps up a finger is, from how far over the foot it is.
   static func steps(up: Double, tall: Double, most: Int) -> Int {

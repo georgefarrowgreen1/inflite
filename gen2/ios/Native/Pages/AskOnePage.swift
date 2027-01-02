@@ -79,8 +79,10 @@ struct AskOneView: View {
   @ScaledMetric(relativeTo: .body) private var lines: CGFloat = 44
   @Environment(\.accessibilityReduceMotion) private var still
 
-  /// (a long question is smaller, so that what answers it is still on the screen)
-  private var large: CGFloat { min(part.title.count > 24 ? size * 0.7 : size, 76) }
+  @Environment(\.askRoom) private var room
+
+  /// (a long question is smaller, and so is any on a phone that’s short or on its side, so that what answers it is still on the screen)
+  private var large: CGFloat { min(part.title.count > 24 || LensSums.isShort(room) ? size * 0.7 : size, 76) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {

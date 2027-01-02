@@ -577,8 +577,9 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(LensSums.days(within: 679, besides: 392, usual: 330), 287)
     XCTAssertEqual(LensSums.days(within: 900, besides: 392, usual: 330), 330)
     // (never so low that a finger can’t tell one step from the next)
-    XCTAssertEqual(LensSums.days(within: 420, besides: 392, usual: 234), 130)
+    XCTAssertEqual(LensSums.days(within: 420, besides: 392, usual: 234), 110)
     XCTAssertEqual(LensSums.days(within: 0, besides: 392, usual: 234), 234)
+    XCTAssertEqual([nil, 0, 460, 540, 679].map { LensSums.isShort($0) }, [false, false, true, false, false])
   }
 
   /// “2 h 30” is wholly over the handle of the day it’s said of.
