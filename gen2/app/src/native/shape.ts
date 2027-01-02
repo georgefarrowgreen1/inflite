@@ -18,8 +18,10 @@ export function shapeOf(sheet: Sheet): Shape | undefined {
   if (!rows.length || !only('list', 'acts') || rows.some((r) => r.turn || r.tick || r.acts?.length)) return undefined; const some = rows.some((r) => r.chosen !== undefined);
   if (some && (/^who\b/i.test(sheet.title) || rows.some((r) => r.face))) return 'p'; return some || rows.every((r) => r.press && !r.href) ? 'c' : undefined;
 }
+/** Two of the ride engine's own, that can't say it: a road is looked for in one, and a time to race in the other, whatever's found just then. */
+export const FINDS = 'dialog.as-route-browser, dialog.ax-board';
 let has = (): boolean => false;
 /** Whether the app has them: here.ts says how to know (this file's read where there's no app and no page). */
 export const shapesIf = (known: () => boolean): void => { has = known; };
 /** The same sheet, saying which, to an app that has them. */
-export function shaped(sheet: Sheet, over: Element): Sheet { if (!has()) return sheet; const own = (over.matches('[data-shape]') ? over : over.querySelector('[data-shape]'))?.getAttribute('data-shape') as Shape | null, shape = own && SHAPES.includes(own) ? own : shapeOf(sheet); return shape ? { ...sheet, shape } : sheet; }
+export function shaped(sheet: Sheet, over: Element): Sheet { if (!has()) return sheet; const own = (over.matches('[data-shape]') ? over : over.querySelector('[data-shape]'))?.getAttribute('data-shape') as Shape | null, shape = own && SHAPES.includes(own) ? own : over.matches(FINDS) ? 'i' : shapeOf(sheet); return shape ? { ...sheet, shape } : sheet; }

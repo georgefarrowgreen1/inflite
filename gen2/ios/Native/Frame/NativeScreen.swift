@@ -40,6 +40,8 @@ struct NativeScreen: View {
     return FrameSums.shows(now)
   }
   private var covers: Bool { shows == .pages }
+  /// The world in a ride is what’s seen. What opens over it is still one of the app’s own sheets.
+  private var isRideSeen: Bool { isWeb && native.path == FrameSums.world && cover == .none }
   private var wayIn: Paper? { shows == .wayIn ? native.wayIn : nil }
   /// (they’re in, and still where they signed in: most often only for the moment before Today’s there)
   private var isStep: Bool { native.whose != nil && FrameSums.isStep(native.path) }
@@ -75,7 +77,7 @@ struct NativeScreen: View {
 
   private var window: some View {
     shown
-      .modifier(AskedOver(native: native, isOn: covers))
+      .modifier(AskedOver(native: native, isOn: covers || isRideSeen))
       .environment(native)
       .environment(Stage.shared)
       .onChange(of: isUnder, initial: true) { _, now in web.clear(now) }

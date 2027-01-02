@@ -22,5 +22,9 @@ export interface Glass {
   /** said in passing, or for as long as it's so */ told?: string;
   /** more and less of something: how hard the session is, the watts that are made up */ dial?: { label: string; value: string; less: Act; more: Act };
   /** along a road, or through a ride that's watched */ slide?: { id: string; label: string; value: number; to: number; said: string };
-  /** at its foot, where a thumb is: two or three. `held`: it's held, and not pressed */ acts: (Act & { held?: true })[]; /** everything else, in a sheet */ more: Act[]; /** and which one of a few, in the same sheet */ choose?: { id: string; label: string; on: string; items: { id: string; label: string }[] }[];
+  /** at its foot, where a thumb is: two or three. `held`: it's held, and not pressed */ acts: (Act & { held?: true })[]; /** everything else, in a sheet */ more: Act[]; /** and which one of a few, in the same sheet */ choose?: GlassPick[];
+  /** who's on the road, as a page of its own in the same sheet: only while that's open there, which `who` is told, yes or no */ who?: GlassWho;
 }
+export interface GlassPick { id: string; label: string; on: string; items: { id: string; label: string }[] }
+/** Those near on the road, and what can be done with them. `ink`: what they wear (#rrggbb) */
+export interface GlassWho { title: string; lines: string[]; riders: { id: string; label: string; says: string; end: string; you?: true; ink?: string }[]; choose?: GlassPick[]; acts: Act[] }

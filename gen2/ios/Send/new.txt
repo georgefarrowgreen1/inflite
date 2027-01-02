@@ -72,6 +72,9 @@ ride-elsewhere
 ride-set-up
 ride-set-up-bare
 ride-set-up-long
-ride-paused
+astra-paused
 ride-done
 ride-throw
+ride-joining
+ride-waiting
+ride-not-kept

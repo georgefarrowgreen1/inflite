@@ -56,6 +56,22 @@ struct RideOver: Decodable, Equatable {
     var on: String
     var items: [Item]
   }
+  /// Who’s near on the road, as a page of its own in the sheet: only while that’s open.
+  struct Who: Decodable, Equatable {
+    struct Rider: Decodable, Equatable, Identifiable {
+      var id: String
+      var label: String
+      var says: String
+      var end: String
+      var you: Bool?
+      var ink: String?
+    }
+    var title: String
+    var lines: [String]
+    var riders: [Rider]
+    var choose: [Choose]?
+    var acts: [Act]
+  }
 
   var kind: Kind
   var place: String
@@ -71,13 +87,18 @@ struct RideOver: Decodable, Equatable {
   var acts: [Act]
   var more: [Act]
   var choose: [Choose]?
+  var who: Who?
 
-  private enum CodingKeys: String, CodingKey { case kind = "is", place, says, main, figs, ahead, step, ways, told, dial, slide, acts, more, choose }
+  private enum CodingKeys: String, CodingKey { case kind = "is", place, says, main, figs, ahead, step, ways, told, dial, slide, acts, more, choose, who }
 }
 
 enum RideOverSums {
   /// Where what’s pressed on it is said to be.
   static let at = "/~glass"
+  /// What opens who’s on the road, and is told as that’s shut.
+  static let who = "who"
+  /// How long that page waits for the first word of them before it says there’s nobody.
+  static let waits: TimeInterval = 3
   /// How long what’s over a ride stays with nothing more said of it. Then it goes, and the engine’s own is what’s there: it’s back by then, as the page trusts the app’s word for less.
   static let good: TimeInterval = 4
 
@@ -90,6 +111,8 @@ enum RideOverSums {
   static func isGood(since: Date?, now: Date) -> Bool { since.map { now.timeIntervalSince($0) < good && now.timeIntervalSince($0) > -1 } ?? false }
   /// Only over the engine’s own picture, with nothing else in front.
   static func shows(_ over: RideOver?, isWeb: Bool, path: String, world: String, isCovered: Bool) -> Bool { over != nil && isWeb && path == world && !isCovered }
+  /// Whether what’s open over it, from More, can stay: who’s on the road was shut from there, as one of them’s shown on the map.
+  static func keeps(_ over: RideOver?, hadWho: Bool) -> Bool { !(hadWho && over?.who == nil) }
   /// Each height as a part of the room there is, the lowest a little off the floor.
   static func heights(_ points: [Double]) -> [Double] {
     guard let low = points.min(), let high = points.max() else { return [] }

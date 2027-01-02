@@ -1,7 +1,7 @@
 // Which of the eight shapes a sheet has (../src/native/shape.ts), told from what's read off it, and a made-up one of each for the app's gallery: `node --test` with WRITE=1 writes them. Nobody in them is real.
 import assert from 'node:assert/strict'; import { test } from 'node:test'; import { readFileSync } from 'node:fs';
 import { fixture } from './native-fit-made.ts'; import { isDeep } from './native-deep-good.ts';
-import { shapeOf, shaped, shapesIf } from '../src/native/shape.ts'; import type { Act, Paper, Part, Row } from '../src/native/paper.ts'; import type { Shape } from '../src/native/parts-deep.ts';
+import { FINDS, shapeOf, shaped, shapesIf } from '../src/native/shape.ts'; import type { Act, Paper, Part, Row } from '../src/native/paper.ts'; import type { Shape } from '../src/native/parts-deep.ts';
 type Sheet = Omit<Paper, 'at'>; const of = (title: string, parts: Part[], o: Partial<Sheet> = {}): Sheet => ({ title, look: 'plain', parts, ...o }), say = (text: string, quiet?: true): Part => ({ id: `say:${text}`, k: 'say', text, ...(quiet ? { quiet } : {}) }), acts = (...all: Act[]): Part => ({ id: 'do', k: 'acts', acts: all }), list = (rows: Row[], id = 'rows'): Part => ({ id, k: 'list', rows }), input = (label: string, kind: 'text' | 'date' | 'time' | 'search' | 'number' | 'long', value = ''): Part => ({ id: `type:${label}`, k: 'input', label, kind, value });
 const row = (id: string, title: string, o: Partial<Row> = {}): Row => ({ id, title, press: `press:${id}`, ...o });
 const SHEETS: Record<Shape, Sheet> = {
@@ -21,6 +21,6 @@ test('what can’t be told apart says nothing, and keeps the look it had', () =>
 });
 test('only an app that has them is told, and a sheet that says its own is believed', () => {
   const over = (own?: string) => ({ matches: () => false, querySelector: () => own === undefined ? null : { getAttribute: () => own } }) as unknown as Element, can = (yes: boolean) => shapesIf(() => yes);
-  can(false); assert.equal(shaped(SHEETS.q, over()), SHEETS.q); can(true); assert.equal(shaped(SHEETS.q, over()).shape, 'q'); assert.equal(shaped(SHEETS.q, over('c')).shape, 'c'); assert.equal(shaped(SHEETS.q, over('odd')).shape, 'q'); can(false);
+  can(false); assert.equal(shaped(SHEETS.q, over()), SHEETS.q); can(true); assert.equal(shaped(SHEETS.q, over()).shape, 'q'); assert.equal(shaped(SHEETS.q, over('c')).shape, 'c'); assert.equal(shaped(SHEETS.q, over('odd')).shape, 'q'); /* (the ride engine's two, whatever's found in them) */ assert.equal(shaped(SHEETS.q, { matches: (s: string) => s === FINDS, querySelector: () => null } as unknown as Element).shape, 'i'); can(false);
 });
 test('the made-up ones the app draws', () => { for (const [shape, sheet] of Object.entries(SHEETS)) { const p: Paper = { at: '/~over', ...sheet, shape: shape as Shape }; isDeep(p); fixture(`sheet-${shape}`, p, true); } });

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// What the page last said is over a ride, and whether it’s really on the screen. The page hides the engine’s own words and buttons only while this says so, and says it all again each second.
 @MainActor @Observable final class RideGlassState {
@@ -33,32 +34,45 @@ struct RideGlass: View {
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
 
+  /// How much of it there’s room for: on a small phone, on its side, or with large words, the figures give way before anything that’s pressed does.
+  private enum Amount { case all, some, few }
+
   var body: some View {
-    VStack(spacing: 10) {
-      top
-      if let told = over.told { note(told).transition(.opacity) }
-      if let step = over.step { part(step) }
-      Spacer(minLength: 0)
-      if let ways = over.ways { junction(ways) }
-      foot
+    ViewThatFits(in: .vertical) {
+      laid(.all)
+      laid(.some)
+      laid(.few)
     }
     .padding(.horizontal, 14)
     .padding(.vertical, 8)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    // (with no room even for the least of it, it’s the top that goes: what stops the ride is at the foot)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     // (larger than this, and there’d be no road to be seen: each says itself too)
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     .environment(\.colorScheme, .dark)
     .foregroundStyle(.white)
     .animation(still ? nil : .smooth(duration: 0.25), value: over.told)
     .animation(still ? nil : .smooth(duration: 0.25), value: over.ways == nil)
+    .onChange(of: over.told, initial: true) { _, now in if let now { AccessibilityNotification.Announcement(now).post() } }
     .onAppear { RideGlassState.shared.isSeen = true }
     .onDisappear { RideGlassState.shared.isSeen = false }
     .sheet(isPresented: $opens) { RideGlassMore(over: RideGlassState.shared.over ?? over, press: press).presentationDetents([.medium, .large]) }
   }
 
+  private func laid(_ amount: Amount) -> some View {
+    VStack(spacing: 10) {
+      top(amount)
+      if let told = over.told { note(told).transition(.opacity) }
+      if amount != .few, let step = over.step { part(step) }
+      Spacer(minLength: 0)
+      if let ways = over.ways { junction(ways, isShort: amount == .few) }
+      foot(amount)
+    }
+  }
+
   // MARK: - At the top
 
-  private var top: some View {
+  private func top(_ amount: Amount) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(alignment: .firstTextBaseline) {
         Text(over.place).font(.headline).lineLimit(2)
@@ -67,7 +81,7 @@ struct RideGlass: View {
       }
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
-      if let ahead = over.ahead { road(ahead) }
+      if amount != .few, let ahead = over.ahead { road(ahead) }
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 12)
@@ -93,7 +107,6 @@ struct RideGlass: View {
       .padding(.horizontal, 16)
       .padding(.vertical, 10)
       .glass(20)
-      .onChange(of: told, initial: true) { _, now in AccessibilityNotification.Announcement(now).post() }
   }
 
   private func part(_ step: RideOver.Step) -> some View {
@@ -113,7 +126,7 @@ struct RideGlass: View {
 
   // MARK: - At its foot
 
-  private func junction(_ ways: RideOver.Ways) -> some View {
+  private func junction(_ ways: RideOver.Ways, isShort: Bool) -> some View {
     VStack(spacing: 8) {
       Text(ways.title).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 6).glass(16)
       ForEach(ways.items) { way in
@@ -122,7 +135,7 @@ struct RideGlass: View {
             Image(systemName: way.turn == "left" ? "arrow.turn.up.left" : way.turn == "right" ? "arrow.turn.up.right" : "arrow.up").font(.title3.weight(.semibold)).frame(width: 30).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
               Text(way.label).font(.headline)
-              Text(way.says).font(.footnote).foregroundStyle(.white.opacity(0.85))
+              if !isShort, !way.says.isEmpty { Text(way.says).font(.footnote).foregroundStyle(.white.opacity(0.85)) }
             }
             Spacer(minLength: 0)
             if way.on == true { Image(systemName: "checkmark").font(.headline).foregroundStyle(Glow.gold).accessibilityHidden(true) }
@@ -139,9 +152,9 @@ struct RideGlass: View {
     }
   }
 
-  private var foot: some View {
+  private func foot(_ amount: Amount) -> some View {
     VStack(spacing: 12) {
-      if let main = over.main { figures(main) }
+      if let main = over.main { figures(main, amount) }
       if let dial = over.dial { turn(dial) }
       if let slide = over.slide { along(slide) }
       HStack(spacing: 10) {
@@ -159,10 +172,10 @@ struct RideGlass: View {
     .glass(28)
   }
 
-  private func figures(_ main: RideOver.Figure) -> some View {
-    VStack(spacing: 10) {
+  private func figures(_ main: RideOver.Figure, _ amount: Amount) -> some View {
+    VStack(spacing: amount == .all ? 10 : 6) {
       VStack(spacing: 0) {
-        Text(main.value).font(.system(size: 64, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(still ? .identity : .numericText())
+        Text(main.value).font(.system(size: large(amount), weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(still ? .identity : .numericText())
         HStack(spacing: 6) {
           if let zone = main.zone { Circle().fill(FitsInk.zone(zone)).frame(width: 9, height: 9) }
           Text(main.unit).font(.subheadline).foregroundStyle(.white.opacity(0.85))
@@ -170,17 +183,29 @@ struct RideGlass: View {
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(main.said)
-      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: type >= .accessibility1 ? 2 : 3), spacing: 10) {
-        ForEach(over.figs) { fig in
-          VStack(spacing: 0) {
-            Text(fig.value).font(.title2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(fig.heart == true ? Glow.hex(0xff9db0) : .white)
-            Text(fig.unit).font(.footnote).foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.7)
-          }
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(fig.said)
+      if amount != .few {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: across), spacing: 10) {
+          ForEach(shown(amount)) { fig in cell(fig) }
         }
       }
     }
+  }
+  private var across: Int { type >= .accessibility1 ? 2 : 3 }
+  private func shown(_ amount: Amount) -> [RideOver.Figure] { amount == .all ? over.figs : Array(over.figs.prefix(across)) }
+  private func large(_ amount: Amount) -> CGFloat {
+    switch amount {
+    case .all: 64
+    case .some: 44
+    case .few: 34
+    }
+  }
+  private func cell(_ fig: RideOver.Figure) -> some View {
+    VStack(spacing: 0) {
+      Text(fig.value).font(.title2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(fig.heart == true ? Glow.hex(0xff9db0) : .white)
+      Text(fig.unit).font(.footnote).foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.7)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(fig.said)
   }
 
   private func turn(_ dial: RideOver.Dial) -> some View {
@@ -228,7 +253,8 @@ private struct RideGlassHills: View {
       guard heights.count > 1 else { return }
       var line = Path()
       for (i, high) in heights.enumerated() {
-        let point = CGPoint(x: size.width * Double(i) / Double(heights.count - 1), y: size.height * (1 - high))
+        let along: CGFloat = CGFloat(i) / CGFloat(heights.count - 1)
+        let point = CGPoint(x: size.width * along, y: size.height * CGFloat(1 - high))
         if i == 0 { line.move(to: point) } else { line.addLine(to: point) }
       }
       var under = line
@@ -245,37 +271,151 @@ private struct RideGlassHills: View {
 private struct RideGlassMore: View {
   let over: RideOver
   let press: (String, String?) -> Void
+  @State private var isWho = false
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     NavigationStack {
       List {
-        ForEach(over.choose ?? []) { one in
-          Picker(one.label, selection: Binding(get: { one.on }, set: { press(one.id, $0) })) { ForEach(one.items) { Text($0.label).tag($0.id) } }
-        }
+        ForEach(over.choose ?? []) { RideGlassPick(one: $0, press: press) }
         ForEach(over.more) { act in
-          Button {
-            dismiss()
-            press(act.id, nil)
-          } label: {
-            HStack {
-              Text(act.label)
-              Spacer()
-              if act.on == true { Image(systemName: "checkmark").foregroundStyle(Glow.gold).accessibilityHidden(true) }
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-          }
-          .foregroundStyle(.primary)
-          .disabled(act.off == true)
-          .accessibilityAddTraits(act.on == true ? .isSelected : [])
+          Button { pressed(act) } label: { RideGlassRow(act: act, opens: act.id == RideOverSums.who) }
+            .foregroundStyle(.primary)
+            .disabled(act.off == true)
+            .accessibilityAddTraits(act.on == true ? .isSelected : [])
         }
       }
       .navigationTitle("More")
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+      .navigationDestination(isPresented: $isWho) { RideGlassWho(title: whoTitle, press: press) { dismiss() } }
+      .modifier(RideGlassBar(over: over, press: press) { dismiss() })
     }
     .environment(\.colorScheme, .dark)
     .preferredColorScheme(.dark)
+  }
+
+  private var whoTitle: String { over.more.first { $0.id == RideOverSums.who }?.label ?? "Who’s on the road" }
+  private func pressed(_ act: Act) {
+    if act.id == RideOverSums.who {
+      press(act.id, "yes")
+      isWho = true
+      return
+    }
+    dismiss()
+    press(act.id, nil)
+  }
+}
+
+/// It can be stopped from any page of the sheet too, as its own button is under it.
+private struct RideGlassBar: ViewModifier {
+  let over: RideOver?
+  let press: (String, String?) -> Void
+  let done: () -> Void
+
+  private var pause: Act? { over?.kind == .ride ? over?.acts.first { $0.id == "pause" } : nil }
+
+  func body(content: Content) -> some View {
+    content.toolbar {
+      ToolbarItem(placement: .primaryAction) { Button("Done", action: done) }
+      if let pause {
+        ToolbarItem(placement: .bottomBar) {
+          Button {
+            done()
+            press(pause.id, nil)
+          } label: { Label(pause.label, systemImage: Glyph.symbol("pause")).labelStyle(.titleAndIcon).frame(minHeight: 44) }
+        }
+      }
+    }
+  }
+}
+
+private struct RideGlassRow: View {
+  let act: Act
+  let opens: Bool
+
+  var body: some View {
+    HStack {
+      Text(act.label)
+      Spacer()
+      if act.on == true { Image(systemName: "checkmark").foregroundStyle(Glow.gold).accessibilityHidden(true) }
+      if opens { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true) }
+    }
+    .frame(minHeight: 44)
+    .contentShape(Rectangle())
+  }
+}
+
+private struct RideGlassPick: View {
+  let one: RideOver.Choose
+  let press: (String, String?) -> Void
+
+  var body: some View {
+    Picker(one.label, selection: Binding(get: { one.on }, set: { press(one.id, $0) })) { ForEach(one.items) { Text($0.label).tag($0.id) } }
+      .frame(minHeight: 44)
+  }
+}
+
+/// Who’s near on the road: how far off each is, and what can be done beside them. The page is told as it opens and shuts, as it’s only kept while it’s seen.
+private struct RideGlassWho: View {
+  let title: String
+  let press: (String, String?) -> Void
+  let done: () -> Void
+  @State private var had = false
+  @State private var waited = false
+  private let state = RideGlassState.shared
+
+  private var who: RideOver.Who? { state.over?.who }
+
+  var body: some View {
+    List {
+      if let who { inside(who) } else if waited { Text("Nobody’s near you just now.").foregroundStyle(.secondary) } else { ProgressView().frame(maxWidth: .infinity, minHeight: 80).accessibilityLabel("Finding who’s near") }
+    }
+    .navigationTitle(title)
+    .navigationBarTitleDisplayMode(.inline)
+    .modifier(RideGlassBar(over: state.over, press: press, done: done))
+    .onChange(of: who != nil, initial: true) { _, now in
+      if !RideOverSums.keeps(state.over, hadWho: had) { done() }
+      if now { had = true }
+    }
+    .onDisappear { press(RideOverSums.who, "no") }
+    .task {
+      try? await Task.sleep(nanoseconds: UInt64(RideOverSums.waits * 1_000_000_000))
+      if !Task.isCancelled { waited = true }
+    }
+  }
+
+  @ViewBuilder private func inside(_ who: RideOver.Who) -> some View {
+    if !who.riders.isEmpty { Section { ForEach(who.riders) { RideGlassRider(rider: $0) } } }
+    if let picks = who.choose, !picks.isEmpty { Section { ForEach(picks) { RideGlassPick(one: $0, press: press) } } }
+    if !who.acts.isEmpty {
+      Section {
+        ForEach(who.acts) { act in
+          Button { press(act.id, nil) } label: { RideGlassRow(act: act, opens: false) }
+            .foregroundStyle(.primary)
+            .disabled(act.off == true)
+            .accessibilityAddTraits(act.on == true ? .isSelected : [])
+        }
+      }
+    }
+    if !who.lines.isEmpty { Section { ForEach(Array(who.lines.enumerated()), id: \.offset) { Text($0.element).font(.subheadline).foregroundStyle(.secondary) } } }
+    if who.riders.isEmpty, who.lines.isEmpty, who.acts.isEmpty { Text("Nobody’s near you just now.").foregroundStyle(.secondary) }
+  }
+}
+
+private struct RideGlassRider: View {
+  let rider: RideOver.Who.Rider
+
+  var body: some View {
+    HStack(spacing: 12) {
+      Circle().fill(AstraSums.ink(rider.ink).map { Glow.hex($0) } ?? Color.white.opacity(0.4)).frame(width: 12, height: 12).accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(rider.label).fontWeight(rider.you == true ? .semibold : .regular)
+        if !rider.says.isEmpty { Text(rider.says).font(.subheadline).foregroundStyle(.secondary) }
+      }
+      Spacer(minLength: 8)
+      Text(rider.end).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+    }
+    .frame(minHeight: 44)
+    .accessibilityElement(children: .combine)
   }
 }

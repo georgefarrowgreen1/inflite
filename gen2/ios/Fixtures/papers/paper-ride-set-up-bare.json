@@ -15,7 +15,7 @@
     {
      "id": "like",
      "label": "Put it in your favourites",
-     "glyph": "star"
+     "glyph": "heart"
     },
     {
      "id": "open:route",
@@ -35,12 +35,17 @@
     {
      "id": "open:own",
      "label": "Your own roads",
-     "glyph": "map"
+     "glyph": "trip"
     },
     {
      "id": "open:preview",
      "label": "Look along the road",
      "glyph": "video"
+    },
+    {
+     "id": "open:watch",
+     "label": "Watch who’s riding",
+     "glyph": "eye"
     },
     {
      "id": "open:devices",
@@ -938,7 +943,7 @@
      "id": "weigh",
      "title": "Say what you weigh",
      "detail": "Until then, how fast you climb is a guess.",
-     "glyph": "person",
+     "glyph": "people",
      "href": "/fitness/numbers"
     }
    ]

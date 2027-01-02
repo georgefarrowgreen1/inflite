@@ -1,16 +1,16 @@
 // Before and after a ride in Astra, for an app that draws it itself (`can.native` 14): getting it ready, setting it up, one that's paused, and one that's done. What's there is the engine's own screen's (./ride-studio.ts), which
 // is under this one all the while and is what's pressed. Its other sides (the garage, sensors, weather and sound, and what folds out on it) are read as pages of their own (reads.ts, run.tsx). During the ride there's none: it's the world that's seen.
-import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
+import { useEffect, useReducer, useRef } from 'preact/hooks';
 import { Row, Rows, Sheet, Stack, Text, say as pass } from '@inflite/ui';
 import { afresh, useRoute } from '../data.ts';
 import { ask, tv } from '../native.ts';
 import { wanted } from '../screens/astra/going.ts';
 import { CantOpen, leave, openFor } from '../screens/astra/host.ts';
 import { opening } from '../screens/astra/opening.ts';
-import { FEELS, feelSaid, finishedPaper, joiningPaper, opensPaper, pausedPaper, setUpPaper, throwPaper, wrongPaper } from './deep-astra.ts';
+import { FEELS, feelSaid, finishedPaper, joiningPaper, opensPaper, pausedPaper, setUpPaper, throwPaper, waitsPaper, wrongPaper } from './deep-astra.ts';
 import type { Does, MakerProps } from './made.ts';
 import type { Page } from './page-bits.ts';
-import { adopt, does as its, goBack, inner, isOurs, openInner, readStudio, stageOf, studio, taken, type Studio } from './ride-studio.ts';
+import { adopt, does as its, goBack, inner, isOurs, joining, lobby, openInner, readStudio, stageOf, studio, taken, type Studio } from './ride-studio.ts';
 import { base64 } from './small.ts';
 import { looking, overIt } from './ride-glass.tsx';
 import { useShellSaid, sheet } from './wires.tsx';
@@ -40,10 +40,10 @@ export function openingSaid(does: Does, garage = false): Page {
   return opensPaper({ ...g, late: o.late, building: t?.is === 'building', ...(t?.is === 'getting' ? { part: t.share, said: t.of ? `${MB(t.got)} of ${MB(t.of)} MB` : `${MB(t.got)} MB` } : {}) });
 }
 export function RidePage({ say, query, at }: MakerProps) {
-  const [, tick] = useReducer((n: number) => n + 1, 0), up = openFor.value !== null, seen = useRef(''), was = useRef<Studio | null>(null), [busy, saving] = useState(false), shell = useShellSaid(at), fit = useRoute('fitness.get', {}, { fresh: 60e3 }), look = query['look'] === 'yes';
+  const [, tick] = useReducer((n: number) => n + 1, 0), up = openFor.value !== null, seen = useRef(''), was = useRef<Studio | null>(null), shell = useShellSaid(at), fit = useRoute('fitness.get', {}, { fresh: 60e3 }), look = query['look'] === 'yes';
   // (it's the engine that changes what's on its screen, so that's watched, and only what's different is drawn again)
   useEffect(() => {
-    let due: ReturnType<typeof setTimeout> | undefined; const see = () => { due = undefined; adopt(); const ours = isOurs(), stage = stageOf(), s = ours && stage && stage !== 'recording' ? readStudio() : null, joins = document.querySelector('dialog.as-friend-countdown[open]')?.textContent ?? ''; if (taken.peek() !== (ours && !!studio())) taken.value = ours && !!studio(); if (stage !== 'setup' && inner.peek() && stage !== 'paused') inner.value = null; else if (ours && inner.peek()) inner.value = null; const { map, ...rest } = s ?? { map: null }, now = JSON.stringify([looking(), stage, ours, rest, !!map, joins]); if (now === seen.current) return; seen.current = now; was.current = s; if (stage !== 'review') saving(false); tick(0); };
+    let due: ReturnType<typeof setTimeout> | undefined; const see = () => { due = undefined; adopt(); const ours = isOurs(), stage = stageOf(), s = ours && stage && stage !== 'recording' ? readStudio() : null, joins = stage === 'recording' ? null : joining(), waits = lobby(), mine = !!waits || ours && !!studio(), i = inner.peek(); if (taken.peek() !== mine) taken.value = mine; if (i && stage !== 'setup' && (stage !== 'paused' && stage !== 'review' || (i.id === 'all') !== (stage === 'review'))) inner.value = null; else if (ours && inner.peek()) inner.value = null; const { map, ...rest } = s ?? { map: null }, now = JSON.stringify([looking(), stage, ours, rest, !!map, joins && [joins.left, joins.who], waits && [waits.title, waits.text, waits.again]]); if (now === seen.current) return; seen.current = now; was.current = s; tick(0); };
     const soon = () => { due ??= setTimeout(see, LOOK); }, m = new MutationObserver(soon); m.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true }); const heard = ['input', 'change'] as const; for (const e of heard) addEventListener(e, soon, true); see(); const off = inner.subscribe(soon);
     return () => { clearTimeout(due); m.disconnect(); off(); for (const e of heard) removeEventListener(e, soon, true); taken.value = false; inner.value = null; };
   }, []);
@@ -56,20 +56,23 @@ export function RidePage({ say, query, at }: MakerProps) {
     if (!up) {
       return openingSaid(does);
     }
-    const joins = document.querySelector('dialog.as-friend-countdown[open]'); if (joins) { does['stop'] = () => { (joins.querySelector('button') as HTMLElement | null)?.click(); }; const n = /\b\d\b/.exec(joins.textContent ?? '')?.[0]; return joiningPaper({ left: n ?? '', who: joins.getAttribute('aria-label') ?? 'Beside your friend' }); }
+    // (during the ride it's said over the road: ride-glass.tsx)
+    const joins = stageOf() === 'recording' ? null : joining(); if (joins) { does['stop'] = () => { joins.over.querySelector<HTMLElement>('button')?.click(); }; return joiningPaper(joins); }
+    const waits = lobby(); if (waits) { does['look'] = () => did(its.look()); does['unwatch'] = () => did(its.leave()); return waitsPaper(waits); }
     if (looking()) return null; const d = studio(); if (!d) return null; if (!isOurs(d)) return 'theirs'; if (!s) return opensPaper({ building: true });
     const row = (k: NonNullable<Studio['kit']>[number]) => { does[`kit:${k.role}`] = () => k.on ? sheet((shut) => <Few title={k.its ?? k.name} text="It joins by itself when you ride, for as long as it’s yours." items={[{ id: 'go', label: 'Let it go', on: false, go: () => did(its.sensor(k.role)) }, { id: 'more', label: 'More about it', on: false, go: () => did(openInner('devices')) }]} shut={shut} />) : did(its.sensor(k.role)); }; for (const k of s.kit ?? []) row(k);
-    does['ride'] = () => did(its.ride()); does['resume'] = () => did(its.ride()); does['finish'] = () => did(its.finish()); does['keep'] = () => { goBack(); }; does['tv'] = () => { wanted.value = !wanted.peek(); };
+    does['ride'] = () => did(its.ride()); does['resume'] = () => did(its.ride()); does['finish'] = () => did(its.finish()); does['keep'] = () => { goBack(); }; does['tv'] = () => { wanted.value = !wanted.peek(); }; does['open:watch'] = () => did(its.watch()); does['open:preview'] = () => did(its.preview());
+    does['session'] = () => sheet((shut) => <Few title="Session" items={s.sessions.map((c) => ({ id: c.id || 'none', label: nameOf(c), on: c.on, go: () => did(its.session(c.id)) }))} shut={shut} />);
     switch (s.stage) {
       case 'setup': {
-        does['route'] = () => did(its.routes()); does['like'] = () => did(its.like()); does['open:preview'] = () => did(its.preview()); does['feel'] = () => sheet((shut) => <Few title="How it should feel" items={feels(s)} shut={shut} />);
-        does['session'] = () => sheet((shut) => <Few title="Session" items={s.sessions.map((c) => ({ id: c.id || 'none', label: nameOf(c), on: c.on, go: () => did(its.session(c.id)) }))} shut={shut} />); const on = s.sessions.find((c) => c.on), noted = s.note && !/^(Searching|Looking)/.test(s.note) ? s.note : undefined;
+        does['route'] = () => did(its.routes()); does['like'] = () => did(its.like()); does['feel'] = () => sheet((shut) => <Few title="How it should feel" items={feels(s)} shut={shut} />);
+        const on = s.sessions.find((c) => c.on), noted = s.note && !/^(Searching|Looking)/.test(s.note) ? s.note : undefined;
         return setUpPaper({ road: s.road, ...(s.liked === undefined ? {} : { liked: s.liked }), kit: s.kit, ...(s.bike ? { bike: s.bike } : {}), ...(s.mode ? { feel: feelSaid(s.mode, s.strength ?? '100') } : {}), ...(s.sessions.length ? { session: { name: on ? nameOf(on) : 'None', any: s.sessions.length > 2 || !!on?.id } } : {}), ...(s.with && s.with !== 'On your own' ? { with: s.with } : {}), tv: { here: tv.value.here, wanted: wanted.value }, holds: s.holds, ...(noted ? { note: noted } : {}), unweighed: !!fit.data && !fit.data.numbers.weight && !look, look, shell, has: [...s.has, 'garage'] });
       }
-      case 'paused': return pausedPaper({ place: s.place, facts: facts(s), ...(s.note ? { note: s.note } : {}), kit: (s.kit ?? []).filter((k) => k.on || k.role === 'trainer' || k.role === 'heart').map((k) => ({ id: `kit:${k.role}`, title: { trainer: 'Trainer', heart: 'Heart strap' }[k.role] ?? k.name, end: k.pairing ? 'Joining' : k.on ? k.now ? `Joined, ${k.now}` : 'Joined' : 'Not joined', on: k.on, press: `kit:${k.role}`, said: `${k.name}, ${k.on ? 'joined' : 'not joined'}` })), holds: s.holds, ends: s.ends, shell });
+      case 'paused': return pausedPaper({ place: s.place.replaceAll(' · ', ', '), facts: facts(s), ...(s.note ? { note: s.note } : {}), kit: (s.kit ?? []).filter((k) => k.on || k.role === 'trainer' || k.role === 'heart').map((k) => ({ id: `kit:${k.role}`, title: { trainer: 'Trainer', heart: 'Heart strap' }[k.role] ?? k.name, end: k.pairing ? 'Joining' : k.on ? k.now ? `Joined, ${k.now}` : 'Joined' : 'Not joined', on: k.on, press: `kit:${k.role}`, said: `${k.name}, ${k.on ? 'joined' : 'not joined'}` })), holds: s.holds, ends: s.ends, shell, has: [...s.has, 'garage'], sessions: s.sessions.length > 1 });
       case 'review': {
-        does['save'] = () => { if (busy) return; if (its.ride()) saving(true); else pass(SAID); }; does['file'] = () => did(its.file()); does['throw'] = () => did(its.throwAway()); does['back'] = () => did(its.back()); does['name'] = (v = '') => its.name(v); for (const [i, r] of s.replays.entries()) does[r.id] = () => did(its.again(i));
-        const all = facts(s), far = all.find((f) => f.label === 'distance'), rest = all.filter((f) => f !== far), map = mapOf(s.map); return finishedPaper({ name: s.name, place: s.road.name, facts: [...(far ? [far] : []), ...rest], came: s.came, ...(map ? { map } : {}), replays: s.replays, ...(s.note && !busy ? { note: s.note } : {}), busy, file: s.file, look });
+        const busy = s.holds ? /^Preparing/.test(s.note ?? '') ? 'file' as const : true : false; /* (by the engine's own word for it: one that couldn't be kept can be tried again) */ does['save'] = () => did(its.ride()); does['card'] = () => did(its.card()); does['open:all'] = does['all'] = () => did(openInner('all')); does['file'] = () => did(its.file()); does['throw'] = () => did(its.throwAway()); does['back'] = () => did(its.back()); does['name'] = (v = '') => its.name(v); for (const [i, r] of s.replays.entries()) does[r.id] = () => did(its.again(i));
+        const all = facts(s), far = all.find((f) => f.label === 'distance'), rest = all.filter((f) => f !== far), map = mapOf(s.map); return finishedPaper({ name: s.name, place: s.road.name.replaceAll(' · ', ', '), facts: [...(far ? [far] : []), ...rest], came: s.came, ...(map ? { map } : {}), replays: s.replays, ...(s.note && !busy ? { note: s.note } : {}), busy, file: s.file, card: s.card, more: s.more, look });
       }
       case 'discard': does['throw'] = () => did(its.throwAway()); does['hold'] = () => { goBack(); }; return throwPaper();
       default: return null;

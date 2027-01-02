@@ -11,12 +11,7 @@
     {
      "id": "file",
      "label": "Keep a file of it",
-     "glyph": "download"
-    },
-    {
-     "id": "all",
-     "label": "Everything about it",
-     "glyph": "list"
+     "glyph": "file"
     },
     {
      "id": "back",

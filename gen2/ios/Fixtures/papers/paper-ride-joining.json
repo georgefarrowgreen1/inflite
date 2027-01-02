@@ -1,0 +1,23 @@
+{
+ "at": "/astra/ride",
+ "title": "Starting",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "4",
+   "text": "Joining Ben Nolan"
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "stop",
+     "label": "Don’t join"
+    }
+   ]
+  }
+ ]
+}

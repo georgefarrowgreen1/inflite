@@ -282,7 +282,7 @@ final class DeepTests: XCTestCase {
 
   // MARK: Astra
 
-  private let worlds = ["astra-first", "astra-first-wrong", "astra-cannot", "astra-away", "astra-mac", "ride-getting", "ride-late", "ride-elsewhere", "ride-set-up", "ride-set-up-bare", "ride-set-up-long", "ride-paused", "ride-done", "ride-throw"]
+  private let worlds = ["astra-first", "astra-first-wrong", "astra-cannot", "astra-away", "astra-mac", "ride-getting", "ride-late", "ride-elsewhere", "ride-set-up", "ride-set-up-bare", "ride-set-up-long", "astra-paused", "ride-done", "ride-throw", "ride-joining", "ride-waiting", "ride-not-kept"]
 
   func testAPageOfAstrasBeginsWithItsWorld() throws {
     for name in worlds {
@@ -303,6 +303,12 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(some.going, .some(0.4))
     XCTAssertEqual(late.going, .unknown)
     XCTAssertNil(none.going)
+  }
+
+  /// The menu’s there while a ride’s being set up, and never once there’s a ride to lose.
+  func testOnlySettingUpHasTheMenu() throws {
+    for name in ["ride-set-up", "ride-set-up-bare", "ride-set-up-long"] { XCTAssertTrue(try paper(name).setsUpRide, name) }
+    for name in ["ride-getting", "ride-late", "astra-paused", "ride-done", "ride-throw", "ride-joining", "ride-waiting", "astra-first"] { XCTAssertFalse(try paper(name).setsUpRide, name) }
   }
 
   func testARoadIsTheColourOfItsSlopes() throws {
@@ -341,5 +347,19 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(RideOverSums.heights([10, 110]), [0.1, 0.95])
     // (nearly flat stays nearly flat)
     XCTAssertTrue(try XCTUnwrap(RideOverSums.heights([10, 11]).last) < 0.2)
+  }
+
+  /// Who’s on the road is only said while its page is open, and that page goes as it’s shut from under it.
+  func testWhosOnTheRoad() throws {
+    let who: [String: Any] = ["title": "Who’s on the road", "lines": ["12 m behind"], "riders": [["id": "a", "label": "Ada Lind", "says": "12 m ahead", "end": "31.2 km/h", "ink": "#8d98a8"]], "acts": [["id": "do:Ride together", "label": "Ride together", "off": true]]]
+    var given: [String: Any] = ["is": "ride", "place": "Keswick hills", "figs": [[String: Any]](), "acts": [["id": "pause", "label": "Pause"]], "more": [["id": "who", "label": "Who’s on the road"]]]
+    let none = try XCTUnwrap(RideOverSums.read(given))
+    given["who"] = who
+    let some = try XCTUnwrap(RideOverSums.read(given))
+    XCTAssertEqual(some.who?.riders.first?.label, "Ada Lind")
+    XCTAssertTrue(RideOverSums.keeps(some, hadWho: true))
+    XCTAssertTrue(RideOverSums.keeps(none, hadWho: false))
+    XCTAssertFalse(RideOverSums.keeps(none, hadWho: true))
+    XCTAssertFalse(RideOverSums.keeps(nil, hadWho: true))
   }
 }

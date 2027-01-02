@@ -56,4 +56,12 @@ enum AstraSums {
 extension Paper {
   /// It begins with its world, which has its name on it: so there’s none beside Back.
   var hasWorld: Bool { parts.contains { if case .deep(.world) = $0.what { true } else { false } } }
+  /// A ride that’s only being set up. There’s nothing to lose by going anywhere else from it, so it has the menu; one that’s been begun is left by its own buttons.
+  var setsUpRide: Bool {
+    guard at == FrameSums.world, hasWorld else { return false }
+    return parts.contains { part in
+      if part.id == "foot", case .acts(let its) = part.what { return its.acts.contains { $0.id == "ride" } }
+      return false
+    }
+  }
 }

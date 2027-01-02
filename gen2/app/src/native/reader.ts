@@ -173,7 +173,7 @@ export function read(root: Element, eyes: Eyes): Read {
   const list = (rows: Row[]): Part[] => rows.length ? [{ id: id('list', rows[0]!.title), k: 'list', rows }] : [];
   const acts = (all: Act[]): Part[] => all.length ? [{ id: id('acts', all[0]!.label), k: 'acts', acts: all }] : [];
 
-  const tools: Tools | null = root.matches(ENGINE) ? { part, inner, act, acts, list, add, can, id, press, field, called, unseen: (e) => !!unseen(e), say, said, draws: (c) => eyes.draws?.(c), lose: (w) => { lost.push(w); } } : null;
+  const tools: Tools | null = root.closest(ENGINE) ? { part, inner, act, acts, list, add, can, id, press, field, called, unseen: (e) => !!unseen(e), say, said, draws: (c) => eyes.draws?.(c), lose: (w) => { lost.push(w); } } : null;
 
   function part(e: Element): Part[] {
     if (e !== own && has(e, 'i-title') && !unseen(e)) { const t = said(e.querySelector('h1')), its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act); return t ? [{ id: id('head', t), k: 'head', text: t, ...(its.length ? { acts: its } : {}) }] : acts(its); }

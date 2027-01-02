@@ -1,0 +1,23 @@
+{
+ "at": "/astra/ride",
+ "title": "Watching",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "No friends live yet",
+   "text": "When a friend rides and lets people watch, it opens here by itself."
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "unwatch",
+     "label": "Go back"
+    }
+   ]
+  }
+ ]
+}
