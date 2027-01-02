@@ -6,7 +6,7 @@ import { home } from '../chat/home.ts';
 import { me, online, useRoute } from '../data.ts';
 import { AddSheet } from '../parts/add.tsx';
 import { firstOf, theirs, useBlocked } from '../parts/chats-here.tsx';
-import { NewChat, NewGroup } from '../parts/chats.tsx';
+import { ChatsAway, NewChat, NewGroup, type AwayNow } from '../parts/chats.tsx';
 import { faceOf } from '../parts/faces.ts';
 import { lettersLeft } from '../parts/letters-left.ts';
 import { useMailAccess } from '../parts/mail-access.ts';
@@ -17,7 +17,7 @@ import { useWhose } from '../parts/whose.ts';
 import { go } from '../router.ts';
 import { facesOf } from '../screens/people.tsx';
 import { missing, older } from './bits.ts';
-import { glassy, useScene, whole } from './here.ts';
+import { deep14, glassy, useScene, whole } from './here.ts';
 import { sure } from './keep.ts';
 import { opensLocks } from './lock-acts.ts';
 import { shutAreas } from './locks.ts';
@@ -28,7 +28,7 @@ import { picOf, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 /** `MANY`: of everyone, for an app with a way straight to a letter: there'd be no Z to go to if the list stopped at M. */
 const FEW = 20, MANY = 500;
 const People: Maker = ({ at, query, say }) => {
-  const clock = useNow(), mails = useMayMail(), hasMail = useMailAccess().may === true, shut = shutAreas().filter((a) => a === 'chats' || a === 'mail' && hasMail), known = useRoute('people.list', {}), mail = useRoute('mail.list', mails ? { query: { limit: 50 } } : null), whose = useWhose(), { emails } = whose, everyone = known.data?.people ?? [], here = home.value === 'here', blocked = useBlocked(), shell = useShellSaid(at), [most, show] = useState(FEW), glass = glassy(), [all, showAll] = useState(glass ? MANY : FEW);
+  const clock = useNow(), mails = useMayMail(), hasMail = useMailAccess().may === true, shut = shutAreas().filter((a) => a === 'chats' || a === 'mail' && hasMail), known = useRoute('people.list', {}), mail = useRoute('mail.list', mails ? { query: { limit: 50 } } : null), whose = useWhose(), { emails } = whose, everyone = known.data?.people ?? [], here = home.value === 'here', blocked = useBlocked(), shell = useShellSaid(at), [most, show] = useState(FEW), glass = glassy(), [all, showAll] = useState(glass ? MANY : FEW), deep = deep14(), [away, tell] = useState<AwayNow | null>(null);
   const talks = useMemo(() => conversations(rows.value ?? [], mail.data?.threads ?? [], everyone, emails, clock, blocked), [rows.value, mail.data, known.data, emails, clock.now, clock.zone, blocked]), face = facesOf(everyone, whose), scene = useScene('shore');
   const opening = !talks.length && (standing.value === 'opening' || mail.waiting) || !known.data && !known.error, asking = standing.value === 'ready' || standing.value === 'offline' || here && live.value, stands = standingSaid(standing.value, online.value, here && live.value);
   // (nobody and nothing yet is what the web's page says best: how to begin, or what's still on its way from the older InFlite)
@@ -38,7 +38,7 @@ const People: Maker = ({ at, query, say }) => {
   const about = online.value && live.value ? new Set(everyone.flatMap((p) => friends.value.some((f) => f.online && isWith(f, p)) ? [p.id] : [])) : undefined;
   const does: Does = {
     ...opensLocks,
-    'talks:more': () => show(most + 40), 'all:more': () => showAll(all + 100), 'people:again': () => known.refresh(), 'mail:again': () => mail.refresh(), 'chats:again': () => tried(again),
+    'talks:more': () => show(most + 40), 'all:more': () => showAll(all + 100), 'people:again': () => known.refresh(), 'mail:again': () => mail.refresh(), 'chats:again': () => tried(again), ...(away?.act ? { 'chats:open': () => away.act!.does() } : {}),
     chat: () => sheet((shut) => <NewChat onClose={shut} onGroup={() => sheet((x) => <NewGroup onClose={x} />)} />), group: () => sheet((shut) => <NewGroup onClose={shut} />), person: () => sheet((shut) => <AddSheet kind="person" onClose={shut} onDone={(id) => go(`/people/${encodeURIComponent(id)}`)} />),
   };
   if (here) for (const { chat } of talks) if (chat) {
@@ -57,11 +57,11 @@ const People: Maker = ({ at, query, say }) => {
     at, talks, most, all, shut, letters: lettersLeft(mail.data, clock.now) ?? talks.filter((x) => x.letter?.unread).length, everyone: known.data?.people, shared: known.data?.shared ?? [], near: birthdays(everyone), here, mails, chats: standing.value !== 'none', requests: asking ? requests.value : [], away: !online.value, standing: stands && (online.value || standing.value !== 'offline') ? stands : null,
     notes: [...shell, ...older(noMail ? { error: { ...noMail, message: `Your mail couldn’t be opened. ${noMail.message}` }, at: 0 } : mail.data ? mail : { error: null, at: 0 }, online.value, clock, 'mail:again'), ...missing(mail.data?.missing), ...older(known.data ? known : { error: null, at: 0 }, online.value, clock, 'people:again')],
     ...(err ? { lost: { title: err.code === 'offline' && !online.value ? 'You’re offline' : 'The people you know couldn’t be opened', text: err.code === 'offline' && !online.value ? 'The people you know hasn’t been opened on this device before. Connect once and it’ll be here after that.' : err.message } } : {}),
-    glassy: glass, whole: whole(), clock, there: (t) => !t.group && !!about?.has(t.key), face: (t) => picOf(face(t)), photo: (account) => picOf(faceOf(account)), asker: (r) => picOf(pictureOf(r.avatar)),
+    ...(deep ? { opens: { off: !away?.act || !!away.act.off } } : {}), glassy: glass, whole: whole(), clock, there: (t) => !t.group && !!about?.has(t.key), face: (t) => picOf(face(t)), photo: (account) => picOf(faceOf(account)), asker: (r) => picOf(pictureOf(r.avatar)),
   });
   // (never with somebody who's just gone on it still)
   const kept = paper && glass && whole() && everyone.length && sure(known) ? keptPeople({ at, everyone, all, mails, chats: standing.value !== 'none', near: closest(talks, everyone, clock.now), photo: (account) => picOf(faceOf(account)) }) : undefined;
   usePaper(say, paper && scene ? { ...paper, scene } : paper, does, kept);
-  return null;
+  return deep ? <ChatsAway tell={tell} /> : null;
 };
 export default People;
