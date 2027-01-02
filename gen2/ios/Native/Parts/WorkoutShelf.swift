@@ -56,9 +56,8 @@ struct WorkoutShelf: View {
     VStack(alignment: .leading, spacing: 12) {
       VStack(alignment: .leading, spacing: 0) {
         Text(part.title).font(.body).foregroundStyle(Ink.soft)
-        Text(part.stops.indices.contains(stop) ? part.stops[stop].says : "")
+        Text.close(part.stops.indices.contains(stop) ? part.stops[stop].says : "", by: -2)
           .font(.system(size: 66, weight: .bold))
-          .tracking(-2)
           .monospacedDigit()
           .lineLimit(1)
           .minimumScaleFactor(0.5)

@@ -38,12 +38,11 @@ private struct BeatWords: View {
   @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
-    let across = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 9))
+    let across = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 7.5))
     VStack(alignment: .leading, spacing: 2) {
       across {
-        Text(part.value)
+        Text.close(part.value, by: -1.5)
           .font(.system(size: size, weight: .bold))
-          .tracking(-1.5)
           .monospacedDigit()
           .lineLimit(1)
           .minimumScaleFactor(0.6)

@@ -70,7 +70,7 @@ struct HeroView: View {
         }
         .padding(.bottom, 4)
       }
-      if let big = hero.big { Text(big).font(.system(size: 46, weight: .bold)).tracking(-1).minimumScaleFactor(0.5).lineLimit(1).contentTransition(.numericText()) }
+      if let big = hero.big { Text.close(big, by: -1).font(.system(size: 46, weight: .bold)).minimumScaleFactor(0.5).lineLimit(1).contentTransition(.numericText()) }
       if let says = hero.says { Text(says).font(.body.weight(.medium)).lineLimit(2) }
     }
     .foregroundStyle(Color.white)

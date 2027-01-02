@@ -127,9 +127,8 @@ private struct StudioClock: View {
   private func words(_ until: StudioSums.Until) -> some View {
     let it = over ?? until
     return VStack(spacing: -6) {
-      Text(it.big)
+      Text.close(it.big, by: -4)
         .font(.system(size: 104, weight: .bold))
-        .tracking(-4)
         .monospacedDigit()
         .lineLimit(1)
         .minimumScaleFactor(0.4)

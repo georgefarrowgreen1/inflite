@@ -160,9 +160,8 @@ struct MindHead: View {
           .transition(.opacity)
       }
       if let big {
-        Text(big)
+        Text.close(big, by: -2)
           .font(.system(size: min(figure, 96), weight: .bold))
-          .tracking(-2)
           .monospacedDigit()
           .lineLimit(1)
           .minimumScaleFactor(0.4)
@@ -261,9 +260,8 @@ private struct MindHeadline: View {
   private func lit(_ words: String) -> (before: String, lit: String, after: String)? { HeldFigure.parts(words, mind.holds, .title, lit: held?.id) }
 
   private func number(_ big: String) -> some View {
-    Text(big)
+    Text.close(big, by: -2)
       .font(.system(size: min(figure, 96), weight: .bold))
-      .tracking(-2)
       .monospacedDigit()
       .lineLimit(1)
       .minimumScaleFactor(0.4)
