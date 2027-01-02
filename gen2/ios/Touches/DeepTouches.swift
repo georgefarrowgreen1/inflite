@@ -20,7 +20,7 @@ import XCTest
 
   func testARowOfTheTableMovesTheLens() {
     opens("kit-blocks")
-    let blocks = picture("Three by twelve"), row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Third. 238'")).firstMatch
+    let blocks = picture("Three by twelve, in"), row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Third. 238'")).firstMatch
     XCTAssertTrue(row.waitForExistence(timeout: 8))
     row.tap()
     XCTAssertTrue(waits(3) { (blocks.value as? String ?? "").hasPrefix("Third") }, String(describing: blocks.value))

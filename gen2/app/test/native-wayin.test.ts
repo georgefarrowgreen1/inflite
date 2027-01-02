@@ -25,7 +25,7 @@ test('which page it is that’s said, by who’s here', () => {
 test('every one the app’s tests draw is one that it takes with nobody signed in', () => {
   const at = join(import.meta.dirname, '../../ios/Fixtures/papers'), seen = new Set<string>(); if (process.env.WRITE) mkdirSync(at, { recursive: true });
   for (const [name, p] of Object.entries(WAYS)) {
-    isPaper(p); const text = JSON.stringify(p, null, 2) + '\n'; if (process.env.WRITE) writeFileSync(join(at, `${name}.json`), text); assert.equal(readFileSync(join(at, `${name}.json`), 'utf8'), text, `${name}: run this with WRITE=1`);
+    isPaper(p); const text = JSON.stringify(p, null, 2) + '\n'; if (process.env.WRITE) writeFileSync(join(at, `paper-${name}.json`), text); assert.equal(readFileSync(join(at, `paper-${name}.json`), 'utf8'), text, `${name}: run this with WRITE=1`);
     const [way] = p.parts; assert.ok(way?.k === 'way' && way.step, name); for (const x of p.parts) { assert.ok(WAY_ONLY.includes(x.k), `${name}: ${x.k}`); seen.add(x.k); } assert.ok(!/"(?:href|pic|face)":/.test(text), `${name} leads somewhere`); assert.ok(p.at === '/signin' || OPENLY.is(p.at), p.at); assert.doesNotMatch(text, /—|!/, name);
   }
   assert.deepEqual(WAY_KINDS.filter((k) => !seen.has(k)), [], 'each sort is drawn'); assert.deepEqual(readdirSync(at).filter((f) => f.startsWith('way-') && !WAYS[f.slice(0, -5)]), [], 'and none’s left behind');
@@ -35,3 +35,6 @@ test('the recovery key’s way in says what it always has, in its own order', ()
   const act = (name: string) => JSON.stringify(WAYS[name]); assert.match(act('way-recover'), /"A recovery key"/); assert.match(act('way-key'), /"Get back in"/); const welcome = readFileSync(join(import.meta.dirname, '../src/screens/welcome.tsx'), 'utf8'); for (const t of ['I can’t get in', 'A recovery key', 'Get back in']) assert.ok(welcome.includes(t), t);
 });
 test('no two kinds of part have one name: the app reads the first it knows by it, and the other would be a page it can’t read', () => { const twice = KINDS.filter((k, i) => KINDS.indexOf(k) !== i); assert.deepEqual(twice, []); });
+test('every made-up page has the name that keeps it out of the app people have', () => {
+  /* (project.yml leaves `paper-*.json` out of it, and the gallery looks for nothing else) */ assert.deepEqual(readdirSync(join(import.meta.dirname, '../../ios/Fixtures/papers')).filter((f) => f.endsWith('.json') && !f.startsWith('paper-')), []);
+});

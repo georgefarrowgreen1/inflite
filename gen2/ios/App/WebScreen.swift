@@ -53,7 +53,7 @@ private struct WebHold: UIViewRepresentable {
   }
   func updateUIView(_ view: WebHome, context: Context) {
     if view.accessibilityElementsHidden != isQuiet { view.accessibilityElementsHidden = isQuiet }
-    web.hushes(isShut)
+    web.hushes(isShut, unread: isQuiet)
   }
 }
 
@@ -127,13 +127,15 @@ private struct WebHold: UIViewRepresentable {
   /// What’s on the page belongs to another process, and was found to be readable however the view it’s in was hidden. So while something’s locked over it the page itself is told that nothing of it is there
   /// to be read or reached, whichever page it is: an older one knows nothing of locks. (Only then: under a page of the app’s it has to be able to put the keyboard somewhere)
   private var isHushed = false
-  func hushes(_ now: Bool) {
-    guard now != isHushed else { return }
+  /// The app’s own pages are over it, so nobody’s listening to it either.
+  private var isUnread = false
+  func hushes(_ now: Bool, unread: Bool) {
+    guard now != isHushed || unread != isUnread else { return }
     isHushed = now
+    isUnread = unread
     hush()
   }
-  /// (an open sheet isn’t quiet because the page round it is, so each is told for itself)
-  private func hush() { view.evaluateJavaScript("for (const x of [document.documentElement, ...document.querySelectorAll('dialog[open]')]) if (x) x.inert = \(isHushed); 0") }
+  private func hush() { view.evaluateJavaScript(QuietPage.script(shut: isHushed, unread: isUnread)) }
   func again() { load(next ?? view.url.flatMap(AppLink.page(for:)) ?? Settings.site) }
 
   /// A link, a widget or a notification. Anything that isn’t a page of InFlite’s is ignored.
@@ -396,7 +398,7 @@ extension Web: WKNavigationDelegate {
   func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { downloads.take(download) }
 
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-    if isHushed { hush() }
+    if isHushed || isUnread { hush() }
     listening = false
     gone = false
     next = nil
