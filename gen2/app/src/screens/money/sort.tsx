@@ -11,17 +11,18 @@ import { keyOf } from '@inflite/purse/sorts.ts'; import { paidOn } from './payer
 export const sortSheet = (id: string): void => { const shut = () => { asks.value = null; }; asks.value = <SortSheet id={id} onClose={shut} />; };
 /** What a sort's called, by its id alone: InFlite's own have names, and anybody's own is its words. */
 export const sortName = (id: string) => id === 'moved' ? 'Moved' : SORTS.find((s) => s.id === id)?.label ?? cap(id.replaceAll('-', ' '));
-const FROM = { you: 'You chose this.', bill: 'It’s one of your bills.', bank: 'From your bank.', name: 'From its name.' } as const;
+const FROM = { you: 'You chose this.', bill: 'It’s one of your bills.', bank: 'From your bank.', name: 'From its name.', pair: 'It went from one of your accounts to another.' } as const;
 
 export interface Is { id: string; label: string; by: keyof typeof FROM }
 /** What sort a payment is, and who says so; null when nobody has, and undefined until that's known. `own`: sorts there are here that aren't InFlite's, theirs or their bank's. */
 export function useSort(item: Cash | null): { is: Is | null | undefined; own: { id: string; label: string }[] } {
   const [all, set] = useState<Cash[] | null>(null), id = item?.id, mine = me.value?.account ?? ''; useEffect(() => { if (!id) return; let on = true; void items.all(isCash).then((x) => { if (on) set(x as Cash[]); }, () => {}); return () => { on = false; }; }, [id]);
+  const { purse } = usePurse2(!!id), between = !!id && !!purse?.between?.includes(id);
   return useMemo(() => {
     if (!item || !all) return { is: undefined, own: [] }; const now = all.map((i) => i.id === item.id ? item : i), rules = rulesOf(now, mine), /* (one they've said is none of them is theirs to take back too) */ of = (i: Cash): Is | null => sortOf(i, rules) ?? (i.data.sort || rules.said.has(keyOf(i.data.payee || i.title)) ? { id: 'other', label: 'Other', by: 'you' } : null), own = new Map<string, string>();
     for (const i of now) if (i.data.sort || i.data.category) { const s = of(i); if (s && s.id !== 'moved' && s.id !== 'other' && !SORTS.some((x) => x.id === s.id)) own.set(s.id, s.label); }
-    return { is: of(item), own: [...own].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label)).slice(0, 8) };
-  }, [item, all, mine]);
+    return { is: of(item) ?? (between ? { id: 'moved', label: 'Moved', by: 'pair' } : null), own: [...own].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label)).slice(0, 8) };
+  }, [item, all, mine, between]);
 }
 
 export function SortSheet({ id, onClose }: { id: string; onClose: () => void }) {
