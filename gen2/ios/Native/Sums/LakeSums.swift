@@ -93,6 +93,8 @@ struct MirrorKept: Equatable {
     var its = u
     its.sun.w = 0
     its.air.y = 0
+    // (the clouds’ shadows go on a little by themselves, as slowly as that. All else that changes them, the sun and the weather, is in here already)
+    its.cast = SIMD4<Float>()
     guard let was, LakeSums.alike(was, its), clock >= old, clock < new + 1 else {
       self.was = its
       old = clock

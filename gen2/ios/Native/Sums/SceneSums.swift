@@ -71,6 +71,8 @@ struct ValleyState: Equatable {
   /// What only ever goes on: the water’s clock, and how far the clouds have blown.
   var clock = 4.0
   var drift = 3.0
+  /// How far the clouds’ shadows are behind the sun, in hours: `SceneSums.late`.
+  var late = 0.0
 }
 
 enum SceneSums {
@@ -357,6 +359,17 @@ enum SceneSums {
   /// How fast cloud goes over, for a wind (0 to 1): what `drift` gains in a second.
   static func blown(_ wind: Double) -> Double { 0.4 + wind * 5 }
 
+  /// How far behind the sun the clouds’ shadows can be, in hours.
+  static let latest = 0.1
+  /// And how far they are a moment on, when the sun’s gone on by `more`. A page says the hour to five minutes, and the sun’s there in a second or two. With
+  /// the sun low, what’s thrown from two kilometres up would go hundreds of metres in that second, and the clouds overhead not at all. So they make up those
+  /// few minutes over the next minute or two, far slower than any wind takes them. What’s more than that they do with the sun, as the mountains’ do.
+  static func late(_ had: Double, more: Double, by dt: Double) -> Double {
+    let all: Double = clamp(had + more, -latest, latest)
+    let less: Double = latest * dt / 120
+    return all > 0 ? max(0, all - less) : min(0, all + less)
+  }
+
   /// A moment on, towards `want`: the light and the weather, then where it’s seen from, a little sooner. `quick` while they’re dragging the hour;
   /// `still` goes straight there. True while there’s any way left to go.
   static func step(_ s: inout ValleyState, towards want: ValleyState, by dt: Double, quick: Bool = false, still: Bool = false) -> Bool {
@@ -364,7 +377,10 @@ enum SceneSums {
     let b = still ? 1 : 1 - exp(-dt * (quick ? 14 : 3.1))
     var moving = false
     s.t = turned(s.t, towards: want.t)
+    let was = s.t
     ease(&s.t, want.t, a, &moving)
+    // (it isn’t `moving`: that would have all of it drawn at its fastest until they’d caught up. Under a finger they’re with the sun)
+    s.late = still ? 0 : quick ? s.late * (1 - a) : late(s.late, more: s.t - was, by: dt)
     ease(&s.up, want.up, a, &moving)
     ease(&s.down, want.down, a, &moving)
     ease(&s.top, want.top, a, &moving)
@@ -517,7 +533,9 @@ enum SceneSums {
     let end = { (i: Int) -> Float in i < s.edges.count ? Float(s.edges[i]) : 1 }
     o.ed0 = SIMD4<Float>(end(0), end(1), end(2), end(3))
     o.ed1 = SIMD4<Float>(end(4), end(5), end(6), 1)
-    o.cast = cast(s, l)
+    var then = s
+    then.t -= s.late
+    o.cast = cast(s, s.late == 0 ? l : light(then))
     return o
   }
 

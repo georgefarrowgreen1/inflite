@@ -75,15 +75,27 @@ final class LakeSumsTests: XCTestCase {
     XCTAssertEqual(next(), MirrorKept.Turn())
   }
 
-  /// The clouds’ shadows go with the clouds, and how far those have blown is left out when two mirrored worlds are held side by side. Were anything in
-  /// `cast` to move by itself, no two would ever be alike, and the whole of it would be drawn for every picture.
+  /// The clouds’ shadows go with the clouds, and how far those have blown is left out when two mirrored worlds are held side by side. So is what they do by
+  /// themselves, going after the sun for a minute or two: were it not, the whole of it would be drawn for every picture of those.
   func testTheCloudsShadowsLeaveTheMirrorKept() {
     var s = state(.shore)
-    let was = mirrored(s).cast
+    let was = mirrored(s).cast, blown = s.drift
     XCTAssertGreaterThan(was.x, 0.5, "there are some")
     for _ in 0..<600 { _ = SceneSums.step(&s, towards: s, by: 1.0 / 30) }
-    XCTAssertGreaterThan(s.drift, 10, "they’ve gone on")
+    XCTAssertGreaterThan(s.drift, blown + 10, "they’ve gone on")
     XCTAssertEqual(mirrored(s).cast, was)
+
+    var want = s, kept = MirrorKept(), drawn = 0
+    want.t += 1.0 / 12
+    for _ in 0..<150 { _ = SceneSums.step(&s, towards: want, by: 1.0 / 30) }
+    let then = mirrored(s).cast
+    _ = kept.turn(mirrored(s), clock: s.clock, wind: s.wind)
+    for _ in 0..<300 {
+      _ = SceneSums.step(&s, towards: want, by: 1.0 / 30)
+      if kept.turn(mirrored(s), clock: s.clock, wind: s.wind).draws { drawn += 1 }
+    }
+    XCTAssertNotEqual(mirrored(s).cast, then, "they’re on their way")
+    XCTAssertLessThan(drawn, 60, "ten seconds of it")
   }
 
   func testHowLongItsKept() {

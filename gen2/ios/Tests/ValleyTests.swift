@@ -256,6 +256,58 @@ final class ValleyTests: XCTestCase {
     }
   }
 
+  /// A page says the hour to five minutes, and the sun’s there in a second or two. What’s thrown from the clouds’ height goes with the clouds all the same:
+  /// never faster than a light wind takes them, however low the sun is.
+  func testTheCloudsShadowsDontLurchAsTheHourGoesOn() {
+    func thrown(_ s: ValleyState) -> SIMD4<Float> { SceneSums.uniforms(s, SceneSums.light(s), frame: SceneSums.Frame(aspect: 0.5, part: 1), across: 10, down: 20).cast }
+    let wind = SceneSums.blown(0) * 0.02 / 0.30
+    var most = 0.0, atOnce = 0.0
+    for (up, down, top) in [(8.3, 15.9, 14.0), (7.5, 18.1, 35), (4.8, 21.4, 58)] {
+      var hour = up + 0.5
+      while hour < down - 0.5 {
+        var s = ValleyState()
+        (s.t, s.up, s.down, s.top, s.cloud) = (hour, up, down, top, 0.45)
+        var want = s
+        want.t += 1.0 / 12
+        let first = thrown(s), last = thrown(want)
+        atOnce = max(atOnce, Double(max(abs(last.y - first.y), abs(last.z - first.z))) * 2.4)
+        var was = first, going = 0
+        for _ in 0..<(20 * 180) {
+          if SceneSums.step(&s, towards: want, by: 0.05) { going += 1 }
+          let now = thrown(s)
+          most = max(most, Double(max(abs(now.y - was.y), abs(now.z - was.z))) * 2.4 / 0.05)
+          was = now
+        }
+        XCTAssertLessThan(going, 60, "that they’re behind isn’t a thing to draw faster for")
+        XCTAssertEqual(s.late, 0, "they’ve caught up well before the next")
+        XCTAssertEqual(was, last, "\(hour)")
+        hour += 0.5
+      }
+    }
+    XCTAssertGreaterThan(atOnce, 0.5, "half a kilometre of it, in a morning")
+    XCTAssertLessThan(most, wind, "km a second")
+  }
+  /// A finger on the hour, another day, or going straight there: then they’re with the sun, all but the last few minutes of a long way.
+  func testTheCloudsShadowsGoWithTheHourThatsAskedFor() {
+    var s = SceneSums.state(scene(sky(9, cloud: 0.45)))
+    let want = SceneSums.state(scene(sky(14, cloud: 0.45)))
+    for _ in 0..<60 {
+      _ = SceneSums.step(&s, towards: want, by: 1.0 / 60)
+      XCTAssertLessThanOrEqual(abs(s.late), SceneSums.latest)
+    }
+    XCTAssertGreaterThan(s.late, 0)
+    for _ in 0..<30 { _ = SceneSums.step(&s, towards: want, by: 1.0 / 60, quick: true) }
+    XCTAssertEqual(s.late, 0, accuracy: 1e-3)
+    _ = SceneSums.step(&s, towards: SceneSums.state(scene(sky(10))), by: 1.0 / 60)
+    XCTAssertLessThan(s.late, 0, "it can go back as well")
+    _ = SceneSums.step(&s, towards: want, by: 0, still: true)
+    XCTAssertEqual(s.late, 0)
+    // (on through midnight isn’t a day’s worth of it)
+    var night = SceneSums.state(scene(sky(23.95)))
+    _ = SceneSums.step(&night, towards: SceneSums.state(scene(sky(0))), by: 1.0 / 60)
+    XCTAssertEqual(night.late, 0, accuracy: 0.01)
+  }
+
   func testWhatTheDrawingsGiven() throws {
     // Valley.metal’s `ValleyIn` is this, byte for byte.
     XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.stride, 448)
