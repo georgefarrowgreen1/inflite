@@ -34,7 +34,7 @@ test('over what’s kept, people, a trip, a space and letters', { timeout: 420_0
     await over('who’s in a space', `/space/${c.ids.home}?show=people`, [[/^Tom Reyes$/, /^Tom Reyes$/, ''], ['ask', /^Invite someone/, 'f'], ['name', /^Rename Home$/, 'f'], ['leave', /^Leave Home\?$/, 'q'], ['close', /^Close Home\?$/, 'q']]);
     await over('Mail’s own settings', '/settings/mail', [[/^Signature$/, /^Signature$/, 'f']]);
     const box = await c.maya.ok('mail.list' as never, '/v2/mail/threads?box=inbox') as unknown as { threads: { id: string; subject: string }[] }; assert.ok(box.threads.length, 'there’s a letter to open');
-    await over('a letter', `/mail/${box.threads[0]!.id}`, [[/^Later$/, /./, 'c'], [/^Mail from /, /^Mail from /, '']]);
+    await over('a letter', `/mail/${box.threads[0]!.id}`, [[/^Later$/, /./, 'w'], [/^Mail from /, /^Mail from /, 'c']]);
   } finally { await b?.close(); await s.stop(); }
 });
 test('over a chat, a group and People', { timeout: 420_000 }, async (t) => {
@@ -43,7 +43,7 @@ test('over a chat, a group and People', { timeout: 420_000 }, async (t) => {
     const group = await his.h.group('Sunday riders', [MAYA, ADA]), { each } = hand(m); await his.h.say(group, { t: 'Who’s in?' }); const over = (name: string, to: string, wants: readonly Want[]) => t.test(name, { timeout: 120_000 }, async () => { await m.at(to); await each(to, wants); });
     await over('People', '/people', [['chat', /./, 'p'], ['group', /./, 'p'], ['person', /^New person$/, 'f']]);
     await over('about somebody', `/people/chat/${tom}/about`, [['plan:times', /./, 'f'], ['end', /./, 'q'], ['block', /^Block/, 'q'], ['report', /^Report/, 'f']]);
-    await over('about a group', `/people/group/${group}/about`, [['add', /./, 'p'], ['name', /./, 'f'], ['picture', /./, 'd'], ['leave', /^Leave/, 'q'], [/^Tom Reyes/, /^Tom Reyes$/, '']]);
+    await over('about a group', `/people/group/${group}/about`, [['add', /./, 'p'], ['name', /./, 'f'], ['picture', /./, 'd'], ['leave', /^Leave/, 'q'], [/^Tom Reyes/, /^Tom Reyes$/, 'c']]);
     await his.gone(); await m.done();
   } finally { w.end(); await on.shut(); }
 });
