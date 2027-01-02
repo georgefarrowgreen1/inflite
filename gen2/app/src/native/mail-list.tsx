@@ -19,7 +19,7 @@ import { unplanned } from '../screens/mail/plan.tsx';
 import { sameAddress } from '../screens/mail/sender.tsx';
 import { EmptySheet, EraseSheet, LaterSheet, useFromMail, useOwn } from '../screens/mail/shared.tsx';
 import { missing, older } from './bits.ts';
-import { boxPaper, choosePaper, shutPaper } from './deep-mail.ts';
+import { boxPaper, choosePaper, noSuchBox, shutPaper } from './deep-mail.ts';
 import { deep14 } from './here.ts';
 import { laidOut, type Letters } from './mail-paper.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
@@ -30,7 +30,7 @@ import { Not, picOf, sheet, tried, usePages, usePaper, useReadOn, useShellSaid }
 type Got = AnswerOf<'mail.list'>;
 const CONNECT = { id: 'connect', label: 'Connect a mailbox', href: '/settings/connections', kind: 'go' as const };
 /** One of the boxes, where the app has the rebuilt pages. */
-const MailBox: Maker = (p) => deep14() && me.value ? <MailList {...p} list={listingOf(p.id)} /> : <Not say={p.say} wait={false} />;
+const MailBox: Maker = (p) => deep14() && me.value ? noSuchBox(p.id) ? <Plain say={p.say} paper={noSuchBox(p.id)} /> : <MailList {...p} list={listingOf(p.id)} /> : <Not say={p.say} wait={false} />;
 export default MailBox;
 /** Whoever may not see mail is told why, and whoever has nowhere for it to come is asked for that first. */
 export function MailList(p: MakerProps & { list: Listing }) {

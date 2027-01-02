@@ -41,6 +41,8 @@ export function boxPaper(o: BoxIn): Page {
 }
 /** Nobody can read mail here, and why: it isn't theirs, they're a guest, or there's no mailbox yet. */
 export const shutPaper = (title: string, text: string, acts: Act[] = []): Page => ({ title: 'Mail', look: 'plain', up: { href: '/library', label: 'Library' }, parts: [{ id: 'none', k: 'deepSay', title, text, ...(acts.length ? { acts } : {}) }] });
+/** An address with a box in it that there's no such thing as: it's said, where the web has the inbox. */
+export const noSuchBox = (box: string | undefined): Page | undefined => box && Object.hasOwn(LISTINGS, box) ? undefined : { title: 'There’s nothing here', says: 'Mail has no box at this address.', look: 'plain', up: { href: '/mail', label: 'Mail' }, parts: [{ id: 'go', k: 'acts', acts: [{ id: 'mail', label: 'Open Mail', href: '/mail', kind: 'go' }] }] };
 export interface ChooseIn { domain: string; typed: string; /** what's wrong with it, or that it's taken */ wrong: string; hint: string; free: boolean; ideas: string[]; ready: boolean; busy: boolean }
 /** Choosing their own address, which is all Mail is until they have one. */
 export const choosePaper = (o: ChooseIn): Page => ({ title: 'Mail', look: 'plain', up: { href: '/library', label: 'Library' }, parts: [
