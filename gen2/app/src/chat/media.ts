@@ -6,6 +6,7 @@ import { effect, signal, type ReadonlySignal, type Signal } from '@preact/signal
 import { CallFailed, failed, type Call } from '@inflite/client';
 import type { Said } from '@inflite/contract';
 import { LockError, openFile, openGen1File, sealFile } from '@inflite/crypto';
+import { dropUrl, urlFor } from '../parts/blobs.ts';
 import type { Put, Sent } from './index.ts';
 import { bareFilm } from './film.ts';
 import { bareGif, isGif } from './gif.ts';
@@ -106,12 +107,12 @@ export function media(d: MediaDeps): Media {
 
   /* ---- looked at ---- */
   interface Looking { url: Signal<string | null | undefined>; n: number; asking: boolean; /** it isn't there, so asking again's no use */ never?: true; rest?: ReturnType<typeof setTimeout>; get(): void }
-  const looks = new Map<string, Looking>(), shut = (id: string, l: Looking) => { clearTimeout(l.rest); looks.delete(id); const had = l.url.peek(); l.url.value = undefined; if (had) URL.revokeObjectURL(had); };
+  const looks = new Map<string, Looking>(), shut = (id: string, l: Looking) => { clearTimeout(l.rest); looks.delete(id); const had = l.url.peek(); l.url.value = undefined; if (had) dropUrl(had); };
   function look(said: Where, sent: Sent) {
     let l = looks.get(sent.id); if (!l) {
       const at: Looking = l = { url: signal(undefined), n: 0, asking: false, get() {
         if (at.asking || at.never || at.url.peek()) return; at.asking = true;
-        file(said, sent).then((f) => { if (over || looks.get(sent.id) !== at) return; at.url.value = URL.createObjectURL(f); }, (e) => { at.never = failed(e).code === 'offline' || failed(e).retry || ['busy', 'slow_down', 'source_down'].includes(failed(e).code) ? undefined : true; at.url.value = null; }).finally(() => { at.asking = false; });
+        file(said, sent).then((f) => { if (over || looks.get(sent.id) !== at) return; at.url.value = urlFor(f); }, (e) => { at.never = failed(e).code === 'offline' || failed(e).retry || ['busy', 'slow_down', 'source_down'].includes(failed(e).code) ? undefined : true; at.url.value = null; }).finally(() => { at.asking = false; });
       } }; looks.set(sent.id, at);
     }
     const at = l; return { url: at.url, use() { looks.set(sent.id, at); at.n++; clearTimeout(at.rest); at.get(); let done = false; return () => { if (done) return; done = true; if (!--at.n) at.rest = setTimeout(() => shut(sent.id, at), LINGERS); }; } };

@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { Hidden, RoundButton } from '../base.tsx'; import { Glyph } from '../glyphs.tsx'; import { Toasts } from '../patterns.tsx';
-import type { Effort } from './training.tsx';
+import type { Effort } from './training.tsx'; import { tellOf, type MapOf } from './told.ts';
 
 /** What each colour on a line stands for, in words. */
 export const EffortKey = ({ label, items }: { label: string; items: { level: Effort; name: string }[] }) => <ul class="i-effort-key" aria-label={label}>{items.map((i) => <li key={i.level}><i data-level={i.level} aria-hidden="true" />{i.name}</li>)}</ul>;
@@ -22,8 +22,9 @@ export const ListBeside = ({ top, side, children }: { /** what finds something i
 /** A map that opens over the whole screen when it's pressed: the picture is the button, and this is the sign of it in its corner. */
 export const MapOpens = ({ children }: { children?: ComponentChildren }) => <div class="i-effort-map">{children}<span class="i-effort-open" aria-hidden="true"><Glyph name="larger" /></span></div>;
 /** A map over the whole screen, with what's under it at its foot. `map` is one with `size="fill"`. */
-export function MapWhole({ title, map, children, onClose }: { title: string; map: ComponentChildren; children?: ComponentChildren; onClose: () => void }) {
+export function MapWhole({ title, map, children, onClose, of }: { /** the same, for the iPhone app to draw on a map of its own */ of?: MapOf; title: string; map: ComponentChildren; children?: ComponentChildren; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null), ask = useRef(onClose), from = useRef(globalThis.document?.activeElement), tidy = useRef<() => void>(undefined); ask.current = onClose;
+  useLayoutEffect(() => { if (of) tellOf(ref.current, { is: 'map', title, onClose, of }); });
   useEffect(() => {
     const d = ref.current, was = from.current; if (!d) return; if (!d.open) d.showModal(); d.querySelector<HTMLElement>('header .i-round')?.focus();
     // (a browser shuts it by itself at a second Escape: it's asked for as ever, as a Sheet is)

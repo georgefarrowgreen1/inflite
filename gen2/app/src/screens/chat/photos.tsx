@@ -6,6 +6,7 @@ import { Banner, Button, Field, Preview, Sheet, Stack, Strip, TalkCard, TalkPhot
 import { isFilm } from '../../chat/body.ts';
 import { allOf, chats, drawnOnce, fileOf, mine, openOnce, usePhoto, type Had, type Line, type Put } from '../../chat/index.ts';
 import { failed, online } from '../../data.ts';
+import { dropUrl, urlFor } from '../../parts/blobs.ts';
 import { sortOf } from '../../parts/facts.ts';
 import { useNow } from '../../parts/now.ts';
 import { LOOKS } from '../../parts/talk.ts';
@@ -83,10 +84,10 @@ export function Once({ of, file, onClose }: { of: Line; file: string; onClose():
   const [src, set] = useState<string>(), shut = useRef(onClose), kind = of.files.find((f) => f.id === file)?.kind ?? 'photo'; shut.current = onClose;
   useEffect(() => {
     let here = true, url = ''; const away = () => { if (document.visibilityState === 'hidden') shut.current(); }, gone = () => shut.current();
-    openOnce(of.id, file).then((b) => { if (here) set(url = URL.createObjectURL(b)); }, (e: unknown) => { if (!here) return; shut.current(); say(failed(e).message); });
-    document.addEventListener('visibilitychange', away); addEventListener('pagehide', gone); return () => { here = false; URL.revokeObjectURL(url); document.removeEventListener('visibilitychange', away); removeEventListener('pagehide', gone); };
+    openOnce(of.id, file).then((b) => { if (here) set(url = urlFor(b)); }, (e: unknown) => { if (!here) return; shut.current(); say(failed(e).message); });
+    document.addEventListener('visibilitychange', away); addEventListener('pagehide', gone); return () => { here = false; dropUrl(url); document.removeEventListener('visibilitychange', away); removeEventListener('pagehide', gone); };
   }, [file]);
-  return <Viewer items={[{ id: file, src, kind: kind === 'video' ? 'film' : 'picture', name: `${nameOf(kind)}, to see once`, detail: 'It goes when you close it' }]} at={0} onAt={() => {}} onClose={onClose} onDrawn={() => { void drawnOnce(file).catch(() => {}); }} />;
+  return <Viewer once items={[{ id: file, src, kind: kind === 'video' ? 'film' : 'picture', name: `${nameOf(kind)}, to see once`, detail: 'It goes when you close it' }]} at={0} onAt={() => {}} onClose={onClose} onDrawn={() => { void drawnOnce(file).catch(() => {}); }} />;
 }
 
 /* ---- about to go ---- */
