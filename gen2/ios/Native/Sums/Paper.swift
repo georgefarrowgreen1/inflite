@@ -83,6 +83,8 @@ struct PaperRow: Codable, Equatable, Identifiable {
   var end: String?
   var glyph: String?
   var face: Face?
+  /// Several, one over the edge of the next: who a space is.
+  var faces: [Face]?
   var pic: String?
   var tone: Tone?
   var href: String?

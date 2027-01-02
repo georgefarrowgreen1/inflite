@@ -50,7 +50,7 @@ export interface Drawn {
   /** `x` is its start, its middle or its end, and `y` its middle */ words: { text: string; x: number; y: number; size: number; ink: string; bold?: boolean; from?: 'middle' | 'end' }[]; /** what on it can be pressed */ spots?: { id: string; label: string; x: number; y: number; w: number; h: number; href?: string }[];
 }
 export interface Row {
-  id: string; title: string; detail?: string; /** at its end: a time, an amount */ end?: string; glyph?: string; face?: Face; pic?: string;
+  id: string; title: string; detail?: string; /** at its end: a time, an amount */ end?: string; glyph?: string; face?: Face; pic?: string; /** (14) several, one over the edge of the next: who a space is */ faces?: Face[];
   /** `late` stands out, `past` steps back, `unread` is bold with a dot */ tone?: 'late' | 'past' | 'unread';
   href?: string; /** (3) what's told when it's pressed, where it isn't somewhere to go */ press?: string; tick?: { id: string; on: boolean; off?: boolean }; /** a switch */ turn?: { id: string; on: boolean; off?: boolean };
   /** under it */ acts?: Act[]; /** behind it, by pulling it to the right or the left */ right?: Act; left?: Act; /** which of a choice it is. (3) false: one that isn't, of a few */ chosen?: boolean; /** (3) it can't be pressed now */ off?: boolean;

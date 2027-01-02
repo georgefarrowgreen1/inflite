@@ -12,6 +12,8 @@ struct SendTray: View {
   /// Where the finger took hold of it.
   @State private var from: CGFloat = 0
   @State private var place = 0
+  /// How tall everything else that can be sent would be.
+  @State private var toolsTall: CGFloat = 150
   @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
@@ -141,11 +143,18 @@ struct SendTray: View {
   private var tools: some View {
     // (six across, as they are on the widest phones, until the words are too large for it)
     let least: CGFloat = type.isAccessibilitySize ? 120 : type > .large ? 72 : 56
-    return LazyVGrid(columns: [GridItem(.adaptive(minimum: least), spacing: 4, alignment: .top)], spacing: 10) {
-      ForEach(part.tools) { act in TrayTool(act: act) }
+    return ScrollView {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: least), spacing: 4, alignment: .top)], spacing: 10) {
+        ForEach(part.tools) { act in TrayTool(act: act) }
+      }
+      .padding(.horizontal, 12)
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { toolsTall = $0 }
     }
-    .padding(.horizontal, 12)
+    // (as tall as they are, where there’s room: with the keyboard up on a small phone, or words this large, the box would be pushed off it)
+    .frame(height: min(toolsTall, most))
+    .scrollBounceBehavior(.basedOnSize)
   }
+  private var most: CGFloat { (Screen.window?.bounds.height ?? 800) * 0.22 }
 }
 
 /// One of those that are going: its picture, or what it is, and its place among them. Pressed, it’s what else can be done with it.

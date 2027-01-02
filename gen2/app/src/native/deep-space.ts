@@ -2,7 +2,7 @@
 import { tickOf, type View } from '../parts/days.ts';
 import { glyphOf, hrefOf, type Moment, type Space } from '../parts/kinds.ts';
 import { saysOf } from '../parts/today.ts';
-import { count, dayName, timeAt } from '../parts/words.ts';
+import { count, dayName, listOf, timeAt } from '../parts/words.ts';
 import { missing, type Away } from './bits.ts';
 import { rowsPart, stuckPart } from './deep-list.ts';
 import type { Page } from './page-bits.ts';
@@ -10,6 +10,11 @@ import type { Act, Face, Part } from './paper.ts';
 import type { LongRow } from './parts-deep.ts';
 import { tickId } from './space-paper.ts';
 
+/** Who'd see something kept in a space: them and the next two, and everyone else by name while there's room for it. */
+export function seenBy(s: Space, me: string, pic: (account: string) => string | undefined): { faces: Face[]; names: string } {
+  const rest = s.members.filter((m) => m.account !== me), all = [...s.members.filter((m) => m.account === me), ...rest], few = rest.length > 3 ? 2 : 3;
+  return { faces: all.slice(0, 3).map((m) => { const its = pic(m.account); return { id: m.account, name: m.name, ...(its ? { pic: its } : {}) }; }), names: !rest.length ? 'Only you so far' : listOf([...rest.slice(0, few).map((m) => m.name), ...(rest.length > few ? [count(rest.length - few, 'other')] : [])]) };
+}
 const backTo = (s: Space) => ({ href: `/space/${s.id}`, label: s.name });
 export interface CalendarIn { space: Space; /** what it's from */ day: string; today: string; now: number; zone: string; days: View[]; /** the day it's read up to */ until: string; away: Away[]; isOn: (m: Moment) => boolean; next: boolean; stuck: string; notes: Part[] }
 /** Each day that has anything in it, from that one on. A day with nothing isn't there, so a quiet month is one line that says how far has been looked. */

@@ -53,6 +53,14 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(tray?.open, true)
   }
 
+  func testWhoCanSeeItHasAFaceForEach() throws {
+    var list: ListPart?
+    if case .list(let its) = try paper("deep-who-sees").parts[0].what { list = its }
+    let rows = try XCTUnwrap(list).rows
+    XCTAssertEqual(rows.map { $0.faces?.count ?? 0 }, [0, 3, 2])
+    XCTAssertEqual(rows[1].detail, "Ada and Ben")
+  }
+
   func testOneThatIsCarriedGoesWhereItIsLetGoAndTheRestMakeRoom() {
     XCTAssertEqual(TrayPart.place(0, moved: 90, step: 88, of: 3), 1)
     XCTAssertEqual(TrayPart.place(0, moved: 900, step: 88, of: 3), 2)
