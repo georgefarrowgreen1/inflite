@@ -10,6 +10,7 @@ import XCTest
   override func setUp() async throws {
     continueAfterFailure = false
     XCUIDevice.shared.orientation = .portrait
+    FirstPage.comes()
   }
 
   private func opens(_ with: [String], locks: String, face: String = "yes", more: [String] = []) {
@@ -249,8 +250,12 @@ import XCTest
       XCTAssertFalse(app.buttons["Library"].exists, "\(how): the menu’s there, and leads nowhere: \(tree)")
       XCTAssertFalse(words("The page itself").exists, "\(how): the web page can be read underneath: \(tree)")
       keeps("all-\(how)")
+      // (as long as a page that’s only slow is given, and more: that was counted under here too, and the web’s own page was what it opened to)
+      waits(10)
       open.tap()
       XCTAssertTrue(words("Today, pretending").waitForExistence(timeout: Self.long), "\(how): opened, and Today isn’t there: \(tree)")
+      waits(8)
+      XCTAssertTrue(words("Today, pretending").exists, "\(how): opened, and Today went again: \(tree)")
       app.terminate()
     }
   }
