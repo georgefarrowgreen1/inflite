@@ -70,13 +70,14 @@ struct NativeScreen: View {
     ZStack {
       if isUnder { Backdrop(scene: native.papers["/"]?.scene ?? native.lakeIn, look: native.whose == nil && native.lakeIn != nil ? .full : .plain, rests: covers || wayIn != nil) }
       WebScreen(web: web, isCovered: covers || opens || wayIn != nil, isClear: isUnder)
-      if (began || covers) && native.isOn {
+      // (with all of it covered none of them’s there at all: hidden, its menu could still be found by whatever reads for somebody)
+      if (began || covers) && native.isOn && cover != .all {
         OwnPages(native: native, shows: covers && wayIn == nil)
           // (somebody else: nothing the last person had opened or typed stays)
           .id(native.whose ?? "")
           .opacity(covers ? 1 : 0)
           .allowsHitTesting(covers && wayIn == nil)
-          .accessibilityHidden(!covers || wayIn != nil)
+          .accessibilityHidden(true, isEnabled: !covers || wayIn != nil)
       } else if opens {
         OpeningSky().transition(.opacity)
       }

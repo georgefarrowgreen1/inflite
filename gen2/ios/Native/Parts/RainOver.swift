@@ -1,13 +1,13 @@
 import SwiftUI
 import UIKit
 
-/// What’s over the map: two pictures of the rain, one going into the other; the place it’s for; which way the rain’s going; and the other places they keep.
+/// What’s over the map: two pictures of the rain, one going into the other; the place it’s for; and the other places they keep.
 final class RainOver: UIView {
   var laid: () -> Void = {}
   var pressed: (String) -> Void = { _ in }
 
   private let a = CALayer(), b = CALayer()
-  private let way = CAShapeLayer(), halo = CALayer(), dot = CALayer()
+  private let halo = CALayer(), dot = CALayer()
   private let name = UILabel()
   private var others: [RainPlaceButton] = []
   private var pics: [UIImage?] = []
@@ -25,14 +25,6 @@ final class RainOver: UIView {
       its.opacity = 0
       layer.addSublayer(its)
     }
-    way.fillColor = nil
-    way.strokeColor = UIColor.white.withAlphaComponent(0.92).cgColor
-    way.lineWidth = 4
-    way.lineCap = .round
-    way.lineJoin = .round
-    way.path = Self.arrow
-    way.isHidden = true
-    way.bounds = CGRect(x: 0, y: 0, width: 1, height: 1)
     halo.bounds = CGRect(x: 0, y: 0, width: 46, height: 46)
     halo.cornerRadius = 23
     halo.backgroundColor = UIColor(Glow.accent).withAlphaComponent(0.26).cgColor
@@ -41,7 +33,7 @@ final class RainOver: UIView {
     dot.borderWidth = 3
     dot.borderColor = UIColor.white.cgColor
     dot.backgroundColor = UIColor(Glow.hex(0xffad55)).cgColor
-    for its in [way, halo, dot] { layer.addSublayer(its) }
+    for its in [halo, dot] { layer.addSublayer(its) }
     name.font = Self.font(nil)
     name.adjustsFontForContentSizeCategory = true
     name.textColor = .white
@@ -60,16 +52,6 @@ final class RainOver: UIView {
     UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13, weight: .semibold), maximumPointSize: 22, compatibleWith: traits)
   }
 
-  /// Pointing to the right and ending at the place, with a little of a bend to it.
-  private static let arrow: CGPath = {
-    let path = UIBezierPath()
-    path.move(to: CGPoint(x: -112, y: -16))
-    path.addQuadCurve(to: CGPoint(x: -34, y: 0), controlPoint: CGPoint(x: -72, y: -20))
-    path.move(to: CGPoint(x: -50, y: -13))
-    path.addLine(to: CGPoint(x: -34, y: 0))
-    path.addLine(to: CGPoint(x: -52, y: 9))
-    return path.cgPath
-  }()
   static func shade(_ layer: CALayer) {
     layer.shadowColor = UIColor.black.cgColor
     layer.shadowOpacity = 0.75
@@ -99,7 +81,7 @@ final class RainOver: UIView {
     }
   }
 
-  func lay(_ box: CGRect?, here: CGPoint, blows: Double?, others at: [CGPoint], foot: CGFloat) {
+  func lay(_ box: CGRect?, here: CGPoint, others at: [CGPoint], foot: CGFloat) {
     quietly {
       if let box {
         a.frame = box
@@ -109,9 +91,6 @@ final class RainOver: UIView {
       b.isHidden = box == nil
       halo.position = here
       dot.position = here
-      way.position = here
-      way.isHidden = blows == nil
-      if let blows { way.setAffineTransform(CGAffineTransform(rotationAngle: CGFloat((blows - 90) * .pi / 180))) }
     }
     name.center = CGPoint(x: here.x, y: here.y + 30)
     // (one that would be on top of here, or under the foot, waits until there’s room)

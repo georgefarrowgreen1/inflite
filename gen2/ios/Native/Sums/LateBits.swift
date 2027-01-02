@@ -61,8 +61,6 @@ struct RainBit: Codable, Equatable {
   var lon: Double
   var box: Box?
   var steps: [Step]
-  /// Which way it’s going, in degrees from north.
-  var blows: Double?
   var wait: Bool?
   var others: [Place]
   var areas: [Area]?

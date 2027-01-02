@@ -66,7 +66,7 @@ struct RoomBar: View {
     .modifier(Slid { x in slide(x.map { $0 - Room.side }, bar: its.bar) })
     // (until they’re the bar they’re pressed on the page itself, which can then be scrolled by them as by anything else)
     .allowsHitTesting(its.drawn > 0.9)
-    .accessibilityHidden(its.drawn <= 0.9)
+    .accessibilityHidden(true, isEnabled: its.drawn <= 0.9)
   }
 
   private var place: Double {
@@ -101,7 +101,7 @@ struct RoomBar: View {
     .accessibilityLabel(act.label)
     .opacity(shown)
     .allowsHitTesting(shown > 0.9)
-    .accessibilityHidden(shown < 0.9)
+    .accessibilityHidden(true, isEnabled: shown < 0.9)
     .offset(x: Room.side + CGFloat(x), y: CGFloat(RoomsSums.barAt))
   }
 

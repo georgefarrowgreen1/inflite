@@ -127,7 +127,7 @@ struct SidePages<Behind: View, Mini: View, Inside: View>: View {
         if edge == .trailing { turnsAloud(1) }
         if edge == .leading { turnsAloud(-1) }
       }
-      .accessibilityHidden(!isOpen)
+      .accessibilityHidden(true, isEnabled: !isOpen)
   }
 
   // MARK: Turning

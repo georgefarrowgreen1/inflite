@@ -647,7 +647,7 @@ private struct ImagePartView: View {
       .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
       .accessibilityElement()
       .accessibilityLabel(part.says)
-      .accessibilityHidden(part.says.isEmpty)
+      .accessibilityHidden(true, isEnabled: part.says.isEmpty)
       .accessibilityAddTraits(.isImage)
   }
 }

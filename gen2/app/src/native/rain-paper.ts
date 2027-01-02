@@ -4,7 +4,7 @@ import { AGAIN, type Page } from './page-bits.ts'; import type { Act, Part } fro
 
 export const STEPS = 24, EVERY = 15 * 60e3, WHOLE = 'whole=1';
 /** What the pictures of the rain are of, and which way it's going (rain-frames.ts). `pics` has one for each quarter of an hour since `from`, in order. */
-export interface Drawn { from: number; box: RainBox; pics: string[]; /** in degrees from north, where the radar has seen it move */ blows?: number }
+export interface Drawn { from: number; box: RainBox; pics: string[] }
 export interface Asked { f: Fcast; now: number; u: Units; seen: Seen | null; drawn: Drawn | null; /** they couldn't be made */ lost: boolean; warnings: Warning[]; here: Warning[]; /** that warnings aren't read here, or weren't just now */ note: string; others: { id?: string; label: string; lat: number; lon: number; home?: boolean; href: string }[]; query: string; off: boolean; notes: Part[] }
 const LIGHT = .6, HEAVY = 4, FALLS = .05, HOUR = 36e5, WORDS = ['Dry', 'Light', 'Steady', 'Heavy'] as const;
 interface Quarter { at: number; rate: number; snow: boolean }
@@ -18,8 +18,6 @@ export function quartersOf(f: Fcast, now: number): Quarter[] {
   }
   return out;
 }
-/** Which way it's going, in degrees from north, once it's going anywhere: 5 km an hour. */
-export function blowsOf(d: { vx: number; vy: number } | null, lat: number): number | undefined { const km = 40075 / 2 ** 15 * Math.cos(lat * Math.PI / 180); return d && Math.hypot(d.vx, d.vy) * km * 60 >= 5 ? (Math.atan2(d.vx, -d.vy) * 180 / Math.PI + 360) % 360 : undefined; }
 const clock = (zone: string, t: number) => { const s = timeAt(zone, t); return s === '12:00' ? 'noon' : s; };
 /** When it's here and for how long, in a few words large and a few under them. */
 export function rainWords(all: Quarter[], zone: string, now: number): { title: string; says: string } {
@@ -42,10 +40,10 @@ const AREAS = 24;
 export const areasOf = (all: Warning[]): RainArea[] => all.flatMap((w) => { const d = drawn(w); return d.rings.map((r, i) => ({ id: `${w.id || w.title}:${i}:${w.from}`, level: w.level, ring: edgeOf(r) })); }).filter((a, i, them) => a.ring.length >= 8 && them.findIndex((x) => x.id === a.id) === i).slice(0, AREAS);
 
 export function rainPaper(a: Asked): Page {
-  const { f, now } = a, all = quartersOf(f, now), w = rainWords(all, f.zone, now), radar = radarSays(f, a.seen, now), falls = all.some(wet), areas = areasOf(a.warnings), first = a.here[0], lost = a.lost && !a.drawn;
+  const { f, now } = a, all = quartersOf(f, now), w = rainWords(all, f.zone, now), radar = radarSays(f, a.seen, now), areas = areasOf(a.warnings), first = a.here[0], lost = a.lost && !a.drawn;
   const more: Act[] = [{ id: 'places', label: 'Another place', glyph: 'pin' }, { id: 'layers', label: 'Temperature, wind and more', glyph: 'more', href: `/weather/map?${[a.query, WHOLE].filter(Boolean).join('&')}` }, ...(first ? [{ id: 'warnings', label: 'Warnings here', glyph: 'alert' }] : []), { id: AGAIN, label: 'Look again', glyph: 'repeat', ...(a.off ? { off: true as const } : {}) }, { id: 'made', label: 'Where the map comes from', glyph: 'note' }];
   return { title: radar?.label ?? w.title, says: radar?.say ?? w.says, look: 'plain', up: { href: spotHref(spotOf(a.query)), label: 'Weather' }, acts: more, parts: [...a.notes,
-    { id: 'rain', k: 'rain', place: f.place, lat: f.lat, lon: f.lon, ...(a.drawn ? { box: a.drawn.box } : {}), steps: stepsOf(all, f.zone, a.drawn && all[0] ? a.drawn.pics.slice(Math.max(0, Math.round((all[0].at - a.drawn.from) / EVERY))) : undefined), ...(a.drawn?.blows !== undefined && falls ? { blows: Math.round(a.drawn.blows) } : {}), ...(!a.drawn && !a.lost ? { wait: true as const } : {}),
+    { id: 'rain', k: 'rain', place: f.place, lat: f.lat, lon: f.lon, ...(a.drawn ? { box: a.drawn.box } : {}), steps: stepsOf(all, f.zone, a.drawn && all[0] ? a.drawn.pics.slice(Math.max(0, Math.round((all[0].at - a.drawn.from) / EVERY))) : undefined), ...(!a.drawn && !a.lost ? { wait: true as const } : {}),
       others: a.others.filter((p) => !near(p, f)).slice(0, 40).map((p, i) => ({ id: p.id ?? `at${i}`, name: p.label, lat: p.lat, lon: p.lon, href: p.href })), ...(areas.length ? { areas } : {}), ...(first ? { warn: { id: 'warnings', level: first.level, label: hereSays(a.here, f.zone, now) } } : {}),
       ...(lost ? { note: 'The rain on the map didn’t come. The bars are the forecast’s.', again: { id: AGAIN, label: 'Try again' } } : a.note ? { note: a.note } : {}) }] };
 }

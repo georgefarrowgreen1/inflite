@@ -122,7 +122,7 @@ ios/
     BridgeTests.swift  MindTests.swift  WebRulesTests.swift  KitTests.swift  RideTests.swift    A
     HealthTests.swift  SharingTests.swift  WidgetTests.swift  LakeTests.swift  NoticeTests.swift  NoticeKindTests.swift  B
     WidgetPictures.swift        B  every widget as a picture, which Send/look.sh collects
-  Touches/                      the app’s own pages used by hand, on made-up ones (`-IFGallery all`), and with a pretend web page (`PretendTests`). Run by the quick look, on `test/native…`
+  Touches/                      the app’s own pages used by hand, on made-up ones (`-IFGallery all`), and with a pretend web page (`PretendTests`). Run by the quick look, on `test/native…`; a branch with `few` in its name has only those in `Send/few.txt`
     EaseTests.swift                whether every page can be read, pressed and heard. It has a Mac to itself (`Send/look.sh ease`), or a branch with `-ease` in its name. The rest of Touches/ goes on two (`touch-1`, `touch-2`; a branch with `touch` in its name has only those)
     EaseList.swift                 what’s known to be all right, and why: `Fixtures/ease-known.txt` (pure)
 ```

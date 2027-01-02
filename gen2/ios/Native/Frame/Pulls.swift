@@ -146,16 +146,22 @@ struct PagePull: UIGestureRecognizerRepresentable {
 /// Held for a moment, and then wherever the finger goes. Until it’s been held the page scrolls, and what it’s on is slid as ever.
 struct DayHold: UIGestureRecognizerRepresentable {
   var isOn = true
+  /// What’s under the finger may be a button, which has the touch to itself otherwise. Whoever asks for this sees to it that letting go doesn’t press it as well.
+  var overButtons = false
   let began: (CGFloat) -> Void
   let moved: (CGFloat) -> Void
   /// Whether it was let go, and not taken away.
   let ended: (Bool) -> Void
 
-  final class Coordinator {}
+  @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    // (never with what scrolls: once it’s held, the page stays where it is)
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { !(other is UIPanGestureRecognizer) && !(other is UIPinchGestureRecognizer) }
+  }
   func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
   func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
     let hold = UILongPressGestureRecognizer()
+    if overButtons { hold.delegate = context.coordinator }
     hold.minimumPressDuration = 0.38
     hold.allowableMovement = 8
     hold.isEnabled = isOn

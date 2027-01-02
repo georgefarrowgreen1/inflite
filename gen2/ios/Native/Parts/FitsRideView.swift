@@ -59,7 +59,7 @@ struct FitsRideView: View {
       if along.stop == nil { native.open(got.href) } else { withAnimation(still ? nil : Animation.small) { along.ends() } }
     } label: {
       ZStack(alignment: .topLeading) {
-        FitsSay(title: got.title, text: got.text).opacity(stop == nil ? 1 : 0).accessibilityHidden(stop != nil)
+        FitsSay(title: got.title, text: got.text).opacity(stop == nil ? 1 : 0).accessibilityHidden(true, isEnabled: stop != nil)
         if let stop, let title = got.titles.flatMap({ $0.indices.contains(stop.part) ? $0[stop.part] : nil }) { FitsSay(title: title, text: stop.text) }
         // (as much room as the longest takes, so that the hills don’t move from under a finger)
         if let title = got.titles?.max(by: { $0.count < $1.count }), let text = stops.map(\.text).max(by: { $0.count < $1.count }) { FitsSay(title: title, text: text).hidden() }

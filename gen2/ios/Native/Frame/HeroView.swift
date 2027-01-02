@@ -44,7 +44,7 @@ struct HeroView: View {
     .onScrollVisibilityChange(threshold: 0.01) { isSeen = $0 }
     .accessibilityElement(children: .combine)
     // (with no words it’d be an empty stop on the way down the page)
-    .accessibilityHidden(!words)
+    .accessibilityHidden(true, isEnabled: !words)
   }
 
   private var words: Bool { hero.big != nil || hero.says != nil }

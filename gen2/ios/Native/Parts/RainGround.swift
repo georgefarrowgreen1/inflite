@@ -134,7 +134,7 @@ private struct RainMapView: UIViewRepresentable {
       let a = at(its.north, its.west), b = at(its.south, its.east)
       box = CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
     }
-    over.lay(box, here: at(rain.lat, rain.lon), blows: rain.blows, others: rain.others.map { at($0.lat, $0.lon) }, foot: map.layoutMargins.bottom)
+    over.lay(box, here: at(rain.lat, rain.lon), others: rain.others.map { at($0.lat, $0.lon) }, foot: map.layoutMargins.bottom)
   }
 
   func mapViewDidChangeVisibleRegion(_ map: MKMapView) { lay() }

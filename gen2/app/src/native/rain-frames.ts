@@ -1,6 +1,6 @@
 // The rain as pictures, for the app to lay over its own map: one for each quarter of an hour, all of the same square round a place. They're made here, from what the web's own rain map asks for and by its
 // own sums (packages/radar), so that the app asks nobody for anything and both show the same rain.
-import { load } from '../load.ts'; import { ask } from '../native.ts'; import { base64 } from './small.ts'; import { blowsOf, type Drawn } from './rain-paper.ts';
+import { load } from '../load.ts'; import { ask } from '../native.ts'; import { base64 } from './small.ts'; import type { Drawn } from './rain-paper.ts';
 
 declare const INFLITE_RADAR: string;
 interface Grid { n: number; north: number; south: number; west: number; east: number }
@@ -43,6 +43,6 @@ export async function drawRain({ lat, lon }: { lat: number; lon: number }, times
       else if (fine) x.drawImage(fine, (WIDE - N) / 2 + (p.dx ?? 0), (WIDE - N) / 2 + (p.dy ?? 0)); }
     const all = x.getImageData(0, 0, WIDE, WIDE); s.fadeEdges(all.data as Bytes, WIDE, WIDE, .1); x.putImageData(all, 0, 0); const key = `rain:${o.bank}:${i}`; await ask('native.pic', { key, jpeg: await text(c) }); pics.push(key);
   }
-  const [north, west] = s.cornerOf(left / 256, top / 256, 7), [south, east] = s.cornerOf((left + WIDE) / 256, (top + WIDE) / 256, 7), blows = blowsOf(drift, lat);
-  return { from: times[0] ?? now, box: { north, south, west, east }, pics, ...(blows === undefined ? {} : { blows }), said: s.rainSaid(codes, cover, lat, drift, o.miles) };
+  const [north, west] = s.cornerOf(left / 256, top / 256, 7), [south, east] = s.cornerOf((left + WIDE) / 256, (top + WIDE) / 256, 7);
+  return { from: times[0] ?? now, box: { north, south, west, east }, pics, said: s.rainSaid(codes, cover, lat, drift, o.miles) };
 }

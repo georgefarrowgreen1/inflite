@@ -36,7 +36,7 @@ jobs:
       matrix:
         # `ease`: whether each page can be read, pressed and heard. It’s long, so it has a Mac to itself, and isn’t for a branch that’s after something quick.
         # (a branch with `-ease` in its name has only that. The dash is so that one called `release` has all of it)
-        part: ${{ fromJSON(contains(github.ref_name, '-ease') && '["ease"]' || contains(github.ref_name, 'pretend') && '["touch-1"]' || contains(github.ref_name, 'touch') && '["touch-1", "touch-2"]' || (contains(github.ref_name, 'quick') || contains(github.ref_name, 'strain')) && '["look"]' || '["look", "touch-1", "touch-2", "ease"]') }}
+        part: ${{ fromJSON(contains(github.ref_name, '-ease') && '["ease"]' || (contains(github.ref_name, 'pretend') || contains(github.ref_name, 'few')) && '["touch-1"]' || contains(github.ref_name, 'touch') && '["touch-1", "touch-2"]' || (contains(github.ref_name, 'quick') || contains(github.ref_name, 'strain')) && '["look"]' || '["look", "touch-1", "touch-2", "ease"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
