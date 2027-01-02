@@ -41,12 +41,12 @@
      "values": [
       0.236
      ],
-     "top": "£5,000",
+     "top": "£4,800",
      "foot": "20 Apr",
      "figs": [],
-     "title": "£5,000 paid in",
+     "title": "£4,800 paid in",
      "text": "20 April",
-     "said": "20 April. £5,000 paid in, £5,000 so far"
+     "said": "20 April. £4,800 paid in, £4,800 so far"
     },
     {
      "id": "2026-09-01",
@@ -137,7 +137,7 @@
      "id": "shares",
      "part": 0.25,
      "ink": 0.33,
-     "value": "£5,000",
+     "value": "£4,800",
      "label": "Stocks and shares ISA"
     },
     {
@@ -177,7 +177,7 @@
      "id": "isa:a",
      "title": "Stocks and shares ISA",
      "detail": "20 April",
-     "end": "£5,000",
+     "end": "£4,800",
      "press": "isa:a"
     }
    ],
