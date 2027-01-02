@@ -10,7 +10,7 @@ import UIKit
   var hour: Double?
   /// Which of the scene’s days is widest.
   var day: Int?
-  /// They asked for all of this page, or it was too long coming: the web page shows until they go somewhere else.
+  /// They asked for all of this page: the web page shows until they go somewhere else.
   var whole: String?
   /// How far the page has been scrolled over the valley, 0 to 1: it’s dimmed as words come up over it.
   var veil: Double = 0

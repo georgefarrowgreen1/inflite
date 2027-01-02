@@ -7,8 +7,10 @@ struct NativeScreen: View {
   @ObservedObject private var web: Web
   private let native: Native
   private let locks = Locks.shared
-  /// The page they asked to see all of, or that was too long coming.
+  /// The page they asked to see all of.
   private var whole: String? { Stage.shared.whole }
+  /// The page that was too long coming, so the web’s own shows for it: only till it comes.
+  @State private var late: String?
   /// The app’s own pages have been shown since anyone signed in, so they’re kept ready.
   @State private var began = false
   /// Somebody’s signed in on this phone, as far as it knows before the page says.
@@ -29,7 +31,7 @@ struct NativeScreen: View {
   private var wayIn: Paper? { native.isOn && !isTroubled ? native.wayIn : nil }
   /// What’s open here is locked, so it’s the app’s own cover that shows, whatever the page is doing.
   private var isShut: Bool { locks.isShut(native.path) }
-  private var covers: Bool { native.isOn && !isTroubled && (isShut && NativePaths.has(native.path) || whole != native.path && !isMute && (native.paper != nil || native.isComing)) }
+  private var covers: Bool { native.isOn && !isTroubled && (isShut && NativePaths.has(native.path) || whole != native.path && !isMute && (native.paper != nil || native.isComing && late != native.path)) }
   private enum Cover: Equatable { case none, all, page(Set<LockArea>) }
   /// The same cover, where the app’s own pages aren’t what shows: over all of it, if the web page can’t be trusted to know; or over one of its pages that’s locked. Never over what says there’s no connection.
   private var cover: Cover {
@@ -87,7 +89,7 @@ struct NativeScreen: View {
       case .all: LockFace(areas: locks.state.shut, isAll: true).ignoresSafeArea().transition(LockFace.goes)
       case .page(let areas): LockFace(areas: areas, back: { native.open("/") }).ignoresSafeArea().transition(LockFace.goes)
       }
-      if !covers, whole != nil, let said = native.said {
+      if !covers, whole != nil || late != nil, let said = native.said {
         VStack {
           Spacer(minLength: 0)
           SaidView(said: said).padding(.bottom, 84)
@@ -103,7 +105,7 @@ struct NativeScreen: View {
     .sensoryFeedback(.impact(weight: .light), trigger: locks.opened.times)
     .onChange(of: locks.opened) { _, now in AccessibilityNotification.Announcement(now.said).post() }
     // (once, wherever it’s shown)
-    .onChange(of: native.said) { _, now in if let now, covers || whole != nil { AccessibilityNotification.Announcement(now.text).post() } }
+    .onChange(of: native.said) { _, now in if let now, covers || whole != nil || late != nil { AccessibilityNotification.Announcement(now.text).post() } }
     .animation(.easeInOut(duration: still ? 0.12 : 0.25), value: covers)
     .animation(.easeInOut(duration: 0.25), value: opens)
     .animation(.easeInOut(duration: still ? 0.15 : 0.5), value: wayIn == nil)
@@ -128,11 +130,14 @@ struct NativeScreen: View {
     }
     // (from when the page has said where it is. Until then it’s the web page that’s opening, which has nothing of its own to show yet and may take longer than this: opened
     // where they were or by a link, the page they came for was put aside before it could come, and stayed so. One that’s there and never speaks is `isMute`’s)
-    .task(id: native.isComing && native.hasSpoken ? native.path : "") {
-      guard native.isComing, native.hasSpoken else { return }
+    // (nor while all of it’s under a lock the page hasn’t said it knows of: what it says is put aside then, so it’s never late. It was counted all the same, and the web’s own page
+    // was what they opened it to)
+    .task(id: native.isComing && native.hasSpoken && !locks.coversAll && locks.state.trusts ? native.path : "") {
+      if late != nil { late = nil }
+      guard native.isComing, native.hasSpoken, !locks.coversAll, locks.state.trusts else { return }
       let path = native.path
       try? await Task.sleep(nanoseconds: 6_000_000_000)
-      if !Task.isCancelled, native.isComing, native.path == path, !isShut { Stage.shared.whole = path }
+      if !Task.isCancelled, native.isComing, native.path == path, !isShut { late = path }
     }
     // (there, and told that something’s shut, and not a word that it knows: nothing of it can be shown, and they’re told why)
     .task(id: awaits) {
