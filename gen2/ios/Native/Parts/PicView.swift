@@ -67,7 +67,7 @@ struct PicZoom: UIViewRepresentable {
     let twice = UITapGestureRecognizer(target: context.coordinator, action: #selector(Keeper.twice(_:)))
     twice.numberOfTapsRequired = 2
     view.addGestureRecognizer(twice)
-    let once = UITapGestureRecognizer(target: context.coordinator, action: #selector(Keeper.once(_:)))
+    let once = OnePress(target: context.coordinator, action: #selector(Keeper.once(_:)))
     once.require(toFail: twice)
     once.delegate = context.coordinator
     view.addGestureRecognizer(once)
@@ -97,11 +97,11 @@ struct PicZoom: UIViewRepresentable {
         near?(now)
       }
     }
-    /// Apple’s reading of a picture listens for a press on it as well, and would have it all to itself.
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { other is UITapGestureRecognizer && other.view !== gesture.view }
+    /// Apple’s reading of a picture listens for a finger on it as well, and would have it all to itself.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { other.view !== gesture.view }
     /// (a word or a number that’s pressed is that, and not the picture)
     @objc func once(_ tap: UITapGestureRecognizer) {
-      guard let tapped, let view = tap.view as? PicScroll else { return }
+      guard let tapped, let view = tap.view as? PicScroll, (tap as? OnePress)?.wasHeld != true else { return }
       let at = tap.location(in: view.pic)
       if view.held?.hasInteractiveItem(at: at) == true || view.held?.hasActiveTextSelection == true { return }
       tapped()
@@ -142,6 +142,23 @@ struct PicZoom: UIViewRepresentable {
       }
     }
   }
+}
+
+/// One press on a picture. Nothing else that’s listening to the same finger can take it, as what lifts something out of a picture would; but one that’s held is that, and not a press.
+final class OnePress: UITapGestureRecognizer {
+  private var from: TimeInterval = 0
+  private(set) var wasHeld = false
+
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    from = event.timestamp
+    wasHeld = false
+    super.touchesBegan(touches, with: event)
+  }
+  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+    wasHeld = event.timestamp - from > 0.4
+    super.touchesEnded(touches, with: event)
+  }
+  override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
 }
 
 final class PicScroll: UIScrollView {
