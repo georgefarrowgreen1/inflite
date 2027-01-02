@@ -28,6 +28,10 @@ import UIKit
   var tucked = false
   /// A picture, a map or a colour is behind the clock and the corner’s buttons, until it’s scrolled away. HeroScroll says so.
   var hero = false
+  /// So is the picture of Astra’s world. WorldView says so, and says when it isn’t: by itself, so that as one page takes another’s place at the same address neither undoes what the other said.
+  var world = false
+  /// What’s behind the clock and Back is a picture of some sort.
+  var isOverPicture: Bool { hero || world }
   /// Something of the page has gone up behind the corner’s buttons, on a page that keeps what’s at its top there. KeptScroll says so; on any other `veil` does.
   var over = false
   /// The page whose own bar is where the corner’s buttons were, so they’re away: Library’s, once it’s read. Its page says so.
@@ -63,6 +67,7 @@ import UIKit
     if sheetUp { sheetUp = false }
     if tucked { tucked = false }
     if hero { hero = false }
+    if world { world = false }
     isAtTop = true
   }
 }

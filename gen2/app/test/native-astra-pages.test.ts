@@ -40,6 +40,7 @@ test('one that couldn’t be kept says the buttons that are there', () => {
 });
 test('the picture of its world is asked for by every page that begins with it, whichever’s opened first', () => {
   for (const x of ['astra.tsx', 'ride-page.tsx', 'garage.tsx', 'mac.tsx']) assert.match(readFileSync(new URL(`../src/native/${x}`, import.meta.url), 'utf8'), /\buseWorld\(\);/, `${x} never asks for it`);
+  assert.match(readFileSync(new URL('../src/native/world-pic.ts', import.meta.url), 'utf8'), /me\.subscribe\(\(now\) => \{ if \(!now\) sent = ''; \}\)/, 'the app drops it as they sign out, and it’d never be sent again');
 });
 test('a slope’s colour goes one way, and a climb is only one that’s long and steep enough', () => {
   assert.deepEqual([-9, -4, 0, 1, 6, 15].map(A.slopeInk), [0, 0, .4, .5, 1, 1]); const flat = Array.from({ length: 41 }, () => 100); assert.deepEqual(A.climbsOf(flat, 4000), []);

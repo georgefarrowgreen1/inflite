@@ -6,6 +6,8 @@ import { files } from '../screens/astra/files.ts';
 import { WORLD } from './astra-paper.ts';
 
 let sent = '';
+/* (the app keeps nothing of whoever's gone, so it's to be sent again, and to the same person too) */
+me.subscribe((now) => { if (!now) sent = ''; });
 /** Larger than a face, as it's the whole of what's behind a page, and as good as it can be in what the app takes. */
 async function sendWorld(account: string, src: string): Promise<void> {
   if (sent === account) return; sent = account;

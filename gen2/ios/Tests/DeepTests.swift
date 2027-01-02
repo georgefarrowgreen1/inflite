@@ -385,6 +385,30 @@ final class DeepTests: XCTestCase {
     }
   }
 
+  /// So it is with a name that’s on two lines, or a road with a best time that’s ridden the other way round. Apple’s bold at 50 is about 21.9 a letter.
+  func testItIsWholeUnderALongNameToo() {
+    for (tall, edge, wide) in [(812.0, 50.0, 375.0), (844, 47, 390), (874, 62, 402), (956, 62, 440)] {
+      for (letters, count) in [("Highland crossing", 1), ("Northern Highlands", 1), ("Northern Highlands, Cairn Mòr", 2)] {
+        let room = wide - 48, each = 21.9, full = Double(letters.count) * each, scale = letters.count > 18 ? 0.7 : WorldSums.scale(wide: full, room: room)
+        let lines = WorldSums.lines(letters.split(separator: " ").map { Double($0.count) * each * scale }, space: each * scale, room: room + 0.01)
+        XCTAssertEqual(lines, count, "\(letters), \(wide)")
+        let more = Double(lines - 1) * 50 * scale * 1.2 + 22.1, top = WorldSums.top(hasPicture: true, isLow: false, tall: tall, edge: edge, more: more)
+        XCTAssertLessThanOrEqual(edge + 58 + top + 401 + more, tall - 159 - 14, "\(letters), \(tall)")
+        XCTAssertGreaterThanOrEqual(top, WorldSums.least)
+      }
+    }
+    XCTAssertEqual(WorldSums.scale(wide: 263, room: 342), 1)
+    XCTAssertEqual(WorldSums.lines([], space: 5, room: 300), 1)
+    XCTAssertEqual(WorldSums.lines([400, 20], space: 5, room: 300), 2)
+  }
+
+  /// A picture that’s late doesn’t move what they’re about to press, or the box they’re typing in.
+  func testALatePictureDoesNotMoveWhatIsBeingUsed() {
+    XCTAssertTrue(WorldSums.comes(after: 0.4, isTouched: false))
+    XCTAssertFalse(WorldSums.comes(after: 0.4, isTouched: true))
+    XCTAssertFalse(WorldSums.comes(after: 20, isTouched: false))
+  }
+
   /// The picture’s whole behind the clock, and nearly gone behind the name, wherever that is.
   func testThePictureGoesBeforeTheNameIsRead() {
     for top in [WorldSums.least, WorldSums.low, 165, WorldSums.most] {

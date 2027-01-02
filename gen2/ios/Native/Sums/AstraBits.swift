@@ -59,11 +59,26 @@ enum WorldSums {
   /// How far over the page’s own top the picture begins: under the clock and the corner’s buttons, and as far again, for a page that’s pulled down.
   static let over = 130.0
 
-  /// How far down the name is from under the corner’s buttons. `tall` is the whole screen and `edge` what the clock takes of it: on a shorter one it’s higher, so that what’s to be pressed under a road’s hills is whole over Ride.
-  static func top(hasPicture: Bool, isLow: Bool, tall: Double, edge: Double) -> Double {
+  /// How far down the name is from under the corner’s buttons. `tall` is the whole screen and `edge` what the clock takes of it: on a shorter one it’s higher, so that what’s to be pressed under a road’s hills is whole over Ride. `more` is what its words take over a line of each.
+  static func top(hasPicture: Bool, isLow: Bool, tall: Double, edge: Double, more: Double = 0) -> Double {
     guard hasPicture else { return bare }
-    return min(isLow ? low : most, max(least, tall - edge - 632))
+    return min(isLow ? low : most, max(least, tall - edge - 632 - max(0, more)))
   }
+  /// How much smaller a short name is, to be on one line: down to what a long one has, and no more.
+  static func scale(wide: Double, room: Double) -> Double { wide > room ? max(0.7, room / wide) : 1 }
+  /// How many lines some words take, by how wide each is.
+  static func lines(_ words: [Double], space: Double, room: Double) -> Int {
+    var count = 1, along = 0.0
+    for word in words {
+      if along > 0, along + space + word > room {
+        count += 1
+        along = word
+      } else { along += (along > 0 ? space : 0) + word }
+    }
+    return count
+  }
+  /// Whether the page goes down for a picture that’s come since it was first seen: only at once, and not under a finger or what’s being typed.
+  static func comes(after seconds: Double, isTouched: Bool) -> Bool { seconds < 1.5 && !isTouched }
   static func high(top: Double) -> Double { over + top + 88 }
   /// From where to where the picture goes, as parts of it: by the same much round the name wherever that is, so it’s read as easily on any screen.
   static func fade(top: Double) -> (from: Double, to: Double) { ((over + top - 94) / high(top: top), (over + top + 56) / high(top: top)) }
