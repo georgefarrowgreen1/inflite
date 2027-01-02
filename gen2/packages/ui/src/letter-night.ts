@@ -17,29 +17,32 @@ function lit([r, g, b, a]: Ink, to: number): Ink {
   return [...[r, g, b].map((v) => Math.round(255 * Math.min(1, Math.max(0, to + ((v / 255 - low) / span - .5) * wide)))), a] as Ink;
 }
 const lightOf = ([r, g, b]: Ink): number => (Math.max(r, g, b) + Math.min(r, g, b)) / 510;
-/** The least bright a word is left, and the brightest a block is. */
-const WORD = .3, BLOCK = .15;
+/** Black and white are read equally well on a block that's as bright as HALF. So what can be read by day on a brighter one is darker than that, and the other way round: a darker block stays as it is with what's on it, and where both change, the
+ *  least bright a word's left (WORD) is 4.5 to 1 on the brightest a block is (BLOCK). A word that was pale already is only seen to be read on the page (PALE). */
+const HALF = 1.05 / 4.5 - .05, WORD = .45, BLOCK = .06, PALE = .3;
 function atNight(c: Ink, sort: Sort): Ink {
   const l = lightOf(c); if (sort === 'line') return lit(c, l > .6 ? .2 + (1 - l) * .5 : Math.max(l, .5));
-  if (sort === 'words') { let to = Math.max(l, .95 - .45 * l), its = to === l ? c : lit(c, to); while (brightOf(its) < WORD && to < 1) its = lit(c, to = Math.min(1, to + .03)); return its; }
-  if (l >= .75) return lit(c, .11 + (1 - l) * .5); let to = l, its = c; while (brightOf(its) > BLOCK && to > 0) its = lit(c, to = Math.max(0, to - .02)); return its;
+  if (sort === 'words') { let to = Math.max(l, .95 - .45 * l), its = to === l ? c : lit(c, to); const least = brightOf(c) < HALF ? WORD : PALE; while (brightOf(its) < least && to < 1) its = lit(c, to = Math.min(1, to + .03)); return its; }
+  if (brightOf(c) <= HALF) return c; let to = l >= .75 ? .11 + (1 - l) * .5 : l, its = lit(c, to); while (brightOf(its) > BLOCK && to > 0) its = lit(c, to = Math.max(0, to - .02)); return its;
 }
 const write = ([r, g, b, a]: Ink): string => a < 1 ? `rgba(${r},${g},${b},${Math.round(a * 100) / 100})` : `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 /** Said where the colour's in words that aren't read here. */
 const UNKNOWN: Record<Sort, string> = { words: '#f2f2f5', block: '#1c1c1f', line: '#4a4a50' };
-const both = (said: string, sort: Sort): string => {
+const both = (said: string, sort: Sort, paper: boolean): string => {
   const c = inkOf(said); if (!c) return `light-dark(${said},${UNKNOWN[sort]})`; if (!c[3]) return said;
-  // (white paper is the page it's on, by day and by night)
-  if (sort === 'block' && c[3] === 1 && lightOf(c) >= .985) return `var(--ifl-ground,${said})`; const night = atNight(c, sort); return night.every((v, i) => v === c[i]) ? said : `light-dark(${said},${write(night)})`;
+  // (white paper is the page it's on, by day and by night; and so is whatever pale paper all of the letter's on)
+  if (sort === 'block' && c[3] === 1 && lightOf(c) >= (paper ? .85 : .985)) return `var(--ifl-ground,${said})`; const night = atNight(c, sort); return night.every((v, i) => v === c[i]) ? said : `light-dark(${said},${write(night)})`;
 };
 const SORTS: [RegExp, Sort][] = [[/^color$/, 'words'], [/^background(-color|-image)?$/, 'block'], [/^(border(-(top|right|bottom|left))?(-color)?|text-decoration(-color)?|box-shadow)$/, 'line']];
+/** A button's often nothing but a thick edge of its own colour round its words, so that's a block too. */
+const THICK = /(?<![\w.#-])(?:[89]|\d{2,})(?:\.\d+)?px/i;
 const INKS = /#[\da-f]{3,8}\b|\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch|color)a?\([^()]*\)|(?<![\w#-])[a-z]+(?![\w(-])/gi;
-/** What one thing in a look says, for both. Anything that isn't a colour in it stays. */
-export function dayAndNight(name: string, value: string): string {
-  const sort = SORTS.find(([is]) => is.test(name.toLowerCase()))?.[1]; if (!sort || /url\(|var\(|light-dark\(/i.test(value)) return value;
-  return value.replace(INKS, (x) => /^[a-z]+$/i.test(x) && !NAMED.has(x.toLowerCase()) ? x : both(x, sort));
+/** What one thing in a look says, for both. Anything that isn't a colour in it stays. `paper`: it's the look of what the whole letter's on. */
+export function dayAndNight(name: string, value: string, paper = false): string {
+  const is = SORTS.find(([x]) => x.test(name.toLowerCase()))?.[1], sort = is === 'line' && /^border/i.test(name) && THICK.test(value) ? 'block' : is; if (!sort || /url\(|var\(|light-dark\(/i.test(value)) return value;
+  return value.replace(INKS, (x) => /^[a-z]+$/i.test(x) && !NAMED.has(x.toLowerCase()) ? x : both(x, sort, paper));
 }
-/** The same for a whole style sheet. */
-export const sheetAtNight = (text: string): string => text.replace(/(^|[{;\s])((?:color|background|border|text-decoration|box-shadow)[a-z-]*)(\s*:\s*)([^;{}]+)/gi, (_, a: string, k: string, to: string, v: string) => `${a}${k}${to}${dayAndNight(k, v)}`);
+/** The same for a whole style sheet. Whatever the phone's look, it's told it's day: one with a look of its own for the night would be half in that, and half in this. `isPaper`: whether that rule's for what the whole letter's on. */
+export const sheetAtNight = (text: string, isPaper: (rule: string) => boolean = () => false): string => text.replace(/([^{};]*)\{([^{}]*)\}/g, (all, rule: string, looks: string) => /background/i.test(looks) && isPaper(rule.trim()) ? `${rule}{${looks.replace(/(^|[;\s])(background(?:-color)?\s*:)([^;]+)/gi, (_, a: string, k: string, v: string) => `${a}${k}${dayAndNight('background', v, true)}`)}}` : all).replace(/\(\s*prefers-color-scheme\s*(?::\s*([\w-]+)\s*)?\)/gi, (_, which?: string) => which?.toLowerCase() === 'dark' ? '(min-width:99999px)' : '(min-width:0)').replace(/(^|[{;\s])((?:color|background|border|text-decoration|box-shadow)[a-z-]*)(\s*:\s*)([^;{}]+)/gi, (_, a: string, k: string, to: string, v: string) => `${a}${k}${to}${dayAndNight(k, v)}`);
 /** A picture behind its words: what colour that is can't be known, so nor can what would be read on it. */
 export const hasBehind = (value: string): boolean => /url\(/i.test(value);

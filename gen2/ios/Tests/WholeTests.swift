@@ -207,11 +207,10 @@ final class WholeTests: XCTestCase {
   }
   /// One whose colours are said for both is on the page itself, in whichever it is. The rest are on white paper, whatever the phone’s look.
   func testALetterStandsOnThePageByDayAndByNight() throws {
-    func made(dark: Bool) -> String { LetterRules.document("", own: false, night: true, dark: dark, pictures: false, size: 17, label: "A") }
-    XCTAssertTrue(made(dark: true).contains("color-scheme:dark}:root{--ifl-ground:#000}"))
-    XCTAssertTrue(made(dark: false).contains("color-scheme:light}:root{--ifl-ground:#f3f3f7}"))
-    for dark in [true, false] { XCTAssertTrue(made(dark: dark).contains("html{background:transparent"), "\(dark)") }
-    let other = LetterRules.document("", own: false, night: false, dark: true, pictures: false, size: 17, label: "A")
+    let made = LetterRules.document("", own: false, night: true, pictures: false, size: 17, label: "A")
+    XCTAssertTrue(made.contains("color-scheme:light dark}:root{--ifl-ground:light-dark(#f3f3f7,#000)}"))
+    XCTAssertTrue(made.contains("html{background:transparent"))
+    let other = LetterRules.document("", own: false, night: false, pictures: false, size: 17, label: "A")
     XCTAssertTrue(other.contains("color-scheme:light}html{background:#fff"))
     XCTAssertEqual(try framed("deep-letter")?.night, true)
     XCTAssertEqual(try framed("whole-letter-night")?.night, true)

@@ -136,7 +136,7 @@ struct RowView: View {
   private var line: some View {
     HStack(spacing: 0) {
       if let tick = row.tick {
-        TickButton(on: mine ?? tick.on, title: row.title) { press(tick) }
+        TickButton(on: mine ?? tick.on, title: row.title, isTodo: tick.todo == true) { press(tick) }
           .padding(.horizontal, (max(lead, 32) - Room.lead) / 2)
           .padding(.leading, Room.card)
           .disabled(tick.off == true)
@@ -361,10 +361,11 @@ struct ChosenMark: View {
   }
 }
 
-/// The round tick at the start of something to do.
+/// The round tick at the start of something to do, or of one that can be picked out of a list.
 struct TickButton: View {
   let on: Bool
   let title: String
+  var isTodo = true
   let does: () -> Void
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -388,7 +389,7 @@ struct TickButton: View {
     .padding(.horizontal, (Room.lead - Look.tap) / 2)
     .sensoryFeedback(.success, trigger: on) { _, now in now }
     .accessibilityLabel(title)
-    .accessibilityValue(on ? "Done" : "Not done")
+    .accessibilityValue(Flag.said(on: on, isTodo: isTodo))
     .accessibilityAddTraits(on ? .isSelected : [])
   }
 }

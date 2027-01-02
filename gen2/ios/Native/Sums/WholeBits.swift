@@ -266,14 +266,14 @@ enum LetterRules {
     return min(tallest, max(24, now.rounded(.up)))
   }
 
-  /// The whole of what’s put in the frame. `own`: only somebody’s writing, on the app’s own page. `night`: one with a look of its own whose colours are said for both, on the page as well, and `dark` is which. Any other’s on white paper, as it was made to be.
-  static func document(_ body: String, own: Bool, night: Bool = false, dark: Bool = false, pictures: Bool, size: Double, label: String) -> String {
-    let isDark = night && dark, scheme = own ? "light dark" : isDark ? "dark" : "light"
-    let words = own ? "CanvasText" : isDark ? "#f2f2f5" : "#1b1d28", links = own ? "LinkText" : isDark ? "#8ab4f8" : "#0b57d0"
+  /// The whole of what’s put in the frame. `own`: only somebody’s writing, on the app’s own page. `night`: one with a look of its own whose colours are said for both, on the page as well. Either turns with the phone by itself, and isn’t put in again for it. Any other’s on white paper, as it was made to be.
+  static func document(_ body: String, own: Bool, night: Bool = false, pictures: Bool, size: Double, label: String) -> String {
+    let scheme = own || night ? "light dark" : "light"
+    let words = own ? "CanvasText" : night ? "light-dark(#1b1d28,#f2f2f5)" : "#1b1d28", links = own ? "LinkText" : night ? "light-dark(#0b57d0,#8ab4f8)" : "#0b57d0"
     // (what was white paper is the page: Room.ground. And a dark mark on nothing, as many a firm’s is, has a thin light edge to be seen by)
-    let paper = isDark ? "#000" : "#f3f3f7", ground = night ? ":root{--ifl-ground:\(paper)}#m{padding:4px 20px}" : "", edge = isDark ? "img{filter:drop-shadow(0 0 1px rgba(255,255,255,.55))}" : ""
+    let ground = night ? ":root{--ifl-ground:light-dark(#f3f3f7,#000)}#m{padding:4px 20px}@media (prefers-color-scheme:dark){img{filter:drop-shadow(0 0 1px rgba(255,255,255,.55))}}" : ""
     let css = """
-      :root{color-scheme:\(scheme)}\(ground)\(edge)html{background:\(own || night ? "transparent" : "#fff");-webkit-text-size-adjust:\(larger(size, own: own))%;overflow-x:hidden}
+      :root{color-scheme:\(scheme)}\(ground)html{background:\(own || night ? "transparent" : "#fff");-webkit-text-size-adjust:\(larger(size, own: own))%;overflow-x:hidden}
       body{margin:0;padding:\(own || night ? "0" : "14px");box-sizing:border-box;color:\(words);font:17px/1.5 -apple-system,system-ui,sans-serif;overflow-wrap:break-word;word-break:break-word}
       #m{position:relative;overflow-x:auto;overflow-y:hidden;contain:paint}#m>:first-child{margin-top:0}#m>:last-child{margin-bottom:0}img{max-width:100%;height:auto}pre{white-space:pre-wrap}a,img{-webkit-touch-callout:none!important}a{color:\(links)}
       @media (prefers-color-scheme:dark){#m{--own:CanvasText}}

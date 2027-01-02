@@ -56,7 +56,7 @@ final class DeepTests: XCTestCase {
   /// What’s been picked out of a list isn’t finished with, so it isn’t crossed out.
   func testOnlyWhatIsDoneIsCrossedOut() throws {
     for name in ["deep-library-folder-chosen", "deep-mail-chosen", "deep-chat-pick", "rows-chosen"] {
-      let ticks = try XCTUnwrap(try paper(name).long).its.groups.flatMap(\.rows).compactMap(\.tick)
+      let ticks = try XCTUnwrap(try paper(name).long).its.groups.flatMap(\.rows).compactMap(\.row.tick)
       XCTAssertTrue(ticks.contains { $0.on }, name)
       XCTAssertFalse(ticks.contains { $0.crosses() || $0.crosses(mine: true) }, name)
     }
@@ -65,6 +65,8 @@ final class DeepTests: XCTestCase {
     XCTAssertTrue(Flag(id: "tick:a", on: true, todo: true).crosses())
     XCTAssertTrue(Flag(id: "tick:a", on: false, todo: true).crosses(mine: true))
     XCTAssertFalse(Flag(id: "tick:a", on: true, todo: true).crosses(mine: false))
+    XCTAssertEqual([true, false].map { Flag.said(on: $0, isTodo: false) }, ["Chosen", "Not chosen"])
+    XCTAssertEqual([true, false].map { Flag.said(on: $0, isTodo: true) }, ["Done", "Not done"])
   }
 
   func testAChatIsDrawnWhateverStateItIsIn() throws {
