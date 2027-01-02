@@ -4,7 +4,7 @@ import XCTest
 final class WayTests: XCTestCase {
   private func made() throws -> [(name: String, paper: Paper)] {
     let all: [URL] = Bundle(for: WayTests.self).urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
-    let ways = all.filter { $0.lastPathComponent.hasPrefix("way-") }
+    let ways = all.filter { $0.lastPathComponent.hasPrefix("paper-way-") }
     return try ways.map { ($0.deletingPathExtension().lastPathComponent, try Paper.read(try JSONSerialization.jsonObject(with: Data(contentsOf: $0)))) }
   }
   private func paper(_ parts: [[String: Any]], at: String = "/signin", _ more: [String: Any] = [:]) throws -> Paper {
