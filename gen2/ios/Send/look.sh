@@ -81,7 +81,7 @@ for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
     [ -n "$quick" ] && ! grep -qx "$name" Send/new.txt && continue
-    [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat.*|settings|mail|ride-.*|fits.*|shelf.*)$" <<< "$name" && continue
+    [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat.*|settings|lock|mail|ride-.*|fits.*|shelf.*)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
     case $name in today*|sign-in*|weather*|fitness|fits*|shelf*|route|ask*|mind-*|talk-*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
     # (a picture of nothing: a slow Mac hadn't drawn it yet. One that's still nothing a good while later has something wrong with it)
@@ -108,6 +108,12 @@ for theme in light dark; do
   near shelf-down shelf $theme -IFDown 230; near shelf-foot shelf $theme -IFDown 9000
   for one in "quiet mail" "first mail" "first money" "first files" "first notes" "first lists" "first trips" "guest files" "hidden money" "sealed notes" "sealed files" "sealed lists" "done lists" "away trips" "half mail" "half trips" "plain money" "few files" "few trips" "kept money" "kept files" "kept notes" "kept lists"; do set -- $one; near "shelf-$1-$2" "shelf-$1" $theme -IFOpen "$2"; done
 done
+# What’s locked: each of the three under its cover, a face that isn’t theirs, and a phone with no passcode
+for theme in light dark; do
+  xcrun simctl ui "$phone" appearance $theme
+  for one in "money money" "mail mail" "chats chat"; do set -- $one; near "lock-$1" "$2" $theme -IFLocks "$1"; done
+done
+near lock-failed money dark -IFLocks money -IFFace no; near lock-code money dark -IFLocks money -IFFace code
 near fits-half fits dark -IFOpen week -IFSwipe half
 # (and each picture that’s held, as it is with a finger on it)
 for one in ready shape power ride; do near "fits-$one-held" fits dark -IFOpen $one -IFHold 1; done
@@ -121,6 +127,7 @@ xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
 near room-top library-front large; for one in money files notes; do near "room-$one" library-front large -IFOpen $one; done
 for one in all ready week shape power race ride; do near "fits-$one" fits large -IFOpen $one; done
 for one in all mail money files notes lists trips; do near "shelf-$one" shelf large -IFOpen $one; done
+near lock-money money large -IFLocks money; near lock-code money large -IFLocks money -IFFace code
 xcrun simctl ui "$phone" content_size large
 [ -n "$quick" ] || {
 # The weather further down, and what its tiles open

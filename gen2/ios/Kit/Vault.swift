@@ -2,12 +2,16 @@ import Foundation
 import Security
 
 /// What the app holds that nobody else may read.
-enum VaultName: String, CaseIterable { case pass, health, notices, show }
+enum VaultName: String, CaseIterable { case pass, health, notices, show, lock }
+
+/// What came of looking for one. `read` can’t tell one that isn’t there from one that can’t be read, and for a lock it’s everything.
+enum VaultSeen: Equatable { case none, unreadable, data(Data) }
 
 protocol Vault {
   func read(_ name: VaultName) -> Data?
   @discardableResult func write(_ name: VaultName, _ data: Data) -> Bool
   func remove(_ name: VaultName)
+  func look(_ name: VaultName) -> VaultSeen
 }
 
 /// The iPhone’s keychain, in the one group the app and its extensions share. It’s the only group in each one’s
@@ -21,12 +25,19 @@ struct Keychain: Vault {
   }
 
   func read(_ name: VaultName) -> Data? {
+    guard case .data(let data) = look(name) else { return nil }
+    return data
+  }
+
+  func look(_ name: VaultName) -> VaultSeen {
     var q = query(name)
     q[kSecReturnData as String] = true
     q[kSecMatchLimit as String] = kSecMatchLimitOne
     var found: CFTypeRef?
-    guard SecItemCopyMatching(q as CFDictionary, &found) == errSecSuccess else { return nil }
-    return found as? Data
+    let came = SecItemCopyMatching(q as CFDictionary, &found)
+    if came == errSecItemNotFound { return .none }
+    guard came == errSecSuccess, let data = found as? Data else { return .unreadable }
+    return .data(data)
   }
 
   @discardableResult func write(_ name: VaultName, _ data: Data) -> Bool {
@@ -45,7 +56,11 @@ struct Keychain: Vault {
 final class MemoryVault: Vault {
   private var held: [VaultName: Data] = [:]
   private let lock = NSLock()
+  /// As a keychain is before the phone’s first been unlocked.
+  var isUnreadable = false
   init() {}
+
+  func look(_ name: VaultName) -> VaultSeen { isUnreadable ? .unreadable : read(name).map(VaultSeen.data) ?? .none }
 
   func read(_ name: VaultName) -> Data? {
     lock.lock()

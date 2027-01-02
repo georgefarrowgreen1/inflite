@@ -15,9 +15,9 @@ export function SendChat({ item, on, onClose }: { item: Item; on?: string; onClo
   const { spaces, ready } = useSpaces(), { zone, now } = useNow(), ways = waysFor(item, spaces, { zone, now }, on), [is, choose] = useState<Way['is'] | null>(null), known = ready || item.space === 'me',
     // (looked up each time it's drawn, so that it's what the thing says now; and there's no telling that there's only one way until the spaces are known)
     way = is ? ways.find((w) => w.is === is) : known && ways.length === 1 ? ways[0] : undefined, space = spaces.find((s) => s.id === item.space)?.name ?? 'its space', name = item.title || 'Untitled', no = way && tooMuch(item, way), gone = useRef(new Set<string>()), put = useRef(`put_${crypto.randomUUID()}`);
-  if (!known && !ways.length) return <Sheet title="Send in a chat" onClose={onClose}><Waiting label="Looking at how it can go" /></Sheet>;
-  if (!ways.length || no) return <Sheet title="Send in a chat" onClose={onClose}><Empty title="This can’t go in a chat">{no ?? 'Put it in a space you share instead.'}</Empty></Sheet>;
-  if (!way) return <Sheet title={`Send “${name}” in a chat`} onClose={onClose}><Rows>{ways.map((w) => w.is === 'link' ? <Row key="link" wrap lead={<Glyph name="link" />} title="Send a link to it" detail={`For people who are in ${space} too. They open the one that’s there.`} onOpen={() => choose(w.is)} />
+  if (!known && !ways.length) return <Sheet of="chats" title="Send in a chat" onClose={onClose}><Waiting label="Looking at how it can go" /></Sheet>;
+  if (!ways.length || no) return <Sheet of="chats" title="Send in a chat" onClose={onClose}><Empty title="This can’t go in a chat">{no ?? 'Put it in a space you share instead.'}</Empty></Sheet>;
+  if (!way) return <Sheet of="chats" title={`Send “${name}” in a chat`} onClose={onClose}><Rows>{ways.map((w) => w.is === 'link' ? <Row key="link" wrap lead={<Glyph name="link" />} title="Send a link to it" detail={`For people who are in ${space} too. They open the one that’s there.`} onOpen={() => choose(w.is)} />
     : <Row key="copy" wrap lead={<Glyph name={w.is === 'file' ? 'file' : 'note'} />} title="Send a copy" detail={copySaid(w, item)} onOpen={() => choose(w.is)} />)}</Rows></Sheet>;
   return <ChatPick title={`Send “${name}”`} onClose={onClose} onSend={async (to, words) => {
     if (way.is === 'link') { const bad = shutOut((chat.chats.peek() ?? []).filter((c) => to.includes(c.id)), item.space, spaces); if (bad) throw new CallFailed('cannot', bad); }

@@ -38,7 +38,7 @@ export function FindSheet({ watch, held, onPick, onHand, onClose }: { watch?: bo
   const mine = (f: { symbol: string }) => held.filter((i) => i.data.symbol === f.symbol && i.owner === me.value?.account).sort((a, b) => Number(isSold(a)) - Number(isSold(b)))[0], open = (i: Cash) => { onClose(); go(pathOf({ item: i, symbol: '' })); };
   const choose = (f: Found) => { const i = mine(f); void learn(f.symbol, f.kind); if (i && (watch || i.data.kind === 'holding')) open(i); else onPick({ symbol: f.symbol, name: f.name, quoted: f.quoted, kind: f.kind }); };
   const hand = !watch && <Button wide={!all?.length} onClick={onHand}>Add it by hand</Button>, had = symbol ? mine({ symbol }) : undefined, here = had && (watch || had.data.kind === 'holding'), bySymbol = symbol && <Button wide onClick={() => { if (here) open(had); else onPick({ symbol, name: symbol, typed: true }); }}>{here ? `Open ${had.title}` : `${watch ? 'Follow' : 'Use the symbol'} ${symbol}`}</Button>;
-  return <Sheet title={watch ? 'Follow something' : 'Add an investment'} onClose={onClose}><Stack>
+  return <Sheet of="money" title={watch ? 'Follow something' : 'Add an investment'} onClose={onClose}><Stack>
     <Field label="Its name or symbol" value={typed} onInput={set} autoFocus maxLength={60} hint={!typed ? 'A company, a fund, an investment trust or a cryptocurrency. RR.L is a symbol.' : undefined} />
     {away ? typed.trim() && <Stack gap={3}><Text>{`You’re offline, so InFlite can’t look it up. ${here ? 'You have that one here already.' : symbol ? 'If that’s its symbol, its price comes when you’re online.' : watch ? 'Write its symbol to follow it now, or try again when you’re online.' : 'You can write it down yourself.'}`}</Text>{bySymbol}{hand}</Stack>
       : out ? <Stack gap={3}><Text live>{found.error!.message}</Text>{bySymbol}{hand}</Stack> : found.error && !all ? <Stack gap={3}><Text live tone="bad">{found.error.message}</Text><Button onClick={() => { void found.refresh(); }}>Try again</Button>{hand}</Stack>
@@ -66,8 +66,8 @@ export function HoldingSheet({ pick, item, now, sells, onClose, onDone }: { pick
       onClose();
     } catch (e) { no(failed(e).message); }
   };
-  if (leaving) return <Sheet title="Leave without saving?" onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>Keep going</Button><Button kind="bad" onClick={onClose}>Leave</Button></>}><Text>What you’ve typed won’t be kept.</Text></Sheet>;
-  return <Sheet title={was ? 'Change this investment' : name && !pick?.typed ? name : symbol} onClose={() => { if (changed) leave(true); else onClose(); }} footer={<Button kind="go" disabled={(tried || each.unsure) && !okay} onClick={save}>{was ? 'Save' : 'Add it'}</Button>}><Stack>
+  if (leaving) return <Sheet of="money" title="Leave without saving?" onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>Keep going</Button><Button kind="bad" onClick={onClose}>Leave</Button></>}><Text>What you’ve typed won’t be kept.</Text></Sheet>;
+  return <Sheet of="money" title={was ? 'Change this investment' : name && !pick?.typed ? name : symbol} onClose={() => { if (changed) leave(true); else onClose(); }} footer={<Button kind="go" disabled={(tried || each.unsure) && !okay} onClick={save}>{was ? 'Save' : 'Add it'}</Button>}><Stack>
     {error && <Text tone="bad" live>{error}</Text>}
     {!was && price !== null && <Text>{`${symbol} is ${priceSaid(price, quoted)} now.`}</Text>}{!was && pick?.typed && !online.value && <Text>Its price comes when you’re online.</Text>}
     {older ? <Text>{`Its name, and when you bought it, are still changed in the older InFlite, until your investments have moved here.`}</Text> : (was || pick?.typed) && <Field label="Name" value={name} onInput={setName} maxLength={200} error={tried ? nameWrong || undefined : undefined} />}

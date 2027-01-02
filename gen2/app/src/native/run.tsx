@@ -16,11 +16,12 @@ import { addDays, instantOn } from '../parts/words.ts';
 import { at, back, go, heed } from '../router.ts';
 import { behindOf } from './behind.ts';
 import { coverOf, sheetOf } from './cover.ts';
-import { daily, glassy, mind11, rides, fits7, rest8, shelf13, whole } from './here.ts';
+import { daily, glassy, locksHere, mind11, rides, fits7, rest8, shelf13, whole } from './here.ts';
 import { keeping } from './keep.ts';
+import { isShutAt, shutting, turned } from './locks.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
-import { NATIVE, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
+import { LOCKS, NATIVE, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
 import { STUDIO } from './engine.ts';
 import { SHEET, reading, studioOpen } from './reads.ts';
 import { worn } from './skin.ts';
@@ -31,7 +32,7 @@ import { WAY_IN, wayIn } from './way-in.ts';
 const does = new Map<string, Does>(), pics = new Set<string>();
 const quietly = (p: Promise<unknown>) => { p.catch(() => {}); }, plain = (url: string) => url.split(/[?#]/)[0]!;
 /** What's open over the page, as the app has it. */
-const sheet = sheetOf({ paper: (paper) => ask('native.paper', { paper }), none: (path) => ask('native.none', { path }) }, SHEET, () => watched());
+const sheet = sheetOf({ paper: async (paper) => isShutAt(at.peek().path) ? null : ask('native.paper', { paper }), none: async (path) => isShutAt(at.peek().path) ? null : ask('native.none', { path }) }, SHEET, () => watched());
 function over(paper: Omit<Paper, 'at'> | null, what: Does): void { if (paper) does.set(SHEET, what); else does.delete(SHEET); sheet.put(paper); }
 /** Reading this page (reads.ts), where the app draws whatever's read. */
 let reads: ReturnType<typeof reading> | undefined, blind = false;
@@ -45,13 +46,14 @@ const ready = new Set<string>(), early = earlyOf((path, id, value) => { replays 
 /** What's being done now was pressed a while ago, before this page had got to it. A browser asks for no files then: only as something's pressed. */
 let replays = false; export const isLate = (): boolean => replays;
 /** Whether this app came after that page did. */
-const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way)) && (fits7() || !SINCE7.includes(way)) && (rest8() || !SINCE8.includes(way));
+const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way)) && (fits7() || !SINCE7.includes(way)) && (rest8() || !SINCE8.includes(way)) && (locksHere() || !LOCKS.includes(way));
 /** Those of the newest pages whose maker has nothing to say of them as they are: they're read, as any other page is. */
 const left = new Set<string>(), newest = (path: string): boolean => SINCE4.includes(fits(path)?.way ?? '');
 /** Whether a maker says what's on it, and nothing's read there. */
 const made = (path: string): boolean => isNative(path) && !left.has(path) && since(fits(path)?.way ?? '');
 const none = (path: string) => { early.drop(path); does.delete(path); cover.put(path, null); keep.put(path, null); };
-function said(path: string, paper: Omit<Paper, 'at'> | null, what: Does = {}, kept?: Omit<Paper, 'at'>) { if (!paper) return none(path); does.set(path, what); cover.put(path, paper); keep.put(path, made(path) && kept || null); ready.add(path); /* (one that's still on its way may not have what was pressed on it yet) */ early.here(path, (id) => !!what[id]); }
+/** (a page that's locked is the app's own cover, and nothing's said of it, not even that there's none: Chat's pages are made of what it has itself, which nothing's taken out of) */
+function said(path: string, paper: Omit<Paper, 'at'> | null, what: Does = {}, kept?: Omit<Paper, 'at'>) { if (isShutAt(path)) return; if (!paper) return none(path); does.set(path, what); cover.put(path, paper); keep.put(path, made(path) && kept || null); ready.add(path); /* (one that's still on its way may not have what was pressed on it yet) */ early.here(path, (id) => !!what[id]); }
 /** Small, and as a JPEG: the app only ever shows them small. */
 export const sendPic: SendPic = (key, src) => {
   if (pics.has(key)) return; pics.add(key);
@@ -64,6 +66,10 @@ const sendMade = (key: string, make: () => Promise<Blob>): void => { if (pics.ha
 /** Something said in passing, with a way to undo it: over the app's own page, where this one's can't be seen. */
 let undo: (() => unknown) | undefined;
 export function tellApp(text: string, act?: { label: string; does: () => unknown }): void { undo = act?.does; const a: Act | undefined = act && { id: 'said:undo', label: act.label }; quietly(ask('native.said', { text: text.slice(0, 500), ...(a ? { act: a } : {}) })); }
+/** Something's been locked: what the app has, or has been told to keep, was said with it in. So all of it's said again, as each page is drawn without it (usePaper), and nothing that was going to be is. The pages themselves stay as they are, with whatever's half written or half planned on them. */
+function afresh(): void { cover.clear(); keep.anew(); ready.clear(); undo = undefined; unsay(); }
+/** Once the app knows that (it let go of all that was said before then), and as something opens: every page that's here is said again, the same or not, and so is a sheet that changed under the cover. */
+const again = (): void => { cover.clear(); keep.anew(); sheet.again(); reads?.soon(); };
 /** The app's own page covers this one just now. */
 export const covered = cover.on; under.is = cover.on;
 /** Nothing goes on moving under there, where it can't be seen, and it all goes on from where it was as this page shows (packages/ui/src/glass.css). On a TV it's this page that's looked at. */
@@ -134,4 +140,4 @@ function All() {
 /** The file that makes the page that's open now, asked for before it's to be drawn (native.ts). Which app it is isn't known yet, so nothing's said of it. */
 export const fetchPage = (): void => { const f = fits(plain(at.peek().path)), open = f && PAGES[f.way]; if (open) quietly(open()); };
 let root: HTMLElement | undefined;
-export function begin(): void { if (root) return; root = document.createElement('div'); goes.say = cover.say; watch(); render(<All />, root); }
+export function begin(): void { if (root) return; root = document.createElement('div'); goes.say = cover.say; watch(); shutting.add((shut) => { if (shut.length) afresh(); }); turned.subscribe(again); render(<All />, root); }

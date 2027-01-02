@@ -2,13 +2,13 @@
 // found by picked out (../screens/library/search.tsx, ../parts/search.ts, ../parts/find.ts). Pure.
 import type { Brief, Item } from '@inflite/contract';
 import { finder, grouped } from '../parts/find.ts'; import { glyphOf, hrefOf, kindName, kindOf } from '../parts/kinds.ts';
-import { list, quietly, upTo } from './bits.ts'; import type { Page } from './page-bits.ts'; import type { Face, Hero, Part } from './paper.ts'; import type { KeptFound, KeptWord } from './parts-kept.ts';
+import { list, quietly, upTo } from './bits.ts'; import { lockedSaid, type Area } from './locks.ts'; import type { Page } from './page-bits.ts'; import type { Face, Hero, Part } from './paper.ts'; import type { KeptFound, KeptWord } from './parts-kept.ts';
 
 type Found = Brief | Item;
 export interface Asked {
   /** as it's typed */ q: string; /** what's been looked for by it, and whether that's enough to go on */ s: string; on: boolean; busy: boolean; /** which sort shows; '' for all of them */ sort: string;
   all: Found[]; /** the one thing worth saying under each: where it was found, or what it is */ line: (x: Found) => string; look?: { pic?: string; line?: string }; face: (x: Found) => Face | undefined;
-  sealed: { id: string; title: string; says: string; list: boolean }[]; chats: KeptFound[]; mail: KeptFound[]; recent: string[]; /** this device can't open them yet */ locked: 'no' | 'yes' | 'opening'; trouble?: string; /** what's said when not everywhere could be looked */ away: string; mails: boolean; notes: Part[];
+  sealed: { id: string; title: string; says: string; list: boolean }[]; chats: KeptFound[]; mail: KeptFound[]; recent: string[]; /** this device can't open them yet */ locked: 'no' | 'yes' | 'opening'; trouble?: string; /** what's said when not everywhere could be looked */ away: string; /** what wasn't looked in, as it's locked on this iPhone */ shut?: readonly Area[]; mails: boolean; notes: Part[];
 }
 /** A line in bits, with every word picked out that begins as one that was typed does. */
 export function wordsFound(line: string, q: string): KeptWord[] {
@@ -32,7 +32,7 @@ export function searchPaper(o: Asked): Page {
     ...(best ? [{ id: 'best', k: 'best', name: best.title || 'Untitled', says: [kindName(best), o.line(best)].filter(Boolean).join(', '), href: hrefOf(best), hero: heroOf(best, o) } satisfies Part] : []),
     ...(groups.length > 1 ? [{ id: 'sort', k: 'sorts', label: 'What to show', on: sort || 'all', items: [{ id: 'all', label: 'All', n: total }, ...groups.map(([name, x]) => ({ id: name, label: SHORT[name] ?? name, n: x.length }))] } satisfies Part] : []),
     ...[...shown, [INSIDE, within] satisfies [string, KeptFound[]]].flatMap(([name, rows]): Part[] => rows.length ? [{ id: `group:${name}`, k: 'found', title: name, rows }] : []),
-    ...(total ? [] : o.busy ? [{ id: 'looking', k: 'going', label: 'Looking' } satisfies Part] : [{ id: 'none', k: 'none', glyph: 'search', title: `Nothing matches “${o.s.length > 60 ? `${upTo(o.s, 60)}…` : o.s}”`, text: 'Try one word, or the start of a name.' } satisfies Part]), ...quietly('away', o.away),
+    ...(total ? [] : o.busy ? [{ id: 'looking', k: 'going', label: 'Looking' } satisfies Part] : [{ id: 'none', k: 'none', glyph: 'search', title: `Nothing matches “${o.s.length > 60 ? `${upTo(o.s, 60)}…` : o.s}”`, text: 'Try one word, or the start of a name.' } satisfies Part]), ...quietly('away', o.away), ...quietly('shut', !!o.shut?.length && `${lockedSaid(o.shut)}, so ${o.shut.length > 1 || o.shut[0] === 'chats' ? 'they weren’t' : 'it wasn’t'} searched.`),
   ];
   return { title: 'Search', look: 'plain', up: { href: '/library', label: 'Library' }, parts: [{ id: 'q', k: 'find', label: 'Search', value: o.q, holds: 'A name, a word or two', most: 200, ...(o.q ? {} : { first: true as const }) }, ...o.notes, ...found,
     ...(o.on || !o.recent.length ? [] : list('recent', o.recent.map((r, i) => ({ id: `again:${i}`, title: r, glyph: 'clock', press: `again:${i}` })), { title: 'Looked for lately', end: { id: 'forget', label: 'Forget them' } })),

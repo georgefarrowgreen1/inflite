@@ -12,6 +12,7 @@ import { ADDS } from './add-acts.ts';
 import { upTo } from './bits.ts';
 import { namesOf } from './library-look.ts';
 import { SEALED, type Kept } from './library-paper.ts';
+import { LOCKED, lockedSaid, openAct } from './locks.ts';
 import { leftBy } from './money-paper.ts';
 import type { Act, Paper, Part } from './paper.ts';
 import type { Due } from './parts-rooms.ts';
@@ -21,7 +22,7 @@ import { hush, hushed, hushIn } from './shelf-hush.ts';
 import { tripLine, tripStops } from './shelf-trip.ts';
 
 /** What one of the pages is out of: what's there, nothing (and whether that's because it couldn't be read, or has never been read here and there's no connection), or not known yet. */
-export type Known<T> = { is: T } | { none: 'empty' | 'lost' | 'away' | 'hidden' } | null;
+export type Known<T> = { is: T } | { none: 'empty' | 'lost' | 'away' | 'hidden' | /** on this iPhone, till it's opened (./locks.ts) */ 'locked' } | null;
 /** One of what's kept, as it's listed. */
 export type Thing = Kept & { updated: string };
 type Checks = NonNullable<ItemData['document']['checks']>;
@@ -217,7 +218,8 @@ const EMPTY: Record<Exclude<ShelfId, 'all'>, [title: string, text: string, act: 
   notes: ['No notes yet', 'Anything you’d write down.', go('add:note', 'Write one')], lists: ['No lists yet', 'Shopping, packing, what’s left to do.', go('add:list', 'Make one')], trips: ['No trips yet', 'Where you’re going, and what’s booked.', go('add:trip', 'Plan one')],
 };
 const HIDDEN: None = { title: 'Money’s hidden', text: 'It’s turned off for your days, so it’s left out here too.', acts: [go('open:money', 'Open Money', '/money')] };
-function noneOf(id: Exclude<ShelfId, 'all'>, why: 'empty' | 'lost' | 'away' | 'hidden', guest: boolean): None {
+function noneOf(id: Exclude<ShelfId, 'all'>, why: 'empty' | 'lost' | 'away' | 'hidden' | 'locked', guest: boolean): None {
+  if (why === 'locked' && (id === 'mail' || id === 'money')) return { title: LOCKED[id], acts: [openAct(id)] };
   if (why === 'hidden') return HIDDEN; if (why === 'lost') return { title: `Your ${YOURS(id)} couldn’t be read`, acts: [go('again', 'Try again')] };
   if (why === 'away') return { title: `Your ${id} ${id === 'mail' || id === 'money' ? 'needs' : 'need'} a connection`, text: 'It’s here as soon as you’re online.' }; const [title, text, act] = EMPTY[id]; return { title, text, ...(id === 'files' && guest ? {} : { acts: [act] }) };
 }
@@ -226,15 +228,17 @@ const EVERY: ShelfDoor = { id: 'every', title: 'Everything', href: '/library?kin
 export const waysAt = (id: ShelfId, guest: boolean): ShelfDoor[] => ({ all: [EVERY, ROUTES, BIN], mail: [{ id: 'mail', title: 'All your mail', href: '/mail' }], money: [{ id: 'money', title: 'All of Money', href: '/money' }], files: [allOf('files', 'file'), ...(guest ? [] : [{ id: 'storage', title: 'Storage', href: '/settings/storage' }])], notes: [allOf('notes', 'note')], lists: [allOf('lists', 'list')], trips: [allOf('trips', 'trip')] })[id];
 
 /* ---- all of it ---- */
-const is = <T>(k: Known<T>): T | undefined => k && 'is' in k ? k.is : undefined, why = <T>(k: Known<T>) => k && 'none' in k ? k.none : undefined, isKnown = (k: Known<unknown>) => !!k && ('is' in k || k.none === 'empty' || k.none === 'hidden');
+const is = <T>(k: Known<T>): T | undefined => k && 'is' in k ? k.is : undefined, why = <T>(k: Known<T>) => k && 'none' in k ? k.none : undefined, isKnown = (k: Known<unknown>) => !!k && ('is' in k || k.none === 'empty' || k.none === 'hidden' || k.none === 'locked');
 const isHidden = (o: ShelfIn) => why(o.purse) === 'hidden';
 /** (with Money hidden, the words are hushed before any of them's cut to length and once more when they're all together: see ./shelf-hush.ts) */
 export const shelfPaper = (o: ShelfIn): Omit<Paper, 'at'> => isHidden(o) ? hushed(paperOf(hushIn(o))) : paperOf(o);
 function paperOf(o: ShelfIn): Omit<Paper, 'at'> {
   const hidden = isHidden(o), post = o.mail ? is(o.post) : undefined, purse = is(o.purse), letters = post && mailOf(post), cash = purse && moneyOf(purse), sheets = is(o.files) && filesOf(is(o.files)!, o), files = sheets?.got, jots = is(o.jots) && notesOf(is(o.jots)!, o), lists = is(o.lists) && listsOf(is(o.lists)!, o), going = is(o.trips) && tripsOf(is(o.trips)!, o), trip = going?.got;
+  // (with one of them locked it's never said that all's quiet, only that it's locked)
+  const shut = [...(why(o.purse) === 'locked' ? ['money' as const] : []), ...(o.mail && why(o.post) === 'locked' ? ['mail' as const] : [])];
   const kept = o.pinned.length + (sheets?.any ? 1 : 0) + (jots ? 1 : 0) + (lists ? 1 : 0) + (trip || going?.over.length || going?.untold ? 1 : 0) > 0, file = files?.items[0], fileSaid = file && `${file.title}, ${within(file.when!)}`, now = post && lettersOf(post), l = lists?.lists[lists.now], first = purse?.bills[0], due = purse?.soon && first ? first : undefined;
   // (nobody who can't be proved is named here, where there's no room to say why. What comes first is said as soon as nothing still on its way could come before it; and it's never said that all's quiet by what hasn't been read: where one of the two can't be, that's what's said)
-  const ready = (!o.mail || isKnown(o.post)) && isKnown(o.purse), about = now?.ask ? 'ask' : o.mail && !o.post ? undefined : due ? 'bill' : !o.purse ? undefined : now?.unread ? 'mail' : ready ? 'quiet' : 'lost', gap = about !== 'lost' ? undefined : o.mail && !isKnown(o.post) ? noneOf('mail', why(o.post)!, o.guest) : noneOf('money', why(o.purse)!, o.guest);
+  const ready = (!o.mail || isKnown(o.post)) && isKnown(o.purse), about = now?.ask ? 'ask' : o.mail && !o.post ? undefined : due ? 'bill' : !o.purse ? undefined : now?.unread ? 'mail' : ready ? 'quiet' : 'lost', gap: None | undefined = about === 'quiet' && shut.length ? { title: lockedSaid(shut) } : about !== 'lost' ? undefined : o.mail && !isKnown(o.post) ? noneOf('mail', why(o.post)!, o.guest) : noneOf('money', why(o.purse)!, o.guest);
   const title = !about ? undefined : gap ? gap.title : headline({ post: now && { ...post!, ...now, rows: now.rows.filter((r) => !isOdd(r)) }, purse: purse ?? null, ready });
   const one = now?.unread === 1 && now.rows.find((r) => r.unread), wrote = one && !isOdd(one) ? letters!.faces.find((f) => f.href === postRow(one, post!).href)?.says : undefined, dueId = due?.id.replace(/^bill:/, '');
   const text = about === 'ask' ? now!.ask!.says : about === 'bill' ? `${due!.amount}, ${due!.when.toLowerCase()}` : about === 'mail' ? wrote || (fromOf(post!) ? `From ${fromOf(post!)}` : '') : gap?.text ?? '';
@@ -245,10 +249,10 @@ function paperOf(o: ShelfIn): Omit<Paper, 'at'> {
     lines: [...(news ? [{ to: 'mail' as const, title: fromOf(post!) || 'New letters', text: 'Mail', value: String(news), unit: 'new' }] : []), ...(jots ? [{ to: 'notes' as const, title: jots.items[0]!.title, text: `Notes, ${within(jots.items[0]!.when!)}` }] : []), ...(l ? [{ to: 'lists' as const, title: l.title, text: 'Lists', ...(!l.of ? {} : l.done < l.of ? { value: String(l.of - l.done), unit: 'left' } : { value: 'Done' }) }] : []),
       ...(trip ? [{ to: 'trips' as const, title: trip.name, text: 'Trips', ...(trip.value ? { value: trip.value, ...(/^\d/.test(trip.value) ? { unit: trip.value === '1' ? 'day' : 'days' } : {}) } : {}) }] : [])],
   };
-  const bare = !kept && !cash && !o.banked && !letters && ready && !hidden && [o.files, o.jots, o.lists, o.trips].every(isKnown), used = kept || !!post?.updates || !!cash || !!o.banked;
+  const bare = !kept && !cash && !o.banked && !letters && ready && !hidden && !shut.length && [o.files, o.jots, o.lists, o.trips].every(isKnown), used = kept || !!post?.updates || !!cash || !!o.banked;
   const page = <K extends ShelfParts['k'], G>(id: ShelfId, k: K, of: Known<unknown>, got: G | null | undefined, said: string | undefined, doors: ShelfDoor[], none?: None & { says: string }) => {
     const reason = got ? undefined : why(of) ?? 'empty', it = none && reason === 'empty' ? none : undefined, { says: _, ...words } = it ?? { says: '' };
-    const says = got ? said! : !of ? 'not here yet' : it ? it.says : reason === 'lost' ? 'couldn’t be read' : reason === 'away' ? 'not here yet' : reason === 'hidden' ? 'hidden' : id === 'money' ? 'nothing yet' : 'none yet';
+    const says = got ? said! : !of ? 'not here yet' : it ? it.says : reason === 'lost' ? 'couldn’t be read' : reason === 'away' ? 'not here yet' : reason === 'hidden' || reason === 'locked' ? reason : id === 'money' ? 'nothing yet' : 'none yet';
     return { id, k, label: LABEL[id], says: `${LABEL[id]}, ${says}`, ...(got ? { got } : !of ? { waits: true as const } : { none: it ? words as None : noneOf(id as Exclude<ShelfId, 'all'>, reason!, o.guest) }), doors, add: addOn(id, o.guest) };
   };
   const ask = now?.ask ? letters?.faces[0]?.title : undefined, over = going?.over ?? [], asOn = (n: Part[], id: ShelfId): { now?: Part[] } => n.length ? { now: id === 'files' ? n.map((x) => ({ ...x, id: `${x.id}:files` })) : n } : {};

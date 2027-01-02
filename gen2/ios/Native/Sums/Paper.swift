@@ -927,7 +927,7 @@ enum NativePaths {
     "/fitness/plan", "/fitness/workouts", "/fitness/workouts/:id", "/fitness/activities", "/fitness/progress", "/fitness/numbers",
     "/fitness/races", "/fitness/races/:id", "/fitness/gear", "/fitness/gear/:id", "/fitness/friends", "/fitness/routes/new",
     "/mail/new", "/money/held/:id", "/money/company", "/search", "/file/:id", "/space/:id", "/bin", "/weather/map", "/people/chat/:id/about", "/people/group/:id/about", "/welcome",
-    "/astra/garage", "/astra/events", "/astra/event/:id", "/astra/times", "/astra/phone", "/settings/jobs", "/settings/jobs/:id", "/settings/likes", "/ask/checked/:id", "/settings/connections", "/settings/recovery", "/settings/storage", "/settings/look",
+    "/astra/garage", "/astra/events", "/astra/event/:id", "/astra/times", "/astra/phone", "/settings/jobs", "/settings/jobs/:id", "/settings/likes", "/ask/checked/:id", "/settings/connections", "/settings/recovery", "/settings/storage", "/settings/look", "/settings/lock",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"

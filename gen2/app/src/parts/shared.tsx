@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Empty, Glyph, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
 import * as chat from '../chat/index.ts';
 import { home } from '../chat/home.ts';
+import { chatsShut } from '../chat.ts';
 import { items, me } from '../data.ts';
 import { asks, at, go } from '../router.ts';
 import { ChatPick } from '../screens/chat/pick.tsx';
@@ -19,7 +20,7 @@ import { putUp } from './uploads.ts';
 
 type As = 'files' | 'note' | 'todo' | 'event' | 'chat';
 function Shared({ what, files, onDone }: { what: What; files: File[]; onDone: () => void }) {
-  const [as, is] = useState<As | null>(null), mails = useMayMail(), guest = me.value?.role === 'guest', called = calledOf(what), rest = restOf(what), chats = home.value === 'here', used = useRef(false), back = () => { if (!used.current) is(null); };
+  const [as, is] = useState<As | null>(null), mails = useMayMail(), guest = me.value?.role === 'guest', called = calledOf(what), rest = restOf(what), chats = home.value === 'here' && !chatsShut(), used = useRef(false), back = () => { if (!used.current) is(null); };
   // (it's theirs who shared it: whoever's here now may not be)
   const mine = me.value?.account === what.who; useEffect(() => { if (!mine) onDone(); }, [mine]);
   /** What's been chosen has it now. */
@@ -38,7 +39,7 @@ function Shared({ what, files, onDone }: { what: What; files: File[]; onDone: ()
     { kind: 'event', glyph: 'day', title: 'Add an event', detail: room ? withIt : 'At a time, or all day' }];
   // (a guest may write things down, and not add files)
   const makes = room || words ? kinds : [], none = !room && !makes.length && !chats;
-  return <Sheet title="What’s it for?" onClose={() => { onDone(); say(`It wasn’t kept. It’s still where you shared it from.`); }}><Stack>
+  return <Sheet of="" title="What’s it for?" onClose={() => { onDone(); say(`It wasn’t kept. It’s still where you shared it from.`); }}><Stack>
     <div>{called && <Text strong>{called}</Text>}{rest && rest !== called && <Text size={2} tone="mut">{rest.length > 200 ? `${rest.slice(0, 200).trimEnd()}…` : rest}</Text>}{files.length > 0 && <Text size={2} tone="mut">{filesSaid(files)}</Text>}</div>
     {files.length < what.files.length && <Banner>{files.length ? 'Some of the files aren’t on this device any more. Share them again if you want them all.' : 'The files aren’t on this device any more. Share them again.'}</Banner>}
     {none ? <Empty title="There’s nowhere for this to go">Adding files is for members of this InFlite.</Empty> : <Rows>
@@ -56,7 +57,7 @@ async function goesWith(id: string, files: File[]) {
 }
 function InChat({ what, files, onSent, onClose }: { what: What; files: File[]; onSent: () => void; onClose: () => void }) {
   const { puts, said } = useRef(putsOf(files)).current, { words, short } = forChat(what), sent = useRef(new Set<string>()), nothing = !puts.length && !words;
-  if (nothing) return <Sheet title="Send it in a chat" onClose={onClose} footer={<Button onClick={onClose}>Choose something else</Button>}><Empty title="This can’t go in a chat">{said}</Empty></Sheet>;
+  if (nothing) return <Sheet of="chats" title="Send it in a chat" onClose={onClose} footer={<Button onClick={onClose}>Choose something else</Button>}><Empty title="This can’t go in a chat">{said}</Empty></Sheet>;
   // (one chat after another, as with anything sent from InFlite: pressed again, it goes to no one twice)
   return <ChatPick title="Send it in a chat" begin={words} about={<Stack gap={2}>{puts.length > 0 && <Text size={2} tone="mut">{filesSaid(puts.map((p) => ({ name: p.name ?? 'File', size: p.file.size })))}</Text>}{(said || short) && <Banner>{[said, short && 'There were more words than a chat takes, so the end of them isn’t here.'].filter(Boolean).join(' ')}</Banner>}</Stack>} onClose={onClose}
     onSend={async (to, t) => { for (const id of to) if (!sent.current.has(id)) { await chat.say(id, { t, ...(puts.length ? { files: puts } : {}) }); sent.current.add(id); } onSent(); }} />;

@@ -29,6 +29,20 @@ final class NoticeService: UNNotificationServiceExtension {
     guard let text = content.userInfo["box"] as? String, let box = OpenNotice.bytes(text), let keys = Keychain().noticeKeys,
           let notice = try? OpenNotice.open(box, keys: keys), !notice.title.isEmpty,
           let out = content.mutableCopy() as? UNMutableNotificationContent else { return content }
+    // (something that’s locked on this iPhone is only said to be there, whether or not it’s open just now: another process can’t know, and it may be somebody else who’s looking)
+    if let hushed = NoticeHush(on: LockKept.now().on).said(url: notice.url, tag: notice.tag, chat: notice.chat, kind: notice.k) {
+      out.title = hushed.title
+      out.body = hushed.body
+      out.threadIdentifier = hushed.thread
+      // (no buttons, which would say who it’s from or what it is. Where it opens, and what it’s called, stay where iOS shows nobody)
+      var info = content.userInfo
+      info["box"] = nil
+      if let url = notice.url { info["url"] = url }
+      if let tag = notice.tag { info["tag"] = tag }
+      if let k = notice.k { info["k"] = k }
+      out.userInfo = info
+      return out
+    }
     let kind = NoticeKind.of(url: notice.url, tag: notice.tag)
     let said = NoticeShow.now().said(notice.title, notice.body ?? "", about: kind, isMessage: notice.chat != nil)
     out.title = said.title
@@ -41,6 +55,8 @@ final class NoticeService: UNNotificationServiceExtension {
     if let tag = notice.tag { info["tag"] = tag }
     let place = notice.place.flatMap { NoticeKind.way(to: $0) == nil ? nil : $0 }
     if let place { info["place"] = place }
+    // (so that it’s known to be one that goes, if that’s locked later)
+    if let k = notice.k { info["k"] = k }
     // (which buttons it has, and whether it can wait, are worked out here, as Apple isn’t told what it’s about)
     if let kind {
       out.categoryIdentifier = kind.category(hasPass: Keychain().pass != nil, hasPlace: place != nil)

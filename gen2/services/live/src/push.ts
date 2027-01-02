@@ -12,8 +12,8 @@ export { authorization, lock, type Sent, type Sub } from '@inflite/server/webpus
 export const pushable = (endpoint: string) => browsers(endpoint) || isApple(endpoint);
 /** The key that says it's InFlite. ('live' is what it was locked under first, so it's always that) */
 export const vapid = (env: Env) => keyOf(env, 'live');
-/** A note as the device gets it. (Its kind has done its work here.) */
-export const pack = ({ kind: _k, urgent: _u, until: _t, ttl: _l, ...n }: Note, most?: number): Uint8Array => fit(n, most);
+/** A note as the device gets it. `k`: its kind, which the iPhone app goes by to say nothing of what's locked there (ios/Kit/NoticeHush.swift). */
+export const pack = ({ kind, urgent: _u, until: _t, ttl: _l, ...n }: Note, most?: number): Uint8Array => fit({ ...n, k: kind }, most);
 
 /* ---- devices ---- */
 export async function remember(env: Env, account: string, access: string, s: Sub, name: string, now: number, only: 'weather' | null = null) {

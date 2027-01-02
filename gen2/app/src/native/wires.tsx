@@ -10,6 +10,7 @@ import { canSignIn } from '../parts/coming-in.ts';
 import { useNow } from '../parts/now.ts';
 import { asks } from '../router.ts';
 import { keyOf, offlineSaid, shellSaid } from './bits.ts';
+import { turned } from './locks.ts';
 import type { Does, MakerProps } from './made.ts';
 import { useScene } from './here.ts';
 import type { Paper, Part, View } from './paper.ts';
@@ -17,9 +18,9 @@ import { isLate, sendPic } from './run.tsx';
 
 /** How long a page may be on its way before the web's own shows, which can say why. */
 const LONG = 6000;
-/** Says what's on the page each time it's drawn. Undefined: it isn't known yet. The app shows it's opening, or what was there last, and it's the web's own page if that goes on. `kept`: as in made.ts. */
+/** Says what's on the page each time it's drawn. Undefined: it isn't known yet. The app shows it's opening, or what was there last, and it's the web's own page if that goes on. `kept`: as in made.ts. It's said once more as something locks here or opens (./locks.ts), the same or not: the app has let go of what it had. */
 export function usePaper(say: MakerProps['say'], paper: Omit<Paper, 'at'> | null | undefined, does?: Does, kept?: Omit<Paper, 'at'>): void {
-  const wait = paper === undefined; /* (as it's drawn, and not once it's been seen: Return can come between the two, and would go by the words from before) */ useLayoutEffect(() => { if (paper) say(paper, does, kept, true); }); useEffect(() => { if (paper !== undefined) say(paper, does, kept); }); useEffect(() => { if (!wait) return; const t = setTimeout(() => say(null), LONG); return () => clearTimeout(t); }, [wait]);
+  void turned.value; const wait = paper === undefined; /* (as it's drawn, and not once it's been seen: Return can come between the two, and would go by the words from before) */ useLayoutEffect(() => { if (paper) say(paper, does, kept, true); }); useEffect(() => { if (paper !== undefined) say(paper, does, kept); }); useEffect(() => { if (!wait) return; const t = setTimeout(() => say(null), LONG); return () => clearTimeout(t); }, [wait]);
 }
 /** The same, for a page with a strip of the valley behind it where there's a forecast to make one of. */
 export function useStrip(say: MakerProps['say'], view: View, paper: Omit<Paper, 'at'> | null | undefined, does?: Does): void { const scene = useScene(view); usePaper(say, paper && scene ? { ...paper, scene } : paper, does); }

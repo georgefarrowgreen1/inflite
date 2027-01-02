@@ -49,7 +49,7 @@ export async function lock(sub: Pick<Sub, 'p256dh' | 'auth'>, text: Uint8Array, 
   head.set(salt); new DataView(head.buffer).setUint32(16, 4096); head[20] = pub.length; return join(head, pub, box);
 }
 /** A note as the device gets it, never over what one message may hold: a long body is cut, not refused. */
-export function fit(n: { title?: string; body?: string | undefined; url?: string; tag?: string | undefined }, most = 3900): Uint8Array {
+export function fit(n: { title?: string; body?: string | undefined; url?: string; tag?: string | undefined; k?: string }, most = 3900): Uint8Array {
   // (what's past `most` could never fit, and cutting it off forty at a time could take seconds)
   let body = (n.body ?? '').slice(0, most + 1), out = enc.encode(JSON.stringify({ ...n, body }));
   while (out.length > most && body) { body = [...body].slice(0, -40).join('').trimEnd(); out = enc.encode(JSON.stringify({ ...n, body: body && `${body}…` })); }

@@ -14,7 +14,8 @@
       "rows": [
         {"id": "iphone", "title": "This iPhone", "glyph": "gear", "href": "/settings/iphone", "detail": "Widgets, sharing, notifications and Health"},
         {"id": "notifications", "title": "Notifications", "glyph": "bell", "href": "/settings/notifications", "end": "On"},
-        {"id": "look", "title": "Look and icon", "glyph": "sunrise", "href": "/settings/look", "end": "Dark"}
+        {"id": "look", "title": "Look and icon", "glyph": "sunrise", "href": "/settings/look", "end": "Dark"},
+        {"id": "lock", "title": "Lock with Face ID", "glyph": "lock", "href": "/settings/lock", "end": "Money and Chats"}
       ]
     },
     {

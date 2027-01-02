@@ -8,6 +8,7 @@ import { changes, failed, items, load, me, online, useItem, useRoute, type Read 
 import { act } from '../parts/acts.tsx';
 import { useUnlock } from '../parts/locked.tsx';
 import { said } from '../parts/mail.ts';
+import { useMailAccess } from '../parts/mail-access.ts';
 import { useMayMail } from '../parts/may-mail.tsx';
 import { useNow } from '../parts/now.ts';
 import { under } from '../parts/post.ts';
@@ -19,6 +20,8 @@ import { shownAt } from '../screens/item/file.tsx';
 import { useOwn } from '../screens/mail/shared.tsx';
 import { useLooked } from './disk-first.ts';
 import { sure as isSure } from './keep.ts';
+import { opensLocks } from './lock-acts.ts';
+import { isShut } from './locks.ts';
 import type { Does } from './made.ts';
 import type { Paper, Part } from './paper.ts';
 import { SHELF_IDS, type ShelfId } from './parts-shelf.ts';
@@ -66,10 +69,10 @@ function useMoney(on: boolean): { purse: Known<MoneyIn>; banked: boolean; does: 
 
 /** `notes`: what the shell and an older copy have to say, over every page. `now`: room, uploads and what's on its way, on All and Files. `adds`: what each thing in + does. As `useRooms` is, in ./rooms.tsx: undefined, nothing of it's known yet. `kept`: as the app may keep it, once all it's made from is here and right. */
 export function useShelf({ shows, notes, now: news, adds }: { shows: boolean; notes: Part[]; now: Part[]; adds: Does }): { paper: Omit<Paper, 'at'> | null | undefined; kept?: Omit<Paper, 'at'> | undefined; does: Does; draws: ComponentChild } {
-  const { today, zone, now } = useNow(), who = me.value?.account ?? '', guest = me.value?.role === 'guest', mail = useMayMail() && !guest, noMoney = !!me.value?.day?.off?.includes('money'), [open, turn] = useState<ShelfId>(() => openOf(who)), [rested, rest] = useState(() => wasOpen(who)), on = shows && rested, on_ = online.value;
+  const { today, zone, now } = useNow(), who = me.value?.account ?? '', guest = me.value?.role === 'guest', mayMail = useMayMail() && !guest, mailShut = useMailAccess().may === true && !guest && isShut('mail'), moneyShut = isShut('money'), mail = mayMail || mailShut, noMoney = !!me.value?.day?.off?.includes('money'), [open, turn] = useState<ShelfId>(() => openOf(who)), [rested, rest] = useState(() => wasOpen(who)), on = shows && rested, on_ = online.value;
   useEffect(() => { if (!shows || rested) return; const t = setTimeout(() => { opens(who, openOf(who)); rest(true); }, REST); return () => clearTimeout(t); }, [shows, rested]);
-  const of = (kind: 'file' | 'note' | 'list' | 'trip') => useRoute('library.get', { query: { kind, space: undefined } }, { fresh: MIN }), first = useRoute('library.get', { query: { kind: 'all', space: undefined } }), files = of('file'), jots = of('note'), lists = of('list'), trips = of('trip'), inbox = useRoute('mail.list', mail ? { query: INBOX } : null, { fresh: MIN });
-  const post = usePost(mail, true), money = useMoney(!noMoney), { own } = useOwn(), { may } = useSpaces(), lock = useUnlock(), trouble = (lock.trouble as { props?: { of?: { message: string } | null } }).props?.of?.message; useEffect(() => { if (trouble) pass(trouble); }, [trouble]);
+  const of = (kind: 'file' | 'note' | 'list' | 'trip') => useRoute('library.get', { query: { kind, space: undefined } }, { fresh: MIN }), first = useRoute('library.get', { query: { kind: 'all', space: undefined } }), files = of('file'), jots = of('note'), lists = of('list'), trips = of('trip'), inbox = useRoute('mail.list', mayMail ? { query: INBOX } : null, { fresh: MIN });
+  const post = usePost(mayMail, true), money = useMoney(!noMoney && !moneyShut), { own } = useOwn(), { may } = useSpaces(), lock = useUnlock(), trouble = (lock.trouble as { props?: { of?: { message: string } | null } }).props?.of?.message; useEffect(() => { if (trouble) pass(trouble); }, [trouble]);
   const [docs, putDoc] = useState<ReadonlyMap<string, Item | null>>(new Map()), [looks, putLook] = useState<ReadonlyMap<string, FileLook>>(new Map()), [inside, putIn] = useState<ReadonlyMap<string, Thing[]>>(new Map()), [words, putWords] = useState<ReadonlyMap<string, string>>(new Map()), [held, hold] = useState<ReadonlySet<string>>(new Set()), [, again] = useState(0), [late, wait] = useState(false), todos = useRef(new Map<string, { done: number; left: number }>()), order = useRef<string[] | undefined>(undefined);
   const pinned = first.data?.pinned ?? [], papers = files.data?.items ?? [], sheets = jotsOf(jots.data?.items ?? []), sealed = [...pinned, ...sheets, ...lists.data?.items ?? []].some((x) => x.sealed), opened = useOpened(`${first.at} ${jots.at} ${lists.at}`, sealed);
   // (the page that's open and those beside it, once they've stopped going by)
@@ -84,7 +87,7 @@ export function useShelf({ shows, notes, now: news, adds }: { shows: boolean; no
 
   /* ---- lists: in the order they had as Library opened, so that none moves as something's ticked in it */
   const had = lists.data?.items ?? [], settled = !!lists.data && (!lists.stale || held.size > 0); if (settled && !order.current) order.current = had.map((x) => x.id); const at = order.current && new Map(order.current.map((id, i) => [id, i])), kept = at ? [...had.filter((x) => !at.has(x.id)), ...had.filter((x) => at.has(x.id)).sort((a, b) => at.get(a.id)! - at.get(b.id)!)] : had, five = kept.slice(0, ALL.list), some = five.filter((x) => !x.sealed).slice(0, upTo('list', 'lists'));
-  const does: Does = { ...adds, ...post.does, ...money.does, 'add:bill': overMoney('bill'), 'add:payment': overMoney('payment'), unlock: lock.open, page: (v) => { const to = ids.find((x) => x === v); if (to) { opens(who, to); turn(to); } }, again: () => { putDoc((was) => new Map([...was].filter(([, d]) => d))); for (const r of [first, files, jots, lists, trips, ...(mail ? [inbox] : [])]) void r.refresh(); if (!noMoney) money.refresh(); } };
+  const does: Does = { ...adds, ...opensLocks, ...post.does, ...money.does, 'add:bill': overMoney('bill'), 'add:payment': overMoney('payment'), unlock: lock.open, page: (v) => { const to = ids.find((x) => x === v); if (to) { opens(who, to); turn(to); } }, again: () => { putDoc((was) => new Map([...was].filter(([, d]) => d))); for (const r of [first, files, jots, lists, trips, ...(mail ? [inbox] : [])]) void r.refresh(); if (!noMoney) money.refresh(); } };
   const all: ListIn[] = five.map((x) => {
     const d = some.includes(x) ? doc(x.id) : undefined; if (!d) return { x }; const checks = d.data.checks ?? [], still = !changes.value.has(x.id), said_ = still && x.updated === d.updated || !todos.current.has(x.id) ? todosOf(x.detail, checks) : null; if (said_) todos.current.set(x.id, said_);
     for (const c of checks) does[`tick:${x.id}:${c.id}`] = (v) => { hold((s) => new Set(s).add(`${x.id}:${c.id}`)); try { items.change(x.id, { data: { checks: checks.map((y) => y.id === c.id ? { ...y, done: v !== 'off' } : y) } }); } catch (e) { pass(failed(e).message); } };
@@ -96,8 +99,8 @@ export function useShelf({ shows, notes, now: news, adds }: { shows: boolean; no
   useEffect(() => { if (!slow) return; const t = setTimeout(() => wait(true), LATE); return () => clearTimeout(t); }, [slow]);
   const asked = [...new Set([...roads.slice(0, upTo('trip', 'trips')), ...(next ? [next.x] : []), ...shared.filter((x) => docs.has(x.id)), ...(on ? unread.slice(0, FIRST.trip) : [])])], pack = next?.trip?.data.packing, packing = pack ? doc(pack)?.data.checks : undefined;
   const known = <T,>(r: Read<unknown>, got: () => T, bare = false): Known<T> => r.data === undefined ? noneOf(r) : bare ? { none: 'empty' } : { is: got() }, sheetWords = new Map<string, Pick<Doc['data'], 'body' | 'checks'>>(sheets.flatMap((x) => { const d = x.sealed ? opened.get(x.id) : doc(x.id)?.data; return d ? [[x.id, d] as const] : []; }));
-  const post_: Known<MailIn> = letters ? { is: letters } : noneOf(inbox), paper = shelfPaper({
-    guest, mail, notes, now: news, now_: now, today, zone, pinned, opened: new Map([...opened].map(([id, w]) => [id, { title: w.title }])), post: post_, purse: money.purse, banked: money.banked, files: known(files, () => ({ items: papers, looks, inside }), !papers.length), jots: known(jots, () => ({ items: jots.data!.items, words: sheetWords }), !sheets.length),
+  const post_: Known<MailIn> = mailShut ? { none: 'locked' } : letters ? { is: letters } : noneOf(inbox), paper = shelfPaper({
+    guest, mail, notes, now: news, now_: now, today, zone, pinned, opened: new Map([...opened].map(([id, w]) => [id, { title: w.title }])), post: post_, purse: moneyShut && !noMoney ? { none: 'locked' } : money.purse, banked: money.banked, files: known(files, () => ({ items: papers, looks, inside }), !papers.length), jots: known(jots, () => ({ items: jots.data!.items, words: sheetWords }), !sheets.length),
     lists: known(lists, () => ({ items: all, held, may }), !five.length), trips: trips.data && !sure ? null : known(trips, () => ({ items: going, packs: new Map(next && packing ? [[next.x.id, packing]] : []) }), !roads.length),
   }), put = (id: string, x: Item | null) => putDoc((was) => new Map(was).set(id, x)), any = [first, files, jots, lists, trips].some((r) => r.data || noneOf(r)) || !!post_ || !!money.purse;
   // (the app may have opened on it as it was kept, with these four named on it: none of them goes grey and fills in again, for want of a moment to look)

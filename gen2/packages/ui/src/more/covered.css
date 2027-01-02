@@ -1,0 +1,4 @@
+/* a sheet with something in it that's been locked since (app/src/native/locks-over.tsx) */
+/* (said this often so that it's over whatever else any of them is) */
+[data-locked][data-locked][data-locked][data-locked] > :not(.i-locked, .i-live) { display: none; }
+.i-locked { padding: var(--s4); } .i-locked > .i-round { float: right; } .i-locked > .i-empty { clear: both; }

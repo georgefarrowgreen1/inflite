@@ -3,9 +3,10 @@
 // what'd be done. Nothing here does any of it: a message has a way to go, which is only taken once the change is kept.
 import type { AnswerOf, Item, RouteName } from '@inflite/contract';
 import { dataOf, drafted, patched } from '@inflite/client/apply.ts';
-import { newId, type Ask } from '@inflite/client/call.ts';
+import { CallFailed, newId, type Ask } from '@inflite/client/call.ts';
 import type { Block, Find, MindPicture, Pin, Side } from '../../../native/parts-mind.ts';
 import { load } from '../../../load.ts';
+import { LOCKED, isShut, type Area } from '../../../native/locks.ts';
 import { bodyOf as asBody, checksOf } from '../../../parts/draft.ts';
 import { hrefOf } from '../../../parts/kinds.ts';
 import { signOf } from './sign.ts';
@@ -65,7 +66,7 @@ export const sends = {
   },
   /** In their chat, sealed on this device as everything there is. What they're asked to goes as the card a chat has for it. */
   async chat(w: Word): Promise<{ undo: () => Promise<unknown> }> {
-    const chat = await load(() => import('../../../chat/index.ts')), to = w.to[0]!.chat!, at = Date.now(), p = w.plan;
+    if (isShut('chats')) throw new CallFailed('cannot', 'Chats are locked. Open them first.'); const chat = await load(() => import('../../../chat/index.ts')), to = w.to[0]!.chat!, at = Date.now(), p = w.plan;
     await chat.say(to, { t: w.text, ...(p?.times ? { card: { is: 'times' as const, title: p.title, ...(p.place ? { place: p.place } : {}), options: p.times.map((t, i) => ({ id: `t${i + 1}`, starts: t.starts, ...(t.ends ? { ends: t.ends } : {}) })) } } : p ? { card: { is: 'event' as const, title: p.title, zone: p.zone, ...(p.starts ? { starts: p.starts } : {}), ...(p.ends ? { ends: p.ends } : {}), ...(p.allDay ? { allDay: p.allDay } : {}), ...(p.place ? { place: p.place } : {}) } } : {}) });
     return { undo: async () => { const its = (await chat.search(w.text.slice(0, 60), to)).filter((x) => x.at >= at - 5000).sort((a, b) => b.at - a.at)[0]; if (!its) throw new Error('That message has gone. You can take it back in the chat.'); await chat.takeBack(its.msg); } };
   },
@@ -375,13 +376,16 @@ export async function written_(c: Ctx, o: { to: Someone[]; say: string; from?: s
 }
 /** When each of these last wrote, or was written to. */
 const chatRows = new WeakMap<object, Promise<AnswerOf<'chat.sync'>['chats']>>();
-const chatsOf = (c: Ctx) => { let p = chatRows.get(c.r); if (!p) chatRows.set(c.r, p = ask(c, 'chat.sync', { query: { limit: 1 } }).then((x) => x.home === 'here' ? x.chats : [], () => [])); return p; };
+const chatsOf = (c: Ctx) => { if (isShut('chats')) return Promise.resolve([]); let p = chatRows.get(c.r); if (!p) chatRows.set(c.r, p = ask(c, 'chat.sync', { query: { limit: 1 } }).then((x) => x.home === 'here' ? x.chats : [], () => [])); return p; };
+const ofWay = (way: 'mail' | 'chat'): Area => way === 'chat' ? 'chats' : 'mail', shutOut = (a: Area): { no: Answer } => ({ no: { say: `${LOCKED[a]}. Open ${a === 'mail' ? 'it' : 'them'} and ask again.`, used: [] } });
 /** Somebody by name, and how they're usually written to: whichever of mail and chat was used last. `way`: how they asked for it to go. */
 export async function someone(c: Ctx, name: string, way?: 'mail' | 'chat'): Promise<Someone | { no: Answer }> {
-  const got = await onePerson(c.r, name, { typed: c.asked, facts: c.known }); if ('no' in got) return got; const { who } = got, mail = recordOf(who, await c.r.things())?.data.emails[0], row = who.account ? (await chatsOf(c)).find((x) => x.kind === 'pair' && !x.ended && !x.left && x.people.some((p) => p.account === who.account)) : undefined;
+  const got = await onePerson(c.r, name, { typed: c.asked, facts: c.known }); if ('no' in got) return got; if (way && isShut(ofWay(way))) return shutOut(ofWay(way)); const { who } = got, mail = isShut('mail') ? undefined : recordOf(who, await c.r.things())?.data.emails[0], row = who.account ? (await chatsOf(c)).find((x) => x.kind === 'pair' && !x.ended && !x.left && x.people.some((p) => p.account === who.account)) : undefined;
   const last = mail && row && !way ? (await c.r.mail({ person: mail }).catch(() => [])).map((x) => Date.parse(x.at)).sort((a, b) => b - a)[0] : undefined, chat = row && (way ? way === 'chat' : !mail || !last || Date.parse(row.last ?? '') > last);
   const p: Someone = { id: who.id, name: who.name, ...(mail ? { mail } : {}), ...(who.account ? { account: who.account } : {}), ...(row ? { chat: row.id } : {}) }; if (chat) return { ...p, via: 'chat' }; if (mail) return { ...p, via: 'mail' }; if (row) return { ...p, via: 'chat' };
+  // (they may have a chat, or be written to by mail, and neither's to be seen till it's opened)
+  if (who.account && isShut('chats')) return shutOut('chats'); if (isShut('mail') && recordOf(who, await c.r.things())?.data.emails[0]) return shutOut('mail');
   return { no: { say: `${who.name}’s email address isn’t in People${who.account ? ', and you haven’t got a chat with them here' : ''}, so there’s nowhere to send it.`, used: [{ id: who.id, title: who.name, href: `/people/${encodeURIComponent(who.id)}` }] } };
 }
 /** Whether mail is theirs to send from here. When that can't be asked, it's found out when it's sent. */
-export const mailIsTheirs = async (c: Ctx): Promise<boolean> => { try { return (await ask(c, 'mail.access', {})).on; } catch (e) { return (e as { code?: string }).code !== 'not_allowed'; } };
+export const mailIsTheirs = async (c: Ctx): Promise<boolean> => { if (isShut('mail')) return false; try { return (await ask(c, 'mail.access', {})).on; } catch (e) { return (e as { code?: string }).code !== 'not_allowed'; } };

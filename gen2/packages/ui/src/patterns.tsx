@@ -50,7 +50,8 @@ function cursorAt(): HTMLElement[] {
   // (a list that's lost what was pressed says for itself where the cursor goes next: main and pane are only for a chat, which has nothing better)
   const msg = at.closest<HTMLElement>('[role="article"]'), pane = msg?.closest<HTMLElement>('#pane, #main'); if (!msg || !pane) return [at]; const all = [...pane.querySelectorAll<HTMLElement>('[role="article"]')], n = all.indexOf(msg); return [at, ...all.slice(n), ...all.slice(0, n).reverse(), pane];
 }
-export function Sheet({ title, onClose, children, footer, open = true }: Kids & { title: string; onClose: () => void; footer?: ComponentChildren; open?: boolean }) {
+/** `of`: what in it may be locked on an iPhone, and nothing where that's ''. One that doesn't say is shut with whatever is (app/src/native/locks-over.tsx). */
+export function Sheet({ title, onClose, children, footer, open = true, of }: Kids & { title: string; onClose: () => void; footer?: ComponentChildren; open?: boolean; of?: 'money' | 'mail' | 'chats' | '' }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId(), tidy = useRef<() => void>(undefined);
   const ask = useRef(onClose), from = useRef<HTMLElement[] | undefined>(undefined); ask.current = onClose; if (!open) from.current = undefined; else from.current ??= cursorAt();
   useEffect(() => {
@@ -64,7 +65,7 @@ export function Sheet({ title, onClose, children, footer, open = true }: Kids & 
   // (as it goes, not after: an effect's own tidying waits for the next paint, and a key pressed before then would be nobody's)
   useLayoutEffect(() => () => { tidy.current?.(); tidy.current = undefined; }, [open]);
   if (!open) return null;
-  return <dialog class="i-sheet" ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+  return <dialog class="i-sheet" data-of={of} ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <header><h2 id={id}>{title}</h2><RoundButton glyph="close" label="Close" onClick={onClose} /></header><div tabIndex={-1}>{children}</div>{footer && <footer>{footer}</footer>}<Toasts sheet /></dialog>;
 }
 

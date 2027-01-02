@@ -207,12 +207,14 @@ export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitn
   '/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
   '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
-  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look'] as const;
+  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock'] as const;
 /** Those that came with `can.native` 4. Before that, or where its maker has nothing to say of one as it is, what's on it is read off the web's own. */
 export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
   '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
-  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look'];
+  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock'];
+/** And of those, only where the app can lock things (`can.locks`), which is a word of its own and not a number. */
+export const LOCKS: readonly string[] = ['/settings/lock'];
 /** And of those, with 6. */
 export const SINCE6: readonly string[] = ['/fitness/record'];
 /** And with 7. */

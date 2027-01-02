@@ -44,7 +44,10 @@ enum Here {
   static func match(_ account: String?, vault: Vault = Keychain(), shelf: Shelf = Shelf(), notes: UserDefaults = .standard) {
     // (the keys for notifications don’t say whose they are: they’re for whoever was there last)
     let keys = vault.noticeKeys != nil, last = keys ? notes.string(forKey: seen) : nil
-    let theirs = [vault.pass?.account, vault.healthKey?.account, last].compactMap { $0 }
+    // (somebody may have a lock and nothing else: a guest, with no pass. It goes with them too)
+    var locks: String?
+    if case .set(let set) = LockKept.now(vault) { locks = set.account }
+    let theirs = [vault.pass?.account, vault.healthKey?.account, last, locks].compactMap { $0 }
     if keys || !theirs.isEmpty, account == nil || theirs.contains(where: { $0 != account }) { signOut(vault: vault, shelf: shelf) }
     notes.set(account, forKey: seen)
   }

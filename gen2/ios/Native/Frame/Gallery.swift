@@ -16,7 +16,7 @@ enum Gallery {
       guard UserDefaults.standard.string(forKey: "IFGallery") == "all" else { return [] }
       let names = ["day", "week", "month", "plan", "weather", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "library-front", "library-quiet", "shelf-quiet", "note", "trip", "ask", "mail", "letter", "money", "settings", "astra", "astra-ride", "read-notices",
         "fit-plan", "workouts", "workout", "outings", "progress", "numbers", "races", "race", "gear", "friends", "planner",
-        "mail-new", "held", "company", "search", "file", "space", "bin", "rain", "chat-about", "welcome", "garage", "events", "event", "times", "second", "jobs", "job", "likes", "checked", "connections", "signing", "storage", "look"]
+        "mail-new", "held", "company", "search", "file", "space", "bin", "rain", "chat-about", "welcome", "garage", "events", "event", "times", "second", "jobs", "job", "likes", "checked", "connections", "signing", "storage", "look", "lock"]
       return names.map { read($0) }
     }()
 

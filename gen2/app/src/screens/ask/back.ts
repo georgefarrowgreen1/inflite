@@ -2,6 +2,7 @@
 // this device that does it, as no one service has both. What can't be is said, and the rest still is. With no connection it's
 // what this device has kept, with what's been removed here since, which can come back there and then.
 import type { AnswerOf } from '@inflite/contract';
+import { sifted } from '@inflite/client';
 import { overlay } from '@inflite/client/overlay.ts';
 import { CallFailed, answer, call, changes, failed, items, refresh } from '../../data.ts';
 import { calledIn, inTurn, itsKind, looksFor, type Gone } from '../../parts/bin.ts';
@@ -17,7 +18,7 @@ const PAGES = 5;
 type Things = AnswerOf<'bin.list'>; interface Page { all: Gone[]; next: string | null }
 const off = (e: unknown) => failed(e).code === 'offline', letters = (rows: AnswerOf<'mail.list'>['threads']): Gone[] => rows.map((row) => ({ of: 'letter', row }));
 /** Core's rows as they are now: what's been removed here is among them before it's sent, and what's been put back isn't. */
-const now = (a: Things, query: Record<string, unknown>): Gone[] => overlay('bin.list', { query }, a, changes.peek()).items.map((row) => ({ of: 'thing', row, ...(changes.peek().get(row.id)?.item === null ? { here: true } : {}) }));
+const now = (a: Things, query: Record<string, unknown>): Gone[] => sifted('bin.list', overlay('bin.list', { query }, a, changes.peek())).items.map((row) => ({ of: 'thing', row, ...(changes.peek().get(row.id)?.item === null ? { here: true } : {}) }));
 export async function readBin(w: Wanted, c: Clock, short: Set<string>, offline = false): Promise<Bin> {
   const mails = await mayMail();
   const early = (at?: string) => !!w.since && !!at && dayAt(c.zone, at) < w.since, finds = w.q ? looksFor(w.q) : () => true; let more = false;

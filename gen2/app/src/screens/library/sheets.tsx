@@ -18,7 +18,7 @@ const MAX = 5 * 1024 ** 3, ROUTE = /\.(gpx|fit|tcx)$/i, opened = (id: string) =>
 /** Bringing in a route, which comes with its map only when it's wanted. */
 export function BringSheet(p: { files: File[]; onClose: () => void; onKept?: (id: string) => void }) {
   const [Part, set] = useState<ComponentType<typeof p> | null>(null), [error, fail] = useState(''), get = () => { fail(''); load(() => import('../fitness/routes/bring.tsx')).then((m) => set(() => m.BringRoute), (e: unknown) => fail(failed(e).message)); }; useEffect(get, []);
-  return Part ? <Part {...p} /> : <Sheet title="Bring in a file" onClose={p.onClose}>{error ? <Stack><Text tone="bad" live>{error}</Text><div><Button onClick={get}>Try again</Button></div></Stack> : <Progress label="Opening it" />}</Sheet>;
+  return Part ? <Part {...p} /> : <Sheet of="" title="Bring in a file" onClose={p.onClose}>{error ? <Stack><Text tone="bad" live>{error}</Text><div><Button onClick={get}>Try again</Button></div></Stack> : <Progress label="Opening it" />}</Sheet>;
 }
 /** Which of them are routes, and what's said of each. One that can't be read is a file like any other. */
 function useRoutes(all: File[]): ReadonlyMap<File, string> {
@@ -35,7 +35,7 @@ export function FilesSheet({ files, space: at = 'me', folder: into, onAdded, onC
   const start = () => { void putUp(ok, { space, ...(folder ? { folder } : {}) }); void waitSaid(ok).then((s) => say(s)); onAdded?.(); onClose(); };
   // (kept as a route, it isn't kept as a file as well)
   if (one) return <BringSheet files={[one]} onClose={() => look(null)} onKept={(id) => { const rest = all.filter((f) => f !== one); look(null); if (rest.length) set(rest); else { onAdded?.(); onClose(); opened(id); } }} />;
-  return <Sheet title="Add files" onClose={onClose} footer={<Button kind="go" disabled={!ok.length} onClick={start}>{ok.length > 1 ? `Add ${ok.length} files` : 'Add'}</Button>}><Stack>
+  return <Sheet of="" title="Add files" onClose={onClose} footer={<Button kind="go" disabled={!ok.length} onClick={start}>{ok.length > 1 ? `Add ${ok.length} files` : 'Add'}</Button>}><Stack>
     <FileButton multiple wide onPick={(more) => set([...all, ...more])}>{all.length ? 'Choose more' : 'Choose files'}</FileButton>
     {ok.length > 0 ? <Text>{`${listOf(ok.slice(0, 3).map((f) => f.name))}${ok.length > 3 ? ` and ${count(ok.length - 3, 'more', 'more')}` : ''}, ${sizeName(ok.reduce((n, f) => n + f.size, 0))}`}</Text> : /* (there's nothing to drop from on a phone) */ !matchMedia('(pointer: coarse)').matches && <Text tone="mut">You can also drop files anywhere in the Library, or paste them.</Text>}
     {all.filter((f) => routes.get(f)).map((f, i) => <Line key={i} gap={2}><Text>{routes.get(f)!}</Text><Button onClick={() => look(f)}>{/^“.*” is a route\./.test(routes.get(f)!) ? 'Keep it as a route' : 'Look at it'}</Button></Line>)}
@@ -50,14 +50,14 @@ export function ShareSheet({ of, onClose, onDone }: { of: Item[]; onClose: () =>
   async function move() {
     onClose(); try { const { all, stays } = await take(moving, { space }, spaces); say(`${space === 'me' ? 'Only yours now' : `Shared with ${nameOf(space)}`}${stays}`, all.length ? undoAll(all) : undefined); } catch (e) { say(failed(e).message); } onDone?.();
   }
-  return <Sheet title={one ? 'Who can see this?' : 'Who can see these?'} onClose={onClose} footer={<Button kind="go" disabled={!moving.length} onClick={() => { void move(); }}>{space === 'me' ? 'Keep to yourself' : 'Share'}</Button>}><Stack>
+  return <Sheet of="" title={one ? 'Who can see this?' : 'Who can see these?'} onClose={onClose} footer={<Button kind="go" disabled={!moving.length} onClick={() => { void move(); }}>{space === 'me' ? 'Keep to yourself' : 'Share'}</Button>}><Stack>
     {can.length > 0 && <SpacePick value={space} onChange={set} label="Kept in" />}{note && space !== 'me' && moving.length > 0 && <Text live>{note}</Text>}{folders > 0 && <Text>{folders === 1 ? 'What’s in the folder goes with it.' : 'What’s in the folders goes with them.'}</Text>}
     {left.length > 0 && <Text live>{left.length === 1 ? `${one ? '' : `“${left[0]!.title || 'Untitled'}”: `}${staysWith(left[0]!, space, spaces, who)!}` : `${count(left.length, 'thing')} here were added by others, so they stay where they are.`}</Text>}
     {sealed.length > 0 && <Text tone="mut">{can.length ? `${count(sealed.length, 'sealed thing')} ${sealed.length === 1 ? 'stays' : 'stay'} as ${sealed.length === 1 ? 'it is' : 'they are'}: only your devices can open ${sealed.length === 1 ? 'it' : 'them'}.` : 'Sealed things can’t be shared: only your own devices can open them. Unseal one first.'}</Text>}</Stack></Sheet>;
 }
 export function FolderName({ item, onClose }: { item: Doc; onClose: () => void }) {
   const [name, set] = useState(item.title), [error, setError] = useState(''), save = () => { const title = name.trim(); if (!title) { setError('Give it a name.'); return; } if (title !== item.title) did(`It’s called “${title}” now`, items.change(item.id, { title })); onClose(); };
-  return <Sheet title="Rename the folder" onClose={onClose} footer={<Button kind="go" onClick={save}>Save</Button>}><Field label="What’s it called?" value={name} onInput={(v) => { set(v); setError(''); }} error={error || undefined} maxLength={200} autoFocus onEnter={save} /></Sheet>;
+  return <Sheet of="" title="Rename the folder" onClose={onClose} footer={<Button kind="go" onClick={save}>Save</Button>}><Field label="What’s it called?" value={name} onInput={(v) => { set(v); setError(''); }} error={error || undefined} maxLength={200} autoFocus onEnter={save} /></Sheet>;
 }
 
 /* ---- removing ---- */
@@ -87,7 +87,7 @@ async function onlyFolders(of: Item[], { inside }: Going): Promise<void> {
 export function FolderGo({ of, going, onClose, onDone }: { of: Item[]; going: Going; onClose: () => void; onDone: () => void }) {
   const [busy, set] = useState(false), one = of.length === 1 ? of[0]! : null, n = going.inside.length, up = useFolders().find((f) => f.id === (one && folderOf(one)) && f.space === one?.space);
   const only = async () => { set(true); try { await onlyFolders(of, going); onDone(); } catch (e) { say(failed(e).message); set(false); } };
-  return <Sheet title={one ? `Remove “${one.title || 'Untitled'}”?` : `Remove ${count(of.length, 'thing')}?`} onClose={onClose}><Stack>
+  return <Sheet of="" title={one ? `Remove “${one.title || 'Untitled'}”?` : `Remove ${count(of.length, 'thing')}?`} onClose={onClose}><Stack>
     <Text>{`There ${n === 1 ? 'is one thing' : `are ${n} things`} in ${one ? 'it' : 'the folders'}${one ? '' : ' that you haven’t chosen'}.`}</Text>
     <Stack gap={2}><Button wide kind="bad" disabled={busy || !!going.why} onClick={() => { if (removeThese(of, going)) onDone(); else onClose(); }}>{one ? 'Remove the folder and everything in it' : 'Remove them and everything in the folders'}</Button>{going.why && <Text size={2} tone="mut">{going.why}</Text>}</Stack>
     <Stack gap={2}><Button wide disabled={busy} onClick={() => { void only(); }}>{one ? 'Remove only the folder' : 'Only what I chose'}</Button><Text size={2} tone="mut">{one ? up ? `What’s in it goes in “${up.title}”, where the folder is.` : 'What’s in it stays in your Library.' : 'What’s in the folders stays in your Library.'}</Text></Stack></Stack></Sheet>;

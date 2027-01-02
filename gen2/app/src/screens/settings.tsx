@@ -46,6 +46,8 @@ const owner = (who: Me) => who.role === 'owner';
 const Iphone: Section = () => { const phone = usePhone(); return phone ? <phone.ThisIphone /> : <Waiting label="Asking the app" />; };
 /** Trying Ask out, with the made-up life it's asked about: fetched when it's opened, and only in the app. */
 const TryAsk: Section = () => { const [It, set] = useState<ComponentType | null>(null); useEffect(() => { void load(() => import('./settings/try-ask.tsx')).then((m) => set(() => m.default), () => {}); }, []); return It ? <It /> : <Waiting label="Getting Ask ready" />; };
+/** (only in the app, and its title is what this iPhone opens things with) */
+const Locks: Section = () => { const phone = usePhone(), title = phone?.lockRow()?.title ?? 'Lock with Face ID'; useTitle(title); return <Detail title={title}>{phone ? <phone.LockHere /> : <Waiting label="Asking the app" />}</Detail>; };
 /** `of`: null until it's made, when its address says it isn't here. `only`: who it's for. `own`: it says its own title. */
 const SECTIONS: Record<string, { title: string; of: Section | null; lead?: string; only?: (who: Me) => boolean; own?: boolean }> = {
   you: { title: 'You', of: You }, look: { title: 'Look', of: Look }, notifications: { title: 'Notifications', of: Notifications }, rules: { title: 'Rules', of: Rules, lead: 'A rule never works over the top of you: it says what it did and why, and you can undo it.' },
@@ -57,6 +59,7 @@ const SECTIONS: Record<string, { title: string; of: Section | null; lead?: strin
   key: { title: 'A new account key', of: NewKey, lead: 'Your account key opens your sealed notes and your messages, and only your devices have it. If someone else may have it too, put a new one in its place.' },
   changes: { title: 'Changes', of: Changes, lead: 'Whoever or whatever made a change, it’s here with the reason, and you can put it back.' }, assistants: { title: 'Assistants', of: Assistants, lead: 'Use InFlite from the AI you already have' }, 'assistants/everyone': { title: 'Which assistants are allowed', of: Everyone, only: owner, own: true }, tools: { title: 'Tools', of: Tools, lead: 'For scripts and tools of your own.', only: (who) => who.role !== 'guest' }, export: { title: 'Take a copy', of: Export, lead: 'One file with everything InFlite holds about you: your account, your days, notes, people, mail, connections and every change. It’s JSON, which other tools can read.' },
   delete: { title: 'Delete your account', of: Delete, lead: deleting.lead }, shortcuts: { title: 'Keyboard', of: Shortcuts, lead: 'Everything in InFlite can be done from a keyboard.' },
+  lock: { title: 'Lock with Face ID', of: Locks, only: () => inApp(), own: true },
   iphone: { title: 'This iPhone', of: Iphone, only: () => inApp(), lead: 'What the app adds on this iPhone. Everything else is the same wherever you sign in.' }, 'iphone/ask': { title: 'Try Ask out', of: TryAsk, only: () => inApp() },
 };
 export default function Settings({ params, query, pane }: ScreenProps) { return pane ? <Part name={params.section ?? ''} query={query} /> : <List />; }
@@ -67,9 +70,9 @@ function Part({ name, query }: { name: string; query: Record<string, string> }) 
 
 /** The list itself, as it is for whoever's here. (The iPhone app's own page asks for it too: ../native/settings.tsx) */
 export function useGroups() {
-  const who = me.value, guest = who?.role === 'guest', mails = useMayMail(), live = linksOf(useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 }).data?.connections ?? [], who?.has.older), moved = useMoved(!!who), mail = useMail(mails), storage = useStorage(!!who), running = useRunning(who?.role === 'owner'), people = usePeople(who?.role === 'owner'), chats = useChats(!!who), fitness = useFitness(!!who && !guest), { state } = useNotifying(), unwritten = useUnwritten(); if (!who) return null;
+  const who = me.value, guest = who?.role === 'guest', mails = useMayMail(), live = linksOf(useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 }).data?.connections ?? [], who?.has.older), moved = useMoved(!!who), mail = useMail(mails), storage = useStorage(!!who), running = useRunning(who?.role === 'owner'), people = usePeople(who?.role === 'owner'), chats = useChats(!!who), fitness = useFitness(!!who && !guest), { state } = useNotifying(), unwritten = useUnwritten(), phone = usePhone(); if (!who) return null;
   return { first: faceless(who.account) ? 'Add a photo' : [who.email, who.home?.label].filter(Boolean).join(', ') || 'Your name, home and time zone', phone: guest ? 'Notifications' : 'Widgets, sharing, notifications and Health',
-    groups: groupsOf({ theme: who.theme, morning: who.morning, notifying: state, guest, mails: !!mails, chats, moved, mail, fitness, people, running, storage, on: live.filter(connected).map((c) => c.name), hurt: hurtSaid(live), unwritten: unwritten ? UNWRITTEN : null, recovery: !!who.has.recovery, trusted: who.has.trusted, deleting: deleting.detail }) };
+    groups: groupsOf({ lock: phone?.lockRow() ?? null, theme: who.theme, morning: who.morning, notifying: state, guest, mails: !!mails, chats, moved, mail, fitness, people, running, storage, on: live.filter(connected).map((c) => c.name), hurt: hurtSaid(live), unwritten: unwritten ? UNWRITTEN : null, recovery: !!who.has.recovery, trusted: who.has.trusted, deleting: deleting.detail }) };
 }
 function List() {
   // (with more room Settings is in the list of places, and so is the way out of it)

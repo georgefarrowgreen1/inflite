@@ -3,6 +3,7 @@
 // was found (./check.ts) before anyone sees it, and nothing it puts forward is done until it's kept.
 import type { AnswerOf, Item, RouteName } from '@inflite/contract';
 import type { Answer, Ask, CallFailed } from '@inflite/client';
+import type { Area } from '../../../native/locks.ts';
 import type { Block, Find, MindPicture } from '../../../native/parts-mind.ts';
 import type { Reads } from '../reads.ts';
 import type { Records, Step } from '../records.ts';
@@ -78,6 +79,7 @@ export interface Minded {
   id: string; asked: string; on: string; at: number; state: MindState; /** "Looking at Saturday" */ busy?: string; finds: Find[]; reply?: Reply; picture?: MindPicture; change?: Change; /** Ask's plan for the change, in InFlite */ plan?: string; wrong?: string; undo?: () => Promise<unknown>; /** a picture that went with it */ pic?: string;
   /** the day it's about, for the page's own light and weather */ day?: string; /** InFlite's offering this itself, and wasn't asked */ first?: true;
   /** what it was answered from, the lines most use to whatever's asked next */ facts?: string[]; /** what of it is done already, from a time it couldn't all be: it isn't done twice */ part?: Partly; /** they've been told that something a message speaks of has moved since */ told?: true; /** whose it is: nobody else who signs in here sees it */ account?: string;
+  /** what was locked on this iPhone and open as this was made, so what's in it may be from there: it goes as one of them shuts (./store.ts) */ locked?: Area[]; /** it says only that this is locked, and opening it asks again */ opens?: Area;
   /* (what makes several of these one talk: ./talk-types.ts) */
   /** the page they were on when they said it, by its id, and what saying it does to that */ of?: string; sort?: Sort;
   /** the words on the gold button as they pressed it, which count as something they said */ pressed?: string; /** what the page says once it's kept, by ./talk-after.ts: what it answered is still `reply` */ after?: After;

@@ -37,7 +37,7 @@ export function SayIt({ over, also, said, onClose }: { over?: Partial<Draft>; sa
   const heardAs = JSON.stringify({ marks: h.marks.map((m) => m.at), of: h.bits.map((b) => h.marks.findIndex((m) => m.of === b.of)) });
   // (and what's on the card the app draws, by this: letter-add.ts)
   const told = !new8 ? undefined : JSON.stringify(some ? toldOf(h, { today, then: thenOf(h, its && { ...its, weather: shown(its, me.value?.day ?? NONE, today).weather }, week?.missing ?? [], { zone }), faces: h.draft.people.flatMap((id) => people?.filter((p) => p.id === id) ?? []).map((p) => { const pic = picOf(faceOf(p.account)); return { id: p.id, name: p.name, ...(pic ? { pic } : {}) }; }) }) : null);
-  return <Sheet title="Add" onClose={onClose} footer={<Button kind="go" onClick={save}>{writes ? 'Go on' : 'Add it'}</Button>}>
+  return <Sheet of="" title="Add" onClose={onClose} footer={<Button kind="go" onClick={save}>{writes ? 'Go on' : 'Add it'}</Button>}>
     <div data-said={heardAs} data-adding={told}><Stack><Field label="Say it" value={text} onInput={(v) => { type(v); wrong(''); move(undefined); }} placeholder="Lunch with Priya on Saturday at one" autoFocus maxLength={LONG} onEnter={save} />
     {some && h.bits.length > 0 && <Rows>{h.bits.map((b) => <Row key={b.of} wrap lead={<Glyph name={GLYPH[b.of]} />} title={b.text} onOpen={more} />)}</Rows>}</Stack></div>
     {error && <Banner tone="bad">{error}</Banner>}{some && h.sort === 'event' && <Clash d={h.draft} setD={(f) => { const d = f(h.draft); move({ day: d.day, from: d.from }); }} how={null} />}

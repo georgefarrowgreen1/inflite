@@ -23,3 +23,4 @@ export * from './drawn.tsx';
 export * from './invest.tsx'; export * from './worth.tsx';
 export * from './season.tsx'; export { heightsOf, hillsOf, type Height, type Push } from './land.ts';
 export * from './coming.tsx';
+export * from './covered.tsx';

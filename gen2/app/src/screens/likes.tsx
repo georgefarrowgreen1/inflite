@@ -38,19 +38,19 @@ const Foot = ({ of }: { of: ReturnType<typeof useDoing> }) => <><Trouble of={of.
 
 export function Before({ of, onClose }: { of: LikeTimes; onClose: () => void }) {
   const [at, set] = useState(of.before ?? '08:00'), { doing, off, put } = useSet(onClose);
-  return <Sheet title="Nothing before" onClose={onClose} footer={<>{of.before && <Button disabled={off} onClick={() => put({ before: null })}>Any time will do</Button>}<Button kind="go" disabled={off || !at} onClick={() => put({ before: at })}>Save</Button></>}>
+  return <Sheet of="" title="Nothing before" onClose={onClose} footer={<>{of.before && <Button disabled={off} onClick={() => put({ before: null })}>Any time will do</Button>}<Button kind="go" disabled={off || !at} onClick={() => put({ before: at })}>Save</Button></>}>
     <Stack><Text>When InFlite finds a time for something, or moves a ride, it won’t start before this. You can still put things there yourself.</Text><Field label="Nothing before" type="time" value={at} onInput={set} /><Foot of={doing} /></Stack></Sheet>;
 }
 const ROOMS = [0, 15, 30, 45, 60, 90, 120];
 export function Room({ of, onClose }: { of: LikeTimes; onClose: () => void }) {
   const [room, set] = useState(of.room), { doing, off, put } = useSet(onClose), all = ROOMS.includes(of.room) ? ROOMS : [...ROOMS, of.room].sort((a, b) => a - b);
-  return <Sheet title="Room between things" onClose={onClose} footer={<Button kind="go" disabled={off} onClick={() => put({ room })}>Save</Button>}>
+  return <Sheet of="" title="Room between things" onClose={onClose} footer={<Button kind="go" disabled={off} onClick={() => put({ room })}>Save</Button>}>
     <Stack><Text>How long InFlite leaves between one thing and the next when it finds a time for something. A ride it moves always has a quarter of an hour.</Text><Select label="Room between things" value={String(room)} onChange={(v) => set(Number(v))} options={all.map((n) => ({ value: String(n), label: roomSaid(n) }))} /><Foot of={doing} /></Stack></Sheet>;
 }
 const MOST = 10;
 export function Clear({ of, onClose }: { of: LikeTimes; onClose: () => void }) {
   const [days, pick] = useState<number[]>([]), [from, starts] = useState('17:00'), [to, ends] = useState('22:00'), { doing, off, put } = useSet(), next = { days: [...days].sort((a, b) => a - b), from, to }, full = of.clear.length >= MOST, ready = days.length > 0 && !!from && !!to;
-  return <Sheet title="Keep clear" onClose={onClose} footer={<Button kind={ready ? undefined : 'go'} onClick={onClose}>Done</Button>}>
+  return <Sheet of="" title="Keep clear" onClose={onClose} footer={<Button kind={ready ? undefined : 'go'} onClick={onClose}>Done</Button>}>
     <Stack><Text>When InFlite finds a time for something, or moves a ride, it won’t be in any of these. You can still put things there yourself.</Text>
       {of.clear.length > 0 && <Rows>{of.clear.map((c, i) => <Row key={`${i}${onceSaid(c)}`} wrap title={onceSaid(c)} detail={/\d/.test(onceSaid(c)) ? undefined : c.from === c.to ? undefined : `${c.from} to ${c.to}`} end={<Button kind="plain" disabled={off} label={`Take away ${onceSaid(c)}`} onClick={() => put({ clear: of.clear.filter((_, j) => j !== i) })}>Take away</Button>} />)}</Rows>}
       {full ? <Text tone="mut">{`There’s room for ${MOST}. Take one away to add another.`}</Text> : <div><Label>{of.clear.length ? 'Another' : 'Which days'}</Label><Stack gap={3}><Line gap={2}>{DAYS.map((name, i) => <Button key={name} pressed={days.includes(i + 1)} onClick={() => pick(days.includes(i + 1) ? days.filter((d) => d !== i + 1) : [...days, i + 1])}>{name}</Button>)}</Line>
@@ -61,7 +61,7 @@ export function Clear({ of, onClose }: { of: LikeTimes; onClose: () => void }) {
 export function Write({ of, onClose }: { of?: Words; onClose: () => void }) {
   const [words, set] = useState(of?.say ?? ''), doing = useDoing(), off = !!doing.busy || !online.value, done = async (said: string) => { await again(); onClose(); say(said); };
   const save = () => void doing.run(async () => { if (of) await call('likes.change', { params: { id: of.id }, body: { say: words } }); else await call('likes.add', { body: { say: words } }); await done(of ? 'Changed' : 'Your assistants will be told'); }), away = () => void doing.run(async () => { await call('likes.remove', { params: { id: of!.id } }); await done('Taken away. No assistant is told that now'); }, 'away');
-  return <Sheet title={of ? 'Change this' : 'Add one'} onClose={onClose} footer={<>{of && <Button kind="bad" disabled={off} onClick={away}>Take it away</Button>}<Button kind="go" disabled={off || !words.trim()} onClick={save}>{of ? 'Save' : 'Add it'}</Button></>}>
+  return <Sheet of="" title={of ? 'Change this' : 'Add one'} onClose={onClose} footer={<>{of && <Button kind="bad" disabled={off} onClick={away}>Take it away</Button>}<Button kind="go" disabled={off || !words.trim()} onClick={save}>{of ? 'Save' : 'Add it'}</Button></>}>
     <Stack><Field label="In your words" rows={2} maxLength={LONG} value={words} onInput={set} hint={of ? undefined : 'Such as “No meetings on Fridays”. Every assistant you let in can read it, so leave out anything private.'} /><Foot of={doing} /></Stack></Sheet>;
 }
 

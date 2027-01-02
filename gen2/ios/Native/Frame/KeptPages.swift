@@ -86,6 +86,12 @@ import UIKit
     openPlace(for: account, now: now)
   }
 
+  /// Today as it was kept, for something that’s just been locked: it was only ever kept with all of that shut. Read there and then, as what’s on the screen is covered until there’s something else to show.
+  static func clean(now: Date = Date()) -> Paper? {
+    guard Gallery.paper == nil, UIApplication.shared.isProtectedDataAvailable, Native.shared.isOn, let account, let kept = read(KeptPage.today, as: KeptPage.self), kept.isGood(for: account, now: now) else { return nil }
+    return (try? JSONDecoder().decode(Paper.self, from: kept.paper)).flatMap { $0.at == "/" ? $0 : nil }
+  }
+
   private static func readLater(_ name: String, for account: String) {
     line.async {
       guard let kept = read(name, as: KeptPage.self), kept.isGood(for: account, now: Date()), let till = kept.till, let paper = try? JSONDecoder().decode(Paper.self, from: kept.paper), KeptPage.file(paper.at) == name else { return remove(name) }

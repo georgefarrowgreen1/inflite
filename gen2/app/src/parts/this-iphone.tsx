@@ -9,6 +9,7 @@ import { Trouble, useDoing } from './doing.tsx';
 import type { Connection } from './getting-in.ts';
 import { ICONS } from './icons.ts';
 import { useUnlock } from './locked.tsx';
+export { LockHere, lockRow } from './lock-here.tsx';
 import { useNow } from './now.ts';
 import { NeedsConnection } from './state.tsx';
 import { count, dateName, dayAt } from './words.ts';

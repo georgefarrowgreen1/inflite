@@ -38,7 +38,7 @@ struct Glyph: View {
     "link": "link", "archive": "archivebox", "reply": "arrowshape.turn.up.left", "forward": "arrowshape.turn.up.right", "spam": "exclamationmark.octagon",
     "print": "printer", "bold": "bold", "italic": "italic", "quote": "text.quote", "gear": "slider.horizontal.3", "file": "doc", "note": "note.text",
     "folder": "folder", "trip": "suitcase", "route": "point.topleft.down.to.point.bottomright.curvepath", "list": "list.bullet", "bird": "bird",
-    "mail": "envelope", "chat": "bubble.left", "calendar": "calendar", "image": "photo", "attach": "paperclip", "weather": "cloud",
+    "mail": "envelope", "chat": "bubble.left", "chats": "bubble.left.fill", "calendar": "calendar", "image": "photo", "attach": "paperclip", "weather": "cloud",
     "fitness": "waveform.path.ecg", "money": "sterlingsign.circle", "astra": "sparkles", "status": "waveform.path.ecg", "sun": "sun.max", "cloud": "cloud",
     "rain": "cloud.rain", "snow": "cloud.snow", "frost": "snowflake", "storm": "cloud.bolt.rain", "fog": "cloud.fog", "wind": "wind", "moon": "moon.stars", "home": "house",
     "play": "play.fill", "pause": "pause.fill", "part": "cloud.sun", "alert": "exclamationmark.triangle", "eye": "eye", "waves": "water.waves",

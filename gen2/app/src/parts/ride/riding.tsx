@@ -48,7 +48,7 @@ export function Riding({ v }: { v: Now }) {
     {more && <More v={v} onClose={() => open(false)} onSave={() => { open(false); save(); }} />}</>;
 }
 function More({ v, onClose, onSave }: { v: Now; onClose: () => void; onSave: () => void }) {
-  const page = v.where === 'page'; return <Sheet title={v.name} onClose={onClose}><Stack>
+  const page = v.where === 'page'; return <Sheet of="" title={v.name} onClose={onClose}><Stack>
     {v.state === 'on' && <Rows><Row wrap title="Save power" detail="Two figures on black, and no map. It’s all still recorded." onOpen={onSave} />{page && speaks && <Row wrap title="Say it aloud" detail={ALOUD} end={<Aloud />} />}</Rows>}
     <Sensing app={!page} /><div><Label>Laps</Label>{v.laps.length ? <Rows>{v.laps.map((l, i) => <Row key={i} title={`Lap ${i + 1}`} detail={lapSaid(l, i + 1, v.sport).replace(/^[^:]*: /, '')} />).reverse()}</Rows> : <Text size={2} tone="mut">None yet. Press Lap as you go past somewhere, or as something begins.</Text>}</div></Stack></Sheet>;
 }

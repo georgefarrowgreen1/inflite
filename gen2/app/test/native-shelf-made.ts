@@ -46,7 +46,7 @@ export const madeIn = (o: Partial<ShelfIn> = {}): ShelfIn => ({
   lists: { is: { items: LISTS, held: HELD, may: () => true } }, trips: { is: { items: [WHITBY, KESWICK], packs: new Map([['whitby', PACK]]) } }, ...o });
 export const shelfOf = (o: Partial<ShelfIn> = {}): Paper => ({ at: '/library', ...shelfPaper(madeIn(o)) });
 
-/* ---- the eleven ---- */
+/* ---- the twelve ---- */
 const NOTHING: Known<never> = { none: 'empty' }, DONE = list('shopping', 'Shopping', 21, SHOP.map((c) => ({ ...c, done: true }))), sheets = (items: Thing[]): ShelfIn['files'] => ({ is: { items, looks: LOOKS, inside: new Map() } }), OFFLINE: Part[] = [{ id: 'offline', k: 'say', text: 'You’re offline. This is what InFlite knew last.', quiet: true }];
 export const madeShelf = (): Record<string, Paper> => {
   // (it's the ninth of January on this one's Trips, and nowhere else: a page that's made has one day all over)
@@ -57,6 +57,7 @@ export const madeShelf = (): Record<string, Paper> => {
     'shelf-first': shelfOf({ post: NOTHING, purse: NOTHING, files: NOTHING, jots: NOTHING, lists: NOTHING, trips: NOTHING, pinned: [] }),
     'shelf-guest': shelfOf({ mail: false, post: null, guest: true }),
     'shelf-hidden': shelfOf({ purse: { none: 'hidden' } }),
+    'shelf-locked': shelfOf({ purse: { none: 'locked' }, post: { none: 'locked' } }),
     'shelf-sealed': shelfOf({ files: sheets([LAKE, ABOVE]), jots: { is: { items: [doc('shut', 'note', '', dec(21, '08:00'), { sealed: true, detail: 'Only your devices can open this' }), NOTES[1]!, NOTES[2]!], words: WORDS } }, lists: { is: { items: [LISTS[0]!, { x: doc('gifts', 'list', '', dec(10), { sealed: true, detail: 'Only your devices can open this' }) }], held: HELD, may: () => true } } }),
     'shelf-done': shelfOf({ post: { is: TWO }, purse: { is: DUE }, lists: { is: { items: [DONE, LISTS[1]!, LISTS[2]!], held: new Set([0, 1, 2, 3, 4, 5, 6].map((n) => `shopping:${n}`)), may: () => true } } }),
     'shelf-away': away,

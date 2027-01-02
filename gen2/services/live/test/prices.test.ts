@@ -9,7 +9,7 @@ const changed = (w: World, space: string) => w.t.ok({ ...w.ada, via: 'system' as
 const looked = (w: World, who = 'acc_ada') => w.asked('money.watch').filter((c) => c.actor!.account === who).length;
 
 test('each is told once a market day, however often it’s looked at and whatever restarts', async () => {
-  const w = await world(); due(w, (now) => ({ notes: [note()], next: now + 10 * MIN })); const b = await phone(w); await w.pass(1000); assert.equal(w.out.length, 1); assert.deepEqual(await b.read(w.out[0]!.init.body as Uint8Array<ArrayBuffer>), { title: 'Rolls-Royce is above £9', body: '£9.14 at 09:20, up 1.6% today.', url: '/money/held/itm_1', tag: 'price:RR.L:above:9' });
+  const w = await world(); due(w, (now) => ({ notes: [note()], next: now + 10 * MIN })); const b = await phone(w); await w.pass(1000); assert.equal(w.out.length, 1); assert.deepEqual(await b.read(w.out[0]!.init.body as Uint8Array<ArrayBuffer>), { title: 'Rolls-Royce is above £9', body: '£9.14 at 09:20, up 1.6% today.', url: '/money/held/itm_1', tag: 'price:RR.L:above:9', k: 'money' });
   await w.pass(HOUR); assert.equal(looked(w), 7, 'every ten minutes'); w.object('acc_ada').wake(); await changed(w, 'acc_ada'); await w.pass(HOUR); assert.equal(w.out.length, 1); assert.ok(w.asked('money.watch').every((c) => c.actor!.via === 'system' && c.actor!.zone === 'Europe/London'), 'as them, in their own time');
   due(w, (now) => ({ notes: [note({ id: 'price:RR.L:above:9:2026-12-22' })], next: now + 6 * HOUR })); await w.pass(24 * HOUR); assert.equal(w.out.length, 2, 'the next day’s is another'); assert.equal((await b.read(w.out[1]!.init.body as Uint8Array<ArrayBuffer>)).tag, 'price:RR.L:above:9', 'and takes its place on the device');
 });
