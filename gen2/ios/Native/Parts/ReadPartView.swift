@@ -197,12 +197,16 @@ private struct InputPartView: View {
   @Environment(Native.self) private var native
   @Environment(\.focusOn) private var focusOn
   @Environment(\.isOver) private var isOver
+  @Environment(\.inRows) private var inRows
+  @Environment(\.accessibilityReduceMotion) private var still
 
+  /// (in a row its name is at the left, and there’s nothing in the box)
+  private var isNamed: Bool { part.isNamedInside && !inRows }
   private var isLong: Bool { part.kind == "long" }
   private var isDate: Bool { ["date", "time", "datetime-local"].contains(part.kind) }
 
   var body: some View {
-    Labelled(label: part.label, hint: part.hint, error: part.error, off: part.off, fills: !isDate && part.kind != "color") {
+    Labelled(label: isNamed ? "" : part.label, hint: part.hint, error: part.error, off: part.off, fills: !isDate && part.kind != "color") {
       if part.kind == "color" {
         ColourField(part: part) { native.press(id, value: $0) }
       } else if isDate {
@@ -215,13 +219,7 @@ private struct InputPartView: View {
 
   private var box: some View {
     HStack(spacing: 4) {
-      field
-        .font(.body)
-        .foregroundStyle(Ink.main)
-        .tint(Glow.words)
-        .focused($isIn)
-        .padding(.vertical, 12)
-        .accessibilityLabel(part.label)
+      if isNamed { named } else { entry.padding(.vertical, 12) }
       if let after = part.after { Text(after).foregroundStyle(Ink.soft) }
       if part.kind == "search" { clear }
     }
@@ -239,6 +237,34 @@ private struct InputPartView: View {
     .onChange(of: isIn) { _, now in if !now, isOver == (native.over != nil) { native.press("\(id):out") } }
   }
 
+  private var entry: some View {
+    field
+      .font(.body)
+      .foregroundStyle(Ink.main)
+      .tint(Glow.words)
+      .focused($isIn)
+      .accessibilityLabel(part.label)
+  }
+  /// Its name is where the words go until there are some, or they’re about to be, and then it’s small over them. There’s room for both from the first, so the box never grows.
+  private var named: some View {
+    let isUp: Bool = isIn || !typed.isEmpty
+    return ZStack(alignment: .leading) {
+      VStack(alignment: .leading, spacing: 0) {
+        Text(part.label).font(.caption)
+        Text(verbatim: " ").font(.body)
+      }
+      .lineLimit(1)
+      .hidden()
+      if !isUp { Text(part.label).font(.body).foregroundStyle(Ink.soft).lineLimit(1).accessibilityHidden(true).allowsHitTesting(false).transition(.opacity) }
+      VStack(alignment: .leading, spacing: 0) {
+        if isUp { Text(part.label).font(.caption).foregroundStyle(Ink.soft).lineLimit(1).accessibilityHidden(true).transition(.opacity) }
+        entry
+      }
+    }
+    .padding(.vertical, 6)
+    .animation(still ? nil : .easeOut(duration: 0.15), value: isUp)
+  }
+
   @ViewBuilder private var clear: some View {
     if typed.isEmpty { Glyph("search", size: 19).foregroundStyle(Ink.soft).accessibilityHidden(true) } else {
       Button { typed = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.soft).frame(width: Look.tap, height: Look.tap).contentShape(Rectangle()) }
@@ -248,7 +274,7 @@ private struct InputPartView: View {
     }
   }
   @ViewBuilder private var field: some View {
-    let hint = Text(part.holds ?? "").foregroundStyle(Ink.soft)
+    let hint = Text(part.isNamedInside ? "" : part.holds ?? "").foregroundStyle(Ink.soft)
     if part.kind == "password" {
       SecureField(part.label, text: $typed, prompt: hint).textContentType(content).onSubmit { enter() }
     } else {

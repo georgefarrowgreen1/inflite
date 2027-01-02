@@ -682,6 +682,19 @@ final class DeepTests: XCTestCase {
     XCTAssertTrue(try XCTUnwrap(RideOverSums.heights([10, 11]).last) < 0.2)
   }
 
+  /// A box that holds its own name while it’s empty isn’t given it twice.
+  func testABoxSaysWhatItsForOnce() throws {
+    func box(_ label: String, _ holds: String?, _ kind: String = "search") -> Bool { InputPart(label: label, kind: kind, value: "", holds: holds).isNamedInside }
+    XCTAssertTrue(box("Search Sent", "Search Sent"))
+    XCTAssertTrue(box("Add something", "Add something…", "long"))
+    XCTAssertFalse(box("Search Sent", nil), "it’s over the box, as nothing’s in it")
+    XCTAssertFalse(box("Name", "Ada Lind"))
+    XCTAssertFalse(box("", ""))
+    XCTAssertFalse(box("Day", "Day", "date"))
+    let long = try XCTUnwrap(try paper("deep-mail-box").long).its
+    XCTAssertEqual(long.find?.label, "Search Sent")
+  }
+
   /// Who’s on the road is only said while its page is open, and that page goes as it’s shut from under it.
   func testWhosOnTheRoad() throws {
     let who: [String: Any] = ["title": "Who’s on the road", "lines": ["12 m behind"], "riders": [["id": "a", "label": "Ada Lind", "says": "12 m ahead", "end": "31.2 km/h", "ink": "#8d98a8"]], "acts": [["id": "do:Ride together", "label": "Ride together", "off": true]]]
