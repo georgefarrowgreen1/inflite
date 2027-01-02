@@ -1,0 +1,49 @@
+{
+  "at": "/signin",
+  "title": "Delete it now?",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Delete it now?",
+      "back": {
+        "id": "act:Close",
+        "label": "Close"
+      },
+      "foot": [
+        {
+          "id": "act:Not now",
+          "label": "Not now"
+        },
+        {
+          "id": "act:Delete it now",
+          "label": "Delete it now",
+          "kind": "danger"
+        }
+      ]
+    },
+    {
+      "id": "say:Your account and everything in it goes straight away. This c",
+      "k": "say",
+      "text": "Your account and everything in it goes straight away. This can’t be undone."
+    }
+  ]
+}

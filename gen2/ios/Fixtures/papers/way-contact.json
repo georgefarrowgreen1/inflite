@@ -1,0 +1,57 @@
+{
+  "at": "/contact",
+  "title": "Get in touch",
+  "says": "This goes to whoever runs InFlite. Ask them anything, or tell them what isn’t right.",
+  "look": "full",
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Get in touch",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      },
+      "foot": [
+        {
+          "id": "act:Send",
+          "label": "Send",
+          "kind": "go",
+          "off": true
+        },
+        {
+          "id": "act:Open InFlite",
+          "label": "Open InFlite"
+        }
+      ]
+    },
+    {
+      "id": "type:made-7",
+      "k": "input",
+      "label": "Your name",
+      "kind": "text",
+      "value": "",
+      "fill": "name",
+      "most": 80
+    },
+    {
+      "id": "type:made-8",
+      "k": "input",
+      "label": "Your email address",
+      "kind": "email",
+      "value": "",
+      "fill": "email",
+      "hint": "Where an answer would go."
+    },
+    {
+      "id": "type:made-9",
+      "k": "input",
+      "label": "Your message",
+      "kind": "long",
+      "value": "",
+      "hint": "Don’t put a password or a recovery key in it. Nobody from InFlite will ask you for one.",
+      "most": 4000
+    }
+  ]
+}

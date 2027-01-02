@@ -1,0 +1,44 @@
+{
+  "at": "/signin",
+  "title": "This link can’t be used",
+  "says": "It’s been used already, or it’s more than three days old.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "This link can’t be used",
+      "foot": [
+        {
+          "id": "act:Sign in",
+          "label": "Sign in",
+          "kind": "go"
+        }
+      ],
+      "links": [
+        {
+          "id": "act:Get in touch",
+          "label": "Get in touch",
+          "kind": "plain"
+        }
+      ]
+    }
+  ]
+}

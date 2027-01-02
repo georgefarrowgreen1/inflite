@@ -1,0 +1,63 @@
+{
+  "at": "/signin",
+  "title": "Write this down",
+  "says": "This device’s passkey can sign you in, but it can’t open your sealed notes and messages anywhere else. This key can, so you need it before you go on.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Write this down"
+    },
+    {
+      "id": "secret",
+      "k": "secret",
+      "label": "Your recovery key",
+      "text": "MADE-UPAA-BBCC-DDEE-FFGG-HHJJ-KKMM",
+      "hint": "Write it on paper, or put it in a password manager. InFlite can’t show it again, or find it for you."
+    },
+    {
+      "id": "list:I’ve kept it somewhere safe",
+      "k": "list",
+      "rows": [
+        {
+          "id": "row:kept",
+          "title": "I’ve kept it somewhere safe",
+          "tick": {
+            "id": "tick:kept",
+            "on": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "acts:on",
+      "k": "acts",
+      "acts": [
+        {
+          "id": "act:Continue",
+          "label": "Continue",
+          "kind": "go",
+          "off": true
+        }
+      ]
+    }
+  ]
+}

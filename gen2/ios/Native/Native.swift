@@ -50,6 +50,8 @@ import UIKit
   private(set) var stays = false
   /// The way in, for as long as nobody’s signed in and the page is there. It’s over everything else, whatever the path.
   private(set) var wayIn: Paper?
+  /// The web page is to be seen just now, and touched: iOS won’t ask for a passkey otherwise.
+  private(set) var isTouched = false
   /// What’s open over the page: a sheet, a question or a menu. While there’s one, it’s what’s pressed.
   private(set) var over: Paper?
   /// The page has said where it is since it was loaded, so what’s there is known.
@@ -319,6 +321,7 @@ import UIKit
     defer { LockShield.shared.settle() }
     if paper.at == NativePaths.wayIn {
       if let scene = paper.scene { lakeIn = scene }
+      if isTouched { isTouched = false }
       if wayIn != paper { wayIn = paper }
       return
     }
@@ -335,7 +338,12 @@ import UIKit
     guard Locks.shared.takes(path) else { return }
     if stale.contains(path) { stale.remove(path) }
     defer { LockShield.shared.settle() }
+    if path == NativePaths.touch {
+      if !isTouched { isTouched = true }
+      return
+    }
     if path == NativePaths.wayIn {
+      if isTouched { isTouched = false }
       if wayIn != nil { wayIn = nil }
       return
     }
@@ -486,6 +494,7 @@ import UIKit
     if stays { stays = false }
     if isClear { isClear = false }
     if wayIn != nil { wayIn = nil }
+    if isTouched { isTouched = false }
     if over != nil { over = nil }
     hasSpoken = false
     pages += 1
@@ -530,7 +539,15 @@ import UIKit
   private static func isCareful(_ act: Act) -> Bool { act.sure != nil || act.kind == .danger }
   /// Pressed on the way in, which isn’t at the path the page is.
   func enter(_ act: Act) {
+    // (whatever’s pressed there may be what asks for a passkey, and the web page can’t be given the keys while a field here has them)
+    Screen.window?.endEditing(true)
     if let href = act.href { open(href) } else { tell(.press(at: NativePaths.wayIn, id: act.id, value: nil), careful: Self.isCareful(act)) }
+  }
+  /// Typed on the way in, or Return there. It’s said to the page that’s there and to no other, so with none there it isn’t said: nothing that opens an account waits about here.
+  func enter(_ id: String, value: String?) {
+    guard hasSpoken else { return }
+    if id.hasSuffix(":enter") { Screen.window?.endEditing(true) }
+    tell(.press(at: NativePaths.wayIn, id: id, value: value))
   }
   /// What’s been written and not said yet, which goes before anything else does, or the app’s left.
   @ObservationIgnored var unsent: (@MainActor () -> Void)?

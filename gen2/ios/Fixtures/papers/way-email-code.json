@@ -1,0 +1,62 @@
+{
+  "at": "/signin",
+  "title": "Type the code",
+  "says": "If that address can be used to get in, a code’s on its way. It works for 15 minutes.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Type the code",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      },
+      "foot": [
+        {
+          "id": "act:Go on",
+          "label": "Go on",
+          "kind": "go",
+          "off": true
+        },
+        {
+          "id": "act:Ask for another",
+          "label": "Ask for another"
+        }
+      ]
+    },
+    {
+      "id": "type:made-4",
+      "k": "input",
+      "label": "Six-digit code",
+      "kind": "text",
+      "value": "",
+      "keys": "numeric",
+      "fill": "one-time-code",
+      "most": 60
+    },
+    {
+      "id": "say:Nothing came? Look in spam, or use a passkey or a recovery k",
+      "k": "say",
+      "text": "Nothing came? Look in spam, or use a passkey or a recovery key: a code only works if you have neither.",
+      "quiet": true
+    }
+  ]
+}

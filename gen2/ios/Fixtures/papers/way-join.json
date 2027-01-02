@@ -1,0 +1,54 @@
+{
+  "at": "/signin",
+  "title": "Ada Lind invited you to InFlite",
+  "says": "Your calendar, notes, rides and messages in one place, shared with your people.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Ada Lind invited you to InFlite"
+    },
+    {
+      "id": "list:I’m new here",
+      "k": "list",
+      "rows": [
+        {
+          "id": "row:I’m new here",
+          "title": "I’m new here",
+          "detail": "Make an account with a passkey",
+          "press": "open:I’m new here"
+        },
+        {
+          "id": "row:I already use InFlite",
+          "title": "I already use InFlite",
+          "detail": "Including the older InFlite",
+          "press": "open:I already use InFlite"
+        }
+      ]
+    },
+    {
+      "id": "say:The invitation lasts another 6 days.",
+      "k": "say",
+      "text": "The invitation lasts another 6 days.",
+      "quiet": true
+    }
+  ]
+}

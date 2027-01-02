@@ -41,6 +41,8 @@ export const marked = (): boolean => whole() && !!hello.value?.can.marks;
 export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
 /** Whether Library is seven pages side by side, in one paper, with Search and + over the menu. Before that (10 to 12) it's ./rooms.tsx's. */
 export const shelf13 = (): boolean => (hello.value?.can.native ?? 0) >= 13;
+/** Whether every page that was still the web's has one of its own there, signing in among them. */
+export const deep14 = (): boolean => (hello.value?.can.native ?? 0) >= 14;
 /** Whether Money, Mail and Chats can be put behind Face ID there. An app from before has no such thing, and nothing's said of it. */
 export const locksHere = (): boolean => hello.value?.can.locks === true;
 /** (the week is what Today asks for as well, so it's one question between them) */

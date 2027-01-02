@@ -6,6 +6,7 @@
 import type { WroteLine } from './lines.ts';
 import type { StudioParts } from './parts-studio.ts'; import type { TrustParts } from './parts-trust.ts'; import type { TuneParts } from './parts-tune.ts'; import type { FrontParts } from './parts-front.ts'; import type { RoomParts } from './parts-rooms.ts'; import type { LetterParts } from './parts-letter.ts'; import type { InvestParts } from './parts-invest.ts'; import type { KeptParts } from './parts-kept.ts'; import type { LateParts } from './parts-late.ts';
 import type { MindParts } from './parts-mind.ts'; import type { FitsParts } from './parts-fits.ts'; import type { ShelfParts } from './parts-shelf.ts';
+import type { WayParts } from './parts-wayin.ts';
 import type { DoneParts } from './parts-done.ts'; import type { KitParts } from './parts-kit.ts'; import type { PlanParts } from './parts-plan.ts'; import type { PlannerParts } from './parts-planner.ts';
 type Spot = [lat: number, lon: number];
 export interface Chart {
@@ -115,7 +116,7 @@ export type Part = { id: string } & (
   | { k: 'write'; label: string; holds?: string; lines: WroteLine[] }
   /** Who it's to: each can be taken out by its `id`, and `options` are people they know who are like what's typed. */
   | { k: 'people'; label: string; items: { id: string; label: string; bad?: boolean }[]; value: string; options: { id: string; label: string; detail?: string }[]; error?: string; acts?: Act[] }
-  | { k: 'input'; label: string; kind: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel' | 'long' | 'color'; value: string; hint?: string; error?: string; off?: boolean; /** in it while it's empty */ holds?: string; /** as `autocomplete` */ fill?: string; /** as `inputmode` */ keys?: string; /** a key, typed as it’s written: capitals, and nothing put right or learned */ plain?: boolean; most?: number; min?: string; max?: string; /** what always comes after what's typed: @inflite.ai */ after?: string; /** (4) what was understood of it */ said?: Understood }
+  | { k: 'input'; label: string; kind: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel' | 'long' | 'color'; value: string; hint?: string; error?: string; off?: boolean; /** in it while it's empty */ holds?: string; /** as `autocomplete` */ fill?: string; /** as `inputmode` */ keys?: string; /** a key, typed as it’s written: capitals, and nothing put right or learned */ plain?: boolean; most?: number; min?: string; max?: string; /** what always comes after what's typed: @inflite.ai */ after?: string; /** (14) something's been typed in it, which isn't said back */ typed?: true; /** (4) what was understood of it */ said?: Understood }
   | { k: 'pick'; label: string; on: string; items: { id: string; label: string }[]; hint?: string; error?: string; off?: boolean }
   | { k: 'slide'; label: string; value: number; from: number; to: number; step: number; says?: string; hint?: string; error?: string; off?: boolean }
   | { k: 'note'; text: string; bad?: boolean; acts?: Act[] }
@@ -139,6 +140,8 @@ export type Part = { id: string } & (
   | FitsParts
   // (and only where it’s 13 or more: Library as seven pages side by side, with what + offers on each. `shelf13()`)
   | ShelfParts
+  // (and only where it’s 14 or more: signing in, and what’s open to anybody. `deep14()`)
+  | WayParts
   | { k: 'image'; pic: string; says: string; /** its width over its height */ shape: number }
   // (from here on, only where `can.native` is 4 or more: what came with the pages built from the ground up. `whole()` in ./here.ts)
   /** A month to look over: every day of its weeks, Monday first, with a mark for each sort of thing on it. A week's `href` is all seven. */

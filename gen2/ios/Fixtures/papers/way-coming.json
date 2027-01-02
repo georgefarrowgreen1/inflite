@@ -1,0 +1,41 @@
+{
+  "at": "/coming",
+  "title": "When would you like to come back?",
+  "says": "Your things are kept either way.",
+  "look": "full",
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "When would you like to come back?",
+      "foot": [
+        {
+          "id": "act:Say so",
+          "label": "Say so",
+          "kind": "go"
+        }
+      ]
+    },
+    {
+      "id": "choose:When",
+      "k": "choose",
+      "label": "When",
+      "items": [
+        {
+          "id": "now",
+          "label": "This week"
+        },
+        {
+          "id": "soon",
+          "label": "In a month or so"
+        },
+        {
+          "id": "no",
+          "label": "Not at all"
+        }
+      ],
+      "on": "soon"
+    }
+  ]
+}

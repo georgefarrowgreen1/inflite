@@ -1,0 +1,60 @@
+{
+  "at": "/terms",
+  "title": "Terms",
+  "says": "InFlite is by invitation, and it’s free.",
+  "look": "full",
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "words",
+      "step": "Terms",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      },
+      "foot": [
+        {
+          "id": "act:Open InFlite",
+          "label": "Open InFlite"
+        }
+      ]
+    },
+    {
+      "id": "say:Your account is yours: don’t let someone else use it, and te",
+      "k": "say",
+      "text": "Your account is yours: don’t let someone else use it, and tell the person who invited you if you think someone has. What you put in stays yours."
+    },
+    {
+      "id": "say:Weather, routes and leaving times are the best InFlite can w",
+      "k": "say",
+      "text": "Weather, routes and leaving times are the best InFlite can work out, and they can be wrong. Check for yourself before you rely on one for your safety."
+    },
+    {
+      "id": "acts:others",
+      "k": "acts",
+      "acts": [
+        {
+          "id": "act:About",
+          "label": "About",
+          "kind": "plain"
+        },
+        {
+          "id": "act:Privacy",
+          "label": "Privacy",
+          "kind": "plain"
+        },
+        {
+          "id": "act:Status",
+          "label": "Status",
+          "kind": "plain"
+        },
+        {
+          "id": "act:Get in touch",
+          "label": "Get in touch",
+          "kind": "plain"
+        }
+      ]
+    }
+  ]
+}

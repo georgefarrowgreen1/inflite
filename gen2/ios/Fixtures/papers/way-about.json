@@ -1,0 +1,67 @@
+{
+  "at": "/about",
+  "title": "About InFlite",
+  "says": "One product for your day, shared with your people.",
+  "look": "full",
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "words",
+      "step": "About InFlite",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      },
+      "foot": [
+        {
+          "id": "act:Open InFlite",
+          "label": "Open InFlite"
+        }
+      ]
+    },
+    {
+      "id": "say:InFlite puts your calendar, reminders, notes, rides, message",
+      "k": "say",
+      "text": "InFlite puts your calendar, reminders, notes, rides, messages, trips and bills in one place, and does the small jobs between them. It’s joined by invitation, and everyone invited gets all of it."
+    },
+    {
+      "id": "say:Anything it changes by itself says why, and can be undone.",
+      "k": "say",
+      "text": "Anything it changes by itself says why, and can be undone."
+    },
+    {
+      "id": "list:Privacy",
+      "k": "list",
+      "rows": [
+        {
+          "id": "row:Privacy",
+          "title": "Privacy",
+          "detail": "What’s kept, and who can read it",
+          "press": "open:Privacy",
+          "glyph": "lock"
+        },
+        {
+          "id": "row:Terms",
+          "title": "Terms",
+          "detail": "What’s asked of you, and of InFlite",
+          "press": "open:Terms",
+          "glyph": "note"
+        },
+        {
+          "id": "row:Status",
+          "title": "Status",
+          "detail": "Whether it’s all working",
+          "press": "open:Status",
+          "glyph": "gauge"
+        }
+      ]
+    },
+    {
+      "id": "say:InFlite 3.80.1",
+      "k": "say",
+      "text": "InFlite 3.80.1",
+      "quiet": true
+    }
+  ]
+}

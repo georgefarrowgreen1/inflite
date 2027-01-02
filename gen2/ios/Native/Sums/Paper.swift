@@ -406,6 +406,8 @@ struct InputPart: Codable, Equatable {
   var after: String?
   /// What was understood of it.
   var said: Understood?
+  /// (14) Something’s been typed in it, which isn’t said back: on the way in, only the field itself has it.
+  var typed: Bool?
 }
 /// What’s typed, large, with the words that were understood picked out, and what each came to under it.
 struct Understood: Codable, Equatable {
@@ -658,6 +660,8 @@ struct Part: Decodable, Equatable, Identifiable {
     case letter(LetterMore), invest(InvestMore), kept(KeptMore), late(LateMore)
     case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore), shelf(ShelfMore)
     case mind(MindPart)
+    // (14: signing in, and what’s open to anybody. Sums/WayBits.swift)
+    case way(WayMore)
   }
   let id: String
   let what: What
@@ -759,6 +763,7 @@ struct Part: Decodable, Equatable, Identifiable {
       if let p = try RoomMore.read(kind, from: decoder) { return .room(p) }
       if let p = try FitsMore.read(kind, from: decoder) { return .fits(p) }
       if let p = try ShelfMore.read(kind, from: decoder) { return .shelf(p) }
+      if let p = try WayMore.read(kind, from: decoder) { return .way(p) }
       return .other
     }
   }
@@ -933,6 +938,8 @@ enum NativePaths {
   static let wayIn = "/signin"
   /// What’s open over a page: a sheet, a question or a menu.
   static let over = "/~over"
+  /// Nothing’s ever at it: that there’s none there is how the web page says that it’s to be seen, and touched, for a passkey that iOS won’t ask for otherwise.
+  static let touch = "/~touch"
   static func has(_ path: String) -> Bool {
     path != wayIn && path != over && path.count <= 512 && path.range(of: "\\A/(?!/)[A-Za-z0-9_.:~%@+/-]*\\z", options: .regularExpression) != nil
   }

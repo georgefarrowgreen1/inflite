@@ -192,7 +192,7 @@ While `APPLE_APP` is empty the association file answers 404, as today. While eit
 
 ## 4. Signing in
 
-People sign in with the same passkey as anywhere else. The first page of it’s the app’s own, and the web page inside the app is what asks for the passkey. The steps after it are the web page’s.
+People sign in with the same passkey as anywhere else. Every step of it’s the app’s own, and the web page inside the app, which is under them all, is what asks for the passkey.
 
 **The web view.** `WKWebsiteDataStore.default()`, `limitsNavigationsToAppBoundDomains = true`, `applicationNameForUserAgent = "InFliteApp/<version>"`. App-Bound Domains is what lets a service worker run in the web view.
 

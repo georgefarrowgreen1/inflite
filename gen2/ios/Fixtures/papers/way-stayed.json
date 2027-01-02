@@ -1,0 +1,38 @@
+{
+  "at": "/stayed/hive",
+  "title": "Hive",
+  "look": "full",
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Hive",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      }
+    },
+    {
+      "id": "say:Your old Hive conversations stayed in the older InFlite",
+      "k": "say",
+      "text": "Your old Hive conversations stayed in the older InFlite",
+      "strong": true
+    },
+    {
+      "id": "say:Hive is Ask now, and it starts afresh.",
+      "k": "say",
+      "text": "Hive is Ask now, and it starts afresh."
+    },
+    {
+      "id": "acts:ask",
+      "k": "acts",
+      "acts": [
+        {
+          "id": "act:Open Ask",
+          "label": "Open Ask"
+        }
+      ]
+    }
+  ]
+}

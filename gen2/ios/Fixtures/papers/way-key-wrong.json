@@ -1,0 +1,51 @@
+{
+  "at": "/signin",
+  "title": "Your recovery key",
+  "says": "It’s seven groups of letters and numbers. You’ll make a new passkey for this device next.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Your recovery key",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      },
+      "foot": [
+        {
+          "id": "act:Get back in",
+          "label": "Get back in",
+          "kind": "go"
+        }
+      ]
+    },
+    {
+      "id": "type:made-2",
+      "k": "input",
+      "label": "Recovery key",
+      "kind": "long",
+      "value": "",
+      "plain": true,
+      "typed": true,
+      "error": "That isn’t a whole recovery key. It’s seven groups of letters and numbers."
+    }
+  ]
+}

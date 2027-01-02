@@ -1,0 +1,56 @@
+{
+  "at": "/signin",
+  "title": "Your account will be deleted on 14 June",
+  "says": "Nothing’s been deleted yet. Reminders, rules and connections have stopped.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Your account will be deleted on 14 June",
+      "foot": [
+        {
+          "id": "act:Keep my account",
+          "label": "Keep my account",
+          "kind": "go"
+        },
+        {
+          "id": "act:Take a copy",
+          "label": "Take a copy"
+        },
+        {
+          "id": "act:Sign out",
+          "label": "Sign out"
+        },
+        {
+          "id": "act:Delete it now",
+          "label": "Delete it now",
+          "kind": "plain"
+        }
+      ]
+    },
+    {
+      "id": "say:2 things from this device haven’t been sent. They’re sent if",
+      "k": "say",
+      "text": "2 things from this device haven’t been sent. They’re sent if you keep your account.",
+      "quiet": true
+    }
+  ]
+}

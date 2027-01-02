@@ -1,0 +1,46 @@
+{
+  "at": "/signin",
+  "title": "Sign in Safari on an iPad?",
+  "says": "Only if it’s yours and it’s in front of you. It’s near Whitby.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Sign in Safari on an iPad?",
+      "foot": [
+        {
+          "id": "act:Let it in",
+          "label": "Let it in",
+          "kind": "go"
+        },
+        {
+          "id": "act:Don’t let it in",
+          "label": "Don’t let it in"
+        }
+      ]
+    },
+    {
+      "id": "say:It’ll be able to do everything you can, as Ben Nolan, until ",
+      "k": "say",
+      "text": "It’ll be able to do everything you can, as Ben Nolan, until you sign it out."
+    }
+  ]
+}

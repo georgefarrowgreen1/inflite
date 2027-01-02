@@ -151,12 +151,12 @@ extension Paper {
   static var lost: Paper { Paper(at: NativePaths.over, title: "That couldn’t be shown", look: .plain, parts: [Part(id: "lost", .say(SayPart(text: "Close this, then try again.")))]) }
 }
 
-/// What the whole window shows. The web page is never seen, but for three things: the world in an Astra ride, what’s asked of somebody who isn’t signed in, and “Connect once” (the last two until the app has pages of its own for them).
+/// What the whole window shows. The web page is never seen, but for two things: the world in an Astra ride, and one more press for a passkey, where iOS has twice taken what was pressed in the app for nobody’s (app/src/native/run.tsx).
 enum FrameSums {
   enum Shows: Equatable {
     /// The app’s own pages, whatever state they’re in.
     case pages
-    /// The first page of the way in.
+    /// The way in: its first page, and every step after it.
     case wayIn
     /// Nobody’s known to be here yet: the sky.
     case opening
@@ -180,22 +180,24 @@ enum FrameSums {
     /// It’s said so of every place at once: InFlite’s shut until it’s heard from who’s here.
     var isAway = false
     var isTroubled = false
+    /// The web page has asked to be seen, to be touched.
+    var isTouched = false
   }
   /// Where the world in a ride is. It has no paper then, as there’s nothing of it that the app could draw.
   static let world = "/astra/ride"
 
   static func shows(_ now: Now) -> Shows {
     if now.isTroubled { return now.isKnown && now.hasAny ? .pages : .trouble }
+    if now.isTouched, !now.isKnown || now.hasWayIn || isStep(now.path) { return .web }
     if now.hasWayIn { return .wayIn }
-    if now.isKnown {
-      if now.isAway || now.isNone && now.path == world { return .web }
-      return isStep(now.path) && !now.hasPaper && (now.isNone || now.path == NativePaths.wayIn) ? .web : .pages
-    }
-    return now.hasSpoken ? .web : .opening
+    guard now.isKnown else { return .opening }
+    if now.isNone, now.path == world { return .web }
+    // (shut until InFlite’s heard from, or still where they signed in: what’s asked of them, or Today, is a moment away)
+    return now.isAway || isStep(now.path) && !now.hasPaper && (now.isNone || now.path == NativePaths.wayIn) ? .opening : .pages
   }
 
-  /// Where the steps of signing in are. Some come once they’re in (a key to be made, opened or written down), and there’s no going on without them: so till the app has its own, the web page is there
-  /// to be seen wherever it has nothing for one. At `/signin` it never says so, as it’s never read there.
+  /// Where the steps of signing in are. Some come once they’re in (a key to be made, opened or written down), and there’s no going on without them: each is said as the way in’s own (Sums/WayBits.swift),
+  /// over whatever page they’re at, and until it is there’s the sky. At `/signin` the web page never says that there’s nothing, as nothing of theirs is ever there.
   static func isStep(_ path: String) -> Bool { ["/signin", "/recover", "/undo", "/join", "/welcome"].contains { path == $0 || path.hasPrefix($0 + "/") } }
 
   /// The places InFlite says it has nothing for, all at once, as it’s shut.

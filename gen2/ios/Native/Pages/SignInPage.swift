@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The way in: the lake as it is at this hour, a hello typed out over it, and one thing to press at the foot. Nothing else moves. It’s over everything else for as
-/// long as the web page says so, and whatever comes after it is the web page’s own, over the same lake.
+/// long as the web page says so, and whatever comes after it is over the same lake (WayInPage.swift).
 struct SignInPage: View {
   let paper: Paper
   let press: (Act) -> Void
@@ -133,8 +133,11 @@ private struct SignInButton: View {
 }
 
 /// The lake, a little darker at the top and towards the foot, where the words are.
-private struct SignInSky: View {
+struct SignInSky: View {
   let scene: Scene?
+  /// There are words all the way down it.
+  var isDeep = false
+  @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
     ZStack {
@@ -144,6 +147,7 @@ private struct SignInSky: View {
           .init(color: Color(red: 0.05, green: 0.05, blue: 0.13).opacity(0.36), location: 0), .init(color: .clear, location: 0.42), .init(color: Color(red: 0.05, green: 0.05, blue: 0.13).opacity(0.42), location: 0.62),
           .init(color: Color(red: 0.05, green: 0.05, blue: 0.13).opacity(0.72), location: 1),
         ], startPoint: .top, endPoint: .bottom)
+      if isDeep { LateInk.shade.opacity(contrast == .increased ? 0.72 : 0.42) }
     }
     .ignoresSafeArea()
     .allowsHitTesting(false)

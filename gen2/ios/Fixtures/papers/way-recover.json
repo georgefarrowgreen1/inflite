@@ -1,0 +1,80 @@
+{
+  "at": "/signin",
+  "title": "Get back in",
+  "says": "Use whichever of these you have. The first three bring back everything, including old messages.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Get back in",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      }
+    },
+    {
+      "id": "list:A recovery key",
+      "k": "list",
+      "rows": [
+        {
+          "id": "row:A recovery key",
+          "title": "A recovery key",
+          "detail": "The line of letters and numbers you wrote down",
+          "press": "open:A recovery key"
+        },
+        {
+          "id": "row:Someone you trust",
+          "title": "Someone you trust",
+          "detail": "Read them two words, and they let you in",
+          "press": "open:Someone you trust"
+        },
+        {
+          "id": "row:Another device",
+          "title": "Another device",
+          "detail": "One that’s still signed in",
+          "press": "open:Another device"
+        },
+        {
+          "id": "row:An email to the address I used",
+          "title": "An email to the address I used",
+          "detail": "A code, if you have neither a passkey nor a recovery key",
+          "press": "open:An email to the address I used"
+        }
+      ]
+    },
+    {
+      "id": "say:If none of these works, get in touch. Whoever runs InFlite c",
+      "k": "say",
+      "text": "If none of these works, get in touch. Whoever runs InFlite can make you a way back in, though what’s sealed stays locked: nobody but you holds its key."
+    },
+    {
+      "id": "acts:get in touch",
+      "k": "acts",
+      "acts": [
+        {
+          "id": "act:Get in touch",
+          "label": "Get in touch",
+          "kind": "plain"
+        }
+      ]
+    }
+  ]
+}
