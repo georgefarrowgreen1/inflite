@@ -1,0 +1,4 @@
+tests/e2e/native-view.test.ts
+tests/e2e/native-read.test.ts
+tests/e2e/native-deep.test.ts tests/e2e/native-whole.test.ts
+tests/e2e/mail.test.ts
