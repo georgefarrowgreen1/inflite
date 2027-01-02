@@ -12,15 +12,25 @@ import { count, listOf } from '../../parts/words.ts';
 import { opened } from '../../parts/sealed.ts';
 import * as session from '../../session.ts';
 
-export function NewKey() {
+/** Where it's got to, and making one. Nothing has changed until what's made is saved. The iPhone app's own page does it too (../../native/key-page.tsx). */
+export function useNewKey() {
   const key = session.keyState.value, who = me.value, [made, set] = useState<Awaited<ReturnType<typeof session.newKey>> | null>(null), [others, may] = useState(!!who?.has.renew), [was, done] = useState<string[] | null>(null), doing = useDoing(), lock = useUnlock(() => say('It’s open here')), { data } = useRoute('access.list', {}, { keep: false });
   useEffect(() => { void session.lookForKey().then((k) => { if (k === 'open') void session.renewAll(); }).catch(() => {}); }, []);
   const trusted = data?.access.filter((w) => kindOfWay(w) === 'trusted').map((w) => w.name) ?? [];
-  const make = () => void doing.run(async () => { await session.openKey(); set(await session.newKey(others)); }), save = () => void doing.run(async () => { await made!.save(); done(trusted); set(null); void refresh((n) => n === 'access.list' || n === 'me.get' || n === 'keys.get'); });
+  const make = () => void doing.run(async () => { await session.openKey(); set(await session.newKey(others)); });
+  return { key, who, made, others, may, was, doing, lock, make, leave: () => set(null), saved: () => { done(trusted); set(null); } };
+}
+/** The new recovery key, shown once, and the button that puts it in the old one's place. */
+export function Made({ of: made, onSaved, onLeave }: { of: Awaited<ReturnType<typeof session.newKey>>; onSaved: () => void; onLeave: () => void }) {
+  const doing = useDoing(), save = () => void doing.run(async () => { await made.save(); onSaved(); void refresh((n) => n === 'access.list' || n === 'me.get' || n === 'keys.get'); });
+  return <Stack><Text>This is your new recovery key. The one you have stops working when you press the button, and nothing has changed until then.</Text><WriteDown code={made.code} busy={!!doing.busy} done={doing.busy ? 'Replacing your key' : 'Replace my key'} onDone={save} /><Trouble of={doing.error} /><Button wide disabled={!!doing.busy} onClick={onLeave}>Leave it as it is</Button></Stack>;
+}
+export function NewKey() {
+  const { key, made, others, may, was, doing, lock, make, leave, saved } = useNewKey();
   if (was) return <Stack><Text live strong>Your account key is replaced.</Text><Sealing done />
     <div><Label>What to do next</Label><Stack gap={3}><Text>{was.length ? `${listOf(was)} can’t help you back in with your new key. Choose them again.` : 'Choose someone you trust, so that you have another way back in.'}</Text><Button kind="go" wide href="/settings/recovery">{was.length ? 'Choose them again' : 'Ways back in'}</Button></Stack></div>
     <Text tone="mut">Your other devices ask for your passkey before they open anything sealed. If a passkey was made only for one of them, use your new recovery key there, once.</Text></Stack>;
-  if (made) return <Stack><Text>This is your new recovery key. The one you have stops working when you press the button, and nothing has changed until then.</Text><WriteDown code={made.code} busy={!!doing.busy} done={doing.busy ? 'Replacing your key' : 'Replace my key'} onDone={save} /><Trouble of={doing.error} /><Button wide disabled={!!doing.busy} onClick={() => { set(null); doing.clear(); }}>Leave it as it is</Button></Stack>;
+  if (made) return <Made of={made} onSaved={saved} onLeave={leave} />;
   if (key === 'none') return <Text>You don’t have an account key yet, so there’s nothing to replace. You make it in Ways back in.</Text>;
   return <Stack><Sealing />
     <div><Label>What it does</Label><Stack gap={3}><Text>Everything sealed from now on takes the new key, and the notes you have are sealed again with it. Your messages stay as they are.</Text><Text>Every way back in stops and is made new: this passkey, and a new recovery key you’ll be shown. You choose the people you trust again. Your other devices stay signed in, and ask for your passkey once.</Text></Stack></div>

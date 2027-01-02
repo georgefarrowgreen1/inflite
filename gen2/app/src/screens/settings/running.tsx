@@ -14,7 +14,7 @@ import { cap } from '../../parts/words.ts';
 
 /* ---- where reports come from ---- */
 /** Somewhere people report things. Another is one more of these in SOURCES, and it's drawn with the rest. */
-interface Source { /** begins a sentence: "Reports of problems and people" */ name: string; read: Read<unknown>; /** those that are done, or those that aren't, as they were asked for */ all: Report[] | undefined; close(id: string, answer: string): Promise<unknown>; /** whoever sent it can be sent a few words back */ answers: boolean }
+export interface Source { /** begins a sentence: "Reports of problems and people" */ name: string; read: Read<unknown>; /** those that are done, or those that aren't, as they were asked for */ all: Report[] | undefined; close(id: string, answer: string): Promise<unknown>; /** whoever sent it can be sent a few words back */ answers: boolean }
 type From = (on: boolean, done: boolean) => Source;
 const KEEP = { keep: false, fresh: 60e3 };
 const inFlite: From = (on, done) => {
@@ -28,10 +28,10 @@ const chats: From = (on, done) => {
 };
 /** (always all of them, in this order, as each asks for its own) */
 const SOURCES: readonly From[] = [inFlite, chats];
-const useReports = (on: boolean, done = false) => SOURCES.map((from) => from(on, done));
+export const useReports = (on: boolean, done = false) => SOURCES.map((from) => from(on, done));
 
 /* ---- in Settings' list ---- */
-const useLook = (on: boolean, every?: number) => useRoute('owner.look', on ? {} : null, { ...KEEP, every });
+export const useLook = (on: boolean, every?: number) => useRoute('owner.look', on ? {} : null, { ...KEEP, every });
 /** For its row in Settings. What needs them, or that nothing does: 'Everything’s working'. */
 export const useRunning = (on: boolean): Told => {
   const look = useLook(on), from = useReports(on), { zone } = useNow(); if (!on) return null; if (!look.data) return look.error && look.error.code !== 'offline' ? 'Couldn’t be looked at just now' : undefined;
@@ -60,26 +60,26 @@ export const Running: Section | null = () => {
     {l.numbers.length > 0 && <Fold label="In numbers" open={numbers} onToggle={fold}><Rows>{l.numbers.map((n) => <Row key={n.label} wrap title={n.label} end={<Text as="span" size={3} num>{n.n.toLocaleString('en-GB')}</Text>} />)}</Rows></Fold>}
     {now && (now.older ? <Gone n={now.older} onClose={() => set(null)} /> : <One of={now} onClose={() => set(null)} />)}</Stack>;
 };
-const again = () => refresh((n) => n === 'owner.look'), tryAgain = (id: string) => call('owner.retry', { params: { id } });
-const TRYING = 'It’s being tried again. If it can’t be done it’ll be back here', DEALT = 'That had been dealt with already';
+export const again = () => refresh((n) => n === 'owner.look'), tryAgain = (id: string) => call('owner.retry', { params: { id } });
+export const TRYING = 'It’s being tried again. If it can’t be done it’ll be back here', DEALT = 'That had been dealt with already';
 /** Does it to everything that was given up on together. What's gone already, as when it was done on another device, is no trouble, and one that can't be done doesn't stop the rest. Gives how many it did. */
-async function each(of: Need, go: (id: string) => Promise<unknown>) {
+export async function each(of: Need, go: (id: string) => Promise<unknown>) {
   let cannot: unknown, n = 0; try { for (const id of of.jobs ?? []) await go(id).then(() => { n++; }, (e: unknown) => { const { code } = failed(e); if (code === 'cannot') cannot = e; else if (code !== 'not_found') throw e; }); } finally { await again(); } if (cannot) throw cannot; return n;
 }
 async function copy(text: string, without = '') { try { await navigator.clipboard.writeText(text); say(`Copied${without}`); } catch { say('This browser won’t copy it. Choose the words here, and copy them'); } }
 
 /** One thing that needs them: all that's known of it, and what can be done. */
-function One({ of, onClose }: { of: Need; onClose: () => void }) {
+export function One({ of, onClose }: { of: Need; onClose: () => void }) {
   const doing = useDoing(), off = !!doing.busy || !online.value, go = (what: string, said: string, act: (id: string) => Promise<unknown>) => { void doing.run(() => each(of, act), what).then((r) => { if (r.ok) { onClose(); say(r.got ? said : DEALT); } }); };
-  return <Sheet title={of.title} onClose={onClose} footer={of.jobs ? <><Button disabled={off} onClick={() => go('drop', 'It’s been let go', (id) => call('owner.drop', { params: { id } }))}>{doing.busy === 'drop' ? 'Letting it go' : 'Let it go'}</Button><Button kind="go" disabled={off} onClick={() => go('retry', TRYING, tryAgain)}>{doing.busy === 'retry' ? 'Trying' : 'Try again'}</Button></>
+  return <Sheet of="" title={of.title} onClose={onClose} footer={of.jobs ? <><Button disabled={off} onClick={() => go('drop', 'It’s been let go', (id) => call('owner.drop', { params: { id } }))}>{doing.busy === 'drop' ? 'Letting it go' : 'Let it go'}</Button><Button kind="go" disabled={off} onClick={() => go('retry', TRYING, tryAgain)}>{doing.busy === 'retry' ? 'Trying' : 'Try again'}</Button></>
     : <Button kind="go" onClick={() => { void copy([of.title, of.detail, ...of.facts.map(([k, v]) => `${k}: ${v}`)].join('\n')); }}>Copy</Button>}>
     <Text>{of.detail}</Text>{of.facts.length > 0 && <Facts items={of.facts} />}<Text size={2} tone="mut">{of.jobs ? `Try again once whatever it needed is back. If you let it go it’s never done, and whoever ${of.jobs.length === 1 ? 'it was' : 'they were'} for isn’t told.` : of.todo}</Text><Trouble of={doing.error} /><NeedsConnection /></Sheet>;
 }
 /** Older accounts that weren't there, too many at once to be believed without being asked about, and then once more. It's `n` that's agreed to: if that changes meanwhile, it's asked from the beginning. */
-function Gone({ n, onClose }: { n: number; onClose: () => void }) {
+export function Gone({ n, onClose }: { n: number; onClose: () => void }) {
   const [agreed, set] = useState(0), sure = agreed === n, doing = useDoing();
   const agree = async () => { if ((await doing.run(async () => { try { await call('older.agree', { body: { n } }); } finally { await again(); } })).ok) { onClose(); say('That’s written down. Everything they have here stays'); } };
-  return <Sheet title={sure ? `Have all ${n} really gone?` : `${n} people’s older accounts weren’t there`} onClose={onClose} footer={sure ? <><Button onClick={() => { doing.clear(); set(0); }}>Go back</Button><Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void agree(); }}>{doing.busy ? 'Looking once more' : `Yes, all ${n} have gone`}</Button></>
+  return <Sheet of="" title={sure ? `Have all ${n} really gone?` : `${n} people’s older accounts weren’t there`} onClose={onClose} footer={sure ? <><Button onClick={() => { doing.clear(); set(0); }}>Go back</Button><Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void agree(); }}>{doing.busy ? 'Looking once more' : `Yes, all ${n} have gone`}</Button></>
     : <><Button kind="bad" onClick={() => { doing.clear(); set(n); }}>They’ve been deleted</Button><Button kind="go" onClick={onClose}>Look again tomorrow</Button></>}>
     {sure ? <Text>InFlite looks for them once more first. Then what they have in the older InFlite isn’t shown here any more, and each of them is told. What they have here stays.</Text>
       : <><Text>{`When InFlite last looked in the older one, it couldn’t find these ${n}. That’s too many at once to believe without asking you, so nothing’s been changed for them.`}</Text><Text tone="mut">If the older InFlite is having trouble, leave this. They’re looked for again each night, and it goes from here by itself once they’re found.</Text></>}<Trouble of={doing.error} /><NeedsConnection /></Sheet>;
@@ -87,7 +87,7 @@ function Gone({ n, onClose }: { n: number; onClose: () => void }) {
 
 /* ---- reports ---- */
 /** Those that couldn't be read. With no connection, what was read before is still the best there is, and the page has said so. */
-const lostOf = (from: Source[]) => from.filter(({ read, all }) => read.error && !read.waiting && !(all && read.error.code === 'offline'));
+export const lostOf = (from: Source[]) => from.filter(({ read, all }) => read.error && !read.waiting && !(all && read.error.code === 'offline'));
 function Reports() {
   const from = useReports(true), all = inTurn(from), lost = lostOf(from), waits = from.some((s) => s.read.waiting), [done, show] = useState(false), [open, set] = useState<{ of: Report; from: Source } | null>(null), [answers, write] = useState<Record<string, string>>({});
   return <div><Label end={<Button kind="plain" expanded={done} onClick={() => show(!done)}>{done ? 'Hide those done' : 'Those done'}</Button>}>Reports</Label><Stack gap={3}><Listed all={all} onOpen={set} />
@@ -105,10 +105,10 @@ function Done({ onOpen }: { onOpen: (r: { of: Report; from: Source }) => void })
   return <><Text size={2} tone="mut">{waits || all.length || lost.length ? 'Done' : 'None are done yet.'}</Text>{waits && <Waiting lines={1} label="Opening those done" />}<Listed all={all.slice(0, n)} onOpen={onOpen} />{all.length > n && <Button wide onClick={() => more(n + 50)}>Show more</Button>}<Lost all={lost} /></>;
 }
 /** One of them, whole. What's being written back is kept while the page is open, so shutting this loses nothing. */
-function Reading({ of, from, answer, onAnswer, onClose }: { of: Report; from: Source; answer: string; onAnswer: (v: string) => void; onClose: () => void }) {
+export function Reading({ of, from, answer, onAnswer, onClose }: { of: Report; from: Source; answer: string; onAnswer: (v: string) => void; onClose: () => void }) {
   const doing = useDoing(), { now, zone } = useNow(), [broke, show] = useState(false), at = (x: string) => cap(whenSaid(x, zone, now)), mine = of.by?.account === me.value?.account, writes = from.answers && !of.done && of.by && !mine;
   const close = async () => { if (!(await doing.run(() => from.close(of.id, writes ? answer : ''))).ok) return; onAnswer(''); onClose(); say(from.answers && of.by && !mine ? `Done. ${of.by.name} has been told` : 'Done'); };
-  return <Sheet title={of.kind} onClose={onClose} footer={<><Button onClick={() => { void copy(copied(of), of.by || of.about ? ', without who sent it or who it’s about' : ''); }}>Copy</Button>{!of.done && <Button kind="go" disabled={!!doing.busy || !online.value} onClick={() => { void close(); }}>{writes && answer.trim() ? doing.busy ? 'Sending it' : 'Send and mark it done' : doing.busy ? 'Finishing it' : 'Mark it done'}</Button>}</>}>
+  return <Sheet of="" title={of.kind} onClose={onClose} footer={<><Button onClick={() => { void copy(copied(of), of.by || of.about ? ', without who sent it or who it’s about' : ''); }}>Copy</Button>{!of.done && <Button kind="go" disabled={!!doing.busy || !online.value} onClick={() => { void close(); }}>{writes && answer.trim() ? doing.busy ? 'Sending it' : 'Send and mark it done' : doing.busy ? 'Finishing it' : 'Mark it done'}</Button>}</>}>
     <Written>{of.words}</Written>
     {!!of.said?.length && <div><Label>What was sent with it</Label><Stack gap={2}>{of.said.map((m, i) => <Message key={i} who={m.who} foot={`${m.who}, ${whenSaid(m.at, zone, now)}. ${m.checked ? 'InFlite checked this is what was sent' : 'In their words'}`}>{m.words}</Message>)}</Stack></div>}
     <Facts items={[['From', of.by ? mine ? 'You' : of.by.name : 'Someone who’s left'], ...of.about ? [['About', of.about.name] as [string, string]] : [], ['When', at(of.at)], ...of.facts.map(([k, v]) => [k, v] as [string, string]), ...of.code ? [['Code', of.code] as [string, string]] : [], ...of.answer ? [['What you answered', of.answer, 'long'] as [string, string, 'long']] : []]} />

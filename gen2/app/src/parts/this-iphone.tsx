@@ -25,7 +25,7 @@ export function PhoneIcon() {
   return <div><Label>Icon</Label><Stack gap={2}><IconPicks label="Icon" value={doing.busy || h.icon} onChange={pick} options={ICONS} /><Text tone="mut" size={2}>For the app on your Home Screen.</Text><Trouble of={doing.error} /></Stack></div>;
 }
 
-const sent = (n: number) => n ? `${count(n, 'reading')} sent` : 'There’s nothing new to send';
+export const sent = (n: number) => n ? `${count(n, 'reading')} sent` : 'There’s nothing new to send';
 function SendNow() { const doing = useDoing(); return <Stack gap={2}><Line><Button disabled={!!doing.busy} glyph="repeat" onClick={() => { void doing.run(() => plainly(ask('health.now', {}))).then((r) => { if (r.ok) say(sent(r.got.sent)); }); }}>{doing.busy ? 'Sending' : 'Send it now'}</Button></Line><Trouble of={doing.error} /></Stack>; }
 /** On Apple Health's own page: this phone sending it, in place of a Shortcut. */
 export function HealthHere({ of: c, on = false, onDone }: { of: Connection; on?: boolean; onDone: () => void }) {
@@ -45,26 +45,35 @@ function Drawn() {
   return <><Rows><Row wrap title="Pages drawn by this iPhone" detail="Your main pages are the app’s own. Turned off, they look as they do on the web." end={<Switch label="Pages drawn by this iPhone" on={h.native === 'on'} disabled={!!doing.busy} onChange={put} />} /></Rows><Trouble of={doing.error} /></>;
 }
 /** How large Astra’s been drawn since InFlite was opened, which only this page knows. Nothing if it hasn’t been. */
-const astraSays = () => load.quietly(() => import('../screens/astra/drawn.ts')).then((d) => d.drawnSays(), () => undefined);
+export const astraSays = () => load.quietly(() => import('../screens/astra/drawn.ts')).then((d) => d.drawnSays(), () => undefined);
 /** How fast the app is here, and all the figures copied for whoever's putting it right. Nothing in an app that doesn't know. */
 function Pace() {
   const doing = useDoing(), can = hello.value?.can.pace, [says, set] = useState(''); useEffect(() => { if (can) void ask('pace', {}).then((r) => set(r.says), () => {}); }, [can]); if (!says) return null;
   return <><Rows><Row wrap title="Speed" detail={says} end={<Button disabled={!!doing.busy} onClick={() => { void doing.run(async () => { const more = await astraSays(); return plainly(ask('pace', { copy: true, ...(more && { more }) })); }).then((r) => { if (r.ok) { set(r.got.says); say('Copied'); } }); }}>Copy</Button>} /></Rows><Trouble of={doing.error} /></>;
 }
+/** What's kept of that on this phone, once it's here. The app's own page has it too (../native/iphone-page.tsx). */
+export function useAsking() {
+  const can = !!hello.value?.can.mind, [own, had] = useState<(Pick<typeof import('../screens/ask/mind/first.ts'), 'firstOff' | 'setFirst'> & Pick<typeof import('../screens/ask/memory.ts'), 'knownOff' | 'setKnown'>) | null>(null);
+  useEffect(() => { if (!can) return; let here = true; void Promise.all([load.quietly(() => import('../screens/ask/mind/first.ts')), load.quietly(() => import('../screens/ask/memory.ts'))]).then(([a, b]) => { if (here) had({ firstOff: a.firstOff, setFirst: a.setFirst, knownOff: b.knownOff, setKnown: b.setKnown }); }, () => {}); return () => { here = false; }; }, [can]);
+  return { can, own };
+}
 /** Ask, where this phone can think for itself, and nothing anywhere else: whether it offers things and uses what it remembers, both this phone's own,
  *  and a page that tries it out on made-up questions (../screens/settings/try-ask.tsx). What the two are kept in is only fetched here. */
 function Asking() {
-  const can = !!hello.value?.can.mind, [own, had] = useState<(Pick<typeof import('../screens/ask/mind/first.ts'), 'firstOff' | 'setFirst'> & Pick<typeof import('../screens/ask/memory.ts'), 'knownOff' | 'setKnown'>) | null>(null);
-  useEffect(() => { if (!can) return; let here = true; void Promise.all([load.quietly(() => import('../screens/ask/mind/first.ts')), load.quietly(() => import('../screens/ask/memory.ts'))]).then(([a, b]) => { if (here) had({ firstOff: a.firstOff, setFirst: a.setFirst, knownOff: b.knownOff, setKnown: b.setKnown }); }, () => {}); return () => { here = false; }; }, [can]); if (!can) return null;
+  const { can, own } = useAsking(); if (!can) return null;
   return <div><Label>Ask</Label><Rows>
     {own && <Row wrap title="Offer things itself" detail="Once a day at most, on Today." end={<Switch label="Offer things itself" on={!own.firstOff.value} onChange={own.setFirst} />} />}
     {own && <Row wrap title="Use what Ask remembers" detail="Off, it answers without it. Nothing’s forgotten." end={<Switch label="Use what Ask remembers" on={!own.knownOff.value} onChange={own.setKnown} />} />}
     <Row wrap title="Try Ask out" detail="Questions about a made-up life, each marked, so you can see how good it is." href="/settings/iphone/ask" /></Rows></div>;
 }
+export function useOnWatch() {
+  const can = !!hello.value?.can.watch, [its, had] = useState<Pick<typeof import('../native/watch-plan.ts'), 'watchOn' | 'setWatch'> | null>(null);
+  useEffect(() => { if (!can) return; let here = true; void load.quietly(() => import('../native/watch-plan.ts')).then(({ watchOn, setWatch }) => { if (here) had({ watchOn, setWatch }); }, () => {}); return () => { here = false; }; }, [can]);
+  return can ? its : null;
+}
 /** The next week's sessions in Apple's Workout app on their Watch (../native/watch-plan.ts). Nothing in an app that can't put them there. */
 function OnWatch() {
-  const can = !!hello.value?.can.watch, doing = useDoing(), [its, had] = useState<Pick<typeof import('../native/watch-plan.ts'), 'watchOn' | 'setWatch'> | null>(null);
-  useEffect(() => { if (!can) return; let here = true; void load.quietly(() => import('../native/watch-plan.ts')).then(({ watchOn, setWatch }) => { if (here) had({ watchOn, setWatch }); }, () => {}); return () => { here = false; }; }, [can]); if (!can || !its) return null;
+  const its = useOnWatch(), doing = useDoing(); if (!its) return null;
   return <><Rows><Row wrap title="Sessions on Apple Watch" detail="The next 7 days’ rides and runs, in its Workout app." end={<Switch label="Sessions on Apple Watch" on={its.watchOn.value} disabled={!!doing.busy} onChange={(to) => { if (!doing.busy) void doing.run(() => its.setWatch(to)); }} />} /></Rows><Trouble of={doing.error} /></>;
 }
 /** "This iPhone", in Settings. */

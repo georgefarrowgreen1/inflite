@@ -18,8 +18,8 @@ import { Units } from '../../parts/units.tsx';
 import { changeYou } from '../../parts/you.tsx';
 import { dateName, dayAt, timeAt } from '../../parts/words.ts';
 
-const zones = () => { try { return Intl.supportedValuesOf('timeZone'); } catch { return []; } };
-const zoneName = (z: string) => z.replaceAll('_', ' ').split('/').reverse().join(', ');
+export const zones = () => { try { return Intl.supportedValuesOf('timeZone'); } catch { return []; } };
+export const zoneName = (z: string) => z.replaceAll('_', ' ').split('/').reverse().join(', ');
 export function You() {
   const who = me.value, { now, zone, today } = useNow(), [name, set] = useState(who?.name ?? ''), doing = useDoing(), bad = doing.error; if (!who) return null;
   const save = async (body: Parameters<typeof changeYou>[0], said: string, what: string) => { if ((await doing.run(() => changeYou(body), what)).ok) say(said); }, renamed = !!name.trim() && name.trim() !== who.name, all = zones();

@@ -1,0 +1,65 @@
+{
+ "at": "/settings/rules",
+ "title": "Rules",
+ "says": "A rule never works over the top of you: it says what it did and why, and you can undo it.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "rules",
+   "k": "set",
+   "says": "Do it: it’s done for you, and you’re told, with a way back. Suggest: you’re asked first. Quiet: it never happens.",
+   "rows": [
+    {
+     "id": "row:rule:birthdays",
+     "title": "Birthdays",
+     "detail": "From the people you keep here. They’re shown on the day.",
+     "pick": {
+      "id": "rule:birthdays",
+      "on": "do",
+      "items": [
+       {
+        "id": "do",
+        "label": "Do it"
+       },
+       {
+        "id": "suggest",
+        "label": "Suggest"
+       },
+       {
+        "id": "quiet",
+        "label": "Quiet"
+       }
+      ]
+     }
+    },
+    {
+     "id": "row:rule:ride-weather",
+     "title": "Rides and the weather",
+     "detail": "A ride moves when rain is coming. It last did something yesterday at 08:00.",
+     "pick": {
+      "id": "rule:ride-weather",
+      "on": "suggest",
+      "items": [
+       {
+        "id": "do",
+        "label": "Do it"
+       },
+       {
+        "id": "suggest",
+        "label": "Suggest"
+       },
+       {
+        "id": "quiet",
+        "label": "Quiet"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

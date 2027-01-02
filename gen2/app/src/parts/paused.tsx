@@ -6,7 +6,7 @@ import type { Way } from './getting-in.ts';
 import { useNow } from './now.ts';
 import { barredSaid, betweenSaid, whyPaused } from './paused-said.ts';
 
-function useHold(w: Way) { const doing = useDoing(); return { doing, put: (on: boolean) => void doing.run(async () => { await confirmThen(() => call('access.hold', { params: { id: w.id }, body: { on } })); await refresh((n) => n === 'access.list' || n === 'access.sees'); }) }; }
+export function useHold(w: Way) { const doing = useDoing(); return { doing, put: (on: boolean) => void doing.run(async () => { await confirmThen(() => call('access.hold', { params: { id: w.id }, body: { on } })); await refresh((n) => n === 'access.list' || n === 'access.sees'); }) }; }
 /** For one that's going: it's stopped from its next question, and nothing it was let see is forgotten. */
 export function PauseIt({ of: w }: { of: Way }) { const { doing, put } = useHold(w); return <><Trouble of={doing.error} /><Button wide disabled={!!doing.busy} onClick={() => put(true)}>{doing.busy ? 'Pausing it' : 'Pause it'}</Button></>; }
 /** In place of what it may do, for one that's stopped. */

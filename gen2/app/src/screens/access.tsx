@@ -31,7 +31,7 @@ export default function Access(_: ScreenProps) {
     {open && <Ender of={open} older={all.data?.access.some((w) => w.id === 'gen1')} onClose={() => set(null)} />}{not && <NotMe onClose={() => notMe(false)} />}</Detail>;
 }
 /** With a passkey, everything else goes. Without one no key does: this device might not be theirs. */
-function NotMe({ onClose }: { onClose: () => void }) {
+export function NotMe({ onClose }: { onClose: () => void }) {
   const doing = useDoing(), [r, set] = useState<AnswerOf<'access.notme'> | null>(null), [locked, shut] = useState(false), [elsewhere, seeElsewhere] = useState(false), stuck = doing.error?.field === 'passkey';
   const go = (sure: boolean) => void doing.run(async () => { const session = await load(() => import('../session.ts')); if (sure) await session.confirm(); const did = await call('access.notme'); shut((!!did.trusted || !!did.recovery || !!did.passkey) && await session.lookForKey().catch(() => 'locked') === 'locked'); set(did); await again(); }), kept = r?.keys === 'kept';
   // (said first, while whatever opens the account key can still get in)

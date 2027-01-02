@@ -33,7 +33,9 @@ export function Before({ query }: { query: Record<string, string> }) {
 /** What it says. */
 export const ALOUD = 'How far you’ve come, each step, when you leave the route, and when the signal’s lost';
 /** The same switch before and during. It says something as it's turned on, so that they know how loud it is. */
-export const Aloud = () => <Switch label="Say it aloud" on={habits.value.aloud} onChange={(aloud) => { habit({ aloud }); if (aloud) speak('InFlite will say it like this.'); }} />;
+export const isAloud = (): boolean => habits.value.aloud;
+export const putAloud = (aloud: boolean): void => { habit({ aloud }); if (aloud) speak('InFlite will say it like this.'); };
+export const Aloud = () => <Switch label="Say it aloud" on={habits.value.aloud} onChange={putAloud} />;
 
 export function PickPlan({ sport, sessions, day, now, onPick, onClose }: { sport: 'ride' | 'run'; sessions: Session[]; day: string; now: Plan; onPick: (p: Plan) => void; onClose: () => void }) {
   const all = useWorkouts(sport, true), [q, set] = useState('');

@@ -1,0 +1,85 @@
+{
+ "at": "/settings/you",
+ "title": "You",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "needs",
+   "k": "say",
+   "text": "Changing these needs a connection.",
+   "quiet": true
+  },
+  {
+   "id": "face",
+   "k": "list",
+   "rows": [
+    {
+     "id": "photo",
+     "title": "Your photo",
+     "detail": "People you share a space with see it. So does anyone you chat with, or ask to.",
+     "face": {
+      "id": "acc_ada",
+      "name": "Maximiliana Featherstonehaugh-Cholmondeley"
+     },
+     "press": "photo",
+     "off": true
+    }
+   ]
+  },
+  {
+   "id": "you",
+   "k": "set",
+   "says": "People you share with see your name. Home is for the weather in your day and when to set off, and only you can see it.",
+   "rows": [
+    {
+     "id": "name",
+     "title": "Your name",
+     "detail": "Maximiliana Featherstonehaugh-Cholmondeley",
+     "press": "name",
+     "off": true
+    },
+    {
+     "id": "email",
+     "title": "Email",
+     "detail": "None",
+     "press": "email"
+    },
+    {
+     "id": "home",
+     "title": "Home",
+     "detail": "Not said yet",
+     "press": "home",
+     "off": true
+    },
+    {
+     "id": "zone",
+     "title": "Time zone",
+     "detail": "London, Europe. It’s 10:00 there",
+     "press": "zone",
+     "off": true
+    }
+   ]
+  },
+  {
+   "id": "about",
+   "k": "set",
+   "says": "Have another InFlite account? Sign in with that one, and delete this one here.",
+   "rows": [
+    {
+     "id": "since",
+     "title": "On InFlite since",
+     "end": "4 March 2026"
+    },
+    {
+     "id": "role",
+     "title": "You’re here as",
+     "detail": "The person who runs this InFlite"
+    }
+   ]
+  }
+ ]
+}

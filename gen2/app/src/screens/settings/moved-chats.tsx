@@ -55,12 +55,17 @@ export function NotSent() {
     {open && <Sheet title={`To ${open.to}`} onClose={shut} footer={sure ? <><Button onClick={() => ask(false)}>Keep it</Button><Button kind="bad" disabled={!!doing.busy} onClick={() => drop(open)}>Yes, delete it</Button></> : <><Button onClick={() => ask(true)}>Delete</Button>{open.words && <Button kind="go" onClick={() => { void copy(open); }}>Copy</Button>}</>}>{open.words && <Written>{open.words}</Written>}<Text size={2} tone="mut">{sure ? 'It was never sent, and this is the only copy of it.' : `Written ${whenSaid(new Date(open.at).toISOString(), zone, now)}. ${open.why}`}</Text><Trouble of={doing.error} /></Sheet>}</section>;
 }
 
-/** In Settings, Chats: how bringing the old ones went. Nothing for someone who had none. */
-export function OldMessages() {
+/** How bringing the old ones went, and looking again. Null for someone who had none. The iPhone app's own page says it too (../../native/chats-page.tsx). */
+export function useOldMessages() {
   const bring = useBrought(), b = bring?.brought.value, { now, zone } = useNow(), m = useRoute('moves.list', {}, { fresh: 60e3 }).data?.moves.find((x) => x.id === 'chat'), doing = useDoing(), [looked, done] = useState(false); if (!m && !(b && (b.all || b.left))) return null;
   const s = m && chatOf(m, { now, zone, opened: b }), looking = b?.state === 'looking', lines = [...s ? s.going && m.state !== 'stuck' ? ['Your messages are being brought across.', `${s.going.label}.`] : s.lines : [`${b!.open === b!.all ? 'All ' : ''}${b!.open.toLocaleString('en-GB')} of ${count(b!.all, 'message')} from the older Chat open here.`]], told = !!b?.said && b.state === 'done'; if (b?.said && !lines.includes(b.said)) lines.push(b.said);
   // (what was found is in the line above these, so nothing's put over them to say so)
   const go = (what: 'look' | 'add') => void doing.run(() => what === 'look' ? bring!.lookAgain() : bring!.addLeft(), what).then((r) => { if (r.ok) what === 'look' ? done(true) : say('They’re in your chats now'); });
+  return { m, b, looking, lines, told, go, doing, looked, done };
+}
+/** In Settings, Chats. */
+export function OldMessages() {
+  const o = useOldMessages(); if (!o) return null; const { m, b, looking, lines, told, go, doing, looked, done } = o;
   return <div><Label end={m && <Button kind="plain" href="/settings/moved" label="More about bringing your messages across">More</Button>}>Old messages</Label><Stack gap={2}>{lines.map((x) => <Text key={x} tone="mut">{x}</Text>)}
     {!!b?.why && <Apart all={[b.why]} label={SHUT} />}{!!b?.left && !told && <Text>{`This browser still has ${count(b.left, 'thing')} you were writing or sending in the older Chat.`}</Text>}
     {b && <Line gap={2}><Button disabled={!!doing.busy || looking} onClick={() => { done(false); go('look'); }}>{looking || doing.busy === 'look' ? 'Looking' : 'Look again'}</Button>{b.left > 0 && <Button disabled={!!doing.busy || !online.value} onClick={() => go('add')}>{doing.busy === 'add' ? 'Adding' : 'Add what this browser still has'}</Button>}</Line>}<Text size={2} tone="mut" live>{looked && !looking ? 'Looked just now.' : ''}</Text><Trouble of={doing.error} /></Stack></div>;

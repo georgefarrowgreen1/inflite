@@ -3,29 +3,49 @@ import SwiftUI
 /// Rows on one card under their heading, then anything to add, and what’s said about them all.
 struct TuneSet: View {
   let part: SetBit
+  @Environment(\.setsAreFlat) private var isFlat
 
   var body: some View {
+    Group { if isFlat { flat } else { carded } }
+      .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var carded: some View {
     VStack(alignment: .leading, spacing: 10) {
       if let title = part.title { PartTitle(title: title) }
-      VStack(spacing: 0) {
-        ForEach(Array(part.rows.enumerated()), id: \.element.id) { at, row in
-          if at > 0 { RowLine(lead: lead(row)) }
-          TuneRowView(row: row)
-        }
-        if let ends = part.ends {
-          ForEach(Array(ends.enumerated()), id: \.element.id) { at, act in
-            if at > 0 || !part.rows.isEmpty { RowLine(lead: 0) }
-            TuneEnd(act: act)
-          }
-        }
+      rows
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .card()
+      if let says = part.says { under(says).padding(.horizontal, Room.card) }
+    }
+  }
+
+  /// Straight on the ground. Its words line up with the page’s, and its rows are pressed from one side to the other.
+  private var flat: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      if let title = part.title { PartTitle(title: title) }
+      rows.padding(.horizontal, SettledRoom.side - Room.card)
+      if let says = part.says { under(says).padding(.horizontal, SettledRoom.side).padding(.top, 6) }
+    }
+  }
+
+  private var rows: some View {
+    VStack(spacing: 0) {
+      ForEach(Array(part.rows.enumerated()), id: \.element.id) { at, row in
+        if at > 0 { RowLine(lead: lead(row)) }
+        TuneRowView(row: row)
       }
-      .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-      .card()
-      if let says = part.says {
-        Text(says).font(.footnote).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Room.card)
+      if let ends = part.ends {
+        ForEach(Array(ends.enumerated()), id: \.element.id) { at, act in
+          if at > 0 || !part.rows.isEmpty { RowLine(lead: 0) }
+          TuneEnd(act: act)
+        }
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private func under(_ says: String) -> some View {
+    Text(says).font(.footnote).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
   }
 
   private func lead(_ row: TuneRow) -> CGFloat { row.tile == nil ? 0 : row.isDot ? 13 : Room.lead }
@@ -38,8 +58,12 @@ private struct TuneRowView: View {
   @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
+    if let turn = row.turn { TuneTurn(turn: turn) { words } } else { line }
+  }
+
+  private var line: some View {
     let laid = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-    laid {
+    return laid {
       if row.opens { opened } else { words.accessibilityElement(children: .combine) }
       if let act = row.act { TuneChip(act: act, of: row.title).padding(.trailing, Room.card).padding(.leading, type.isAccessibilitySize ? Room.card : 0).padding(.bottom, type.isAccessibilitySize ? 12 : 0) }
       if let pick = row.pick { TunePick(pick: pick, label: row.title).padding(.trailing, Room.card).padding(.leading, type.isAccessibilitySize ? Room.card : 0) }
@@ -84,6 +108,33 @@ private struct TuneRowView: View {
   @ViewBuilder private var ending: some View {
     if let state = row.state { TuneState(state: state) }
     if let end = row.end { Text(end).font(.subheadline).monospacedDigit().foregroundStyle(Ink.soft) }
+  }
+}
+
+/// On or off. It’s shown as turned at once, and goes back if the page never says so.
+private struct TuneTurn<Words: View>: View {
+  let turn: Flag
+  @ViewBuilder let words: Words
+  @State private var mine: Bool?
+  @Environment(Native.self) private var native
+
+  var body: some View {
+    Toggle(isOn: Binding(get: { mine ?? turn.on }, set: { to in put(to) })) { words }
+      .tint(Glow.turned)
+      .padding(.trailing, Room.card)
+      .disabled(turn.off == true)
+      .opacity(turn.off == true ? 0.6 : 1)
+      .onChange(of: turn) { _, _ in mine = nil }
+      .task(id: mine) {
+        guard mine != nil else { return }
+        try? await Task.sleep(for: .seconds(4))
+        if !Task.isCancelled { mine = nil }
+      }
+  }
+
+  private func put(_ to: Bool) {
+    mine = to
+    native.press(turn.id, value: to ? "on" : "off")
   }
 }
 

@@ -10,9 +10,10 @@ export interface TuneRow {
   /** how it stands, with a dot */ state?: { text: string; tone: 'on' | 'late' | 'quiet' };
   end?: string; /** a small button at its end */ act?: Act; href?: string; /** what's told when it's pressed, where it isn't somewhere to go */ press?: string; off?: boolean;
   /** which of a few it is, ticked */ on?: boolean; /** one of some, chosen in a menu: `{id, value: which}` */ pick?: { id: string; on: string; items: { id: string; label: string }[]; off?: boolean };
+  /** (can.native 14) whether it's on: `{id, value: 'on' | 'off'}` */ turn?: { id: string; on: boolean; off?: boolean };
 }
 export type TuneParts = { id: string } & (
-  /** Rows on one card. `says` is under it, small, and `ends` are its last lines: something to add. */
+  /** Rows on one card, or straight on the ground in an app at 14. `says` is under it, small, and `ends` are its last lines: something to add. */
   | { k: 'set'; title?: string; says?: string; rows: TuneRow[]; ends?: Act[] }
   /** How much room's left, large, and what's in the rest as one bar. `part` is 0 to 1 of all there is. */
   | { k: 'room'; name: string; value: string; unit: string; /** all of it, for whoever's listening */ says: string; items: { id: string; name: string; value: string; hue: TuneHue; part: number }[] }

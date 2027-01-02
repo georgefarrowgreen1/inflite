@@ -26,6 +26,8 @@ export function Assistants() {
       <Text size={2} tone="mut">Claude’s free plan allows one connector like this. On a work plan, whoever runs it adds it.</Text></> : <Button wide onClick={() => another(true)}>Add another</Button>}
     <Rows><Thing glyph="clock" wrap title="How I like things" detail="Every assistant you let in goes by it" href="/settings/likes" end={<Onward />} /></Rows>
     {me.value?.role === 'owner' && <div><Label>For everyone here</Label><Rows><Thing glyph="gear" wrap title="Which assistants are allowed" detail="As you run this InFlite" href="/settings/assistants/everyone" end={<Onward />} /></Rows></div>}
-    {adding && <Sheet title={adding} onClose={() => add(null)}><Text>{adding === 'Gemini' ? GEMINI : `In ${adding === 'ChatGPT' ? adding : 'the assistant'}, add a connector or an MCP server with this address. It opens InFlite, which asks what it may do.`}</Text><CopyBox label="InFlite’s address" value={addressOf(location.origin)} hint={adding === 'Gemini' ? undefined : 'Some assistants need a paid plan for this.'} /></Sheet>}</Stack>;
+    {adding && <AddressFor name={adding} onClose={() => add(null)} />}</Stack>;
 }
+/** InFlite's address, for one that has to be given it. */
+export const AddressFor = ({ name, onClose }: { name: string; onClose: () => void }) => <Sheet of="" title={name} onClose={onClose}><Text>{name === 'Gemini' ? GEMINI : `In ${name === 'ChatGPT' ? name : 'the assistant'}, add a connector or an MCP server with this address. It opens InFlite, which asks what it may do.`}</Text><CopyBox label="InFlite’s address" value={addressOf(location.origin)} hint={name === 'Gemini' ? undefined : 'Some assistants need a paid plan for this.'} /></Sheet>;
 function Came({ of: w, spaces }: { of: Way; spaces: Parameters<typeof cameSaid>[1] }) { const not = unchecked(w); return <CameGood name={w.name} known={w.known} title={`${w.name} is connected`}>{`${not ? `${not} ` : ''}${cameSaid(w, spaces)}`}</CameGood>; }

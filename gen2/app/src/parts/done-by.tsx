@@ -12,7 +12,7 @@ import { undoVisit, visits } from './visits.ts';
 import { cap, listOf, timeAt } from './words.ts';
 type Did = AnswerOf<'access.did'>['did'][number];
 
-const FEW = 3, SOME = 5, named = (d: Did) => d.titles.length > SOME ? `${d.titles.slice(0, SOME).join(', ')} and ${d.titles.length - SOME} more` : listOf(d.titles);
+const FEW = 3, SOME = 5; export const named = (d: Did) => d.titles.length > SOME ? `${d.titles.slice(0, SOME).join(', ')} and ${d.titles.length - SOME} more` : listOf(d.titles);
 /** `id`: its access, as it is in `access.list`. */
 export function DoneBy({ id, name }: { id: string; name: string }) {
   const r = useRoute('access.did', { params: { id } }), { zone, now } = useNow(), [every, show] = useState(false), [busy, set] = useState(''), [not, left] = useState<string[]>([]);
