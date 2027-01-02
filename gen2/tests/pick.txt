@@ -1,0 +1,7 @@
+tests/e2e/chat-look.test.ts tests/e2e/glass.test.ts
+tests/e2e/chat-look.test.ts
+--test-timeout=900000 tests/e2e/chat-look.test.ts
+--test-timeout=900001 tests/e2e/chat-look.test.ts
+--test-timeout=900002 tests/e2e/chat-look.test.ts
+--test-timeout=900003 tests/e2e/chat-look.test.ts
+tools/test/*.test.ts
