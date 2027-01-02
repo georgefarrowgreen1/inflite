@@ -58,7 +58,7 @@ export function reading(to: Reads): { now: () => void; soon: () => void; stop: (
     if (!to.wanted()) return drawElsewhere(false); const pane = document.querySelector<HTMLElement>('#pane'), root = document.querySelector<HTMLElement>(`${STUDIO}[open]`) ?? (pane?.getClientRects().length ? pane : document.querySelector<HTMLElement>('#main')), path = location.pathname; if (path !== at) { at = path; since = was; } if (!root) return;
     const r = read(root, eyes); /* (the app draws the maps on a page that's its own) */ drawElsewhere(!r.lost.length); if (r.lost.length) return to.page(null, {}); const none = !r.parts.length;
     // (a page that's on its way has a moment to come before it's said to be waiting, and one that has nothing on it at all isn't one to draw)
-    if (none && !r.waiting && !r.title) { if (was - since > 1500) to.page(null, {}); else soon(300); return; } if (none && r.waiting && was - since < 350) { soon(120); return; }
+    if (none && !r.waiting && !r.title) { if (was - since > 1500) to.page(whole() ? { title: '', look: 'plain', waiting: true, parts: [] } : null, {}); else soon(300); return; } if (none && r.waiting && was - since < 350) { soon(120); return; }
     to.page(paperOf(r, over ? {} : { focus: focusOf(root, r) }), r.does);
   }
   function soon(ms = 0): void { if (due) return; due = setTimeout(look, Math.max(ms, 40, 110 - (performance.now() - was))); }

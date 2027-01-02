@@ -18,7 +18,7 @@ struct WebScreen: View {
   var body: some View {
     ZStack {
       if !isClear { Look.ground.ignoresSafeArea() }
-      WebHold(web: web)
+      WebHold(web: web, isQuiet: web.state != .up || isCovered || isGrounded)
         .ignoresSafeArea()
         .allowsHitTesting(!isCovered && !isGrounded)
         .accessibilityHidden(true, isEnabled: web.state != .up || isCovered || isGrounded)
@@ -43,13 +43,15 @@ struct WebScreen: View {
 
 private struct WebHold: UIViewRepresentable {
   let web: Web
+  /// Nothing of it’s read out. It’s said to the view itself: hidden from outside it alone, what’s on the page could still be found.
+  let isQuiet: Bool
 
   /// Where the web view lives. While a ride’s on the TV it’s over there, and this says so (Native/Trainer/TVScreen.swift).
   func makeUIView(context: Context) -> WebHome {
     web.begin()
     return WebHome()
   }
-  func updateUIView(_ view: WebHome, context: Context) {}
+  func updateUIView(_ view: WebHome, context: Context) { if view.accessibilityElementsHidden != isQuiet { view.accessibilityElementsHidden = isQuiet } }
 }
 
 /// The web view, and what it may do. There’s one for as long as the app runs.

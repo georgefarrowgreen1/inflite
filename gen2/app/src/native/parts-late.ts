@@ -10,8 +10,8 @@ export interface Quick { id: string; label: string; glyph: string; on?: true; of
 export interface Pill { id: string; label: string; on: boolean; glyph?: string }
 
 export type LateParts = { id: string } & (
-  /** The rain over a map, a quarter of an hour at a time: the place it's for, and where else they keep. `box` is what each picture covers. `blows`: which way it's going, in degrees from north. Moved about, `{id: 'moved', value: 'lat,lon'}`. */
-  | { k: 'rain'; place: string; lat: number; lon: number; box?: RainBox; steps: RainStep[]; blows?: number; /** the pictures are on their way */ wait?: true; others: { id: string; name: string; lat: number; lon: number; href: string }[]; areas?: RainArea[]; warn?: { id: string; level: RainArea['level']; label: string }; note?: string; again?: Act }
+  /** The rain over a map, a quarter of an hour at a time: the place it's for, and where else they keep. `box` is what each picture covers. (Apps up to 34.1 draw an arrow over it where a page says `blows`, so none does.) Moved about, `{id: 'moved', value: 'lat,lon'}`. */
+  | { k: 'rain'; place: string; lat: number; lon: number; box?: RainBox; steps: RainStep[]; /** the pictures are on their way */ wait?: true; others: { id: string; name: string; lat: number; lon: number; href: string }[]; areas?: RainArea[]; warn?: { id: string; level: RainArea['level']; label: string }; note?: string; again?: Act }
   /** Who's in a chat, up to three of them large. */
   | { k: 'crowd'; faces: Face[] }
   | { k: 'quicks'; items: Quick[] }

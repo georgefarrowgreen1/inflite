@@ -247,6 +247,7 @@ import XCTest
       sees("InFlite is locked", within: Self.long)
       XCTAssertFalse(words("Today, pretending").exists, "\(how): it can be read underneath")
       XCTAssertFalse(app.buttons["Library"].exists, "\(how): the menu’s there, and leads nowhere: \(tree)")
+      XCTAssertFalse(words("The page itself").exists, "\(how): the web page can be read underneath: \(tree)")
       keeps("all-\(how)")
       open.tap()
       sees("Today, pretending", within: Self.long)
