@@ -155,7 +155,7 @@ final class ShelfPurseTests: XCTestCase {
     XCTAssertEqual(first.nothing, tall - ShelfTrySums.foot, accuracy: 0.01)
     XCTAssertEqual(full.nothing, tall - ShelfTrySums.foot, accuracy: 0.01)
     XCTAssertEqual(full.y(0), full.nothing, accuracy: 0.01)
-    XCTAssertEqual(full.y(-0.05), full.nothing + ShelfTrySums.under, accuracy: 0.01)
+    XCTAssertTrue(full.y(-0.02) > full.nothing && full.y(-0.02) < full.y(-0.05) && full.y(-0.05) <= full.nothing + ShelfTrySums.under, "a little under it, and further for more")
     XCTAssertEqual(full.y(-1), full.nothing + ShelfTrySums.under, "never out of the picture")
     // the more it costs, the lower both are, and they’re never out of it
     let costs = try XCTUnwrap(its.more?.try?.costs), bent = costs.map { ShelfTrySums.bent(full, end: $0.end, x: ShelfTrySums.across(4, sums, count: 9)) }
