@@ -104,6 +104,9 @@ enum PageAsk: Equatable {
   static let mostToStart = 256 * 1024
   private static let big: Set<String> = ["ride.start", "native.paper", "native.keep", "native.pic", "finds.keep", "watch.keep"]
 
+  /// What’s done in the order it was said, as each of them is about what the page had just said: its own pages, and that it knows what’s locked.
+  static func isInLine(_ name: String) -> Bool { name.hasPrefix("native.") || name == "locks.known" }
+
   /// Throws a BridgeCode, and nothing else.
   static func read(_ body: Any) throws -> PageAsk {
     guard let m = body as? [String: Any], JSONSerialization.isValidJSONObject(m),

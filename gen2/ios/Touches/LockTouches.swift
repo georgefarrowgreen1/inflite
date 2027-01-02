@@ -197,6 +197,31 @@ import XCTest
     sees("Boiler cover")
   }
 
+  /// With a sheet open over a page that’s been shut, what covers it is over them both, with a way back of its own: nobody has to open it to get on with the rest, and the sheet goes with it.
+  func testASheetOverWhatsLockedCanBeLeftWithoutAFace() {
+    pretends("lock", locks: "money", more: ["-IFAgain", "now"])
+    sees("Today, pretending", within: Self.long)
+    app.buttons.matching(NSPredicate(format: "label CONTAINS 'What’s to pay'")).firstMatch.tap()
+    sees("Money is locked")
+    open.tap()
+    sees("Boiler cover")
+    app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add a file'")).firstMatch.tap()
+    sees("Choose files")
+    leaves(for: 3)
+    sees("Money is locked")
+    waits(2)
+    keeps("over-a-sheet")
+    // (the page’s own way back is under it, and can’t be pressed)
+    let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back'")).allElementsBoundByIndex.first { $0.isHittable }
+    XCTAssertNotNil(back, "there’s no way out of it but a face")
+    back?.tap()
+    sees("Today, pretending")
+    isGone("Choose files")
+    XCTAssertFalse(words("Boiler cover").exists)
+    app.buttons.matching(NSPredicate(format: "label CONTAINS 'What’s to pay'")).firstMatch.tap()
+    sees("Money is locked")
+  }
+
   func testShutAgainTheRestOfItIsSaidAgain() {
     pretends("lock", locks: "money", more: ["-IFAgain", "now"])
     sees("Today, pretending", within: Self.long)

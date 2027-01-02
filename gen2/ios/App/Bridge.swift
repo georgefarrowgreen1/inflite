@@ -17,7 +17,7 @@ import WidgetKit
     guard message.webView === Web.shared.view,
       BridgeOrigin.allows(mainFrame: from.isMainFrame, scheme: origin.protocol, host: origin.host, port: origin.port, site: Settings.host)
     else { return (nil, BridgeCode.refused.rawValue) }
-    if let name = (message.body as? [String: Any])?["do"] as? String, name.hasPrefix("native.") { return await inLine(JSONSent(body: message.body)) }
+    if let name = (message.body as? [String: Any])?["do"] as? String, PageAsk.isInLine(name) { return await inLine(JSONSent(body: message.body), isKnown: name == "locks.known") }
     return await settled(Result { try PageAsk.read(message.body) })
   }
   private func settled(_ ask: Result<PageAsk, Error>) async -> (Any?, String?) {
@@ -31,15 +31,17 @@ import WidgetKit
   }
 
   /// What the app’s own pages are made of is read away from the thread that moves the screen, as a page can be a long one and it comes just as
-  /// it’s opening. They’re answered in the order they came, whichever’s read first, and only for whoever was here when they did.
+  /// it’s opening. They’re answered in the order they came, whichever’s read first, and only for whoever was here when they did. That the page knows what’s locked waits its turn with them: it’s true of what’s said
+  /// after it, and one that was said before may have in it what’s just been shut. (It’s the page that knows, whoever’s signing in meanwhile)
   private var line: Task<Void, Never>?
-  private func inLine(_ sent: JSONSent) async -> (Any?, String?) {
-    let before = line, whose = who
+  private var pages = 0
+  private func inLine(_ sent: JSONSent, isKnown: Bool) async -> (Any?, String?) {
+    let before = line, whose = who, page = pages
     let read = Task.detached(priority: .userInitiated) { Result { try PageAsk.read(sent.body) } }
     let mine = Task { @MainActor () -> (Any?, String?) in
       let ask = await read.value
       await before?.value
-      guard who == whose else { return (nil, BridgeCode.refused.rawValue) }
+      guard page == pages, isKnown || who == whose else { return (nil, BridgeCode.refused.rawValue) }
       if case .success(.nativePaper(let paper)) = ask, paper.at == "/", Locks.shared.keeps("/"), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), for: whose) }
       if case .success(.nativeKeep(let paper, let till)) = ask, Locks.shared.keeps(paper.at), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), at: paper.at, till: till, for: whose) }
       return await settled(ask)
@@ -51,6 +53,7 @@ import WidgetKit
   /// The page was loaded again or ended: nobody’s waiting for what it asked. (Somebody may be talking to the orb: what they say needs nothing of
   /// the page until it’s said, and waits for the next one.)
   func pageGone() {
+    pages += 1
     AppleModel.shared.stop()
     PagePicker.shared.stop()
     Mind.shared.stop()

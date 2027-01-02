@@ -46,6 +46,12 @@ final class BridgeTests: XCTestCase {
     XCTAssertTrue(try asked("bad").isSuperset(of: all))
   }
 
+  /// A page that was said before something shut may have it in, so that the page knows can’t be heard ahead of it. What’s asked of the phone waits for nobody.
+  func testThatItKnowsWhatsLockedWaitsBehindWhatItSaidBefore() {
+    for name in ["native.paper", "native.none", "native.keep", "native.said", "native.pic", "native.at", "locks.known"] { XCTAssertTrue(PageAsk.isInLine(name), name) }
+    for name in ["hello", "locks.open", "locks.set", "health.now", "ride.mark", "mind.run", "nativepaper"] { XCTAssertFalse(PageAsk.isInLine(name), name) }
+  }
+
   func testWhatIsRead() throws {
     XCTAssertEqual(try PageAsk.read(["v": 1, "do": "hello", "account": NSNull()] as [String: Any]), .hello(account: nil))
     XCTAssertEqual(try PageAsk.read(["v": 1, "do": "hello", "account": "acc_ada"] as [String: Any]), .hello(account: "acc_ada"))

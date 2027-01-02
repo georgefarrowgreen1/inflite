@@ -255,6 +255,15 @@ private struct LockClock: View {
     }
   }
 
+  /// Nobody has to open it to get on with the rest: the sheet’s put away, as its own button would, and they’re on Today. With nothing moving, so that none of it’s seen as it goes.
+  func goesBack() {
+    let native = Native.shared
+    native.shut()
+    native.open("/")
+    guard let under = Screen.window?.rootViewController, under.presentedViewController != nil else { return settle() }
+    under.dismiss(animated: false) { LockShield.shared.settle() }
+  }
+
   /// Down, once there’s nothing under it that mayn’t be seen: asked whenever any of that changes.
   func settle() {
     guard isUp, window?.windowScene?.activationState == .foregroundActive else { return }
@@ -280,7 +289,7 @@ struct LockShieldView: View {
         LockGround()
         PetalMark().fill(Color.white.opacity(0.16)).frame(width: 84, height: 84).accessibilityHidden(true)
       } else {
-        LockFace(areas: shows.areas)
+        LockFace(areas: shows.areas, back: { LockShield.shared.goesBack() })
       }
     }
     .ignoresSafeArea()

@@ -25,7 +25,7 @@
   const isLock = ['lock', 'older', 'unsaid'].includes(how);
   if (isLock) {
     papers['/'].rows.unshift(to('money', 'What’s to pay', '/money'));
-    papers['/money'] = { title: 'Money, pretending', up: { href: '/', label: 'Today' }, rows: [row('boiler', 'Boiler cover, £18')] };
+    papers['/money'] = { title: 'Money, pretending', up: { href: '/', label: 'Today' }, rows: [row('boiler', 'Boiler cover, £18'), row('add', 'Add a file', { press: 'add' })] };
   }
   const knows = (n) => how === 'lock' && n ? ask('locks.known', { n }) : undefined;
   let was;
