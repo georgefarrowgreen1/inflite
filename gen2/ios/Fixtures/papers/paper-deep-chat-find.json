@@ -1,0 +1,49 @@
+{
+ "at": "/people/chat/cht_1",
+ "title": "Find in Ben",
+ "look": "plain",
+ "up": {
+  "href": "/people/chat/cht_1",
+  "label": "Ben"
+ },
+ "parts": [
+  {
+   "id": "found",
+   "k": "rows",
+   "says": "3 messages",
+   "find": {
+    "id": "find",
+    "label": "Find in this chat",
+    "value": "river"
+   },
+   "groups": [
+    {
+     "id": "found",
+     "rows": [
+      {
+       "id": "found:msg_1",
+       "title": "Are you about on Sunday?",
+       "detail": "Ben, yesterday at 13:00",
+       "glyph": "chat",
+       "href": "/people/chat/cht_1?at=msg_1"
+      },
+      {
+       "id": "found:msg_2",
+       "title": "Yes, until lunch",
+       "detail": "Ben, yesterday at 13:10",
+       "glyph": "chat",
+       "href": "/people/chat/cht_1?at=msg_2"
+      },
+      {
+       "id": "found:msg_3",
+       "title": "River loop then. Nine at the bridge?",
+       "detail": "Ben, 13:00",
+       "glyph": "chat",
+       "href": "/people/chat/cht_1?at=msg_3"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

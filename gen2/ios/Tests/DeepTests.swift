@@ -18,7 +18,9 @@ final class DeepTests: XCTestCase {
   private let asks = ["one-days", "one-wheel", "one-choice", "one-date", "one-find", "one-hills", "one-words", "one-making"]
   private let trainings = ["deep-training", "deep-training-none", "deep-training-first", "deep-training-late", "deep-training-long"]
 
-  private let lists = ["deep-library-folder", "deep-library-folder-none", "deep-library-folder-chosen", "deep-library-folder-long", "deep-library-notes", "deep-mail-box", "deep-mail-box-long", "deep-mail-search", "deep-mail-none", "deep-mail-chosen"]
+  private let lists = ["deep-library-folder", "deep-library-folder-none", "deep-library-folder-chosen", "deep-library-folder-long", "deep-library-notes", "deep-mail-box", "deep-mail-box-long", "deep-mail-search", "deep-mail-none", "deep-mail-chosen", "deep-chat-find", "deep-chat-pick"]
+  private let chats = ["deep-chat-at", "deep-chat-key", "deep-chat-over", "deep-chat-blocked", "deep-chat-who", "deep-chat-sending"]
+  private let others = ["deep-chat-gone", "deep-chat-away", "deep-space-calendar", "deep-space-calendar-none", "deep-space-people", "deep-friends-space", "deep-friends-space-none", "deep-ask-link", "deep-ask-link-used"]
 
   func testTheLongListsAreDrawnAndHaveSearchAndAddOverTheMenu() throws {
     for name in lists { XCTAssertNotNil(try paper(name).long, name) }
@@ -31,6 +33,33 @@ final class DeepTests: XCTestCase {
     XCTAssertNil(chosen.tools)
     XCTAssertEqual(chosen.corner.map(\.id), ["choose:stop"])
     XCTAssertNil(try paper("deep-mail-box").tools)
+  }
+
+  func testAChatIsDrawnWhateverStateItIsIn() throws {
+    for name in chats + others { XCTAssertFalse(try paper(name).hasMore, name) }
+    func talk(_ name: String) throws -> TalkPart? { for part in try paper(name).parts { if case .talk(let its) = part.what { return its } }; return nil }
+    let at = try XCTUnwrap(try talk("deep-chat-at"))
+    XCTAssertTrue(at.items.contains { $0.id == at.at })
+    XCTAssertEqual(at.later?.id, "later:more")
+    // (what’s wrong is where the box would be, so there’s none)
+    for name in ["deep-chat-key", "deep-chat-over", "deep-chat-blocked", "deep-chat-who"] {
+      let ids = try paper(name).parts.map(\.id)
+      XCTAssertTrue(ids.contains("instead"), name)
+      XCTAssertFalse(ids.contains("say"), name)
+    }
+    var tray: TrayPart?
+    for part in try paper("deep-chat-sending").parts { if case .deep(.tray(let its)) = part.what { tray = its } }
+    XCTAssertEqual(tray?.items.map(\.name), ["Photo: The bridge in fog", "Video", "Ferry to Whitby.pdf"])
+    XCTAssertEqual(tray?.open, true)
+  }
+
+  func testOneThatIsCarriedGoesWhereItIsLetGoAndTheRestMakeRoom() {
+    XCTAssertEqual(TrayPart.place(0, moved: 90, step: 88, of: 3), 1)
+    XCTAssertEqual(TrayPart.place(0, moved: 900, step: 88, of: 3), 2)
+    XCTAssertEqual(TrayPart.place(2, moved: -40, step: 88, of: 3), 2)
+    XCTAssertEqual(TrayPart.place(1, moved: .nan, step: 88, of: 3), 1)
+    XCTAssertEqual((0..<4).map { TrayPart.aside($0, from: 0, to: 2, step: 88) }, [0, -88, -88, 0])
+    XCTAssertEqual((0..<4).map { TrayPart.aside($0, from: 3, to: 1, step: 88) }, [0, 88, 88, 0])
   }
 
   func testTheyAreAllDrawn() throws {

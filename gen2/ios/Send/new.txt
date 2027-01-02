@@ -102,3 +102,13 @@ deep-friends-space
 deep-friends-space-none
 deep-ask-link
 deep-ask-link-used
+deep-chat-at
+deep-chat-key
+deep-chat-over
+deep-chat-blocked
+deep-chat-who
+deep-chat-sending
+deep-chat-find
+deep-chat-pick
+deep-chat-gone
+deep-chat-away

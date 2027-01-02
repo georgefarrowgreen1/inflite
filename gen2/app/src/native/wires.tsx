@@ -41,8 +41,8 @@ export async function tried<T>(f: () => Promise<T> | T): Promise<{ ok: true; got
 export const sheet = (made: (shut: () => void) => ComponentChild): void => { const shut = () => { asks.value = null; }; asks.value = made(shut); };
 /** Files chosen straight away, from where something's pressed on the app's page, and no sheet of the web's before them. Only an app that asks for them itself has somewhere to stand that choice (`can.picks`).
  *  False: it can't be done here, so they're to be asked some other way. Thought better of, nothing's happened. */
-export function chooseHere(then: (files: File[]) => void): boolean {
-  if (!hello.peek()?.can.picks || isLate()) return false; askFiles(then); return true;
+export function chooseHere(then: (files: File[]) => void, want?: Parameters<typeof askFiles>[1]): boolean {
+  if (!hello.peek()?.can.picks || isLate()) return false; askFiles(then, want); return true;
 }
 
 /** That some of it is still on its way from the older InFlite, as the web's page says it (parts/on-its-way.tsx). Null when it isn't. */

@@ -26,6 +26,10 @@ struct FieldPartView: View {
   private let isKept: Bool
   /// Goes up when it should have the cursor: a message has been chosen to answer.
   private let wants: Int
+  /// There’s something to go with it, so it can be sent with no words.
+  private let hasMore: Bool
+  /// Pressed in place of `add`: what else can be sent is on this page.
+  private let onAdd: (() -> Void)?
   @State private var typed = ""
   /// What the page has of it, or was last told.
   @State private var told = ""
@@ -42,16 +46,18 @@ struct FieldPartView: View {
   @Environment(\.pageShows) private var shows
   @Environment(\.dynamicTypeSize) private var type
 
-  init(_ part: FieldPart, id: String, add: Act? = nil, isAsk: Bool = false, isKept: Bool = false, wants: Int = 0) {
+  init(_ part: FieldPart, id: String, add: Act? = nil, isAsk: Bool = false, isKept: Bool = false, wants: Int = 0, hasMore: Bool = false, onAdd: (() -> Void)? = nil) {
     self.part = part
     self.id = id
     self.add = add
     self.isAsk = isAsk
     self.isKept = isKept
     self.wants = wants
+    self.hasMore = hasMore
+    self.onAdd = onAdd
   }
 
-  private var sends: String? { part.busy == true ? nil : Typed.sends(typed) }
+  private var sends: String? { part.busy == true ? nil : Typed.sends(typed) ?? (hasMore ? "" : nil) }
   private var round: CGFloat { isAsk ? 46 : 42 }
   private var edge: CGFloat { isAsk ? 8 : 5 }
   /// As tall as it is with one line in it.
@@ -83,6 +89,12 @@ struct FieldPartView: View {
       let next = Typed.now(typed, was: was, said: now), said = now ?? ""
       if next == said { told = next }
       typed = next
+    }
+    .onChange(of: part.fill) { _, now in
+      guard let now else { return }
+      if pause != nil { forget() }
+      told = now.text
+      typed = now.text
     }
     .onChange(of: typed) { _, now in
       // (what the page has already is the page’s to keep: it may be sent from somewhere else)
@@ -198,6 +210,7 @@ struct FieldPartView: View {
 
   /// What’s been typed goes with them, where the page takes it: it’s in the box there, and it’s the page’s from then on.
   private func more(_ act: Act) {
+    if let onAdd { return onAdd() }
     guard act.href == nil else { return native.press(act) }
     // (the page has it from this press, and isn’t to be told it after)
     if pause != nil { forget() }

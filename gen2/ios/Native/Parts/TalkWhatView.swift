@@ -157,7 +157,7 @@ struct TalkWhat: View {
       .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
       .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     if let other = said.other {
-      Button { if isFree { native.open(other.href) } } label: { shown }
+      Button { if isFree { goes(to: other) } } label: { shown }
         .buttonStyle(Pressing(small: 0.985))
         .accessibilityLabel(text.isEmpty ? row.spoken : other.label)
         .modifier(hands(.pic))
@@ -195,9 +195,10 @@ struct TalkWhat: View {
 
   // MARK: A card
 
-  /// What the app can’t draw itself: it opens the page that can.
+  private func goes(to other: TalkPart.Other) { if let press = other.press { native.press(press) } else { native.open(other.href) } }
+  /// What the app can’t draw itself: what’s in it opens over the chat, or on the page that can.
   private func card(_ other: TalkPart.Other) -> some View {
-    Button { if isFree { native.open(other.href) } } label: {
+    Button { if isFree { goes(to: other) } } label: {
       HStack(spacing: 10) {
         Text(other.label)
           .font(.body.weight(.semibold))

@@ -3,7 +3,7 @@ import Foundation
 /// The parts of the rebuilt pages, from `can.native` 14, the same as app/src/native/parts-deep.ts: what figures mean, one question at a time, and a long list. Every figure and word comes ready to be shown,
 /// and every place a finger can land on is here already.
 enum DeepMore: Equatable {
-  case chart(DeepPart), say(DeepSayPart), facts(DeepFactsPart), split(DeepSplitPart), days(DeepDaysPart), bests(DeepBestsPart), table(DeepTablePart), ask(AskOnePart), rows(LongPart), month(DeepMonthPart), write(DeepWritePart)
+  case chart(DeepPart), say(DeepSayPart), facts(DeepFactsPart), split(DeepSplitPart), days(DeepDaysPart), bests(DeepBestsPart), table(DeepTablePart), ask(AskOnePart), rows(LongPart), month(DeepMonthPart), write(DeepWritePart), tray(TrayPart)
 
   static func read(_ kind: String, from decoder: Decoder) throws -> DeepMore? {
     switch kind {
@@ -18,6 +18,7 @@ enum DeepMore: Equatable {
     case "rows": return .rows(try LongPart(from: decoder))
     case "deepMonth": return .month(try DeepMonthPart(from: decoder).sound(decoder))
     case "deepWrite": return .write(try DeepWritePart(from: decoder).sound(decoder))
+    case "tray": return .tray(try TrayPart(from: decoder))
     default: return nil
     }
   }
@@ -520,5 +521,37 @@ struct LongPart: Decodable, Equatable {
   var near: String? {
     let all = groups.flatMap(\.rows)
     return all.isEmpty ? nil : all[max(0, all.count - 10)].id
+  }
+}
+
+// MARK: - What goes with a message
+
+/// Over the box in a chat: what’s going, in order, and what else can be sent.
+struct TrayPart: Decodable, Equatable {
+  struct Item: Decodable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var glyph: String
+    var pic: String?
+    var note: String?
+    var bad: Bool?
+    var acts: [Act]
+  }
+  var items: [Item]
+  var tools: [Act]
+  var says: String?
+  var open: Bool?
+
+  /// Where one goes that’s been carried so far along, each of them `step` wide.
+  static func place(_ from: Int, moved: Double, step: Double, of many: Int) -> Int {
+    guard many > 0, step > 0, moved.isFinite else { return from }
+    return min(many - 1, max(0, from + Int((moved / step).rounded())))
+  }
+  /// How far one that isn’t being carried stands aside for the one that is.
+  static func aside(_ n: Int, from: Int, to: Int, step: Double) -> Double {
+    if n == from { return 0 }
+    if from < to, n > from, n <= to { return -step }
+    if to < from, n >= to, n < from { return step }
+    return 0
   }
 }

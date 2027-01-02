@@ -105,13 +105,13 @@ export function putsOf(given: File[], { had = 0, as, once }: { had?: number; as?
 }
 const anId = () => `put_${crypto.randomUUID()}`;
 /** What stands for one in the strip: a small square of it. `bad`: this browser can't read it. */
-interface Small { src?: string; secs?: number; bad?: true }
+export interface Small { src?: string; secs?: number; bad?: true }
 const ACROSS = 192, smalls = new WeakMap<Blob, Small>(), drawn = signal(0); let making: Promise<unknown> = Promise.resolve();
 async function square(of: CanvasImageSource, w: number, h: number): Promise<string> {
   const side = Math.min(w, h), c = new OffscreenCanvas(ACROSS, ACROSS), to = c.getContext('2d')!; to.fillStyle = 'white'; to.fillRect(0, 0, ACROSS, ACROSS); to.drawImage(of, (w - side) / 2, (h - side) / 2, side, side, 0, 0, ACROSS, ACROSS);
   const b = await c.convertToBlob({ type: 'image/jpeg', quality: .8 }); return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = no; r.readAsDataURL(b); });
 }
-async function smallOf(p: Put): Promise<Small> {
+export async function smallOf(p: Put): Promise<Small> {
   if (p.kind === 'photo') try { const pic = await createImageBitmap(p.file, { imageOrientation: 'from-image' }); try { return { src: await square(pic, pic.width, pic.height) }; } finally { pic.close(); } } catch { return { bad: true }; }
   if (p.kind !== 'video') return {}; const v = document.createElement('video'), url = URL.createObjectURL(p.file);
   // (one this browser can't play goes all the same: whoever it's for may be able to)
@@ -136,7 +136,7 @@ export function Going({ all, onChange }: { all: Put[]; onChange(all: Put[]): voi
     {one && <Describe of={one} src={smalls.get(one.file)?.src} onClose={(alt) => { show(null); if (alt !== (one.alt ?? '')) change(one.id, { alt: alt || undefined }); }} />}</Stack>;
 }
 /** (however it's shut, what's written is kept) */
-function Describe({ of, src, onClose }: { of: Put; src?: string; onClose: (alt: string) => void }) {
+export function Describe({ of, src, onClose }: { of: Put; src?: string; onClose: (alt: string) => void }) {
   const [t, set] = useState(of.alt ?? ''), done = () => onClose(t.trim());
   return <Sheet title="Describe it" onClose={done} footer={<Button kind="go" onClick={done}>Done</Button>}><Stack>{src && <Preview kind="picture" src={src} label={nameOf(of.kind)} fail="" />}<Field label="What’s it of?" hint="It’s read out to someone who can’t see it. It’s sealed with the rest." rows={3} maxLength={1000} value={t} onInput={set} autoFocus /></Stack></Sheet>;
 }

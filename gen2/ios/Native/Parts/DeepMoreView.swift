@@ -19,6 +19,7 @@ struct DeepMoreView: View {
     // (each is the whole of its page, which draws it: AskOnePage and ListPage)
     case .ask(let p): AskOneView(part: p, id: id)
     case .rows(let p): LongRows(part: p, id: id)
+    case .tray(let p): SendTray(part: p, id: id, isOpen: p.open == true)
     }
   }
 }

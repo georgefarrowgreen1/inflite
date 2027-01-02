@@ -8,6 +8,10 @@ struct ChatPage: View {
   private let talk: TalkPart?
   private let box: Part?
   private let add: Act?
+  /// What goes with the words, whoever could be named in them, and what there is in place of the box.
+  private let tray: (id: String, its: TrayPart)?
+  private let names: [Act]
+  private let instead: Part?
   private let rest: [Part]
 
   @State private var position = ScrollPosition(idType: String.self, edge: .bottom)
@@ -17,6 +21,8 @@ struct ChatPage: View {
   /// The first there was when earlier ones were last asked for, so that they’re only asked for once.
   @State private var asked: String?
   @State private var place = ThreadPlace()
+  /// The rest of what can be sent is showing, over the box.
+  @State private var isAdding = false
   @Environment(Native.self) private var native
   @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
@@ -25,7 +31,7 @@ struct ChatPage: View {
   /// Who it’s with and what else can be sent have places of their own; the rest is one after the other, as it’s said.
   init(_ paper: Paper) {
     self.paper = paper
-    var talk: TalkPart?, box: Part?, add: Act?, rest: [Part] = []
+    var talk: TalkPart?, box: Part?, add: Act?, rest: [Part] = [], tray: (id: String, its: TrayPart)?, names: [Act] = [], instead: Part?
     for part in paper.parts {
       switch part.what {
       case .talk(let p):
@@ -35,6 +41,9 @@ struct ChatPage: View {
       // (who it’s with is at the top, beside the way back: ChatTop)
       case .faces where part.id == "who": break
       case .acts(let p) where part.id == "add": add = p.acts.first
+      case .acts(let p) where part.id == "names": names = p.acts
+      case .deep(.tray(let p)): tray = (part.id, p)
+      case .note where part.id == "instead": instead = part
       case .other: break
       default: rest.append(part)
       }
@@ -42,6 +51,9 @@ struct ChatPage: View {
     self.talk = talk
     self.box = box
     self.add = add
+    self.tray = tray
+    self.names = names
+    self.instead = instead
     self.rest = rest
   }
 
@@ -56,6 +68,8 @@ struct ChatPage: View {
         place.isReady = true
       }
       .onChange(of: items) { was, now in came(TalkChange.of(was, now), now) }
+      .onChange(of: aim, initial: true) { _, now in if let now { opens(at: now) } }
+      .onChange(of: tray?.its.open, initial: true) { _, now in if now == true { isAdding = true } }
       .onChange(of: TalkHolds.shared.going) { _, now in if let now, shows { goes(to: now.re) } }
       .onChange(of: stage.toTop) { _, _ in if shows { toFoot() } }
       .onChange(of: shows, initial: true) { _, _ in
@@ -67,13 +81,46 @@ struct ChatPage: View {
       .onChange(of: isAtFoot) { _, now in if shows { native.press("foot", value: now ? "on" : "off") } }
   }
 
+  /// The message it’s opened at, once it’s here.
+  private var aim: String? { talk?.at.flatMap { at in items.contains { $0.id == at } ? at : nil } }
+
   @ViewBuilder private var foot: some View {
-    if let box, case .field(let field) = box.what {
-      FieldPartView(field, id: box.id, add: add, isKept: true, wants: TalkHolds.shared.writes)
-        .frame(maxWidth: Room.widest)
-        .padding(.horizontal, Room.side)
-        .padding(.bottom, 8)
+    if let instead {
+      // (what’s wrong, and what to do about it, where they’d have written)
+      PartView(instead).environment(\.onCard, true).glass(24).frame(maxWidth: Room.widest).padding(.horizontal, Room.side).padding(.bottom, 8)
+    } else if let box, case .field(let field) = box.what {
+      VStack(spacing: 8) {
+        if !names.isEmpty { naming }
+        if let tray { SendTray(part: tray.its, id: tray.id, isOpen: isAdding) }
+        FieldPartView(field, id: box.id, add: plus, isKept: true, wants: TalkHolds.shared.writes, hasMore: tray?.its.items.isEmpty == false, onAdd: tray == nil ? nil : { isAdding.toggle() })
+      }
+      .animation(still ? nil : Animation.small, value: isAdding)
+      .animation(still ? nil : Animation.small, value: tray?.its.items.map { $0.id })
+      .frame(maxWidth: Room.widest)
+      .padding(.horizontal, Room.side)
+      .padding(.bottom, 8)
     }
+  }
+  /// What else can be sent, or the way to put that away again.
+  private var plus: Act? {
+    guard tray != nil, isAdding else { return add }
+    return Act(id: "whole", label: "Put these away", glyph: "close")
+  }
+  private var naming: some View {
+    ScrollView(.horizontal) {
+      HStack(spacing: 8) {
+        ForEach(names) { who in
+          Button { native.press(who) } label: {
+            Text(who.label).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main).padding(.horizontal, 16).frame(minHeight: Look.tap).contentShape(Capsule())
+          }
+          .buttonStyle(Pressing())
+          .glass(22, live: true)
+          .accessibilityLabel("Name \(who.label)")
+        }
+      }
+    }
+    .scrollIndicators(.hidden)
+    .scrollClipDisabled()
   }
 
   // MARK: The thread
@@ -82,6 +129,7 @@ struct ChatPage: View {
     ScrollView {
       VStack(spacing: Room.between) {
         ForEach(rest) { part in PartView(part) }
+        if let later = talk?.later { ActButton(later).padding(.top, 8) }
         if paper.hasMore { NewerLine() }
         if paper.waiting == true { ProgressView().frame(maxWidth: .infinity, minHeight: 60).accessibilityLabel("Opening") }
       }
@@ -158,6 +206,21 @@ struct ChatPage: View {
       if place.turn == mine { arrived() }
     }
   }
+  /// Come to from a notice, or from what was found: it’s there as the page is, and lit for a moment.
+  private func opens(at id: String) {
+    place.goes = true
+    place.turn += 1
+    let mine = place.turn
+    isAtFoot = false
+    Task { @MainActor in
+      // (once it’s been laid out, as it would otherwise still be put at its foot)
+      try? await Task.sleep(for: .milliseconds(60))
+      position.scrollTo(id: id, anchor: .center)
+      TalkHolds.shared.light(id)
+      try? await Task.sleep(for: .milliseconds(600))
+      if place.turn == mine { arrived() }
+    }
+  }
   /// It’s there, or they’ve taken hold of it on the way.
   private func arrived() {
     guard place.goes else { return }
@@ -168,12 +231,22 @@ struct ChatPage: View {
 
   private func toFoot() {
     place.goes = false
+    // (the newest aren’t here: the page fetches them, and opens at its foot)
+    if talk?.later != nil { native.press("newest") }
     withAnimation(still ? nil : Animation.page) { position.scrollTo(edge: .bottom) }
     isAtFoot = true
     hasNew = false
   }
 
   private func came(_ change: TalkChange, _ now: [TalkPart.Said]) {
+    // (some were let go of at the other end for these: what they were reading is where it was)
+    if let stay = talk?.stay, place.stayed != stay, now.contains(where: { $0.id == stay }) {
+      place.stayed = stay
+      place.hasEarlier = false
+      asked = nil
+      position.scrollTo(id: stay, anchor: place.top < 800 ? .top : .bottom)
+      return
+    }
     switch change {
     case .none: break
     case .top: place.hasEarlier = true
@@ -227,6 +300,8 @@ struct ChatPage: View {
   var goes = false
   var turn = 0
   var isTheirs = false
+  /// The last that was kept where it was as others came and went round it.
+  var stayed: String?
   /// They’ve scrolled it themselves, so what’s before may be wanted.
   var hasMoved = false
   /// Earlier ones have just been put in over what they’re reading.

@@ -176,6 +176,11 @@ struct ChoosePart: Codable, Equatable {
   var on: String
 }
 struct FieldPart: Codable, Equatable {
+  /// Put in the box whatever’s in it, once for each `n`.
+  struct Fill: Codable, Equatable {
+    var n: Int
+    var text: String
+  }
   /// What’s being answered, over the box, and what stops it.
   struct Re: Codable, Equatable {
     var label: String
@@ -187,11 +192,14 @@ struct FieldPart: Codable, Equatable {
   var text: String?
   var busy: Bool?
   var re: Re?
+  var fill: Fill?
 }
 struct TalkPart: Codable, Equatable {
   struct Other: Codable, Equatable {
     var label: String
     var href: String
+    /// What’s pressed in place of going there: it opens over the chat.
+    var press: String?
   }
   struct Said: Codable, Equatable, Identifiable {
     var id: String
@@ -257,6 +265,10 @@ struct TalkPart: Codable, Equatable {
   var items: [Said]
   var hold: Hold?
   var more: Act?
+  /// The one it’s opened at, the one that stays where it is while others come and go round it, and what asks for those after the last of these.
+  var at: String?
+  var stay: String?
+  var later: Act?
 }
 struct HoursPart: Codable, Equatable {
   struct Hour: Codable, Equatable {

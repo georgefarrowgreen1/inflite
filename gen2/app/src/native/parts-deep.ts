@@ -86,8 +86,11 @@ export interface Long {
   /** there's more: told once as the last ten are near */ next?: string; /** several are being picked */ chosen?: { says: string; acts: Act[] };
   /** months down the right edge, each the group it goes to */ edge?: { group: string; label: string }[]; none?: { title: string; text?: string; acts?: Act[] };
 }
-export type DeepParts = Of<'deep', Deep> | Of<'deepSay', DeepSay> | Of<'deepFacts', DeepFacts> | Of<'deepSplit', DeepSplit> | Of<'deepDays', DeepDays> | Of<'deepBests', DeepBests> | Of<'deepTable', DeepTable> | Of<'deepMonth', DeepMonth> | Of<'deepWrite', DeepWrite> | Of<'ask1', AskOne> | Of<'rows', Long>;
-export const DEEP_KINDS: readonly DeepParts['k'][] = ['deep', 'deepSay', 'deepFacts', 'deepSplit', 'deepDays', 'deepBests', 'deepTable', 'deepMonth', 'deepWrite', 'ask1', 'rows'];
+/* ---- what goes with a message ---- */
+/** Over the box in a chat: what's going, in order, and what else can be sent. An item's pressed for its own `acts`, `<id>:out:<item>` takes one out, and `<id>:move` is told "item:place" once it's been carried there. `open`: it's come to with the rest showing. */
+export interface Tray { items: { id: string; name: string; glyph: string; /** its picture's key */ pic?: string; /** on its corner: how long, or "Once" */ note?: string; bad?: true; acts: Act[] }[]; tools: Act[]; says?: string; open?: true }
+export type DeepParts = Of<'deep', Deep> | Of<'deepSay', DeepSay> | Of<'deepFacts', DeepFacts> | Of<'deepSplit', DeepSplit> | Of<'deepDays', DeepDays> | Of<'deepBests', DeepBests> | Of<'deepTable', DeepTable> | Of<'deepMonth', DeepMonth> | Of<'deepWrite', DeepWrite> | Of<'ask1', AskOne> | Of<'rows', Long> | Of<'tray', Tray>;
+export const DEEP_KINDS: readonly DeepParts['k'][] = ['deep', 'deepSay', 'deepFacts', 'deepSplit', 'deepDays', 'deepBests', 'deepTable', 'deepMonth', 'deepWrite', 'ask1', 'rows', 'tray'];
 /** As many places as a picture may have. */
 export const STOPS = 400;
 
