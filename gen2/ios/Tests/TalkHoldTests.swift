@@ -56,7 +56,7 @@ final class TalkHoldTests: XCTestCase {
     XCTAssertEqual(TalkHold.rows(hold, can: ["details", "later", "mark", "answer"], more: false).map(\.id), ["answer", "later"], "in their own order, and one it doesn’t know is kept")
     XCTAssertEqual(TalkHold.rows(hold, can: ["details", "later", "mark", "answer"], more: true).map(\.id), ["details"])
     XCTAssertEqual(TalkHold.rows(hold, can: [], more: false), [])
-    XCTAssertEqual(TalkHold.press("hide", "m4"), "hide:m4")
+    XCTAssertEqual(TalkHold.key("hide", "m4"), "hide:m4")
   }
 
   func testWhatsSaidOfIt() throws {

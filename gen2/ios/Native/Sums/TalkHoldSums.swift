@@ -53,8 +53,8 @@ enum TalkHold {
 
   /// In the order they’re said. One this app doesn’t know has its words all the same, and is pressed by its id.
   static func rows(_ hold: TalkPart.Hold, can: [String], more: Bool) -> [TalkPart.HoldAct] { hold.acts.filter { can.contains($0.id) && ($0.more == true) == more } }
-  /// What’s pressed: what’s to be done, and with which.
-  static func press(_ act: String, _ id: String) -> String { "\(act):\(id)" }
+  /// What the page knows it by when it’s pressed: what’s to be done, and with which.
+  static func key(_ act: String, _ id: String) -> String { "\(act):\(id)" }
 
   // MARK: Where everything goes
 

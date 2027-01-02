@@ -78,7 +78,7 @@ import UIKit
     let mine = turn
     pressed[id] = Pressed(r: value, turn: mine)
     shut()
-    native.press(TalkHold.press("mark", id), value: value)
+    native.press(TalkHold.key("mark", id), value: value)
     AccessibilityNotification.Announcement(value.isEmpty ? "\(name) taken off" : name).post()
     Task { @MainActor in
       // (if the page never says so, it wasn’t done, and it goes back to how it is)
@@ -113,7 +113,7 @@ import UIKit
     case "select": reading = said.text
     case "answer": answer(said.id, native: native)
     default:
-      let its = Act(id: TalkHold.press(act.id, said.id), label: act.label, kind: act.kind, sure: act.sure)
+      let its = Act(id: TalkHold.key(act.id, said.id), label: act.label, kind: act.kind, sure: act.sure)
       returns = act.sure != nil
       if act.sure == nil { native.press(its) } else {
         asking = its
@@ -125,7 +125,7 @@ import UIKit
   }
   func answer(_ id: String, native: Native) {
     returns = false
-    native.press(TalkHold.press("answer", id))
+    native.press(TalkHold.key("answer", id))
     writes += 1
   }
 
