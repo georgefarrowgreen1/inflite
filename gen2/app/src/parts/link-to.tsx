@@ -12,7 +12,7 @@ export function useLinkSheet(writer: { current: Writer | null }) {
 }
 function LinkTo({ now, words, onPick, onClose }: { now: string | null; words: string; onPick: (to: string | null) => void; onClose: () => void }) {
   const [to, set] = useState(now ?? ''), [error, setError] = useState(''), save = () => { const u = typedLink(to); if (!u) { setError('That doesn’t look like an address. Try one like example.com.'); return; } onPick(u); };
-  return <Sheet title={now ? 'Change the link' : 'Add a link'} onClose={onClose} footer={<>{now && <Button kind="bad" onClick={() => onPick(null)}>Take it off</Button>}<Button kind="go" onClick={save}>{now ? 'Save' : 'Add'}</Button></>}>
+  return <Sheet of="" title={now ? 'Change the link' : 'Add a link'} onClose={onClose} footer={<>{now && <Button kind="bad" onClick={() => onPick(null)}>Take it off</Button>}<Button kind="go" onClick={save}>{now ? 'Save' : 'Add'}</Button></>}>
     <Field label="Where does it go?" inputMode="url" value={to} onInput={(v) => { set(v); setError(''); }} error={error || undefined} hint={words ? `From “${words.length > 60 ? `${words.slice(0, 60)}…` : words}”` : 'Choose some words first to make them the link. Otherwise the address is what shows.'} placeholder="example.com" autoFocus onEnter={save} />
     {now && typedLink(now) && <Button href={now} glyph="link">Open it</Button>}</Sheet>;
 }

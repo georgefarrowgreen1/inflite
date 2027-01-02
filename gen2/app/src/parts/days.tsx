@@ -100,13 +100,13 @@ export function Glance({ by, ...p }: GlanceProps) { return by === 'week' ? <Week
 const Turn = ({ title, was, next, onTurn }: { title: string; was: string; next: string; onTurn: (by: number) => void }) => <Line spread><RoundButton glyph="back" label={was} onClick={() => onTurn(-1)} /><Text strong live>{title}</Text><RoundButton glyph="next" label={next} onClick={() => onTurn(1)} /></Line>;
 function Week({ day, space, hrefOf, onClose }: Omit<GlanceProps, 'by'>) {
   const { today } = useNow(), [from, set] = useState(mondayOf(day)), r = useDays({ from, to: addDays(from, 7) }, space), n = daysFrom(mondayOf(today), from) / 7;
-  return <Sheet title={n === 0 ? 'This week' : n === 1 ? 'Next week' : n === -1 ? 'Last week' : 'A week'} onClose={onClose}><Turn title={weekName(from, today)} was="The week before" next="The week after" onTurn={(by) => set(addDays(from, by * 7))} />
+  return <Sheet of="" title={n === 0 ? 'This week' : n === 1 ? 'Next week' : n === -1 ? 'Last week' : 'A week'} onClose={onClose}><Turn title={weekName(from, today)} was="The week before" next="The week after" onTurn={(by) => set(addDays(from, by * 7))} />
     <Ready of={r} what="That week" lines={7}>{(d) => <Rows>{d.days.map((x) => <Row key={x.date} wrap title={dayName(x.date, today)} detail={sumUp(x)} href={hrefOf(x.date)} on={x.date === day} />)}</Rows>}</Ready></Sheet>;
 }
 const HEADS = Array.from({ length: 7 }, (_, i) => { const long = weekdayName(addDays('2026-12-21', i)); return { long, short: long.slice(0, 1) }; });
 function MonthOf({ day, space, hrefOf, onClose }: Omit<GlanceProps, 'by'>) {
   const { today } = useNow(), [month, set] = useState(firstOf(day)), [typed, type] = useState(''), weeks = weeksOf(month), r = useRoute('day.get', { query: { from: weeks[0]![0]!, to: addDays(weeks.at(-1)![6]!, 1), ...(space ? { space } : {}) } }), on = new Map(r.data?.days.map((d) => [d.date, d.moments.length]));
-  return <Sheet title="Pick a day" onClose={onClose}><Turn title={monthTitle(month, today)} was={monthTitle(monthBy(month, -1), today)} next={monthTitle(monthBy(month, 1), today)} onTurn={(by) => set(monthBy(month, by))} />
+  return <Sheet of="" title="Pick a day" onClose={onClose}><Turn title={monthTitle(month, today)} was={monthTitle(monthBy(month, -1), today)} next={monthTitle(monthBy(month, 1), today)} onTurn={(by) => set(monthBy(month, by))} />
     {r.error && !r.waiting && (r.data ? <Older of={r} /> : <Text size={2} tone="mut">{`What’s on each day couldn’t be read. ${r.error.message}`}</Text>)}
     <Month label={monthTitle(month, today)} heads={HEADS} onPick={onClose} weeks={weeks.map((w) => w.map((d) => ({ day: d, n: on.get(d) ?? 0, label: daySaid(d, on.get(d), today), href: hrefOf(d), today: d === today, on: d === day, out: d.slice(0, 7) !== month.slice(0, 7) })))} />
     <Line><Field label="Or a date" type="date" value={typed} onInput={type} />{isDay(typed) && <Button href={hrefOf(typed)} onClick={onClose}>{`Go to ${dayName(typed, today)}`}</Button>}</Line></Sheet>;

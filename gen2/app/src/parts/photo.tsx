@@ -23,7 +23,7 @@ export function YourPhoto() {
     <div ref={first}><Line gap={2}><FileButton glyph="image" accept={PICTURES} disabled={away} onPick={(f) => choose(f[0]!)}>{src ? 'Change your photo' : 'Add a photo'}</FileButton>{src && <Button disabled={away} onClick={() => { doing.clear(); leave(true); }}>Take it away</Button>}</Line></div>
     <Text size={2} tone="mut">{`People you share a space with see it.${both ? ' So do your friends in the older Chat.' : ''}`}</Text><NeedsConnection>Changing your photo needs a connection.</NeedsConnection></Stack></Grow></Line>
     {/* (one that was closed while it was being saved ends later, and the one that's open by then isn't it) */}{from && <Choosing from={from} onOther={choose} onClose={() => choose((now) => now === from ? null : now)} />}
-    {leaving && <Sheet title="Take your photo away?" onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>Keep it</Button><Button kind="bad" disabled={!!doing.busy || away} onClick={() => { void gone(); }}>Take it away</Button></>}>
+    {leaving && <Sheet of="" title="Take your photo away?" onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>Keep it</Button><Button kind="bad" disabled={!!doing.busy || away} onClick={() => { void gone(); }}>Take it away</Button></>}>
       <Text>{`The first letter of your name takes its place, for everyone who sees it${both ? ', in the older Chat too' : ''}. It isn’t kept, so to have it back you’d choose the picture again.`}</Text><Trouble of={doing.error} /></Sheet>}</>;
 }
 
@@ -37,6 +37,6 @@ function Choosing({ from, onOther, onClose }: { from: File; onOther: (f: File) =
       await call('photo.put', { body }); await again(); await fetched(faceOf(me.peek()?.account));
     }); if (r.ok) { onClose(); say('Your photo’s changed'); }
   };
-  return <Sheet title="Your photo" onClose={onClose} footer={<><FileButton glyph={null} accept={PICTURES} disabled={busy} onPick={(f) => onOther(f[0]!)}>Choose another</FileButton><Button kind="go" disabled={!kept || busy || !online.value} onClick={() => { void save(); }}>{busy ? 'Saving' : 'Save'}</Button></>}>
+  return <Sheet of="" title="Your photo" onClose={onClose} footer={<><FileButton glyph={null} accept={PICTURES} disabled={busy} onPick={(f) => onOther(f[0]!)}>Choose another</FileButton><Button kind="go" disabled={!kept || busy || !online.value} onClick={() => { void save(); }}>{busy ? 'Saving' : 'Save'}</Button></>}>
     {src && <Crop src={src} label="Your photo" onChange={keep} />}<Trouble of={doing.error} /><NeedsConnection>Changing your photo needs a connection.</NeedsConnection></Sheet>;
 }
