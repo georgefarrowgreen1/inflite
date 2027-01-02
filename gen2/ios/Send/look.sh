@@ -14,10 +14,22 @@ for k in sorted(at, key=lambda k:(at[k],-len(k)), reverse=True):
 [ -n "$phone" ] || { echo "::error::There’s no iPhone with iOS 26 or 27 on this Mac."; xcrun simctl list devices available | head -30; exit 1; }
 xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b > /dev/null
 bad=0
+# What the presses are at when nothing more is said of them for a while: a run that's stopped for taking too long otherwise says nothing at all
+quiet() { # LOG
+  local was=-1 now n=0 pid
+  while sleep 60; do
+    now=$(stat -f %z "$1" 2>/dev/null || echo 0); if [ "$now" = "$was" ]; then n=$((n + 1)); else n=0; fi; was=$now
+    case $n in 6|14|30) ;; *) continue;; esac
+    echo "QUIET for $n minutes, and the last of it was:"; tail -12 "$1" | cut -c1-240 | sed 's/^/QUIET /'; ps -Ao %cpu,etime,comm -r | head -8 | cut -c1-160 | sed 's/^/QUIET /'
+    pid=$(pgrep -nx InFlite) && { sample "$pid" 2 -file "$out/quiet-$n.txt" > /dev/null 2>&1; sed -n '/Call graph/,$p' "$out/quiet-$n.txt" | head -90 | cut -c1-220 | sed 's/^/QUIET /'; }
+  done
+}
 tests() { # NAME "WHICH…" ["ALL BUT…"]
+  # (a press that never ends is stopped, said to have failed, and the rest go on. The first page any app shows on a new Mac can take eleven minutes)
+  local long=() eye=""; [ "$1" = touches ] && { long=(-test-timeouts-enabled YES -default-test-execution-time-allowance 1200 -maximum-test-execution-time-allowance 1200); quiet "$out/$1.log" & eye=$!; }
   local which=() one; for one in $2; do which+=(-only-testing:"$one"); done; for one in ${3:-}; do which+=(-skip-testing:"$one"); done
   TEST_RUNNER_VALLEY_OUT="$out/valley" xcodebuild test-without-building -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "platform=iOS Simulator,id=$phone" \
-    -derivedDataPath "$made" "${which[@]}" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/$1.log" | { if [ "$1" = touches ]; then grep --line-buffered -E "Test Case .*(passed|failed)|error:" | sed -l "s/^/AS IT GOES /" | cut -c1-300; else cat > /dev/null; fi; }; local was=${PIPESTATUS[0]}
+    -derivedDataPath "$made" "${which[@]}" ${long[@]+"${long[@]}"} CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/$1.log" | { if [ "$1" = touches ]; then grep --line-buffered -E "Test Case .*(passed|failed)|error:" | sed -l "s/^/AS IT GOES /" | cut -c1-300; else cat > /dev/null; fi; }; local was=${PIPESTATUS[0]}; [ -z "$eye" ] || kill "$eye" 2> /dev/null
   grep -E "Test Case .*(passed|failed)|Executed .* tests|^WARM |^STEP " "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-9000 | head -40; return $was
 }
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
