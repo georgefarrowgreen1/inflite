@@ -56,10 +56,10 @@ const styled = new Map<string, Promise<void>>();
 const styles = (href: string) => { let had = styled.get(href); if (!had) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; had = new Promise<void>((ok, no) => { l.onload = () => ok(); l.onerror = () => { l.remove(); styled.delete(href); no(new Error('The map’s styles didn’t come.')); }; }); styled.set(href, had); document.head.appendChild(l); } return had; };
 /** What the radar last said of a place, for the page beside the map. */
 export const seen = signal<Seen | null>(null);
-/** The latest there is to put on it, and what puts it on the map that's open. */
-let told: OnMap | null = null, put: ((on: OnMap) => void) | null = null;
+/** The latest there is to put on it, and what puts it on each map that's open. (There are two for a moment when the look or the units change as it's being opened, and the one that's going may be done last: it only ever takes itself away.) */
+let told: OnMap | null = null; const puts = new Set<(on: OnMap) => void>();
 /** Puts what's newer on the map that's open, or on the one that's being opened as soon as it is. Null once there's no map. */
-export const tell = (on: OnMap | null): void => { told = on; if (on) put?.(on); };
+export const tell = (on: OnMap | null): void => { told = on; if (on) for (const put of puts) put(on); };
 /** The map's middle. It gives the one halfway in degrees, which on a flat map of a round world isn't quite the one halfway up the screen. */
 export const middleOf = (s: { zoom: number; centre: Spot | null } | null, tall: number): Spot | null => s?.centre ? { lat: Math.atan(Math.tan(s.centre.lat * Math.PI / 180) * Math.cosh(tall / 256 / 2 ** s.zoom * Math.PI)) * 180 / Math.PI, lon: ((s.centre.lon + 180) % 360 + 360) % 360 - 180 } : null;
 /** How long a time someone has moved the map to is left as it is, before the map's brought up to date and back to now. */
@@ -75,7 +75,7 @@ export async function rainMap(card: HTMLElement, first: OnMap, light: boolean, t
     const was = on.f; on = next; const { f } = on; if (f.lat !== was.lat || f.lon !== was.lon) { r.place(f.lat, f.lon); tells.moved(null); }
     r.mark({ ...warm(f.now.temp), icon: '', name: f.place }); r.others(on.others.filter((p) => !near(p, f)).map((p) => ({ name: p.label, lat: p.lat, lon: p.lon, ...(p.now ? warm(p.now.temp) : { temp: '' }), go: p.open })));
     r.warnings(on.warnings.map(drawn));
-  }; all(on); put = all;
+  }; all(on); puts.add(all);
   // (made again, for the other theme or other units, or once there's a connection, it's back over its place)
   tells.moved(null);
   // (the map says it in words for a screen reader, once the radar's in, and again as it changes)
@@ -85,5 +85,5 @@ export async function rainMap(card: HTMLElement, first: OnMap, light: boolean, t
   // (left open, it's brought up to date each minute, and as soon as it's looked at again; but not while someone's looking at another time on it)
   const bar = card.querySelector('.radar-bar'), used = ['input', 'keydown', 'click'] as const; let last = 0; const touched = () => { last = Date.now(); }; for (const e of used) bar?.addEventListener(e, touched);
   const fresh = () => { if (!document.hidden && Date.now() - last >= LEFT) r.refresh(); }, each = setInterval(fresh, 6e4); document.addEventListener('visibilitychange', fresh);
-  return () => { clearInterval(each); document.removeEventListener('visibilitychange', fresh); o.disconnect(); settled.disconnect(); for (const e of used) bar?.removeEventListener(e, touched); if (put === all) put = null; r.destroy(); };
+  return () => { clearInterval(each); document.removeEventListener('visibilitychange', fresh); o.disconnect(); settled.disconnect(); for (const e of used) bar?.removeEventListener(e, touched); puts.delete(all); r.destroy(); };
 }
