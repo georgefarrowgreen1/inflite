@@ -2013,7 +2013,7 @@ Bills, subscriptions, cash and investments. `money.get`
 
 Read a bank statement (CSV, OFX or QIF). `money.import`
 
-- Who: signed in, not a guest. At most 10 a minute
+- Who: signed in, not a guest. At most 30 a minute
 - Sent in the body: `{ account: string, text: string, save?: boolean, currency?: string }`
 - Answer: `{ found: whole number, fresh: whole number, first: string | null, last: string | null, sample: { date: string, payee: string, amount: whole number, currency: string }[], matched: whole number, passed: { title: string, days: string[] }[], skipped: whole number, marked: whole number, changed: { title: string, was: whole number, now: whole number, currency: string }[], journal?: string }`
 
