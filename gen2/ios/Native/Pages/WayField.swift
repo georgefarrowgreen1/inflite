@@ -53,6 +53,15 @@ struct WayField: View {
     }
     .onChange(of: typed) { _, now in changed(now) }
     .onChange(of: part) { _, now in if let its = WayTyping.takes(now, over: typed, since: Date().timeIntervalSince(last)) { given = its; typed = its } }
+    // (what it said just after a letter was typed is looked at again once that’s been long enough ago, or a field the page had emptied by then would look full here for good)
+    .task(id: part) {
+      guard part.typed != true, part.value != typed else { return }
+      try? await Task.sleep(nanoseconds: UInt64((WayTyping.settles + 0.1) * 1_000_000_000))
+      if !Task.isCancelled, let its = WayTyping.takes(part, over: typed, since: Date().timeIntervalSince(last)) {
+        given = its
+        typed = its
+      }
+    }
     .onChange(of: isIn) { _, now in if !now { tell("\(id):out", nil) } }
   }
 
@@ -83,9 +92,9 @@ struct WayField: View {
     case .line:
       TextField(part.label, text: $typed, prompt: hint)
         .font(.body)
-        .keyboardType(part.kind == "email" ? .emailAddress : .default)
+        .keyboardType(part.kind == "email" ? .emailAddress : part.kind == "url" ? .URL : .default)
         .textContentType(content)
-        .textInputAutocapitalization(part.kind == "email" ? .never : .words)
+        .textInputAutocapitalization(WayTyping.isAddress(part) ? .never : .words)
         .autocorrectionDisabled()
         .submitLabel(.go)
         .onSubmit(enter)

@@ -78,6 +78,7 @@ export function readWay(root: Element, eyes: WayEyes): WayRead {
     if (e.matches('.i-empty')) { add(say(said(e.querySelector('b')), { strong: true })); for (const c of e.querySelectorAll(':scope > p')) go(c); const acts = pressed(e).map(act); if (acts.length) add({ id: id('acts', acts[0]!.label), k: 'acts', acts }); return; }
     if (e.matches('.i-card') && !e.querySelector(`.i-field, .i-ls, .i-card ${PRESS}`)) { const title = said(e.firstElementChild), text = said(e.querySelector('.i-card-p')); if (title && text && !pressed(e).length) return add({ id: id('told', title), k: 'told', items: [{ id: id('it', title), title, text }] }); }
     if (e.matches(PRESS)) { if (e.matches('.i-b1-copy *')) return; const a = act(e); return add({ id: id('acts', a.label), k: 'acts', acts: [a] }); }
+    /* (what an app can't see is a line of its own there, and so a sentence of its own here) */ if (e.matches('.i-reach-off')) { const off = e.querySelector('b'); add(say(said(off))); add(say(tidy([...e.childNodes].filter((c) => c !== off).map((c) => c.textContent).join('')), { quiet: true })); return; }
     if (e.matches('ol')) { [...e.children].forEach((c, i) => add(say(said(c), { dot: `${i + 1}.` }))); return; } if (e.matches('ul') && !e.querySelector(HOLDS.replaceAll('ul, ', ''))) { for (const c of e.children) add(say(said(c), { dot: '•' })); return; }
     if (e.matches('h2, h3')) { const text = said(e); if (text) add({ id: id('head', text), k: 'head', text }); return; }
     if (e.matches('p, .i-text') && !e.querySelector('.i-day-links') || !e.querySelector(HOLDS)) {

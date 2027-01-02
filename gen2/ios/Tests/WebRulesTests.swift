@@ -202,6 +202,15 @@ final class WebRulesTests: XCTestCase {
     XCTAssertEqual(Untold.end(of: Untold.One(what: .shares, at: then).again, now: then), .drop)
   }
 
+  /// A recovery key, a code or a password is for the step it was typed on, and that went with its page.
+  func testWhatsTypedToSignInIsNeverKeptForAnotherPage() {
+    func end(_ id: String, _ value: String?) -> Untold.End { Untold.end(of: Untold.One(what: .press(at: NativePaths.wayIn, id: id, value: value), at: then), now: then.addingTimeInterval(1)) }
+    XCTAssertEqual(end("type:a1-3", "K7QP"), .drop)
+    XCTAssertEqual(end("type:a1-3:enter", nil), .drop)
+    XCTAssertEqual(end("act:Let it in", nil), .say, "what’s asked next may be something else")
+    XCTAssertEqual(end("in", nil), .again, "the first page is the same one again")
+  }
+
   func testALinkTakesThePlaceOfWhereTheyWereGoing() {
     var untold = Untold()
     untold.wait(Untold.One(what: .go("/week"), at: then))

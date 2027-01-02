@@ -1,0 +1,6 @@
+tests/e2e/own-wayin.test.ts
+tests/e2e/signed-out.test.ts tests/e2e/come-back.test.ts
+tests/e2e/native.test.ts
+tests/e2e/native-locks.test.ts tests/e2e/native-trust.test.ts
+tests/e2e/native-slow.test.ts tests/e2e/native-read.test.ts
+tests/e2e/glass.test.ts tests/e2e/native-whole.test.ts

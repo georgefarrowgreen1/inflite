@@ -151,6 +151,8 @@ struct Untold {
     case .press(let path, let id, _):
       // (what’s open over a page goes with the page, and so does what could be undone)
       if path == NativePaths.over { return id == "close" ? .drop : .say }
+      // (a step of signing in is another one by the time there’s a page again: what was typed there isn’t kept to be told to that, and nothing’s said yes to there by itself. The first page’s own have no colon)
+      if path == NativePaths.wayIn, id.contains(":") { return id.hasPrefix("type:") ? .drop : .say }
       return one.careful || id.hasPrefix("said:") || isOver ? .say : .again
     // (the rest is how something is, and it’s told again as that changes)
     default: return .drop

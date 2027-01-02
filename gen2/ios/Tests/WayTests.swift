@@ -62,12 +62,15 @@ final class WayTests: XCTestCase {
     XCTAssertEqual(WayTyping.look(input { $0.kind = "password" }), .password)
     XCTAssertEqual(WayTyping.look(input { $0.kind = "long" }), .long)
     XCTAssertEqual(WayTyping.look(input { $0.kind = "email" }), .line)
+    XCTAssertTrue(WayTyping.isAddress(input { $0.kind = "url" }), "an invitation’s link, which begins with a small letter")
+    XCTAssertFalse(WayTyping.isAddress(input { $0.fill = "name" }))
   }
   func testWhatsTypedStaysAsItsTyped() {
     let typed = input { $0.typed = true }, empty = input { _ in }, its = input { $0.value = "Ben" }
     XCTAssertNil(WayTyping.takes(typed, over: "K7QP", since: 60), "the page says only that something is")
     XCTAssertEqual(WayTyping.takes(empty, over: "K7QP", since: 5), "", "it’s been cleared there")
     XCTAssertNil(WayTyping.takes(empty, over: "K", since: 0.1), "said before that letter was typed")
+    XCTAssertEqual(WayTyping.takes(empty, over: "K", since: WayTyping.settles + 0.1), "", "and looked at again after that")
     XCTAssertEqual(WayTyping.takes(its, over: "", since: 60), "Ben")
     XCTAssertNil(WayTyping.takes(its, over: "Ben", since: 60))
   }
