@@ -1,7 +1,7 @@
 // What's said over a ride in Astra, for the iPhone app to draw as its own (RideGlass): every figure and every button, with only the world behind them the engine's picture. Pure: what they're read from and what they do is ride-glass.tsx's.
 import { zoneOf } from '@inflite/ui/more/written.ts';
 import type { Frame } from '@inflite/astra/rules/pair.js';
-import { READ, ahead, near, step, wayDetail, type PhoneSide } from '../screens/astra/phone-say.ts';
+import { READ, ahead, near, pack, step, wayDetail, type PhoneSide } from '../screens/astra/phone-say.ts';
 import { wayId } from './astra-paper.ts';
 import type { Act } from './paper.ts';
 import type { Glass, GlassFig, GlassPick, GlassWho } from './parts-astra.ts';
@@ -24,11 +24,11 @@ export const plainly = (text: string): string => text.replaceAll(' · ', ', ').r
 /** How loud it is, as one of five; or as it was left, where that's none of them. */
 const loudness = (n: number): GlassPick => ({ id: 'volume', label: 'How loud it is', on: String(Math.max(0, n)), items: [...new Set([0, 25, 50, 75, 100, Math.max(0, n)])].sort((a, b) => a - b).map((v) => ({ id: String(v), label: v ? `${v}%` : 'Off' })) });
 export function rideGlass({ frame: f, roads, asked, ftp, knobs, told, map, watts, riders, who, joins, volume }: RideOver): Glass {
-  const fig = (id: string, r: { value: string; unit: string; said: string }, more: Partial<GlassFig> = {}): GlassFig => ({ id, ...r, ...more }), lap = roads?.lapOf(f), now = step(f, 0), road = roads && f.ahead.length > 1 ? ahead(f, roads.heights(f)) : null, j = roads?.junction(f) ?? null;
+  const fig = (id: string, r: { value: string; unit: string; said: string }, more: Partial<GlassFig> = {}): GlassFig => ({ id, ...r, ...more }), lap = roads?.lapOf(f), now = step(f, 0), beside = f.pack?.count ? pack(f)?.[0]?.said : undefined, says = [lap && `Lap ${lap.lap} of ${lap.laps}`, beside].filter(Boolean).join(', '), road = roads && f.ahead.length > 1 ? ahead(f, roads.heights(f)) : null, j = roads?.junction(f) ?? null;
   const dials = knobs.filter((k) => k.of === 'dial'), less = dials.find((k) => k.name.startsWith('Decrease ')), what = less?.name.slice(9), more = dials.find((k) => k.name === `Increase ${what}`), rest = knobs.filter((k) => k !== less && k !== more);
   const called = what === 'Sim watts' ? 'Your watts' : what === 'Intensity' ? 'How hard it is' : 'What it asks of you', act = (k: Knob): Act => ({ id: knobId(k), label: word(k), ...(k.on ? { on: true } : {}), ...(k.off ? { off: true } : {}) });
   return {
-    is: 'ride', place: map ? 'The map' : roads?.roadName(f) ?? 'Your ride', ...(lap ? { says: `Lap ${lap.lap} of ${lap.laps}` } : {}),
+    is: 'ride', place: map ? 'The map' : roads?.roadName(f) ?? 'Your ride', ...(says ? { says } : {}),
     main: fig('power', READ.power(f), ftp && f.pwr !== undefined ? { zone: zoneOf(f.pwr / ftp) } : {}),
     figs: [fig('speed', READ.speed(f)), ...(f.hr === undefined ? [] : [fig('heart', READ.heart(f), { heart: true })]), ...(f.cad === undefined ? [] : [fig('cadence', READ.cadence(f))]), fig('time', READ.time(f)), fig('far', READ.far(f)), fig('slope', READ.slope(f))].slice(0, 6),
     ...(road && !map ? { ahead: { points: road.points.slice(0, MOST).map((p) => Math.round(p.height * 10) / 10), value: road.climb, detail: road.length, said: road.said } } : {}),

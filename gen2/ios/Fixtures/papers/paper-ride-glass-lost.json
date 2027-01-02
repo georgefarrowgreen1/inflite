@@ -1,0 +1,141 @@
+{
+ "at": "/astra/ride",
+ "title": "Keswick hills",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "Keswick hills"
+  }
+ ],
+ "glass": {
+  "is": "ride",
+  "place": "Keswick hills",
+  "says": "Lap 1 of 2",
+  "main": {
+   "id": "power",
+   "value": "–",
+   "unit": "watts",
+   "said": "No power"
+  },
+  "figs": [
+   {
+    "id": "speed",
+    "value": "28.4",
+    "unit": "km/h",
+    "said": "28.4 kilometres an hour"
+   },
+   {
+    "id": "heart",
+    "value": "142",
+    "unit": "heart rate",
+    "said": "142 beats a minute",
+    "heart": true
+   },
+   {
+    "id": "time",
+    "value": "48:12",
+    "unit": "time",
+    "said": "48 minutes 12 seconds"
+   },
+   {
+    "id": "far",
+    "value": "21.6",
+    "unit": "km",
+    "said": "21.6 kilometres"
+   },
+   {
+    "id": "slope",
+    "value": "4.2%",
+    "unit": "slope",
+    "said": "4.2% up"
+   }
+  ],
+  "ahead": {
+   "points": [
+    0.1,
+    3.3,
+    6.4,
+    8.9,
+    10.9,
+    12.3,
+    13.1,
+    13.5,
+    13.8,
+    14.2,
+    14.9,
+    16.1,
+    17.9,
+    20.2,
+    22.9,
+    25.9,
+    29.1,
+    32.2,
+    35,
+    37.4,
+    39.3,
+    40.7,
+    41.5,
+    42,
+    42.1,
+    42.1,
+    42.2,
+    42.3,
+    42.4,
+    42.5,
+    42.4,
+    41.9,
+    40.9,
+    39.3,
+    37.3,
+    34.9,
+    32.3,
+    29.9,
+    27.8,
+    26.4,
+    25.6
+   ],
+   "value": "42 m up",
+   "detail": "next 1 km",
+   "said": "The road ahead: 42 m up in the next 1 km"
+  },
+  "told": "Trainer dropped, riding on. Joining it again",
+  "acts": [
+   {
+    "id": "lap",
+    "label": "Lap",
+    "glyph": "lap"
+   },
+   {
+    "id": "pause",
+    "label": "Pause",
+    "glyph": "pause",
+    "kind": "go"
+   }
+  ],
+  "more": [
+   {
+    "id": "map",
+    "label": "Map",
+    "glyph": "route"
+   },
+   {
+    "id": "do:U-turn",
+    "label": "Turn round"
+   },
+   {
+    "id": "do:Brake",
+    "label": "Brake"
+   },
+   {
+    "id": "do:Weather and sound",
+    "label": "Weather and sound"
+   },
+   {
+    "id": "plain",
+    "label": "Show Astra’s own controls"
+   }
+  ]
+ }
+}

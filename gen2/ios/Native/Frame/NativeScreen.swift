@@ -279,12 +279,20 @@ private struct GalleryScreen: View {
   let paper: Paper
   let native: Native
   @State private var isReady = false
+  private var isOver: Bool {
+    #if DEBUG
+      return Gallery.over != nil
+    #else
+      return false
+    #endif
+  }
 
   var body: some View {
     ZStack {
       Look.ground.ignoresSafeArea()
-      if paper.at == NativePaths.wayIn { WayFirst(paper: paper, native: native) } else if isReady { OwnPages(native: native, shows: true) }
+      if paper.at == NativePaths.wayIn { WayFirst(paper: paper, native: native) } else if isReady, !isOver { OwnPages(native: native, shows: true) }
       #if DEBUG
+        if isOver { GalleryRide() }
         if !Gallery.others.isEmpty || UserDefaults.standard.bool(forKey: "IFHeard") || paper.at == NativePaths.wayIn || !NativePaths.isMade(paper.at) { HeardWords(heard: Gallery.heard) }
       #endif
     }
