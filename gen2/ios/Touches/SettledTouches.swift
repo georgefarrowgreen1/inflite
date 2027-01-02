@@ -1,6 +1,6 @@
 import XCTest
 
-/// Settings’ own pages, as a finger finds them: a row that’s turned on or off anywhere along it, and one that’s one of a few. Each is a made-up page (`-IFGallery`), so nobody answers what’s pressed.
+/// Settings’ own pages, as a finger finds them: a row that’s turned on or off at its end, and one that’s one of a few. Each is a made-up page (`-IFGallery`), so nobody answers what’s pressed.
 @MainActor final class SettledTouches: XCTestCase {
   private var app = XCUIApplication()
 

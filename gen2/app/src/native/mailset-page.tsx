@@ -18,6 +18,7 @@ import { addressesPaper, mailSetPaper, noMailPaper, sendersPaper, whoPaper } fro
 import type { MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { FIRST, notGuest, runsIt, settledAs, useOver, coming } from './settled.tsx';
+import { MORE } from './settled-bits.ts';
 import { sheet, usePaper } from './wires.tsx';
 
 const UP = { href: '/settings/mail', label: 'Mail' }, every5 = { fresh: 5000 };
@@ -45,9 +46,9 @@ function AddressesPage({ at, say }: MakerProps) {
   return null;
 }
 function SendersPage({ at, say }: MakerProps) {
-  const { may, of } = useMailAccess(), route = useRoute('mail.known', may ? { query: { decided: '1' } } : null, every5), [every, all] = useState(false), over = useOver(at), bad = may ? route : of, has = route.data && decidedOf(route.data.people), nameOf = (p: { name: string; address: string }) => plain(p.name) || plain(p.address);
-  usePaper(say, may === false ? noMailPaper('Senders you’ve sorted') : !has ? bad.error && !bad.waiting ? lost('What you’ve decided', bad.error, online.value, { up: UP }) : undefined : sendersPaper({ ...over, all: has.map(({ p, now }) => ({ address: plain(p.address), name: nameOf(p), says: decidedSaid(now), spam: !!now.unwanted })), most: FEW, every }),
-    { ...FIRST, [AGAIN]: () => bad.refresh(), every: () => all(true), ...Object.fromEntries((has ?? []).flatMap(({ p }) => [[`sender:${plain(p.address)}`, () => sheet((shut) => <SenderSheet address={p.address} name={p.name} onClose={shut} />)], [`in:${plain(p.address)}`, () => decide({ address: p.address, unwanted: false }, `Mail from ${nameOf(p)} is let in again`)]])) });
+  const { may, of } = useMailAccess(), route = useRoute('mail.known', may ? { query: { decided: '1' } } : null, every5), [most, all] = useState(FEW), over = useOver(at), bad = may ? route : of, has = route.data && decidedOf(route.data.people), nameOf = (p: { name: string; address: string }) => plain(p.name) || plain(p.address);
+  usePaper(say, may === false ? noMailPaper('Senders you’ve sorted') : !has ? bad.error && !bad.waiting ? lost('What you’ve decided', bad.error, online.value, { up: UP }) : undefined : sendersPaper({ ...over, all: has.map(({ p, now }) => ({ address: plain(p.address), name: nameOf(p), says: decidedSaid(now), spam: !!now.unwanted })), most }),
+    { ...FIRST, [AGAIN]: () => bad.refresh(), every: () => all((n) => n + MORE), ...Object.fromEntries((has ?? []).flatMap(({ p }) => [[`sender:${plain(p.address)}`, () => sheet((shut) => <SenderSheet address={p.address} name={p.name} onClose={shut} />)], [`in:${plain(p.address)}`, () => decide({ address: p.address, unwanted: false }, `Mail from ${nameOf(p)} is let in again`)]])) });
   return null;
 }
 function WhoPage({ at, say }: MakerProps) {

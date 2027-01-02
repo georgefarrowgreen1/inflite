@@ -24,6 +24,8 @@ export const picks = (id: string, title: string, on: string, items: readonly { v
 export const fact = (id: string, title: string, detail?: string | undefined, end?: string | undefined): TuneRow => ({ id, title, ...(detail ? { detail } : {}), ...(end ? { end } : {}) });
 /** Words in a row's own paragraph, and a few of them. */
 export const says = (id: string, text: string | null | undefined | false): Part[] => text ? [{ id, k: 'say', text }] : [];
+/** A long list opens this many more at a time, so that however long it is it can be drawn. */
+export const MORE = 100, moreSaid = (all: number, seen: number, them: string): string => all - seen > MORE ? 'Show more' : `Show all ${them}`;
 /** There's nothing to list yet: why, and what would change that. */
 export const nothing = (id: string, title: string, text: string, acts: Act[] = []): Part[] => [{ id, k: 'none', title, text, ...(acts.length ? { acts } : {}) } as Part];
 export { list, quietly, set, UP };
