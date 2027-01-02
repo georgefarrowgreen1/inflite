@@ -5,11 +5,13 @@ import { add, balance, bill, ME, paid, pays, steady, yearly } from '../../packag
 
 /* ---- InFlite, pretended: what's on this device, and what it's told ---- */
 const TODAY = '2026-12-22', at = (d = TODAY, t = '10:00') => Date.parse(`${d}T${t}:00Z`), ZONE = 'Europe/London', me = signal<{ account: string; zone: string; role: string } | null>(null), online = signal(true), stirred = signal(0), changes = signal(new Map<string, unknown>()), waiting = signal(0);
+/** what's on the device and nothing on the page has named yet: it isn't to hand the first time it's wanted (packages/client, `held`) */ const unheld = new Set<string>();
 let here = new Map<string, Item>(), table = new Map<string, unknown>(), reads = 0, n = 0, slow: Promise<void> | undefined, isShut = false; const said: [string, (() => void) | undefined][] = [], undone: string[] = [], by = new Map<string, () => void>();
 const change = (id: string, go: () => void) => { const was = here.get(id), c = `c${++n}`; go(); by.set(c, () => { if (was) here.set(id, was); else here.delete(id); }); return { id, saved: Promise.resolve({ id, item: null }), kept: Promise.resolve(), undo: async () => {}, c }; };
 const items = {
   all: async (want: (i: Item) => boolean) => { reads++; const now = [...here.values()]; await slow; return now.filter(want); }, make: (x: NewItem) => { const id = `tsk_new${++n}`; return change(id, () => here.set(id, { owner: ME, source: 'inflite', sealed: false, links: [], version: 1, created: '', updated: '', ...x, id } as Item)); },
-  change: (id: string, p: Patch) => { const i = here.get(id); if (!i) throw new CallFailed('not_found'); return change(id, () => here.set(id, patched(i, p))); }, remove: (id: string) => change(id, () => here.delete(id)), undo: async (c: { c: string }) => { undone.push(c.c); by.get(c.c)!(); },
+  now: (id: string) => { const is = unheld.has(id) ? undefined : here.get(id) ?? null; void Promise.resolve().then(() => unheld.delete(id)); return is; },
+  change: (id: string, p: Patch, from?: Item) => { const i = here.get(id); if (!i || !from && unheld.has(id)) throw new CallFailed('not_found'); return change(id, () => here.set(id, patched(i, p))); }, remove: (id: string) => { if (unheld.has(id)) throw new CallFailed('not_found'); return change(id, () => here.delete(id)); }, undo: async (c: { c: string }) => { undone.push(c.c); by.get(c.c)!(); },
 };
 const kept = { get: async (k: string) => table.get(k), set: async (k: string, v: unknown) => { table.set(k, v); } }, ears = new Map<string, Set<(e: unknown) => void>>(), on = globalThis as unknown as Record<string, unknown>; on.addEventListener = (k: string, f: (e: unknown) => void) => { ears.set(k, (ears.get(k) ?? new Set()).add(f)); }; on.removeEventListener = (k: string, f: (e: unknown) => void) => { ears.get(k)?.delete(f); };
 Object.assign(globalThis, { pretend: { changes, failed, items, kept, me, online, shut: () => isShut, stirred, useRoute: () => ({}), waiting, disk: { all: async () => [] }, say: (t: string, go?: () => void) => { said.push([t, go]); } } });
@@ -21,7 +23,7 @@ const base = () => [...pays('2026-08-28', '2026-12-01'), ...steady('2026-09-01',
 let again = async () => {}; const tell = (months = monthsOf(), good = true) => D.tellPurse({ months, today: TODAY, good, again: () => again() }), now = () => D.purseNow(TODAY, ZONE); let leave = () => {};
 /** Somebody new, with this on their device, and the page open. */
 async function begins(all: Item[] = base(), was: Record<string, unknown> = {}): Promise<void> { leave(); me.value = null; await turn(); mock.timers.setTime(at()); here = new Map(all.map((i) => [i.id, i])); table = new Map(Object.entries(was)); said.length = undone.length = reads = 0; slow = undefined; isShut = false; online.value = true; waiting.value = 0; changes.value = new Map(); again = async () => {}; me.value = { account: ME, zone: ZONE, role: 'member' }; leave = D.keepPurse(); await wait(0); }
-afterEach(() => { leave(); leave = () => {}; });
+afterEach(() => { unheld.clear(); leave(); leave = () => {}; });
 const tasks = () => [...here.values()].flatMap((i) => i.type === 'task' ? [i] : []), is = (p: Purse | null | undefined): Purse => { assert.ok(p); return p; };
 
 test('nothing’s said till it’s read, and it isn’t sure until what came in and went out is the same as InFlite has it, every month and currency', async () => {
@@ -103,4 +105,10 @@ test('having InFlite sort it again leaves what somebody else has said of theirs'
 test('a guest’s asked for nothing, here or in the app, and can still stop what they’d said they would do', async () => {
   const ins = bill('Bike insurance', '2027-03-14', -34000, { data: yearly }); await begins([...base(), ins], { 'purse.sure': true }); assert.ok(is(now()).by && is(now()).ahead[0]!.by); me.value = { account: ME, zone: ZONE, role: 'guest' }; const p = is(now()); assert.deepEqual([p.offer, p.by, p.ahead.map((a) => [a.title, a.by])], [null, null, [['Bike insurance', undefined]]]);
   me.value = { account: ME, zone: ZONE, role: 'member' }; D.putBy(is(now())); await wait(0); me.value = { account: ME, zone: ZONE, role: 'guest' }; assert.equal(is(now()).by!.tasks.length, 3); mock.timers.setTime(at('2026-12-31')); assert.equal(is(D.purseNow('2026-12-31', ZONE)).offer, null);
+});
+test('reminders set another day, which nothing else on the page has named, are done with and stopped at the first press', async () => {
+  const ins = bill('Bike insurance', '2027-03-14', -34000, { data: yearly }); await begins([...base(), ins], { 'purse.sure': true }); D.putBy(is(now())); await wait(0); const made = tasks(); assert.ok(made.length > 1);
+  // (InFlite's opened again: they're on the device, and that's all)
+  const opened = async () => { for (const t of made) unheld.add(t.id); await begins([...base(), ins, ...made], { 'purse.sure': true }); }; await opened(); D.stopBy(is(now())); assert.equal(said.at(-1)![0], 'You won’t be reminded about Bike insurance'); assert.equal(tasks().length, 0);
+  await opened(); const p = is(now()); D.didToday({ ...p, offer: { is: 'today', tasks: made.map((t) => t.id) } as Purse['offer'] & object }); assert.equal(said.at(-1)![0], 'Done'); assert.ok(tasks().every((t) => t.data.done));
 });
