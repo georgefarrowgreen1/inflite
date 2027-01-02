@@ -1,0 +1,2 @@
+tests/e2e/native-astra-pages.test.ts
+tests/e2e/native-astra.test.ts

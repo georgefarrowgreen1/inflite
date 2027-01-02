@@ -22,6 +22,7 @@ import { laps, type PhoneSide } from '../screens/astra/phone-say.ts';
 import { ONLY_HERE, useWaiting, waitsSaid } from '../screens/astra/waits.ts';
 import { TRACE, WORLD, asHeard, frontPaper, hearing, ridePaper, wayAsked, wayId, type Door, type Front, type HeardOf, type Kit } from './astra-paper.ts';
 import { useGap, type Gap } from './astra-first.tsx';
+import { RidePage } from './ride-page.tsx';
 import { deep14, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import type { Row } from './paper.ts';
@@ -135,5 +136,5 @@ const Front: Maker = ({ at, query, shows, say }) => {
   }
 };
 
-const Astra: Maker = (p) => p.at === '/astra/ride' ? <Riding say={p.say} /> : <Front {...p} />;
+const Astra: Maker = (p) => p.at === '/astra/ride' ? deep14() && !(tv.value.on && going.value) ? <RidePage {...p} /> : <Riding say={p.say} /> : <Front {...p} />;
 export default Astra;
