@@ -7,6 +7,8 @@ struct TalkPlanView: View {
   let plan: TalkPart.Plan
   /// Who from, and when, for whoever’s listening.
   let spoken: String
+  /// What can be done with the message it’s in, for whoever can’t hold it.
+  let hands: TalkHands
   /// What they’ve just pressed, until the page says it.
   @State private var pressed: TalkPart.Plan.Mine?
   @State private var changes = false
@@ -37,6 +39,8 @@ struct TalkPlanView: View {
   }
 
   private func press(_ act: Act) {
+    // (not as it’s let go, once it’s been held or pulled)
+    guard TalkHolds.shared.isFree else { return }
     let answer = PlanSaid.answer(act.id)
     // (taken back, there’s nothing on its other side to turn to)
     changes = act.id.hasPrefix("back:")
@@ -77,12 +81,13 @@ struct TalkPlanView: View {
     .frame(minHeight: Look.tap, alignment: .top)
     .contentShape(Rectangle())
     if let href = plan.href, opens {
-      Button { native.open(href) } label: { its }
+      Button { if TalkHolds.shared.isFree { native.open(href) } } label: { its }
         .buttonStyle(Pressing(small: 0.985))
         .grows(href, corner: 26)
         .accessibilityLabel(spoken)
+        .modifier(hands)
     } else {
-      its.accessibilityElement(children: .ignore).accessibilityLabel(spoken)
+      its.accessibilityElement(children: .ignore).accessibilityLabel(spoken).modifier(hands)
     }
   }
   /// (an invitation’s own place is this chat, which is where they are)
@@ -133,7 +138,7 @@ struct TalkPlanView: View {
     .padding(14)
   }
   private var change: some View {
-    Button { changes = true } label: {
+    Button { if TalkHolds.shared.isFree { changes = true } } label: {
       Text("Change")
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(Glow.words)

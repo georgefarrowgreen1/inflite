@@ -184,7 +184,14 @@ private struct GalleryScreen: View {
         try? await Task.sleep(nanoseconds: 1_200_000_000)
         if !Task.isCancelled { MindSoFar.shared.isOpen = true }
       }
-      // (and where a figure’s from. A test holds it itself)
+      // (a message that’s held. A test holds it itself, as it does the next)
+      .task {
+        guard UserDefaults.standard.string(forKey: "IFGallery") == "chat-held", !UserDefaults.standard.bool(forKey: "IFHeard") else { return }
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        let said = native.paper?.parts.compactMap { part -> TalkPart.Said? in if case .talk(let talk) = part.what { talk.items.first { $0.marks != nil } } else { nil } }.first
+        if !Task.isCancelled, let said { TalkHolds.shared.hold(said, on: native.path) }
+      }
+      // (and where a figure’s from)
       .task {
         guard UserDefaults.standard.string(forKey: "IFGallery") == "mind-held", !UserDefaults.standard.bool(forKey: "IFHeard") else { return }
         try? await Task.sleep(nanoseconds: 1_200_000_000)

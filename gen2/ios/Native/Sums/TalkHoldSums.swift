@@ -3,7 +3,7 @@ import Foundation
 /// A message that’s held, reacted to or answered where it is: what’s drawn on its bubble, what’s pressed, and where everything goes round it. Pure, and tested.
 enum TalkHold {
   /// The switch back: off, the app doesn’t say it can (`can.marks`), the page tells it nothing of this, and a chat is as it was.
-  static let isOn = false
+  static let isOn = true
 
   // MARK: Its reactions
 

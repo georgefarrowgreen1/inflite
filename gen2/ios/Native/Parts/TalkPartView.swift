@@ -9,6 +9,7 @@ struct TalkPartView: View {
 
   init(_ part: TalkPart) { self.part = part }
 
+  private var holds: TalkHolds { TalkHolds.shared }
   /// Faces only where there’s more than one of them to tell apart.
   private var hasFaces: Bool { part.items.contains { $0.who != nil } }
   /// A new one springs out of the side it’s said from.
@@ -21,8 +22,8 @@ struct TalkPartView: View {
   var body: some View {
     VStack(spacing: 0) {
       if let more = part.more { earlier(more) }
-      ForEach(TalkRow.all(part.items)) { row in
-        TalkSaidView(row: row, hasFaces: hasFaces)
+      ForEach(TalkRow.all(holds.now(part))) { row in
+        TalkSaidView(row: row, hasFaces: hasFaces, hold: TalkHold.isOn ? part.hold : nil, isHeld: holds.open?.id == row.id, isAway: holds.isThere && holds.open?.id == row.id, isLit: holds.lit == row.id)
           .equatable()
           .transition(comes(row.said))
       }
@@ -30,6 +31,7 @@ struct TalkPartView: View {
     .scrollTargetLayout()
     // (only for one that’s come at the foot. Earlier ones are just there)
     .animation(still ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.68), value: part.items.last?.id)
+    .onChange(of: part.items) { _, now in holds.heard(now) }
   }
 
   private func earlier(_ more: Act) -> some View {
@@ -47,24 +49,32 @@ struct TalkPartView: View {
   }
 }
 
-/// One thing said: its day over it when that changes, whose it is, and how it got on.
+/// One thing said: its day over it when that changes, whose it is, and how it got on. Held, it’s reacted to or has something else done with it (Frame/TalkHeld.swift); pulled to the right, it’s answered.
 struct TalkSaidView: View, Equatable {
   let row: TalkRow
   let hasFaces: Bool
+  /// Nil in a chat where a message can’t be held.
+  let hold: TalkPart.Hold?
+  let isHeld: Bool
+  /// It’s drawn over everything, and not here as well.
+  let isAway: Bool
+  /// They’ve just gone to it from an answer.
+  let isLit: Bool
   @Environment(Native.self) private var native
   @Environment(\.dynamicTypeSize) private var type
-  @Environment(\.layoutDirection) private var direction
   @Environment(\.accessibilityReduceMotion) private var still
-  @State private var selects = false
-  /// Its picture’s open.
-  @State private var sees = false
-  @Namespace private var spot
+  /// How far it’s been pulled.
+  @State private var pulled: CGFloat = 0
 
-  nonisolated static func == (a: TalkSaidView, b: TalkSaidView) -> Bool { a.row == b.row && a.hasFaces == b.hasFaces }
+  nonisolated static func == (a: TalkSaidView, b: TalkSaidView) -> Bool {
+    a.row == b.row && a.hasFaces == b.hasFaces && a.isHeld == b.isHeld && a.isAway == b.isAway && a.isLit == b.isLit && a.hold == b.hold
+  }
 
   private var said: TalkPart.Said { row.said }
   private var side: HorizontalAlignment { said.me ? .trailing : .leading }
-  private var text: String { said.text ?? "" }
+  private var canHold: Bool { hold != nil && said.can?.isEmpty == false }
+  private var canAnswer: Bool { hold != nil && said.can?.contains("answer") == true }
+  private var isFar: Bool { Double(pulled) >= TalkHold.enough }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -74,9 +84,16 @@ struct TalkSaidView: View, Equatable {
         whole
         if !said.me { Spacer(minLength: type.isAccessibilitySize ? 16 : hasFaces ? 32 : 56) }
       }
+      .offset(x: still ? 0 : pulled)
+      .background(alignment: .leading) { if pulled > 0, !still { answering } }
+      // (where nothing moves the bubble’s over that place, so it’s over the bubble)
+      .overlay(alignment: .leading) { if pulled > 0, still { answering } }
+      .background { lit }
+      .contentShape(Rectangle())
+      .modifier(Pulled(isOn: canAnswer, moved: { pull($0) }, ended: { letGo($0) }))
+      .sensoryFeedback(.impact(weight: .light), trigger: isFar) { _, now in now }
     }
     .padding(.top, row.first ? 9 : 3)
-    .sheet(isPresented: $selects) { SelectText(text: text) }
   }
 
   @ViewBuilder private var face: some View {
@@ -92,11 +109,7 @@ struct TalkSaidView: View, Equatable {
           .padding(.leading, 15)
           .accessibilityHidden(true)
       }
-      if said.pic != nil { picture }
-      if !text.isEmpty { bubble }
-      if said.isTyping { TalkTyping().accessibilityElement(children: .ignore).accessibilityLabel(row.spoken) }
-      if let plan = said.plan { TalkPlanView(plan: plan, spoken: row.spoken).contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 26, style: .continuous)).contextMenu { more } }
-      if let other = said.other { card(other) }
+      if said.isTyping { TalkTyping().accessibilityElement(children: .ignore).accessibilityLabel(row.spoken) } else { what }
       if let under {
         Text(under)
           .font(.caption)
@@ -109,6 +122,16 @@ struct TalkSaidView: View, Equatable {
     }
   }
 
+  private var what: some View {
+    TalkWhat(row: row, hold: hold, isHeld: isHeld)
+      .modifier(CanHold(isOn: canHold) { TalkHolds.shared.hold(said, on: native.path) })
+      // (only the one that’s held says where it is, as it would be a lot for each of them to at every step of a scroll)
+      .background { if isHeld { Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { TalkHolds.shared.at($0, of: said.id) } } }
+      .opacity(isAway ? 0 : 1)
+      // (its reactions hang under it, and its time’s under those)
+      .padding(.bottom, said.marks?.isEmpty == false ? 20 : 0)
+  }
+
   /// When, for the last of a few, and how it got on wherever that’s said.
   private var under: String? {
     // (between two, the top says it)
@@ -117,130 +140,64 @@ struct TalkSaidView: View, Equatable {
     return bits.isEmpty ? nil : bits.joined(separator: " · ")
   }
 
-  // MARK: What it is
+  // MARK: Pulled, and gone to
 
-  private var words: some View {
-    Text(TalkLinks.of(text))
-      .font(.body)
-      .multilineTextAlignment(TalkLinks.isRightToLeft(text) == (direction == .rightToLeft) ? .leading : .trailing)
-      .fixedSize(horizontal: false, vertical: true)
-      .padding(.horizontal, 14)
-      .padding(.vertical, 9)
+  private var answering: some View {
+    let part = min(1, pulled / CGFloat(TalkHold.enough))
+    return Glyph("reply", size: 18)
+      .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+      .foregroundStyle(Glow.onAccent)
+      .frame(width: 36, height: 36)
+      .background(Glow.go, in: Circle())
+      .scaleEffect(still || isFar ? 1 : 0.6 + 0.3 * part)
+      .opacity(Double(part))
+      .offset(x: still ? 0 : -24 + 30 * part)
+      .animation(still ? nil : Animation.small, value: isFar)
+      .accessibilityHidden(true)
   }
-
-  @ViewBuilder private var bubble: some View {
-    let shape = RoundedRectangle(cornerRadius: 21, style: .continuous)
-    Group {
-      if said.me {
-        words.foregroundStyle(TalkLinks.onMine).tint(TalkLinks.onMine).background(TalkLinks.mine, in: shape)
-      } else {
-        words.foregroundStyle(Ink.main).tint(Glow.words).card(21)
-      }
-    }
-    .contentShape(.contextMenuPreview, shape)
-    .contextMenu {
-      Button { UIPasteboard.general.string = text } label: { Label("Copy", systemImage: "doc.on.doc") }
-      Button { selects = true } label: { Label("Select text", systemImage: "text.cursor") }
-      more
-    }
-    .environment(\.openURL, OpenURLAction { url in goes(url) })
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(row.spoken)
-    .accessibilityAddTraits(.isStaticText)
-    .accessibilityActions {
-      ForEach(TalkLinks.links(text), id: \.self) { link in
-        Button("Open \(link.host ?? link.absoluteString)") { open(link) }
-      }
-      Button("Copy") { UIPasteboard.general.string = text }
-      Button("Reply, react and more") { native.open(place) }
+  private func pull(_ by: CGFloat) {
+    guard TalkHolds.shared.open == nil else { return }
+    TalkHolds.shared.isPulling = true
+    pulled = CGFloat(TalkHold.pulled(Double(by)))
+  }
+  private func letGo(_ by: CGFloat) {
+    let answers = TalkHold.answers(reached: Double(pulled), ended: Double(by))
+    withAnimation(still ? nil : Animation.small) { pulled = 0 }
+    if answers { TalkHolds.shared.answer(said.id, native: native) }
+    Task { @MainActor in
+      // (what was under the finger may hear that it was let go after this does)
+      try? await Task.sleep(nanoseconds: 200_000_000)
+      TalkHolds.shared.isPulling = false
     }
   }
 
-  /// Everything else that can be done with it is on the web’s own page, which opens there.
-  private var place: String { "\(native.path)?at=\(said.id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? said.id)" }
-  private var more: some View {
-    Button { native.open(place) } label: { Label("Reply, react and more", systemImage: "arrowshape.turn.up.left") }
+  private var lit: some View {
+    RoundedRectangle(cornerRadius: 18, style: .continuous)
+      .fill(Glow.go)
+      .opacity(isLit ? 0.25 : 0)
+      .padding(.horizontal, -8)
+      .padding(.vertical, -4)
+      .animation(.easeInOut(duration: 0.3), value: isLit)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
+}
 
-  @ViewBuilder private var picture: some View {
-    let size = pictureSize
-    let shown = Picture(said.pic)
-      .frame(width: size.width, height: size.height)
-      .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-      .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-    if let other = said.other {
-      Button { native.open(other.href) } label: { shown }
-        .buttonStyle(Pressing(small: 0.985))
-        .accessibilityLabel(text.isEmpty ? row.spoken : other.label)
-    } else {
-      Button {
-        sees = true
-        // (as large as it can be had, once it’s wanted)
-        native.press("see:\(said.id)")
-      } label: { shown.matchedTransitionSource(id: said.id, in: spot) }
-        .buttonStyle(Pressing(small: 0.985))
-        .disabled(said.pic.map { native.picture($0) == nil } ?? true)
-        .contextMenu { more }
-        .accessibilityLabel(text.isEmpty ? row.spoken : "Picture")
-        .accessibilityAddTraits(.isImage)
-        .fullScreenCover(isPresented: $sees) { large }
-    }
-  }
-  /// It opens out of where it is, or only appears.
-  @ViewBuilder private var large: some View {
-    if let key = said.pic {
-      let its = PicView(key: key, spoken: row.spoken).environment(native)
-      if still { its } else { its.navigationTransition(.zoom(sourceID: said.id, in: spot)) }
-    }
-  }
+/// Held for a moment, by the phone’s own way of holding: until it has been, the thread scrolls.
+private struct CanHold: ViewModifier {
+  let isOn: Bool
+  let began: () -> Void
 
-  /// As it is, within reason. Room’s kept for one that hasn’t come.
-  private var pictureSize: CGSize {
-    let wide: CGFloat = 236
-    guard let key = said.pic, let image = native.picture(key), image.size.width > 0, image.size.height > 0 else { return CGSize(width: wide, height: 177) }
-    let tall = wide * image.size.height / image.size.width
-    return tall > 320 ? CGSize(width: max(140, 320 / tall * wide), height: 320) : CGSize(width: wide, height: max(90, tall))
+  func body(content: Content) -> some View {
+    if isOn { content.contentShape(Rectangle()).gesture(DayHold(began: { _ in began() }, moved: { _ in }, ended: { _ in })) } else { content }
   }
+}
+private struct Pulled: ViewModifier {
+  let isOn: Bool
+  let moved: (CGFloat) -> Void
+  let ended: (CGFloat) -> Void
 
-  /// What the app can’t draw itself: it opens the page that can.
-  private func card(_ other: TalkPart.Other) -> some View {
-    Button { native.open(other.href) } label: {
-      HStack(spacing: 10) {
-        Text(other.label)
-          .font(.body.weight(.semibold))
-          .multilineTextAlignment(.leading)
-          .fixedSize(horizontal: false, vertical: true)
-        Glyph("next", size: 16).foregroundStyle(Ink.soft)
-      }
-      .foregroundStyle(Ink.main)
-      .padding(.horizontal, 15)
-      .padding(.vertical, 10)
-      .frame(minHeight: Look.tap)
-      .card(21)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(Pressing(small: 0.985))
-    // (with nothing else to it, it says whose it is and when as well)
-    .accessibilityLabel(text.isEmpty && said.pic == nil ? row.spoken : other.label)
-  }
-
-  /// InFlite’s own open here. Anything else is the phone’s to open, and only what a link in a message should be.
-  private func goes(_ url: URL) -> OpenURLAction.Result {
-    switch TalkLinks.way(url) {
-    case .here(let href):
-      native.open(href)
-      return .handled
-    case .outside: return .systemAction
-    case .no: return .discarded
-    }
-  }
-  private func open(_ url: URL) {
-    switch TalkLinks.way(url) {
-    case .here(let href): native.open(href)
-    case .outside: UIApplication.shared.open(url)
-    case .no: break
-    }
-  }
+  func body(content: Content) -> some View { if isOn { content.gesture(SidePull(right: true, left: false, moved: moved, ended: ended)) } else { content } }
 }
 
 /// Three dots, one after another, for somebody who’s writing.
@@ -348,7 +305,7 @@ enum TalkLinks {
 }
 
 /// The whole of a message, to take part of it.
-private struct SelectText: View {
+struct SelectText: View {
   let text: String
   @Environment(\.dismiss) private var dismiss
 
