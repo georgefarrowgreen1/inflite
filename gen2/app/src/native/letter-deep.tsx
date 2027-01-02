@@ -13,7 +13,7 @@ import { ago } from '../parts/words.ts';
 import { useWhose } from '../parts/whose.ts';
 import { at as place, go } from '../router.ts';
 import { says as answered, useFree } from '../screens/mail/asked.tsx';
-import { LOOKED, detailsSaid, filesOf, linkless, toSaid, type Standing } from '../screens/mail/conversation.tsx';
+import { LOOKED, detailsSaid, filesOf, keep, linkless, toSaid, type Standing } from '../screens/mail/conversation.tsx';
 import { planSaid } from '../screens/mail/plan.tsx';
 import { DOES, doesIn, useFromMail } from '../screens/mail/shared.tsx';
 import { deepLetterPaper, type DeepOne } from './deep-letter.ts';
@@ -24,8 +24,8 @@ import { againBig, bigLetter } from './whole-send.ts';
 import { followable, readied } from './whole.ts';
 import { picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
-/** As a press on the web's own link would: it opens over this, or is kept in Files. */
-const press = (href: string, save?: string) => { const a = document.createElement('a'); a.href = href; if (save) a.download = save; else { a.target = '_blank'; a.rel = 'noopener'; } a.click(); };
+/** One of its files: saved under its name, or looked at, by the one way out of a page the app draws. */
+const press = (href: string, save?: string) => save ? keep(href, save) : openOut(href, { go });
 /** Longer than a paper has room for, as somebody can paste a book: it's handed over as a letter of their own writing is. */
 const LONG = 40_000, paged = (words: string) => `<div>${words.replace(/[&<>]/g, (c) => c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;').split('\n').map((l) => l || '&nbsp;').join('<br>')}</div>`;
 const turned = (s: ReadonlySet<string>, id: string) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; };

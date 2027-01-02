@@ -33,7 +33,7 @@ const boxNow = (): Box => inBox(listingOf(/^\/mail\/box\/(\w+)/.exec(at.peek().u
 const beside = () => room() === 'wide';
 const letterId = () => `msg_${newId('key')}`;
 /** Saves what's at an address, without leaving the page for it if it can't be. */
-const keep = (href: string, name: string) => { const a = document.createElement('a'); a.href = href; a.download = name; a.click(); };
+export const keep = (href: string, name: string) => { const a = document.createElement('a'); a.href = href; a.download = name; a.click(); };
 
 export function NewMessage({ query }: { query: Record<string, string> }) {
   // (or begun with something that was shared from another app)
