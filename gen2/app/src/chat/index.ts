@@ -183,7 +183,7 @@ export const say = (chat: string, what: Draft): Promise<void> => keeps((h) => h.
 export const edit = (id: string, what: Draft): Promise<void> => keeps((h) => h.send.edit(id, what));
 export const takeBack = (id: string): Promise<void> => keeps((h) => h.send.takeBack(id));
 /** From this person's devices only. */
-export const hide = (ids: string[]): Promise<void> => keeps((h) => h.send.hide(ids));
+export const hide = (ids: string[]): Promise<void> => keeps((h) => h.hide(ids));
 /** Null takes theirs off. */
 export const mark = (id: string, m: MarkTo | null): Promise<void> => keeps((h) => h.mark(id, m));
 /** Sealed and sent again, files and all, in each of these: the old key never goes to a new chat. */
