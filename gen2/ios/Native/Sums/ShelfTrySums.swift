@@ -16,7 +16,7 @@ enum ShelfTrySums {
   static let least = 20.0
 
   /// It goes down, and more down than across.
-  static func isDown(across: Double, down: Double) -> Bool { down > 0 && down > abs(across) * 1.1 }
+  static func isDown(across: Double, down: Double) -> Bool { down > abs(across) * 1.1 }
   /// Whether a finger that went down there takes the line. `line`: the dotted line from today on, a turn at a time.
   static func takes(_ at: Spot, line: [Spot], read: Double) -> Bool {
     guard read < top, let first = line.first, let last = line.last, last.x - first.x > least, at.x >= first.x else { return false }

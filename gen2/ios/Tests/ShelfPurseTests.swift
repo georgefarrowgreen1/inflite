@@ -191,6 +191,11 @@ final class ShelfPurseTests: XCTestCase {
       }
     }
   }
+  func testTheGlassStaysInItWhereABarIsOnlyALineAtItsTop() {
+    let sums = ShelfYearSums(parts: [-1, -0.001, -0.4], wide: 600, tall: 200), glass = sums.glass(1)
+    XCTAssertEqual(glass.top, 0, "round one at the very top it’d be half out of the picture")
+    XCTAssertGreaterThan(glass.tall, sums.bar(1).top + sums.bar(1).tall)
+  }
   func testThisMonthIsNeverTheTallest() throws {
     for name in Self.names {
       guard let year = try money(name).more?.year else { continue }

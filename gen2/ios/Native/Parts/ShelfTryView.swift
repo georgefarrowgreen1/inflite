@@ -157,7 +157,7 @@ struct ShelfTrySays: View {
         ShelfSays(title: its.costs[step].title, text: its.then(step))
         if let note = its.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, FitsRoom.side) }
       }
-      ShelfActs(acts: its.acts(step)).environment(\.actDoes) { act in does(act) }
+      ShelfActs(acts: its.acts(step)).environment(\.actDoes, { act in does(act) })
     }
     .padding(.bottom, 18)
   }

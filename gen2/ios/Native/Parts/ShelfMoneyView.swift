@@ -23,8 +23,8 @@ struct ShelfMoneyView: View {
       Capsule().fill(FitsInk.ghost).frame(height: 5).frame(maxWidth: .infinity, minHeight: 120).padding(.horizontal, -Room.side)
     } inside: { got in
       top(got, its)
-      if its != .year, let spent = got.spent { strip(got, spent, its).padding(.top, 28) }
-      under(got, its)
+      if its != .year, let spent = got.spent { strip(got, spent, its).padding(.top, 28).transition(.inPlace) }
+      ZStack(alignment: .topLeading) { under(got, its) }
     }
     .shelfDraws(.money)
     .sensoryFeedback(.selection, trigger: turns)
@@ -62,7 +62,8 @@ struct ShelfMoneyView: View {
   private func top(_ got: ShelfMoney, _ its: ShelfShowing) -> some View {
     VStack(alignment: .leading, spacing: 3) {
       figure(got, its)
-      picture(got, its)
+      // (one fades into the other, where it is)
+      ZStack(alignment: .topLeading) { picture(got, its) }
     }
     .contentShape(Rectangle())
     .gesture(
@@ -122,21 +123,21 @@ struct ShelfMoneyView: View {
 
   @ViewBuilder private func under(_ got: ShelfMoney, _ its: ShelfShowing) -> some View {
     switch its {
-    case .month: month(got)
-    case .sort(let id): if let sort = got.more?.sorts?.first(where: { $0.id == id }) { ShelfSortRows(sort: sort).padding(.top, 18) }
+    case .month: month(got).transition(.inPlace)
+    case .sort(let id): if let sort = got.more?.sorts?.first(where: { $0.id == id }) { ShelfSortRows(sort: sort).padding(.top, 18).id(id).transition(.inPlace) }
     case .trying(let step, _):
-      if let its = got.more?.try { ShelfTrySays(its: its, step: step, back: { goes(.month, isFar: true) }).padding(.top, got.spent == nil ? 24 : 26) }
-    case .year: if let year = got.more?.year { ShelfYearRows(year: year, back: { turnsOver(isFar: true) }).padding(.top, 22) }
+      if let its = got.more?.try { ShelfTrySays(its: its, step: step, back: { goes(.month, isFar: true) }).padding(.top, got.spent == nil ? 24 : 26).transition(.inPlace) }
+    case .year: if let year = got.more?.year { ShelfYearRows(year: year, back: { turnsOver(isFar: true) }).padding(.top, 22).transition(.inPlace) }
     }
   }
 
-  @ViewBuilder private func month(_ got: ShelfMoney) -> some View {
-    let offer = got.more?.offer, isBare = got.bills.isEmpty
-    bills(got.bills).padding(.top, isBare ? 0 : got.spent == nil ? 22 : 18)
-    if let offer {
-      ShelfAsked(offer: offer).padding(.top, 24).padding(.bottom, 20)
+  private func month(_ got: ShelfMoney) -> some View {
+    let offer = got.more?.offer, isBare = got.bills.isEmpty, isFirst = isBare && offer == nil
+    return VStack(alignment: .leading, spacing: 0) {
+      bills(got.bills).padding(.top, isBare ? 0 : got.spent == nil ? 22 : 18)
+      if let offer { ShelfAsked(offer: offer).padding(.top, 24).padding(.bottom, 20) }
+      quiet(got, isFirst: isFirst).padding(.top, isFirst ? 16 : 0)
     }
-    quiet(got, isFirst: isBare && offer == nil).padding(.top, isBare && offer == nil ? 16 : 0)
   }
 
   private func bills(_ all: [RoomPurse.Bill]) -> some View {
@@ -279,7 +280,7 @@ private struct ShelfMonth: View {
       words(tried)
       if money.hasLine { picture(tried) }
       if let tried {
-        ShelfStepper(tried: tried) { on in steps(tried, on) }.padding(.top, 3).transition(.opacity)
+        ShelfStepper(tried: tried) { on in steps(tried, on) }.padding(.top, 3).transition(.inPlace)
       }
     }
     .sensoryFeedback(.selection, trigger: held) { _, _ in isHeld }

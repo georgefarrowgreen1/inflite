@@ -19,6 +19,11 @@ enum ShelfInk {
   }
 }
 
+extension AnyTransition {
+  /// One thing in another’s place, lower on a page: what was there goes at once, so that the two are never one over the other.
+  static let inPlace = AnyTransition.asymmetric(insertion: .opacity, removal: .identity)
+}
+
 // MARK: - A page
 
 /// A page as all seven are laid: what’s to be said on it alone, then what’s drawn (with its own rows), or its picture in grey and why there’s nothing, or that grey picture alone while it isn’t known; and at its foot
