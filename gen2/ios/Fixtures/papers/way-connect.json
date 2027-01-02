@@ -1,0 +1,41 @@
+{
+  "at": "/signin",
+  "title": "Connect once to open InFlite",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Connect once to open InFlite",
+      "foot": [
+        {
+          "id": "act:Try again",
+          "label": "Try again",
+          "kind": "go"
+        }
+      ]
+    },
+    {
+      "id": "say:What you haven’t sent is safe.",
+      "k": "say",
+      "text": "What you haven’t sent is safe."
+    }
+  ]
+}

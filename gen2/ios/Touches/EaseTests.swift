@@ -6,7 +6,7 @@ import XCTest
   /// One of each way a page is laid out. Send/look.sh makes the words the largest there are first.
   private static let large = [
     "today", "week", "month", "plan", "people", "person", "chat", "chat-answer", "chat-held", "mail", "letter", "library-front", "note", "trip", "file", "money", "held", "settings", "weather", "fitness-front", "season", "heart",
-    "route", "activity", "workout", "race", "ride-on", "inside-on", "inside-paused", "mind-day", "talk-1", "talk-4", "talk-9", "read-add", "sign-in",
+    "route", "activity", "workout", "race", "ride-on", "inside-on", "inside-paused", "mind-day", "talk-1", "talk-4", "talk-9", "read-add", "sign-in", "way-recover", "way-key-wrong", "way-phone", "way-privacy", "way-long",
     "fits", "fits@ready", "fits@week", "fits@shape", "fits@power", "fits@race", "fits@ride",
     "shelf", "shelf@mail", "shelf@money", "shelf@files", "shelf@notes", "shelf@lists", "shelf@trips",
     "deep-training", "kit-ribbon", "one-days", "rows-folder",

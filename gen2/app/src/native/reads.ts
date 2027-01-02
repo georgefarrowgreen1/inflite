@@ -12,6 +12,7 @@ import { deep14, whole } from './here.ts';
 import { added } from './letter-add.ts';
 import { signed, tidied } from './tidy.ts';
 import { wholeOver } from './whole.ts';
+import { wayHere } from './way-read.ts';
 
 /** Where what's open over a page is said to be. */
 export const SHEET = '/~over';
@@ -23,7 +24,7 @@ export interface Reads {
 const OPEN = 'dialog[open]', MENU = '.i-pop[role="menu"]', FIELD = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea';
 let names: Map<string, string> | undefined;
 /** Which glyph a drawing is: they're drawn once here, to know them by. */
-function glyph(inner: string): string | undefined {
+export function glyph(inner: string): string | undefined {
   if (!names) { names = new Map(); const box = document.createElement('div'); for (const n of glyphNames) { render(h(Glyph, { name: n }), box); names.set(box.firstElementChild?.innerHTML ?? '', n); } render(null, box); }
   return names.get(inner);
 }
@@ -57,6 +58,7 @@ export function reading(to: Reads): { now: () => void; soon: () => void; stop: (
     const own = over && !under && deep14() ? wholeOver(over) : null; if (under) to.over(under.paper, { ...under.does, close }); else if (own) to.over(own.paper, { ...own.does, close }); else if (over) { if (!over.matches(`.i-sheet, ${ENGINE}`)) to.over(false, {}); else { const r = read(over, eyes); if (r.lost.length) to.over(false, {}); else if (!r.waiting || r.parts.length) to.over(added(paperOf(r, { focus: focusOf(over, r) }), over), { ...r.does, close }); } }
     else if (menu) { const r = read(menu, eyes); to.over({ ...paperOf(r, { menu: true }), title: menu.getAttribute('aria-label') ?? '' }, { ...r.does, close: () => { document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } }); } else to.over(null, {});
     if (!to.wanted()) return drawElsewhere(false); const pane = document.querySelector<HTMLElement>('#pane'), root = document.querySelector<HTMLElement>(`${STUDIO}[open]`) ?? (pane?.getClientRects().length ? pane : document.querySelector<HTMLElement>('#main')), path = location.pathname; if (path !== at) { at = path; since = was; } if (!root) return;
+    /* (one that's open to anybody is said as it is with nobody in) */ const its = wayHere(root); if (its) { drawElsewhere(false); if (its.paper.parts.length > 1 || !its.paper.waiting || was - since >= 350) to.page(its.paper, its.does); else soon(120); return; }
     const r = read(root, eyes); /* (the app draws the maps on a page that's its own) */ drawElsewhere(!r.lost.length); if (r.lost.length) return to.page(null, {}); const none = !r.parts.length;
     // (a page that's on its way has a moment to come before it's said to be waiting, and one that has nothing on it at all isn't one to draw)
     if (none && !r.waiting && !r.title) { if (was - since > 1500) to.page(whole() ? { title: '', look: 'plain', waiting: true, parts: [] } : null, {}); else soon(300); return; } if (none && r.waiting && was - since < 350) { soon(120); return; }

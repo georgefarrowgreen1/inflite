@@ -1,0 +1,94 @@
+{
+  "at": "/signin",
+  "title": "Christabel Featherstonehaugh-Worthington invited you to Saturday river loop and the long way home",
+  "says": "Everything in this step is as long as it’s ever likely to be, so that the largest words still have room to be read and nothing’s cut off at the end of its line.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Christabel Featherstonehaugh-Worthington invited you to Saturday river loop and the long way home",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      },
+      "foot": [
+        {
+          "id": "act:Make my passkey on this device and go on to the next step",
+          "label": "Make my passkey on this device and go on to the next step",
+          "kind": "go"
+        },
+        {
+          "id": "act:Use another email address instead of this one",
+          "label": "Use another email address instead of this one"
+        }
+      ],
+      "links": [
+        {
+          "id": "act:I already have an account from the older InFlite",
+          "label": "I already have an account from the older InFlite",
+          "kind": "plain"
+        },
+        {
+          "id": "act:Get in touch",
+          "label": "Get in touch",
+          "kind": "plain"
+        }
+      ]
+    },
+    {
+      "id": "list:I’d like to start with nothing in it and add things myself as I go along",
+      "k": "list",
+      "rows": [
+        {
+          "id": "row:I’d like to start with nothing in it and add things myself as I go along",
+          "title": "I’d like to start with nothing in it and add things myself as I go along",
+          "detail": "You can bring everything over from the older InFlite later, from Settings, whenever there’s time for it",
+          "press": "open:I’d like to start with nothing in it and add things myself as I go along",
+          "glyph": "people",
+          "chosen": true
+        },
+        {
+          "id": "row:Bring what I had",
+          "title": "Bring what I had",
+          "press": "open:Bring what I had",
+          "chosen": false,
+          "off": true
+        }
+      ]
+    },
+    {
+      "id": "type:made-10",
+      "k": "input",
+      "label": "The email address that your invitation was sent to",
+      "kind": "email",
+      "value": "",
+      "typed": true,
+      "error": "That isn’t an email address that an invitation’s been sent to. Look at the letter it came in and type it as it’s written there."
+    },
+    {
+      "id": "code",
+      "k": "code",
+      "label": "What to tell them",
+      "text": "hollin-plumbing-fell-hundred-river-loop-keswick",
+      "hint": "It isn’t a secret."
+    }
+  ]
+}

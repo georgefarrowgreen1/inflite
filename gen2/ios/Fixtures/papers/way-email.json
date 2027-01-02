@@ -1,0 +1,51 @@
+{
+  "at": "/signin",
+  "title": "What address did you use?",
+  "says": "If you have neither a passkey nor a recovery key, a code sent to your email address lets you back in.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "What address did you use?",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      },
+      "foot": [
+        {
+          "id": "act:Send the code",
+          "label": "Send the code",
+          "kind": "go",
+          "off": true
+        }
+      ]
+    },
+    {
+      "id": "type:made-3",
+      "k": "input",
+      "label": "Your email address",
+      "kind": "email",
+      "value": "",
+      "fill": "email",
+      "most": 320
+    }
+  ]
+}

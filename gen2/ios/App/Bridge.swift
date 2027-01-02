@@ -187,7 +187,8 @@ import WidgetKit
       }
       return NSNull()
     case .nativePaper(let paper):
-      guard who != nil || paper.at == NativePaths.wayIn else { throw BridgeCode.refused }
+      // (with nobody in, only what signing in’s made of, and only at its own address: Sums/WayBits.swift)
+      guard who != nil || WayRule.allows(paper) else { throw BridgeCode.refused }
       Native.shared.take(paper)
       return NSNull()
     case .nativeNone(let path):

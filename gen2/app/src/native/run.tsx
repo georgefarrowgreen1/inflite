@@ -29,6 +29,7 @@ import { earlyOf } from './early.ts';
 import { tell } from './tiles.ts';
 import { WAY_IN, wayIn } from './way-in.ts';
 import { forgetBig } from './whole-send.ts';
+import { mustSee, readingWay, wayStep } from './way-read.ts';
 
 const does = new Map<string, Does>(), pics = new Set<string>();
 const quietly = (p: Promise<unknown>) => { p.catch(() => {}); }, plain = (url: string) => url.split(/[?#]/)[0]!;
@@ -86,15 +87,17 @@ const rests = (): void => { const to = document.documentElement.dataset; underAp
 let watched = (): void => {};
 /** The one more press a passkey wants (../older.ts) has to be on this page itself, in an app that doesn't see to it. */
 const touches = (): boolean => older.peek()?.why === 'press' && mustTouch();
+/** How soon iOS refuses what it takes for nobody's press (../session.ts), and how many times running it has. After two, the one more press they were asked for didn't count as one either: on a step of signing in, this page itself is then what they press, as it was before the app drew those. */
+const AT_ONCE = 600; let quick = 0; const seen = (n: number): void => { quick = n; mustSee.value = n > 1; };
 function watch(): void {
   let asking = 0, was = false; const look = () => { const is = !tv.peek().on && (asking > 0 || touches() || (reads ? blind || sheet.refused() : !!document.querySelector('dialog[open]'))); if (is === was) return; was = is; if (is && (asking || touches())) over(null, {}); void cover.open(is); if (!is) reads?.soon(); }; watched = look;
   new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] }); /* (on the TV, the phone's only the ride's controls, and Astra's ride is a dialog) */ tv.subscribe(() => { look(); rests(); }); older.subscribe(look); look();
   const c = navigator.credentials as unknown as Record<'get' | 'create', (o?: object) => Promise<Credential | null>> | undefined; if (!c) return;
-  for (const k of ['get', 'create'] as const) { const go = c[k].bind(c); c[k] = async (o) => { asking++; const asked = go(o); look(); try { return await asked; } finally { asking--; look(); } }; }
+  for (const k of ['get', 'create'] as const) { const go = c[k].bind(c); c[k] = async (o) => { asking++; const from = performance.now(), asked = go(o); look(); try { const its = await asked; seen(0); return its; } catch (e) { seen((e as Error).name === 'NotAllowedError' && performance.now() - from < AT_ONCE ? quick + 1 : 0); throw e; } finally { asking--; look(); } }; }
 }
 
 /** Something pressed on one of the app's pages, or typed on it. */
-export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } if (path === WAY_IN) return void wayIn.peek()?.does[id]?.(value);
+export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } if (path === WAY_IN) { /* (what's there is read again first, unless it's typing. Pressed twice in a hurry, the second was meant for the step that's gone, and the next may well have a button that's called the same) */ if (!id.startsWith('type:')) { const was = wayStep.peek()?.paper.title; ways?.now(); const is = wayStep.peek()?.paper.title; if (was !== undefined && is !== undefined && is !== was) return; } return void (wayStep.peek() ?? wayIn.peek())?.does[id]?.(value); }
   // (what's read is read again first, unless it's typing: it's what's there now that's pressed)
   if (reads && (path === SHEET || path === held || !made(path))) { /* (one they've come back to is read afresh: what it had before was of what's gone) */ if (path !== SHEET && path !== held && !ready.has(path)) return early.wait(path, id, value); if (!/^(type|slide):/.test(id)) reads.now(); void does.get(path)?.[id]?.(value); /* (the app has put it away already, so if it's still open here it's to be shown again) */ if (path === SHEET && id === 'close') { sheet.again(); reads.soon(); } return; } if (path === plain(at.peek().path) && !ready.has(path)) return early.wait(path, id, value); void does.get(path)?.[id]?.(value); }
 const behind = behindOf(), entry = () => history.state as { n?: number; from?: string } | null;
@@ -126,13 +129,16 @@ function Warm({ at, anew }: { at: string; anew: boolean }) {
   return url && url !== at ? <Quiet.Provider value={!anew}><One key={url} url={url} shows={false} /></Quiet.Provider> : null;
 }
 /** The way in, over whatever address it's at, for as long as it's here. An app that has no page for it only ever sees this one. */
-let inSaid: string | undefined;
+let inSaid: string | undefined, ways: ReturnType<typeof readingWay> | undefined;
+/** The web page itself is to be seen, and touched: said where nothing else is ever at. */
+const TOUCH = '/~touch';
 const sayIn = (paper: Paper | null) => { const json = paper ? JSON.stringify(paper) : ''; if (json === inSaid) return; inSaid = json; quietly(paper ? ask('native.paper', { paper }) : ask('native.none', { path: WAY_IN })); };
 /** Back only changes what's asked of the page that's here, as from one person in Settings to all of them. (The router keeps where they were: `Trail`.) */
 const backStays = (path: string): boolean => { const s = entry(); return !!s?.n && plain(s.from ?? '') === path; };
 function All() {
   const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && !veiled.value && used, clear = worn.value && used, stays = backStays(path);
-  const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); if (way) wayIn.peek()?.does.told?.(); }, [way]);
+  const steps = used && deep14(), step = steps ? wayStep.value?.paper : undefined, seen = steps && mustSee.value, way = glassy() && used ? step ?? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy() && !seen) sayIn(way); if (way && !step) wayIn.peek()?.does.told?.(); }, [way]);
+  useEffect(() => { if (!steps) return; const its = ways = readingWay(); return () => { its.stop(); ways = undefined; }; }, [steps]); /* (and it's the app's again from the next thing that's said) */ useEffect(() => { if (seen) quietly(ask('native.none', { path: TOUCH })); else if (steps) { inSaid = undefined; sayIn(way); } }, [seen]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }), ...(stays && { stays }) })); }, [path, on, clear, stays]);
   // (as it's drawn, not after: somebody can have gone on between the two, and this page would be put down at the next one's place, as if it had made way for it)
@@ -140,7 +146,7 @@ function All() {
   useEffect(() => { if (on && !made(path) && !daily()) none(path); cover.moved(); reads?.soon(); }, [path, on]);
   useEffect(() => {
     if (!reader) return; const here = () => plain(at.peek().path);
-    reads = reading({ wanted: () => { const yes = here() !== WAY_IN /* (it's there a moment after they're in, and read, it'd be taken for the way in's own page, over all of it) */ && !tv.peek().on && (!made(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on || touches() ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
+    reads = reading({ wanted: () => { const yes = !wayStep.peek() /* (a step they have to get past first is over whatever page this is, and what's typed on it is said nowhere else) */ && here() !== WAY_IN /* (it's there a moment after they're in, and read, it'd be taken for the way in's own page, over all of it) */ && !tv.peek().on && (!made(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on || touches() || wayStep.peek() ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
     return () => { reads?.stop(); reads = undefined; blind = false; held = undefined; over(null, {}); watched(); };
   }, [reader]);
   const [taken, take] = useState(0), anew = () => { keep.again(); take((n) => n + 1); }; useEffect(() => onGone(anew), []);

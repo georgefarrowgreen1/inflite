@@ -1,0 +1,46 @@
+{
+  "at": "/signin",
+  "title": "Read them these two words",
+  "says": "They type them in on their side. Don’t send them in a message.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Read them these two words",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      }
+    },
+    {
+      "id": "loud",
+      "k": "loud",
+      "label": "Your two words",
+      "text": "otter lantern"
+    },
+    {
+      "id": "note",
+      "k": "note",
+      "text": "Only somebody you can hear or see should have these.",
+      "bad": true
+    }
+  ]
+}

@@ -17,6 +17,8 @@ struct NativeScreen: View {
   @State private var silence = Silence.none
   /// It’s the web page that’s to be seen with nobody here, and has been for a moment: the first page of the way in may only not have come yet.
   @State private var isBare = false
+  /// It’s spoken, and for a good while there’s been nothing of what’s asked of somebody who isn’t in.
+  @State private var isStuck = false
   private let line = LineWatch.shared
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var still
@@ -35,7 +37,7 @@ struct NativeScreen: View {
     let path: String = native.path
     let now = FrameSums.Now(
       path: path, isKnown: native.whose != nil, hasSpoken: native.isNobody && native.hasSpoken, hasAny: !native.papers.isEmpty, hasWayIn: native.wayIn != nil, hasPaper: native.papers[path] != nil, isNone: native.isNone(path),
-      isAway: FrameSums.isAway(native.without), isTroubled: trouble != nil)
+      isAway: FrameSums.isAway(native.without), isTroubled: trouble != nil, isTouched: native.isTouched)
     return FrameSums.shows(now)
   }
   private var covers: Bool { shows == .pages }
@@ -108,6 +110,12 @@ struct NativeScreen: View {
       }
       .onChange(of: isWeb) { _, now in if now { FrameCounts.web(native.whose == nil || isStep ? "signing in" : native.path == FrameSums.world ? "the world in a ride" : "put away") } }
       .task(id: shows == .web) { await bares() }
+      .task(id: shows == .opening) {
+        isStuck = false
+        guard shows == .opening else { return }
+        try? await Task.sleep(nanoseconds: Self.long(LateSums.late))
+        if !Task.isCancelled { isStuck = true }
+      }
       // (there, and told that something’s shut, and not a word that it knows: nothing of it can be shown, and they’re told why)
       .task(id: awaits) {
         guard awaits else { return }
@@ -132,7 +140,7 @@ struct NativeScreen: View {
       }
       if shows == .opening || shows == .web && !isWeb { OpeningSky(late: opening) { stage.again() }.transition(.opacity) }
       if shows == .trouble { OfflineScreen(why: whole, isSeen: true) { stage.again() }.transition(.opacity) }
-      if let wayIn { SignInPage(paper: wayIn) { native.enter($0) }.transition(.opacity) }
+      if let wayIn { WayFirst(paper: wayIn, native: native).transition(.opacity) }
       switch cover {
       case .none: EmptyView()
       case .all: LockFace(areas: locks.state.shut, isAll: true).ignoresSafeArea().transition(LockFace.goes)
@@ -142,7 +150,7 @@ struct NativeScreen: View {
   }
 
   /// Nobody’s known to be here, and it’s been so long that there’s something to say.
-  private var opening: LateWhy? { shows == .opening && silence == .late ? .late : nil }
+  private var opening: LateWhy? { shows == .opening && (silence == .late || isStuck) ? .late : nil }
   private var whole: LateWhy {
     switch trouble {
     case .off: return .off
@@ -174,6 +182,21 @@ struct NativeScreen: View {
     silence = .late
     try? await Task.sleep(nanoseconds: Self.long(LateSums.silent - LateSums.late))
     if !Task.isCancelled { silence = .silent }
+  }
+}
+
+/// What’s over everything else until they’re in: its first page, and then a step at a time.
+private struct WayFirst: View {
+  let paper: Paper
+  let native: Native
+
+  var body: some View {
+    ZStack {
+      if paper.way == nil { SignInPage(paper: paper) { native.enter($0) }.transition(.opacity) } else {
+        WayInPage(paper: paper, press: { native.enter($0) }, type: { native.enter($0, value: $1) }).transition(.opacity)
+      }
+    }
+    .animation(.easeInOut(duration: 0.3), value: paper.way == nil)
   }
 }
 
@@ -250,7 +273,7 @@ private struct GalleryScreen: View {
   var body: some View {
     ZStack {
       Look.ground.ignoresSafeArea()
-      if paper.at == NativePaths.wayIn { SignInPage(paper: paper) { native.enter($0) } } else if isReady { OwnPages(native: native, shows: true) }
+      if paper.at == NativePaths.wayIn { WayFirst(paper: paper, native: native) } else if isReady { OwnPages(native: native, shows: true) }
       #if DEBUG
         if !Gallery.others.isEmpty || UserDefaults.standard.bool(forKey: "IFHeard") || paper.at == NativePaths.wayIn || !NativePaths.isMade(paper.at) { HeardWords(heard: Gallery.heard) }
       #endif

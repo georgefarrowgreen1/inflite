@@ -1,0 +1,98 @@
+{
+  "at": "/signin",
+  "title": "Let Tern in?",
+  "says": "It’ll use your InFlite as you, Ben Nolan.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "Let Tern in?",
+      "foot": [
+        {
+          "id": "act:Let it in",
+          "label": "Let it in",
+          "kind": "go"
+        },
+        {
+          "id": "act:Don’t",
+          "label": "Don’t"
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "k": "note",
+      "text": "InFlite can’t check who made this. “Tern” is only what it calls itself, so go on only if you’ve just started this yourself.",
+      "bad": true
+    },
+    {
+      "id": "list:It can see",
+      "k": "list",
+      "rows": [
+        {
+          "id": "row:It can see",
+          "title": "It can see",
+          "detail": "Your calendar and to-dos",
+          "press": "open:It can see",
+          "glyph": "eye"
+        },
+        {
+          "id": "row:Whose",
+          "title": "Whose",
+          "detail": "Only yours",
+          "press": "open:Whose",
+          "glyph": "people"
+        },
+        {
+          "id": "row:Changes",
+          "title": "Changes",
+          "detail": "You say yes to each one",
+          "press": "open:Changes",
+          "glyph": "edit"
+        },
+        {
+          "id": "row:It lasts",
+          "title": "It lasts",
+          "detail": "For 30 days",
+          "press": "open:It lasts",
+          "glyph": "clock"
+        }
+      ]
+    },
+    {
+      "id": "say:It can’t see your money, mail or health.",
+      "k": "say",
+      "text": "It can’t see your money, mail or health.",
+      "strong": true
+    },
+    {
+      "id": "say:You can change any of this later.",
+      "k": "say",
+      "text": "You can change any of this later."
+    },
+    {
+      "id": "say:Then you go back to tern.example.",
+      "k": "say",
+      "text": "Then you go back to tern.example.",
+      "quiet": true
+    }
+  ]
+}

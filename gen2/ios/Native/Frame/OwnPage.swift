@@ -142,7 +142,8 @@ private struct OwnPageOfThing: View {
       case "trip": TripPage(paper)
       case "mail": LetterPage(paper)
       case "activity": ActivityPage(paper)
-      default: PaperPage(paper)
+      // (what’s open to anybody is a page of theirs, for whoever’s in: WayBits.swift)
+      default: PaperPage(paper.wayInside)
       }
     }
   }

@@ -1,0 +1,59 @@
+{
+  "at": "/signin",
+  "title": "What should people call you?",
+  "says": "Only people you share something with see it.",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "What should people call you?",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      },
+      "foot": [
+        {
+          "id": "act:Make my passkey",
+          "label": "Make my passkey",
+          "kind": "go"
+        }
+      ]
+    },
+    {
+      "id": "type:made-5",
+      "k": "input",
+      "label": "Your name",
+      "kind": "text",
+      "value": "Ben Nolan",
+      "fill": "name",
+      "most": 80
+    },
+    {
+      "id": "type:made-6",
+      "k": "input",
+      "label": "Your email address",
+      "kind": "email",
+      "value": "",
+      "fill": "email",
+      "hint": "For getting back in, and for your morning summary."
+    }
+  ]
+}

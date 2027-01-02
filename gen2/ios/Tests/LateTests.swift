@@ -131,20 +131,29 @@ final class LateTests: XCTestCase {
     XCTAssertEqual(FrameSums.shows(Now(isKnown: false, hasSpoken: false, hasAny: false)), .opening)
     XCTAssertEqual(FrameSums.shows(Now(isKnown: false, hasSpoken: false, hasAny: false, isTroubled: true)), .trouble)
     XCTAssertEqual(FrameSums.shows(Now(isKnown: false, hasAny: false, hasWayIn: true)), .wayIn)
-    XCTAssertEqual(FrameSums.shows(Now(isKnown: false, hasAny: false)), .web, "a step of signing in, which the app has no page for yet")
+    XCTAssertEqual(FrameSums.shows(Now(isKnown: false, hasAny: false)), .opening, "it’s spoken, and what’s asked of them is a moment away")
   }
-  /// They’re in, and the web page has more to ask of them before it lets them go on: their key to be made or opened, or written down. It’s never read there, so nothing else would ever come.
-  func testAStepOfSigningInIsSeenWithSomebodyIn() {
+  /// They’re in, and there’s more to ask of them before they go on: their key to be made or opened, or written down. It comes as the way in’s own, over whatever page they’re at.
+  func testAStepOfSigningInIsTheAppsWithSomebodyIn() {
     typealias Now = FrameSums.Now
-    XCTAssertEqual(FrameSums.shows(Now(path: "/signin", hasPaper: false)), .web)
-    XCTAssertEqual(FrameSums.shows(Now(path: "/signin", hasAny: false, hasPaper: false)), .web)
+    XCTAssertEqual(FrameSums.shows(Now(path: "/signin", hasPaper: false)), .opening)
+    XCTAssertEqual(FrameSums.shows(Now(path: "/signin", hasAny: false, hasPaper: false)), .opening)
     XCTAssertEqual(FrameSums.shows(Now(path: "/signin", hasWayIn: true, hasPaper: false)), .wayIn)
     for path in ["/welcome", "/welcome/back", "/join", "/recover"] {
       XCTAssertEqual(FrameSums.shows(Now(path: path, hasPaper: false)), .pages, "\(path) is read, and it’s on its way")
-      XCTAssertEqual(FrameSums.shows(Now(path: path, hasPaper: false, isNone: true)), .web, "\(path): what they need to go on is only there")
+      XCTAssertEqual(FrameSums.shows(Now(path: path, hasPaper: false, isNone: true)), .opening, "\(path): what they need to go on is on its way")
+      XCTAssertEqual(FrameSums.shows(Now(path: path, hasWayIn: true, hasPaper: false, isNone: true)), .wayIn)
       XCTAssertEqual(FrameSums.shows(Now(path: path, hasPaper: true)), .pages)
     }
     for path in ["/", "/mail/new", "/settings/access"] { XCTAssertEqual(FrameSums.shows(Now(path: path, hasPaper: false, isNone: true)), .pages) }
+  }
+  /// iOS took what they pressed in the app for nobody’s, twice. Only then, and only on a step of signing in, is the web page itself there to be pressed.
+  func testTheWebPageIsThereToBeTouchedForAPasskey() {
+    typealias Now = FrameSums.Now
+    XCTAssertEqual(FrameSums.shows(Now(isKnown: false, hasAny: false, hasWayIn: true, isTouched: true)), .web)
+    XCTAssertEqual(FrameSums.shows(Now(path: "/recover", hasWayIn: true, isTouched: true)), .web)
+    XCTAssertEqual(FrameSums.shows(Now(path: "/settings/access", isTouched: true)), .pages)
+    XCTAssertEqual(FrameSums.shows(Now(isKnown: false, hasAny: false, hasWayIn: true, isTroubled: true, isTouched: true)), .trouble)
   }
   func testTheWholeScreenSaysSoOnlyWithNothingKept() {
     typealias Now = FrameSums.Now
@@ -154,7 +163,8 @@ final class LateTests: XCTestCase {
   func testShutUntilItsHeardFromThem() {
     XCTAssertFalse(FrameSums.isAway(["/", "/people"]))
     XCTAssertTrue(FrameSums.isAway(Set(FrameSums.places + ["/mail"])))
-    XCTAssertEqual(FrameSums.shows(FrameSums.Now(isNone: true, isAway: true)), .web)
+    XCTAssertEqual(FrameSums.shows(FrameSums.Now(isNone: true, isAway: true)), .opening)
+    XCTAssertEqual(FrameSums.shows(FrameSums.Now(hasWayIn: true, isNone: true, isAway: true)), .wayIn, "“Connect once”")
   }
   func testWhatWasThereStaysWhileAPasskeysAskedFor() {
     let now = Date()

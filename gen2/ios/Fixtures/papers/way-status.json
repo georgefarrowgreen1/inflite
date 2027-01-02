@@ -1,0 +1,88 @@
+{
+  "at": "/status",
+  "title": "Status",
+  "look": "full",
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "words",
+      "step": "Status",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      },
+      "foot": [
+        {
+          "id": "act:Open InFlite",
+          "label": "Open InFlite"
+        }
+      ]
+    },
+    {
+      "id": "verdict",
+      "k": "verdict",
+      "state": "some",
+      "title": "Part of it isn’t right",
+      "text": "Looked at a minute ago."
+    },
+    {
+      "id": "list:Today and the calendar",
+      "k": "list",
+      "rows": [
+        {
+          "id": "row:Today",
+          "title": "Today and the calendar",
+          "end": "Fine"
+        },
+        {
+          "id": "row:Mail",
+          "title": "Mail",
+          "detail": "Since 9:40",
+          "end": "Slow"
+        },
+        {
+          "id": "row:Maps",
+          "title": "Maps and routes",
+          "end": "Fine"
+        }
+      ]
+    },
+    {
+      "id": "acts:days",
+      "k": "acts",
+      "acts": [
+        {
+          "id": "act:The last ninety days",
+          "label": "The last ninety days"
+        }
+      ]
+    },
+    {
+      "id": "acts:others",
+      "k": "acts",
+      "acts": [
+        {
+          "id": "act:About",
+          "label": "About",
+          "kind": "plain"
+        },
+        {
+          "id": "act:Privacy",
+          "label": "Privacy",
+          "kind": "plain"
+        },
+        {
+          "id": "act:Terms",
+          "label": "Terms",
+          "kind": "plain"
+        },
+        {
+          "id": "act:Get in touch",
+          "label": "Get in touch",
+          "kind": "plain"
+        }
+      ]
+    }
+  ]
+}

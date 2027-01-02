@@ -1,0 +1,79 @@
+{
+  "at": "/signin",
+  "title": "What it can see",
+  "look": "full",
+  "scene": {
+    "view": "shore",
+    "now": {
+      "at": 18.5,
+      "cloud": 0.25,
+      "rain": 0,
+      "snow": 0,
+      "see": 30,
+      "wind": 4,
+      "temp": 11
+    },
+    "month": 5.1,
+    "up": 4.75,
+    "down": 21.42,
+    "moon": 0.31
+  },
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "step",
+      "step": "What it can see",
+      "back": {
+        "id": "act:Close",
+        "label": "Close"
+      },
+      "foot": [
+        {
+          "id": "act:Done",
+          "label": "Done",
+          "kind": "go"
+        }
+      ]
+    },
+    {
+      "id": "list:Calendar and to-dos",
+      "k": "list",
+      "rows": [
+        {
+          "id": "row:Calendar and to-dos",
+          "title": "Calendar and to-dos",
+          "tick": {
+            "id": "tick:Calendar and to-dos",
+            "on": true
+          }
+        },
+        {
+          "id": "row:Notes and lists",
+          "title": "Notes and lists",
+          "tick": {
+            "id": "tick:Notes and lists",
+            "on": true
+          }
+        },
+        {
+          "id": "row:Fitness",
+          "title": "Fitness",
+          "detail": "For an hour",
+          "tick": {
+            "id": "tick:Fitness",
+            "on": false
+          }
+        },
+        {
+          "id": "row:Trips",
+          "title": "Trips",
+          "tick": {
+            "id": "tick:Trips",
+            "on": false
+          }
+        }
+      ]
+    }
+  ]
+}

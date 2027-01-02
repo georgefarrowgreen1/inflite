@@ -1,0 +1,91 @@
+{
+  "at": "/privacy",
+  "title": "Privacy",
+  "says": "Everything here is one of three things, and says which.",
+  "look": "full",
+  "parts": [
+    {
+      "id": "way",
+      "k": "way",
+      "is": "words",
+      "step": "Privacy",
+      "back": {
+        "id": "act:Back",
+        "label": "Back"
+      },
+      "foot": [
+        {
+          "id": "act:Open InFlite",
+          "label": "Open InFlite"
+        }
+      ]
+    },
+    {
+      "id": "told:Sealed",
+      "k": "told",
+      "items": [
+        {
+          "id": "it:Sealed",
+          "title": "Sealed",
+          "text": "Only your devices can read it: your chats, what Ask remembers, and your sealed notes. InFlite keeps it locked and hasn’t got the key."
+        },
+        {
+          "id": "it:Private",
+          "title": "Private",
+          "text": "InFlite reads it to do its job, and shows it to no one else who uses InFlite: your calendar, your mail, your rides, your health readings."
+        },
+        {
+          "id": "it:Shared",
+          "title": "Shared",
+          "text": "People in that space can read it."
+        }
+      ]
+    },
+    {
+      "id": "head:What leaves InFlite",
+      "k": "head",
+      "text": "What leaves InFlite"
+    },
+    {
+      "id": "say:The weather needs to know which place to look up, so the ser",
+      "k": "say",
+      "text": "The weather needs to know which place to look up, so the services it comes from are told that and not who asked."
+    },
+    {
+      "id": "head:What you can do",
+      "k": "head",
+      "text": "What you can do"
+    },
+    {
+      "id": "say:In Settings you can take a copy of everything InFlite holds ",
+      "k": "say",
+      "text": "In Settings you can take a copy of everything InFlite holds about you, see and end anything that can get in, and delete your account."
+    },
+    {
+      "id": "acts:others",
+      "k": "acts",
+      "acts": [
+        {
+          "id": "act:About",
+          "label": "About",
+          "kind": "plain"
+        },
+        {
+          "id": "act:Terms",
+          "label": "Terms",
+          "kind": "plain"
+        },
+        {
+          "id": "act:Status",
+          "label": "Status",
+          "kind": "plain"
+        },
+        {
+          "id": "act:Get in touch",
+          "label": "Get in touch",
+          "kind": "plain"
+        }
+      ]
+    }
+  ]
+}
