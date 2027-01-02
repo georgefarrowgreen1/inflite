@@ -7,10 +7,10 @@ import { ask, tv } from '../native.ts';
 import { wanted } from '../screens/astra/going.ts';
 import { CantOpen, leave, openFor } from '../screens/astra/host.ts';
 import { opening } from '../screens/astra/opening.ts';
-import { FEELS, feelSaid, finishedPaper, joiningPaper, opensPaper, pausedPaper, setUpPaper, throwPaper, wrongPaper, type Opens } from './deep-astra.ts';
+import { FEELS, feelSaid, finishedPaper, joiningPaper, opensPaper, pausedPaper, setUpPaper, throwPaper, wrongPaper } from './deep-astra.ts';
 import type { Does, MakerProps } from './made.ts';
 import type { Page } from './page-bits.ts';
-import { does as its, goBack, inner, isOurs, openInner, readStudio, stageOf, studio, taken, type Studio } from './ride-studio.ts';
+import { adopt, does as its, goBack, inner, isOurs, openInner, readStudio, stageOf, studio, taken, type Studio } from './ride-studio.ts';
 import { base64 } from './small.ts';
 import { looking, overIt } from './ride-glass.tsx';
 import { useShellSaid, sheet } from './wires.tsx';
@@ -34,23 +34,27 @@ function mapOf(c: HTMLCanvasElement | null): { pic: string; says: string; shape:
 const CALLED: Record<string, string> = { 'Ride time': 'ridden', Distance: 'distance', Ascent: 'climbed', 'Avg speed': 'average speed', 'Avg power': 'average power', 'Avg heart rate': 'average heart rate' };
 const facts = (s: Studio) => s.facts.map((f, i) => ({ id: `fact:${i}`, label: CALLED[f.label] ?? f.label.toLowerCase(), value: f.value }));
 
+/** While it's being got and built: how it's going, or why it can't be. */
+export function openingSaid(does: Does, garage = false): Page {
+  const o = opening.value, g = garage ? { garage } : {}; does['leave'] = leave; if (!o) return opensPaper(g); does['again'] = o.again; does['afresh'] = () => void afresh(); if (o.wrong) return wrongPaper(o.wrong instanceof CantOpen ? o.wrong.why : null, o.wrong.message, garage); const t = o.told;
+  return opensPaper({ ...g, late: o.late, building: t?.is === 'building', ...(t?.is === 'getting' ? { part: t.share, said: t.of ? `${MB(t.got)} of ${MB(t.of)} MB` : `${MB(t.got)} MB` } : {}) });
+}
 export function RidePage({ say, query, at }: MakerProps) {
-  const [, tick] = useReducer((n: number) => n + 1, 0), up = openFor.value !== null, o = opening.value, seen = useRef(''), was = useRef<Studio | null>(null), [busy, saving] = useState(false), shell = useShellSaid(at), fit = useRoute('fitness.get', {}, { fresh: 60e3 }), look = query['look'] === 'yes';
+  const [, tick] = useReducer((n: number) => n + 1, 0), up = openFor.value !== null, seen = useRef(''), was = useRef<Studio | null>(null), [busy, saving] = useState(false), shell = useShellSaid(at), fit = useRoute('fitness.get', {}, { fresh: 60e3 }), look = query['look'] === 'yes';
   // (it's the engine that changes what's on its screen, so that's watched, and only what's different is drawn again)
   useEffect(() => {
-    let due: ReturnType<typeof setTimeout> | undefined; const see = () => { due = undefined; const ours = isOurs(), stage = stageOf(), s = ours && stage && stage !== 'recording' ? readStudio() : null, joins = document.querySelector('dialog.as-friend-countdown[open]')?.textContent ?? ''; if (taken.peek() !== (ours && !!studio())) taken.value = ours && !!studio(); if (stage !== 'setup' && inner.peek() && stage !== 'paused') inner.value = null; else if (ours && inner.peek()) inner.value = null; const { map, ...rest } = s ?? { map: null }, now = JSON.stringify([looking(), stage, ours, rest, !!map, joins]); if (now === seen.current) return; seen.current = now; was.current = s; if (stage !== 'review') saving(false); tick(0); };
+    let due: ReturnType<typeof setTimeout> | undefined; const see = () => { due = undefined; adopt(); const ours = isOurs(), stage = stageOf(), s = ours && stage && stage !== 'recording' ? readStudio() : null, joins = document.querySelector('dialog.as-friend-countdown[open]')?.textContent ?? ''; if (taken.peek() !== (ours && !!studio())) taken.value = ours && !!studio(); if (stage !== 'setup' && inner.peek() && stage !== 'paused') inner.value = null; else if (ours && inner.peek()) inner.value = null; const { map, ...rest } = s ?? { map: null }, now = JSON.stringify([looking(), stage, ours, rest, !!map, joins]); if (now === seen.current) return; seen.current = now; was.current = s; if (stage !== 'review') saving(false); tick(0); };
     const soon = () => { due ??= setTimeout(see, LOOK); }, m = new MutationObserver(soon); m.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true }); const heard = ['input', 'change'] as const; for (const e of heard) addEventListener(e, soon, true); see(); const off = inner.subscribe(soon);
     return () => { clearTimeout(due); m.disconnect(); off(); for (const e of heard) removeEventListener(e, soon, true); taken.value = false; inner.value = null; };
   }, []);
-  useEffect(() => { void ask('tv', { on: tv.peek().on }).then((x) => { tv.value = x; }, () => {}); }, []);
+  useEffect(() => { void ask('tv', { on: tv.peek().on }).then((x) => { /* (an app with no screens to say of has nothing to say) */ if (x) tv.value = x; }, () => {}); }, []);
   const ftp = useRef<number | undefined>(undefined); ftp.current = fit.data?.numbers.ftp?.value; useEffect(() => up ? overIt(() => ftp.current) : undefined, [up]);
   const s = was.current, does: Does = { leave, 'open:garage': () => did(openInner('garage')) }; for (const k of ['route', 'with', 'tours', 'own', 'devices', 'display']) does[`open:${k}`] = () => did(openInner(k));
   const paper = made(); useEffect(() => { /* (one of its other sides is read, and says itself) */ if (paper !== 'theirs') say(paper, does); }); return null;
 
   function made(): Page | null | 'theirs' {
     if (!up) {
-      if (!o) return opensPaper({}); does['again'] = o.again; does['afresh'] = () => void afresh();
-      if (o.wrong) return wrongPaper(o.wrong instanceof CantOpen ? o.wrong.why : null, o.wrong.message); const t = o.told, is: Opens = { late: o.late, building: t?.is === 'building', ...(t?.is === 'getting' ? { part: t.share, said: t.of ? `${MB(t.got)} of ${MB(t.of)} MB` : `${MB(t.got)} MB` } : {}) }; return opensPaper(is);
+      return openingSaid(does);
     }
     const joins = document.querySelector('dialog.as-friend-countdown[open]'); if (joins) { does['stop'] = () => { (joins.querySelector('button') as HTMLElement | null)?.click(); }; const n = /\b\d\b/.exec(joins.textContent ?? '')?.[0]; return joiningPaper({ left: n ?? '', who: joins.getAttribute('aria-label') ?? 'Beside your friend' }); }
     if (looking()) return null; const d = studio(); if (!d) return null; if (!isOurs(d)) return 'theirs'; if (!s) return opensPaper({ building: true });

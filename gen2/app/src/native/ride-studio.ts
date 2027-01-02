@@ -2,8 +2,8 @@
 // button or list. Nothing of the engine's is changed: what it can't be asked any other way is looked for by its names, and what isn't found is left out. Only for an app that draws it (`can.native` 14).
 import { signal } from '@preact/signals';
 import { STUDIO } from './engine.ts';
+import { asInner } from './deep-astra.ts';
 import type { Page } from './page-bits.ts';
-import type { Act, Part } from './paper.ts';
 
 /** (Workers' types are here too, and have a `remove` of their own that a list's isn't) */
 const list = (root: Element | null | undefined, at: string): HTMLSelectElement | null => root?.querySelector(at) as unknown as HTMLSelectElement | null ?? null;
@@ -37,18 +37,15 @@ export function openInner(id: string): boolean {
   const d = studio(), is = INNER[id]; if (!d || !is) return false; if (is.area) { if (!nav(d, is.area)) return false; } else if (is.fold) { const b = d.querySelector(`.as-disclose${is.fold}`); if (!b) return false; if (b.getAttribute('aria-expanded') !== 'true') click(b); }
   if (!d.querySelector(is.of)) return false; inner.value = { id: is.id, title: is.title, of: is.of }; return true;
 }
+/** One that was opened some other way, as `?area=Devices` does, is a page of its own all the same. */
+export function adopt(): void { const d = studio(); if (!d || inner.peek() || stageOf(d) !== 'setup') return; const is = Object.values(INNER).find((x) => x.area === areaOf(d)); if (is && d.querySelector(is.of)) inner.value = { id: is.id, title: is.title, of: is.of }; }
 /** Back to setting up from one of those, or out of it all by the engine's own way out, which keeps what's been changed and a ride that's been begun. False: there's nothing of it open. */
 export function goBack(): boolean {
   const d = studio(); if (!d) { inner.value = null; return false; } const i = inner.peek(); if (i) { const b = Object.values(INNER).find((x) => x.id === i.id); inner.value = null; if (b?.area) nav(d, 'Ride'); else if (b?.fold) { const f = d.querySelector(`.as-disclose${b.fold}`); if (f?.getAttribute('aria-expanded') === 'true') click(f); } return true; }
   if (stageOf(d) === 'discard') return click([...d.querySelectorAll('.rr-foot button')].find((b) => !b.matches('.rr-danger'))); return click(d.querySelector('.rr-close, .as-keep'));
 }
-/** What's read of one of those, as a page of its own: its own name, and none of the ways between them, or to set off, that were the engine's. */
-export function innerPage(p: Page, garage: boolean): Page {
-  const i = inner.peek(); if (!i && !garage) return p; const go = (a: Act) => a.kind === 'go', acts = (p.acts ?? []).filter((a) => !go(a));
-  // (the garage by itself goes on to setting one up, and not straight off. Opened from there, back is the way)
-  const parts = p.parts.flatMap((x): Part[] => x.k === 'choose' && x.label === 'Ride settings' ? [] : x.k === 'acts' && x.id === 'foot' ? i ? [] : [{ ...x, acts: x.acts.map((a) => go(a) ? { ...a, href: '/astra/ride' } : a) }] : [x]);
-  return { ...p, title: i?.title ?? 'Garage', parts, up: { href: '/astra', label: 'Astra' }, acts };
-}
+/** What's read of one of those, as a page of its own. */
+export const innerPage = (p: Page, garage: boolean): Page => asInner(p, inner.peek()?.title, garage);
 
 /* ---- what's on it ---- */
 export interface Choice { id: string; label: string; on: boolean }

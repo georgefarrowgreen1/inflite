@@ -105,3 +105,10 @@ export const joiningPaper = (o: { left: string; who: string }): Page => ({ title
 export const macPaper = (m: { version: string }): Page => ({ title: 'Astra for Mac', look: 'plain', up: UP, parts: [world({ title: 'Astra for Mac', text: 'Astra in an app of its own, for a Mac you ride beside.' }),
   ...list('adds', [{ id: 'adds:trainer', title: 'Your trainer, with no Chrome', detail: 'It talks to trainers, power meters and heart straps itself.', glyph: 'bike' }, { id: 'adds:fan', title: 'A fan that follows you', detail: 'It blows harder as you ride faster.', glyph: 'weather' }, { id: 'adds:displays', title: 'Several displays', detail: 'The road on one, and your numbers on another.', glyph: 'gauge' }]),
   tell('how', 'Open this page on your Mac', { small: true, text: `It’s a download for a Mac, not for an iPhone. Send yourself the link, open it there, and it says what to do next. Version ${m.version}, for macOS 14 or later.` }), ...quietly('older', 'It still uses the older InFlite. Rides come here by themselves; friends riding here don’t show there.'), ...acts('foot', [{ id: 'send', label: 'Send the link to your Mac', kind: 'go' }])] });
+
+/** One of the engine's other pages as it's read, as a page of its own: its own name, and none of the ways between them, or to set off, that were the engine's. `title`: it was opened from setting up, and back is the way; or it's the garage by itself, which goes on to setting one up and not straight off. */
+export function asInner(p: Page, title: string | undefined, garage: boolean): Page {
+  if (!title && !garage) return p; const go = (a: Act) => a.kind === 'go';
+  const parts = p.parts.flatMap((x): Part[] => x.k === 'choose' && x.label === 'Ride settings' ? [] : x.k === 'acts' && x.id === 'foot' ? title ? [] : [{ ...x, acts: x.acts.map((a) => go(a) ? { ...a, href: '/astra/ride' } : a) }] : [x]);
+  return { ...p, title: title ?? 'Garage', parts, up: { href: '/astra', label: 'Astra' }, acts: (p.acts ?? []).filter((a) => !go(a)) };
+}
