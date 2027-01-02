@@ -25,6 +25,11 @@ final class DeepTests: XCTestCase {
     "deep-power", "deep-power-first", "deep-power-late", "deep-power-long", "deep-power-none", "deep-records", "deep-records-none", "deep-year", "deep-year-first",
     "deep-year-late", "deep-year-long", "deep-year-none", "deep-year-now",
   ]
+  /// Money’s investments: what they’ve been worth, their dividends, looking ahead, and the ISA.
+  private let held = [
+    "deep-ahead", "deep-ahead-goal", "deep-ahead-none", "deep-held", "deep-held-against", "deep-held-hidden", "deep-held-late", "deep-held-long", "deep-held-move",
+    "deep-held-none", "deep-held-wait", "deep-income", "deep-income-none", "deep-income-paid", "deep-income-tax", "deep-isa", "deep-isa-none",
+  ]
 
   private let lists = ["deep-library-folder", "deep-library-folder-none", "deep-library-folder-chosen", "deep-library-folder-long", "deep-library-notes", "deep-mail-box", "deep-mail-box-long", "deep-mail-search", "deep-mail-none", "deep-mail-chosen", "deep-chat-find", "deep-chat-pick"]
   private let chats = ["deep-chat-at", "deep-chat-key", "deep-chat-over", "deep-chat-blocked", "deep-chat-who", "deep-chat-sending"]
@@ -137,7 +142,7 @@ final class DeepTests: XCTestCase {
   }
 
   func testTheyAreAllDrawn() throws {
-    for name in kit + trainings + looks {
+    for name in kit + trainings + looks + held {
       let one = try paper(name)
       XCTAssertFalse(one.hasMore, name)
       // (one that couldn’t be had is only words and a way to try again)
@@ -357,7 +362,7 @@ final class DeepTests: XCTestCase {
   }
 
   func testNothingIsDrawnOffItsPicture() throws {
-    for name in kit + trainings + looks {
+    for name in kit + trainings + looks + held {
       for part in charts(try paper(name)) {
         let room = LensRoom(part, wide: 390, tall: part.tall ?? 300)
         for stop in part.stops {

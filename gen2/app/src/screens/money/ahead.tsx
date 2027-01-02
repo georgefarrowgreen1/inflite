@@ -12,12 +12,12 @@ export default function Ahead({ m }: MoneyScreen) { return <WithDividends m={m}>
 
 /* ---- what they've chosen ---- */
 /** What's saved, with what's been chosen here since (./plan-kept.ts). `waits`: some of it isn't saved yet. */
-function usePlan(saved: Plan): { plan: Plan; waits: boolean } {
+export function usePlan(saved: Plan): { plan: Plan; waits: boolean } {
   useEffect(() => { got.value = null; }, [JSON.stringify(saved)]); return { plan: { ...saved, ...got.value, ...waiting.value }, waits: !!waiting.value };
 }
 
 /* ---- the sums ---- */
-const YEARS = 20, axisOf = (n: number) => axis(n, 'GBP');
+export const YEARS = 20; const axisOf = (n: number) => axis(n, 'GBP');
 function Sums({ m, r, unsure }: { m: Answer; r: Dividends; unsure: boolean }) {
   const { now } = useNow(), { plan, waits } = usePlan(m.plan), error = trouble.value, put = choose, [asking, ask] = useState(false), from = startOf(m, r, me.value?.account ?? ''), growth = growing(plan, r.growth), first = Number(dayAt('Europe/London', now).slice(0, 4));
   if (!from) return yearly(r.payers) ? <Empty title="Prices aren’t answering just now">Looking ahead starts from what you hold is worth. This is here again once they do.</Empty> : unsure ? <Unsure /> : <Empty title="Nothing of yours pays dividends yet" action={<Button href="/money/income">Go to Dividends</Button>}>When something you hold does, you can see here where it could get to.</Empty>;
@@ -35,14 +35,15 @@ function Sums({ m, r, unsure }: { m: Answer; r: Dividends; unsure: boolean }) {
     {asking && goal !== null && <GoalSheet goal={goal} onSave={(n) => { put({ goal: n }); ask(false); }} onClose={() => ask(false)} />}</>;
 }
 /** The most a plan can hold, in pence: a billion pounds a month. */
-const MOST = 1e11;
+export const MOST = 1e11;
 const wrongGoal = (v: Amount) => v === null || v === 0 ? 'Write an amount, like 100.' : v !== 'unclear' && v > MOST ? 'That’s more than InFlite can keep.' : undefined;
 /** Asked with nothing suggested: a number of ours would look like advice. */
 function Goal({ onSet }: { onSet: (n: number) => void }) {
   const [v, set] = useState<Amount>(null), [tried, attempt] = useState(false), save = () => { if (typeof v === 'number' && !wrongGoal(v)) onSet(v); else attempt(true); };
   return <Card><Stack><AmountField label="What would you like dividends to come to?" hint="A month." value={v} onChange={set} currency="GBP" error={tried ? wrongGoal(v) : undefined} onEnter={save} /><Button kind="go" onClick={save}>Set a goal</Button></Stack></Card>;
 }
-function GoalSheet({ goal, onSave, onClose }: { goal: number; onSave: (n: number | null) => void; onClose: () => void }) {
+/** `goal`: null where there's none yet. */
+export function GoalSheet({ goal, onSave, onClose }: { goal: number | null; onSave: (n: number | null) => void; onClose: () => void }) {
   const [v, set] = useState<Amount>(goal), [tried, attempt] = useState(false), save = () => { if (typeof v === 'number' && !wrongGoal(v)) onSave(v); else attempt(true); };
-  return <Sheet of="money" title="Your goal" onClose={onClose} footer={<><Button glyph="bin" onClick={() => onSave(null)}>Remove it</Button><Button kind="go" onClick={save}>Save</Button></>}><Stack><AmountField label="What would you like dividends to come to?" hint="A month." value={v} onChange={set} currency="GBP" error={tried ? wrongGoal(v) : undefined} onEnter={save} autoFocus /></Stack></Sheet>;
+  return <Sheet of="money" title="Your goal" onClose={onClose} footer={<>{goal !== null && <Button glyph="bin" onClick={() => onSave(null)}>Remove it</Button>}<Button kind="go" onClick={save}>Save</Button></>}><Stack><AmountField label="What would you like dividends to come to?" hint="A month." value={v} onChange={set} currency="GBP" error={tried ? wrongGoal(v) : undefined} onEnter={save} autoFocus /></Stack></Sheet>;
 }

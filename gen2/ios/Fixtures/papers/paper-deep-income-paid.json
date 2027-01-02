@@ -1,0 +1,294 @@
+{
+ "at": "/money/income/paid",
+ "title": "Dividends",
+ "look": "plain",
+ "up": {
+  "href": "/money/held",
+  "label": "Investments"
+ },
+ "parts": [
+  {
+   "id": "side",
+   "k": "choose",
+   "label": "What to show",
+   "items": [
+    {
+     "id": "coming",
+     "label": "Coming"
+    },
+    {
+     "id": "paid",
+     "label": "Paid"
+    },
+    {
+     "id": "tax",
+     "label": "Tax year"
+    }
+   ],
+   "on": "paid"
+  },
+  {
+   "id": "paid",
+   "k": "deep",
+   "mark": "bars",
+   "name": "Dividends paid, by month",
+   "inks": [
+    0.03,
+    null
+   ],
+   "rest": "2026-12-01",
+   "tall": 250,
+   "axis": [
+    {
+     "at": 0,
+     "label": "Jan"
+    },
+    {
+     "at": 0.2727,
+     "label": "Apr"
+    },
+    {
+     "at": 0.5455,
+     "label": "Jul"
+    },
+    {
+     "at": 0.8182,
+     "label": "Oct"
+    }
+   ],
+   "lead": {
+    "value": "£104.35",
+    "text": "since August 2025, worked out from what you held"
+   },
+   "title": "£93.30 was paid over the last twelve months",
+   "scale": {
+    "low": 0,
+    "high": 41.1,
+    "unit": "pounds"
+   },
+   "figs": [],
+   "stops": [
+    {
+     "id": "2026-01-01",
+     "at": 0,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Jan",
+     "figs": [],
+     "title": "January 2026",
+     "text": "Nothing paid",
+     "said": "January 2026. Nothing paid"
+    },
+    {
+     "id": "2026-02-01",
+     "at": 0.0909,
+     "values": [
+      0.572,
+      0
+     ],
+     "top": "£23.50",
+     "foot": "Feb",
+     "figs": [],
+     "title": "February 2026",
+     "text": "£23.50 paid: Lakeland Water",
+     "said": "February 2026. £23.50 paid: Lakeland Water"
+    },
+    {
+     "id": "2026-03-01",
+     "at": 0.1818,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Mar",
+     "figs": [],
+     "title": "March 2026",
+     "text": "Nothing paid",
+     "said": "March 2026. Nothing paid"
+    },
+    {
+     "id": "2026-04-01",
+     "at": 0.2727,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Apr",
+     "figs": [],
+     "title": "April 2026",
+     "text": "Nothing paid",
+     "said": "April 2026. Nothing paid"
+    },
+    {
+     "id": "2026-05-01",
+     "at": 0.3636,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "May",
+     "figs": [],
+     "title": "May 2026",
+     "text": "Nothing paid",
+     "said": "May 2026. Nothing paid"
+    },
+    {
+     "id": "2026-06-01",
+     "at": 0.4545,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Jun",
+     "figs": [],
+     "title": "June 2026",
+     "text": "Nothing paid",
+     "said": "June 2026. Nothing paid"
+    },
+    {
+     "id": "2026-07-01",
+     "at": 0.5455,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Jul",
+     "figs": [],
+     "title": "July 2026",
+     "text": "Nothing paid",
+     "said": "July 2026. Nothing paid"
+    },
+    {
+     "id": "2026-08-01",
+     "at": 0.6364,
+     "values": [
+      0.29,
+      0
+     ],
+     "top": "£11.90",
+     "foot": "Aug",
+     "figs": [],
+     "title": "August 2026",
+     "text": "£11.90 paid: Lakeland Water",
+     "said": "August 2026. £11.90 paid: Lakeland Water"
+    },
+    {
+     "id": "2026-09-01",
+     "at": 0.7273,
+     "values": [
+      1,
+      0
+     ],
+     "top": "£41.10",
+     "foot": "Sep",
+     "figs": [],
+     "title": "September 2026",
+     "text": "£41.10 paid: Fell Hundred Index Fund",
+     "said": "September 2026. £41.10 paid: Fell Hundred Index Fund"
+    },
+    {
+     "id": "2026-10-01",
+     "at": 0.8182,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Oct",
+     "figs": [],
+     "title": "October 2026",
+     "text": "Nothing paid",
+     "said": "October 2026. Nothing paid"
+    },
+    {
+     "id": "2026-11-01",
+     "at": 0.9091,
+     "values": [
+      0.409,
+      0
+     ],
+     "top": "£16.80",
+     "foot": "Nov",
+     "figs": [],
+     "title": "November 2026",
+     "text": "£16.80 paid: Northlake Energy",
+     "said": "November 2026. £16.80 paid: Northlake Energy"
+    },
+    {
+     "id": "2026-12-01",
+     "at": 1,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Dec",
+     "figs": [],
+     "said": "December 2026. Nothing paid"
+    }
+   ]
+  },
+  {
+   "id": "got",
+   "k": "list",
+   "rows": [
+    {
+     "id": "got:0:itm_north",
+     "title": "Northlake Energy",
+     "detail": "13 November. 120 shares. ISA",
+     "end": "£16.80",
+     "href": "/money/held/itm_north"
+    },
+    {
+     "id": "got:1:itm_fell",
+     "title": "Fell Hundred Index Fund",
+     "detail": "11 September. 120 shares. Pension",
+     "end": "£41.10",
+     "href": "/money/held/itm_fell"
+    },
+    {
+     "id": "got:2:itm_lake",
+     "title": "Lakeland Water",
+     "detail": "28 August. 120 shares",
+     "end": "£11.90",
+     "href": "/money/held/itm_lake"
+    },
+    {
+     "id": "got:3:itm_lake",
+     "title": "Lakeland Water",
+     "detail": "27 February. 120 shares",
+     "end": "£23.50",
+     "href": "/money/held/itm_lake"
+    },
+    {
+     "id": "got:4:itm_lake",
+     "title": "Lakeland Water",
+     "detail": "29 August 2025. 120 shares. A one-off, so not expected again",
+     "end": "£11.05",
+     "href": "/money/held/itm_lake"
+    }
+   ],
+   "title": "Each dividend"
+  },
+  {
+   "id": "days",
+   "k": "say",
+   "text": "Each day is the one it went ex-dividend: whoever held it the day before is paid, a few weeks later. In pounds at today’s rate, before any tax taken abroad.",
+   "quiet": true
+  },
+  {
+   "id": "foot:0",
+   "k": "say",
+   "text": "Prices are made up.",
+   "quiet": true
+  }
+ ]
+}

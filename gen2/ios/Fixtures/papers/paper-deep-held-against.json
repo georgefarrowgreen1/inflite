@@ -1,0 +1,776 @@
+{
+ "at": "/money/held",
+ "title": "Investments",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [
+  {
+   "id": "order",
+   "label": "In order of: Worth",
+   "glyph": "list",
+   "acts": [
+    {
+     "id": "by:worth",
+     "label": "Worth",
+     "on": true
+    },
+    {
+     "id": "by:today",
+     "label": "Today",
+     "on": false
+    },
+    {
+     "id": "by:name",
+     "label": "Name",
+     "on": false
+    },
+    {
+     "id": "by:own",
+     "label": "Your order",
+     "on": false
+    }
+   ]
+  },
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "here:0",
+     "label": "Add an investment",
+     "glyph": "plus"
+    },
+    {
+     "id": "here:1",
+     "label": "Follow something",
+     "glyph": "eye"
+    },
+    {
+     "id": "here:2",
+     "label": "Tell me each evening",
+     "glyph": "bell",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "worth",
+   "k": "deep",
+   "mark": "curve",
+   "name": "Yours beside FTSE 100",
+   "inks": [
+    0.03,
+    null
+   ],
+   "stops": [
+    {
+     "id": "2026-12-01",
+     "at": 0,
+     "values": [
+      0.351,
+      0.351
+     ],
+     "foot": "1 Dec",
+     "figs": [
+      "0%",
+      "0%"
+     ],
+     "title": "1 December",
+     "said": "1 December. Yours level, FTSE 100 level"
+    },
+    {
+     "id": "2026-12-02",
+     "at": 0.0345,
+     "values": [
+      0.372,
+      0.341
+     ],
+     "foot": "2 Dec",
+     "figs": [
+      "0.2%",
+      "−0.1%"
+     ],
+     "title": "2 December",
+     "said": "2 December. Yours up 0.2%, FTSE 100 down 0.1%"
+    },
+    {
+     "id": "2026-12-03",
+     "at": 0.069,
+     "values": [
+      0.392,
+      0.331
+     ],
+     "foot": "3 Dec",
+     "figs": [
+      "0.4%",
+      "−0.2%"
+     ],
+     "title": "3 December",
+     "said": "3 December. Yours up 0.4%, FTSE 100 down 0.2%"
+    },
+    {
+     "id": "2026-12-04",
+     "at": 0.1034,
+     "values": [
+      0.413,
+      0.32
+     ],
+     "foot": "4 Dec",
+     "figs": [
+      "0.6%",
+      "−0.3%"
+     ],
+     "title": "4 December",
+     "said": "4 December. Yours up 0.6%, FTSE 100 down 0.3%"
+    },
+    {
+     "id": "2026-12-05",
+     "at": 0.1379,
+     "values": [
+      0.433,
+      0.31
+     ],
+     "foot": "5 Dec",
+     "figs": [
+      "0.8%",
+      "−0.4%"
+     ],
+     "title": "5 December",
+     "said": "5 December. Yours up 0.8%, FTSE 100 down 0.4%"
+    },
+    {
+     "id": "2026-12-06",
+     "at": 0.1724,
+     "values": [
+      0.454,
+      0.3
+     ],
+     "foot": "6 Dec",
+     "figs": [
+      "1%",
+      "−0.5%"
+     ],
+     "title": "6 December",
+     "said": "6 December. Yours up 1%, FTSE 100 down 0.5%"
+    },
+    {
+     "id": "2026-12-07",
+     "at": 0.2069,
+     "values": [
+      0.474,
+      0.29
+     ],
+     "foot": "7 Dec",
+     "figs": [
+      "1.2%",
+      "−0.6%"
+     ],
+     "title": "7 December",
+     "said": "7 December. Yours up 1.2%, FTSE 100 down 0.6%"
+    },
+    {
+     "id": "2026-12-08",
+     "at": 0.2414,
+     "values": [
+      0.495,
+      0.279
+     ],
+     "foot": "8 Dec",
+     "figs": [
+      "1.4%",
+      "−0.7%"
+     ],
+     "title": "8 December",
+     "said": "8 December. Yours up 1.4%, FTSE 100 down 0.7%"
+    },
+    {
+     "id": "2026-12-09",
+     "at": 0.2759,
+     "values": [
+      0.515,
+      0.269
+     ],
+     "foot": "9 Dec",
+     "figs": [
+      "1.6%",
+      "−0.8%"
+     ],
+     "title": "9 December",
+     "said": "9 December. Yours up 1.6%, FTSE 100 down 0.8%"
+    },
+    {
+     "id": "2026-12-10",
+     "at": 0.3103,
+     "values": [
+      0.536,
+      0.259
+     ],
+     "foot": "10 Dec",
+     "figs": [
+      "1.8%",
+      "−0.9%"
+     ],
+     "title": "10 December",
+     "said": "10 December. Yours up 1.8%, FTSE 100 down 0.9%"
+    },
+    {
+     "id": "2026-12-11",
+     "at": 0.3448,
+     "values": [
+      0.556,
+      0.249
+     ],
+     "foot": "11 Dec",
+     "figs": [
+      "2%",
+      "−1%"
+     ],
+     "title": "11 December",
+     "said": "11 December. Yours up 2%, FTSE 100 down 1%"
+    },
+    {
+     "id": "2026-12-12",
+     "at": 0.3793,
+     "values": [
+      0.577,
+      0.238
+     ],
+     "foot": "12 Dec",
+     "figs": [
+      "2.2%",
+      "−1.1%"
+     ],
+     "title": "12 December",
+     "said": "12 December. Yours up 2.2%, FTSE 100 down 1.1%"
+    },
+    {
+     "id": "2026-12-13",
+     "at": 0.4138,
+     "values": [
+      0.597,
+      0.228
+     ],
+     "foot": "13 Dec",
+     "figs": [
+      "2.4%",
+      "−1.2%"
+     ],
+     "title": "13 December",
+     "said": "13 December. Yours up 2.4%, FTSE 100 down 1.2%"
+    },
+    {
+     "id": "2026-12-14",
+     "at": 0.4483,
+     "values": [
+      0.618,
+      0.218
+     ],
+     "foot": "14 Dec",
+     "figs": [
+      "2.6%",
+      "−1.3%"
+     ],
+     "title": "14 December",
+     "said": "14 December. Yours up 2.6%, FTSE 100 down 1.3%"
+    },
+    {
+     "id": "2026-12-15",
+     "at": 0.4828,
+     "values": [
+      0.639,
+      0.208
+     ],
+     "foot": "15 Dec",
+     "figs": [
+      "2.8%",
+      "−1.4%"
+     ],
+     "title": "15 December",
+     "said": "15 December. Yours up 2.8%, FTSE 100 down 1.4%"
+    },
+    {
+     "id": "2026-12-16",
+     "at": 0.5172,
+     "values": [
+      0.659,
+      0.197
+     ],
+     "foot": "16 Dec",
+     "figs": [
+      "3%",
+      "−1.5%"
+     ],
+     "title": "16 December",
+     "said": "16 December. Yours up 3%, FTSE 100 down 1.5%"
+    },
+    {
+     "id": "2026-12-17",
+     "at": 0.5517,
+     "values": [
+      0.68,
+      0.187
+     ],
+     "foot": "17 Dec",
+     "figs": [
+      "3.2%",
+      "−1.6%"
+     ],
+     "title": "17 December",
+     "said": "17 December. Yours up 3.2%, FTSE 100 down 1.6%"
+    },
+    {
+     "id": "2026-12-18",
+     "at": 0.5862,
+     "values": [
+      0.7,
+      0.177
+     ],
+     "foot": "18 Dec",
+     "figs": [
+      "3.4%",
+      "−1.7%"
+     ],
+     "title": "18 December",
+     "said": "18 December. Yours up 3.4%, FTSE 100 down 1.7%"
+    },
+    {
+     "id": "2026-12-19",
+     "at": 0.6207,
+     "values": [
+      0.721,
+      0.166
+     ],
+     "foot": "19 Dec",
+     "figs": [
+      "3.6%",
+      "−1.8%"
+     ],
+     "title": "19 December",
+     "said": "19 December. Yours up 3.6%, FTSE 100 down 1.8%"
+    },
+    {
+     "id": "2026-12-20",
+     "at": 0.6552,
+     "values": [
+      0.741,
+      0.156
+     ],
+     "foot": "20 Dec",
+     "figs": [
+      "3.8%",
+      "−1.9%"
+     ],
+     "title": "20 December",
+     "said": "20 December. Yours up 3.8%, FTSE 100 down 1.9%"
+    },
+    {
+     "id": "2026-12-21",
+     "at": 0.6897,
+     "values": [
+      0.762,
+      0.146
+     ],
+     "foot": "21 Dec",
+     "figs": [
+      "4%",
+      "−2%"
+     ],
+     "title": "21 December",
+     "said": "21 December. Yours up 4%, FTSE 100 down 2%"
+    },
+    {
+     "id": "2026-12-22",
+     "at": 0.7241,
+     "values": [
+      0.782,
+      0.136
+     ],
+     "foot": "22 Dec",
+     "figs": [
+      "4.2%",
+      "−2.1%"
+     ],
+     "title": "22 December",
+     "said": "22 December. Yours up 4.2%, FTSE 100 down 2.1%"
+    },
+    {
+     "id": "2026-12-23",
+     "at": 0.7586,
+     "values": [
+      0.803,
+      0.125
+     ],
+     "foot": "23 Dec",
+     "figs": [
+      "4.4%",
+      "−2.2%"
+     ],
+     "title": "23 December",
+     "said": "23 December. Yours up 4.4%, FTSE 100 down 2.2%"
+    },
+    {
+     "id": "2026-12-24",
+     "at": 0.7931,
+     "values": [
+      0.823,
+      0.115
+     ],
+     "foot": "24 Dec",
+     "figs": [
+      "4.6%",
+      "−2.3%"
+     ],
+     "title": "24 December",
+     "said": "24 December. Yours up 4.6%, FTSE 100 down 2.3%"
+    },
+    {
+     "id": "2026-12-25",
+     "at": 0.8276,
+     "values": [
+      0.844,
+      0.105
+     ],
+     "foot": "25 Dec",
+     "figs": [
+      "4.8%",
+      "−2.4%"
+     ],
+     "title": "25 December",
+     "said": "25 December. Yours up 4.8%, FTSE 100 down 2.4%"
+    },
+    {
+     "id": "2026-12-26",
+     "at": 0.8621,
+     "values": [
+      0.864,
+      0.095
+     ],
+     "foot": "26 Dec",
+     "figs": [
+      "5%",
+      "−2.5%"
+     ],
+     "title": "26 December",
+     "said": "26 December. Yours up 5%, FTSE 100 down 2.5%"
+    },
+    {
+     "id": "2026-12-27",
+     "at": 0.8966,
+     "values": [
+      0.885,
+      0.084
+     ],
+     "foot": "27 Dec",
+     "figs": [
+      "5.2%",
+      "−2.6%"
+     ],
+     "title": "27 December",
+     "said": "27 December. Yours up 5.2%, FTSE 100 down 2.6%"
+    },
+    {
+     "id": "2026-12-28",
+     "at": 0.931,
+     "values": [
+      0.905,
+      0.074
+     ],
+     "foot": "28 Dec",
+     "figs": [
+      "5.4%",
+      "−2.7%"
+     ],
+     "title": "28 December",
+     "said": "28 December. Yours up 5.4%, FTSE 100 down 2.7%"
+    },
+    {
+     "id": "2026-12-29",
+     "at": 0.9655,
+     "values": [
+      0.926,
+      0.064
+     ],
+     "foot": "29 Dec",
+     "figs": [
+      "5.6%",
+      "−2.8%"
+     ],
+     "title": "29 December",
+     "said": "29 December. Yours up 5.6%, FTSE 100 down 2.8%"
+    },
+    {
+     "id": "2026-12-30",
+     "at": 1,
+     "values": [
+      0.946,
+      0.054
+     ],
+     "foot": "30 Dec",
+     "figs": [
+      "5.8%",
+      "−2.9%"
+     ],
+     "said": "30 December. Yours up 5.8%, FTSE 100 down 2.9%"
+    }
+   ],
+   "rest": "2026-12-30",
+   "axis": [
+    {
+     "at": 0,
+     "label": "1 Dec"
+    },
+    {
+     "at": 0.3448,
+     "label": "11 Dec"
+    },
+    {
+     "at": 0.6552,
+     "label": "20 Dec"
+    },
+    {
+     "at": 1,
+     "label": "30 Dec"
+    }
+   ],
+   "lead": {
+    "value": "£15,186.50",
+    "text": "Up £42.10 today, 0.3%. Priced at 14:18"
+   },
+   "figs": [
+    {
+     "id": "yours",
+     "label": "Yours",
+     "ink": 0.03,
+     "part": 0
+    },
+    {
+     "id": "beside",
+     "label": "FTSE 100",
+     "part": 1
+    }
+   ],
+   "tall": 260,
+   "title": "Yours up 5.8%, FTSE 100 down 2.9%, since 1 December",
+   "text": "Past days, not a promise of later ones. Dividends count in both, and money you put in or took out in neither.",
+   "scale": {
+    "low": -3.4,
+    "high": 6.3,
+    "unit": "per cent"
+   }
+  },
+  {
+   "id": "span",
+   "k": "choose",
+   "label": "How far back",
+   "items": [
+    {
+     "id": "week",
+     "label": "Week"
+    },
+    {
+     "id": "month",
+     "label": "Month"
+    },
+    {
+     "id": "year",
+     "label": "Year"
+    },
+    {
+     "id": "five",
+     "label": "5 years"
+    }
+   ],
+   "on": "month"
+  },
+  {
+   "id": "beside",
+   "k": "choose",
+   "label": "Against the market",
+   "title": "Against the market",
+   "items": [
+    {
+     "id": "none",
+     "label": "On its own"
+    },
+    {
+     "id": "ISF.L",
+     "label": "FTSE 100"
+    },
+    {
+     "id": "VWRL.L",
+     "label": "All the world"
+    },
+    {
+     "id": "SPY",
+     "label": "S&P 500"
+    }
+   ],
+   "on": "ISF.L"
+  },
+  {
+   "id": "held",
+   "k": "list",
+   "rows": [
+    {
+     "id": "held:itm_fell",
+     "title": "Fell Hundred Index Fund",
+     "detail": "Up 0.2%. 310 shares. Broker",
+     "end": "£12,402.50",
+     "href": "/money/held/itm_fell"
+    },
+    {
+     "id": "held:itm_north",
+     "title": "Northlake Energy",
+     "detail": "Up 0.7%. 120 shares. Broker",
+     "end": "£1,863.60",
+     "href": "/money/held/itm_north"
+    },
+    {
+     "id": "held:itm_lake",
+     "title": "Lakeland Water",
+     "detail": "Down 1.3%. 85 shares. Hollin",
+     "end": "£920.40",
+     "href": "/money/held/itm_lake"
+    }
+   ],
+   "title": "Holdings"
+  },
+  {
+   "id": "mix",
+   "k": "deepSplit",
+   "title": "What it’s made of",
+   "items": [
+    {
+     "id": "0:Fell Hundred Index Fund",
+     "part": 0.8166,
+     "ink": 0.03,
+     "value": "82%",
+     "label": "Fell Hundred Index Fund"
+    },
+    {
+     "id": "1:Northlake Energy",
+     "part": 0.1227,
+     "ink": 0.33,
+     "value": "12%",
+     "label": "Northlake Energy"
+    },
+    {
+     "id": "2:Lakeland Water",
+     "part": 0.0606,
+     "ink": 0.6,
+     "value": "6%",
+     "label": "Lakeland Water"
+    }
+   ]
+  },
+  {
+   "id": "mixed",
+   "k": "choose",
+   "label": "Shared out",
+   "items": [
+    {
+     "id": "holding",
+     "label": "By holding"
+    },
+    {
+     "id": "kind",
+     "label": "By kind"
+    },
+    {
+     "id": "account",
+     "label": "By account"
+    }
+   ],
+   "on": "holding"
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:0",
+     "title": "82% of this is in Fell Hundred Index Fund."
+    },
+    {
+     "id": "fact:1",
+     "title": "£6,400 of your ISA allowance is left until 5 April.",
+     "href": "/money/isa"
+    }
+   ],
+   "title": "Worth knowing"
+  },
+  {
+   "id": "watching",
+   "k": "list",
+   "rows": [
+    {
+     "id": "watch:itm_york",
+     "title": "York Rail",
+     "detail": "Up 1.1%. YORK.L",
+     "end": "£8.42",
+     "href": "/money/held/itm_york",
+     "left": {
+      "id": "own:itm_york",
+      "label": "I’ve bought it",
+      "glyph": "plus"
+     }
+    }
+   ],
+   "title": "Watching",
+   "end": {
+    "id": "follow",
+    "label": "Follow something"
+   }
+  },
+  {
+   "id": "sold",
+   "k": "list",
+   "rows": [
+    {
+     "id": "sold:itm_kes",
+     "title": "Keswick Mills",
+     "detail": "Sold 3 March. Paid you £18.20 while you had it",
+     "end": "Up £120",
+     "href": "/money/held/itm_kes"
+    }
+   ],
+   "fold": "Sold, 1"
+  },
+  {
+   "id": "doors",
+   "k": "list",
+   "rows": [
+    {
+     "id": "income",
+     "title": "Dividends",
+     "detail": "What they’ve paid you, and what may come",
+     "href": "/money/income"
+    },
+    {
+     "id": "ahead",
+     "title": "Looking ahead",
+     "detail": "Twenty years, on your own figures",
+     "href": "/money/ahead"
+    },
+    {
+     "id": "isa",
+     "title": "Your ISA",
+     "detail": "What you’ve paid in this year, and what’s left",
+     "href": "/money/isa"
+    }
+   ]
+  },
+  {
+   "id": "foot",
+   "k": "say",
+   "text": "Prices are made up. Exchange rates are from 29 December. Some prices are minutes behind. InFlite shows prices. It doesn’t give advice, and never buys or sells.",
+   "quiet": true
+  }
+ ]
+}

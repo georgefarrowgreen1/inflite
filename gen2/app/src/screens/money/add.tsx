@@ -4,7 +4,7 @@ import { signal } from '@preact/signals';
 import { AmountField, Button, Choice, Empty, Field, Row, Rows, Select, Sheet, Stack, Text, Waiting, type Amount } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
 import { answer, did, failed, type CallFailed, items, kept, me, online, useRoute } from '../../data.ts'; import { go } from '../../router.ts';
-import { useNow } from '../../parts/now.ts'; import { useSettled } from '../../parts/pick.tsx'; import { SpacePick } from '../../parts/where.tsx'; import { isDay, money, unitsOf } from '../../parts/words.ts';
+import { deep14 } from '../../native/here.ts'; import { useNow } from '../../parts/now.ts'; import { useSettled } from '../../parts/pick.tsx'; import { SpacePick } from '../../parts/where.tsx'; import { isDay, money, unitsOf } from '../../parts/words.ts';
 import { unitsFrom } from './forms.ts'; import { HELD, manySaid, whatSaid, type Kind } from './held.ts'; import { EachField, useEach } from './trade.tsx'; import { many, priceSaid, typedMany } from './trades.ts'; import { isSold, type Cash } from './sums.ts';
 
 /** Where one of them opens, beside Investments. */
@@ -39,7 +39,7 @@ export function FindSheet({ watch, held, onPick, onHand, onClose }: { watch?: bo
   const choose = (f: Found) => { const i = mine(f); void learn(f.symbol, f.kind); if (i && (watch || i.data.kind === 'holding')) open(i); else onPick({ symbol: f.symbol, name: f.name, quoted: f.quoted, kind: f.kind }); };
   const hand = !watch && <Button wide={!all?.length} onClick={onHand}>Add it by hand</Button>, had = symbol ? mine({ symbol }) : undefined, here = had && (watch || had.data.kind === 'holding'), bySymbol = symbol && <Button wide onClick={() => { if (here) open(had); else onPick({ symbol, name: symbol, typed: true }); }}>{here ? `Open ${had.title}` : `${watch ? 'Follow' : 'Use the symbol'} ${symbol}`}</Button>;
   return <Sheet of="money" title={watch ? 'Follow something' : 'Add an investment'} onClose={onClose}><Stack>
-    <Field label="Its name or symbol" value={typed} onInput={set} autoFocus maxLength={60} hint={!typed ? 'A company, a fund, an investment trust or a cryptocurrency. RR.L is a symbol.' : undefined} />
+    {/* (an app that draws its own sheets keeps this over what's found, as it's told that it's for looking) */}<Field label="Its name or symbol" type={deep14() ? 'search' : undefined} value={typed} onInput={set} autoFocus maxLength={60} hint={!typed ? 'A company, a fund, an investment trust or a cryptocurrency. RR.L is a symbol.' : undefined} />
     {away ? typed.trim() && <Stack gap={3}><Text>{`You’re offline, so InFlite can’t look it up. ${here ? 'You have that one here already.' : symbol ? 'If that’s its symbol, its price comes when you’re online.' : watch ? 'Write its symbol to follow it now, or try again when you’re online.' : 'You can write it down yourself.'}`}</Text>{bySymbol}{hand}</Stack>
       : out ? <Stack gap={3}><Text live>{found.error!.message}</Text>{bySymbol}{hand}</Stack> : found.error && !all ? <Stack gap={3}><Text live tone="bad">{found.error.message}</Text><Button onClick={() => { void found.refresh(); }}>Try again</Button>{hand}</Stack>
       : !q || !typed.trim() ? null : !all || !settled && !all.length ? <Waiting lines={3} label="Looking it up" /> : !all.length ? <Empty title={`Nothing found for “${q}”`} action={hand}>{watch ? 'Try its full name, or its symbol. One that isn’t traded can’t be followed, as it has no price.' : 'Try its full name, or its symbol. One that isn’t traded can still be written down.'}</Empty>

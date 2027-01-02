@@ -2,7 +2,7 @@
 // Figures only: nothing here says what to do with any of it.
 import type { AnswerOf, MARKETS } from '@inflite/contract';
 import { cap, coins, count, dateName, dayAt, dayShort, listOf, LOCALE, money, monthName, timeAt, weekdayName } from '../../parts/words.ts';
-import { many, priceSaid, type Trade } from './trades.ts';
+import { many, pooled, priceSaid, type Trade } from './trades.ts';
 import type { Answer, Cash, Holding } from './sums.ts';
 
 /** What can be set beside theirs, as the contract has them. */
@@ -61,6 +61,13 @@ const MANY = [['it was', 'they were'], ['it’s', 'they’re'], ['they’re been
 export function undrawn(left: AnswerOf<'money.worth'>['left']): string[] {
   const by = new Map<string, string[]>(); for (const x of left) by.set(x.why, [...by.get(x.why) ?? [], x.name]);
   return [...by].map(([why, names]) => { const some = names.length > 4 ? [...names.slice(0, 3), count(names.length - 3, 'other')] : names; return `Not in this line: ${listOf(some)}. ${(names.length > 1 ? MANY.reduce((s, [one, more]) => s.replace(one, more), why) : why).replace(/\.$/, '')}.`; });
+}
+
+/** What the line can't have in it until someone says when it was bought, which whoever `may` change it can. (What the older InFlite keeps is changed there until it has moved) */
+export const undatedIn = (all: Holding[], left: AnswerOf<'money.worth'>['left'], may: (i: Cash) => boolean): Holding[] => all.filter((h) => h.item && h.symbol && h.item.source !== 'gen1-markets' && !h.item.data.trades?.length && !h.item.data.since && may(h.item) && left.some((x) => x.name === h.name));
+/** One that's been sold: when, what it paid them while it was theirs (`got`, in pounds), and what it made, which null says isn't known. */
+export function soldSaid(i: Cash, got: number, today: string): { detail: string; made: number | null; said: string } {
+  const made = pooled(i.data.trades ?? []).made, last = i.data.trades?.filter((t) => (t.units ?? 0) < 0).map((t) => t.on).sort().at(-1); return { detail: [last && `Sold ${dateName(last, today)}`, got > 0 && `Paid you ${money(got, 'GBP')} while you had it`].filter(Boolean).join('. ') || 'You have none now', made, said: made === null ? '' : made ? `${cap(way(made))} ${priceSaid(made, i.data.quoted ?? i.data.currency)}` : 'Even' };
 }
 
 /* ---- the order they're in ---- */

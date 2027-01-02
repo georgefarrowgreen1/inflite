@@ -1,0 +1,352 @@
+{
+ "at": "/money/income/tax",
+ "title": "Dividends",
+ "look": "plain",
+ "up": {
+  "href": "/money/held",
+  "label": "Investments"
+ },
+ "acts": [
+  {
+   "id": "years",
+   "label": "2026–27",
+   "acts": [
+    {
+     "id": "year:2026",
+     "label": "2026–27, this year",
+     "on": true
+    },
+    {
+     "id": "year:2025",
+     "label": "2025–26",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "side",
+   "k": "choose",
+   "label": "What to show",
+   "items": [
+    {
+     "id": "coming",
+     "label": "Coming"
+    },
+    {
+     "id": "paid",
+     "label": "Paid"
+    },
+    {
+     "id": "tax",
+     "label": "Tax year"
+    }
+   ],
+   "on": "tax"
+  },
+  {
+   "id": "tax",
+   "k": "deep",
+   "mark": "bars",
+   "name": "Dividends in 2026–27, by month",
+   "inks": [
+    0.03,
+    null
+   ],
+   "rest": "2026-12-06",
+   "tall": 250,
+   "axis": [
+    {
+     "at": 0,
+     "label": "Apr"
+    },
+    {
+     "at": 0.2727,
+     "label": "Jul"
+    },
+    {
+     "at": 0.5455,
+     "label": "Oct"
+    },
+    {
+     "at": 0.8182,
+     "label": "Jan"
+    }
+   ],
+   "lead": {
+    "value": "£11.90",
+    "text": "of the £500 dividend allowance for 2026–27"
+   },
+   "title": "£69.80 was paid in 2026–27",
+   "scale": {
+    "low": 0,
+    "high": 41.1,
+    "unit": "pounds"
+   },
+   "figs": [
+    {
+     "id": "paid",
+     "label": "Paid",
+     "ink": 0.03,
+     "part": 0
+    },
+    {
+     "id": "due",
+     "label": "Expected",
+     "part": 1
+    }
+   ],
+   "stops": [
+    {
+     "id": "2026-04-06",
+     "at": 0,
+     "values": [
+      0,
+      0
+     ],
+     "foot": "Apr",
+     "figs": [
+      "£0",
+      "None"
+     ],
+     "title": "6 April to 5 May",
+     "text": "Nothing paid or expected",
+     "said": "6 April to 5 May. Nothing paid or expected"
+    },
+    {
+     "id": "2026-05-06",
+     "at": 0.0909,
+     "values": [
+      0,
+      0
+     ],
+     "foot": "May",
+     "figs": [
+      "£0",
+      "None"
+     ],
+     "title": "6 May to 5 June",
+     "text": "Nothing paid or expected",
+     "said": "6 May to 5 June. Nothing paid or expected"
+    },
+    {
+     "id": "2026-06-06",
+     "at": 0.1818,
+     "values": [
+      0,
+      0
+     ],
+     "foot": "Jun",
+     "figs": [
+      "£0",
+      "None"
+     ],
+     "title": "6 June to 5 July",
+     "text": "Nothing paid or expected",
+     "said": "6 June to 5 July. Nothing paid or expected"
+    },
+    {
+     "id": "2026-07-06",
+     "at": 0.2727,
+     "values": [
+      0,
+      0
+     ],
+     "foot": "Jul",
+     "figs": [
+      "£0",
+      "None"
+     ],
+     "title": "6 July to 5 August",
+     "text": "Nothing paid or expected",
+     "said": "6 July to 5 August. Nothing paid or expected"
+    },
+    {
+     "id": "2026-08-06",
+     "at": 0.3636,
+     "values": [
+      0.29,
+      0
+     ],
+     "foot": "Aug",
+     "figs": [
+      "£11.90",
+      "None"
+     ],
+     "title": "6 August to 5 September",
+     "text": "£11.90 paid: Lakeland Water",
+     "said": "6 August to 5 September. £11.90 paid: Lakeland Water"
+    },
+    {
+     "id": "2026-09-06",
+     "at": 0.4545,
+     "values": [
+      1,
+      0
+     ],
+     "foot": "Sep",
+     "figs": [
+      "£41.10",
+      "None"
+     ],
+     "title": "6 September to 5 October",
+     "text": "£41.10 paid: Fell Hundred Index Fund",
+     "said": "6 September to 5 October. £41.10 paid: Fell Hundred Index Fund"
+    },
+    {
+     "id": "2026-10-06",
+     "at": 0.5455,
+     "values": [
+      0,
+      0
+     ],
+     "foot": "Oct",
+     "figs": [
+      "£0",
+      "None"
+     ],
+     "title": "6 October to 5 November",
+     "text": "Nothing paid or expected",
+     "said": "6 October to 5 November. Nothing paid or expected"
+    },
+    {
+     "id": "2026-11-06",
+     "at": 0.6364,
+     "values": [
+      0.409,
+      0
+     ],
+     "foot": "Nov",
+     "figs": [
+      "£16.80",
+      "None"
+     ],
+     "title": "6 November to 5 December",
+     "text": "£16.80 paid: Northlake Energy",
+     "said": "6 November to 5 December. £16.80 paid: Northlake Energy"
+    },
+    {
+     "id": "2026-12-06",
+     "at": 0.7273,
+     "values": [
+      0,
+      0
+     ],
+     "foot": "Dec",
+     "figs": [
+      "£0",
+      "None"
+     ],
+     "said": "6 December to 5 January. Nothing paid or expected"
+    },
+    {
+     "id": "2027-01-06",
+     "at": 0.8182,
+     "values": [
+      0,
+      0
+     ],
+     "foot": "Jan",
+     "figs": [
+      "£0",
+      "None"
+     ],
+     "title": "6 January to 5 February",
+     "text": "Nothing paid or expected",
+     "said": "6 January to 5 February. Nothing paid or expected"
+    },
+    {
+     "id": "2027-02-06",
+     "at": 0.9091,
+     "values": [
+      0,
+      0.995
+     ],
+     "foot": "Feb",
+     "figs": [
+      "£0",
+      "About £41"
+     ],
+     "title": "6 February to 5 March",
+     "text": "About £41 expected: Lakeland Water and Northlake Energy",
+     "said": "6 February to 5 March. About £41 expected: Lakeland Water and Northlake Energy"
+    },
+    {
+     "id": "2027-03-06",
+     "at": 1,
+     "values": [
+      0,
+      0
+     ],
+     "foot": "Mar",
+     "figs": [
+      "£0",
+      "None"
+     ],
+     "title": "6 March to 5 April",
+     "text": "Nothing paid or expected",
+     "said": "6 March to 5 April. Nothing paid or expected"
+    }
+   ]
+  },
+  {
+   "id": "used",
+   "k": "deepSplit",
+   "title": "Outside an ISA or a pension",
+   "end": "£500",
+   "items": [
+    {
+     "id": "used",
+     "part": 0.0238,
+     "ink": 0.03,
+     "value": "2%",
+     "label": "used"
+    }
+   ]
+  },
+  {
+   "id": "sums",
+   "k": "deepFacts",
+   "across": 2,
+   "items": [
+    {
+     "id": "inside",
+     "value": "£57.90",
+     "label": "in an ISA or a pension"
+    },
+    {
+     "id": "due",
+     "value": "About £24",
+     "label": "more expected outside by 5 April"
+    }
+   ]
+  },
+  {
+   "id": "worked",
+   "k": "deepSay",
+   "title": "This is worked out, not from your broker",
+   "small": true,
+   "text": "Check it against their statement before a tax return.",
+   "acts": [
+    {
+     "id": "save",
+     "label": "Save as a spreadsheet",
+     "glyph": "file"
+    }
+   ]
+  },
+  {
+   "id": "when",
+   "k": "say",
+   "text": "Each is in the year it went ex-dividend. The money comes a few weeks after, so one near 5 April may belong to the next year.",
+   "quiet": true
+  },
+  {
+   "id": "foot:0",
+   "k": "say",
+   "text": "Prices are made up.",
+   "quiet": true
+  }
+ ]
+}

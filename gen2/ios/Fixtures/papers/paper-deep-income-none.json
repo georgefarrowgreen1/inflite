@@ -1,0 +1,30 @@
+{
+ "at": "/money/income",
+ "title": "Dividends",
+ "look": "plain",
+ "up": {
+  "href": "/money/held",
+  "label": "Investments"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "No dividends from what you hold",
+   "text": "None of it has paid one yet. If something starts to, what’s coming and what you’ve been paid are here.",
+   "acts": [
+    {
+     "id": "home",
+     "label": "Go to Investments",
+     "href": "/money/held"
+    }
+   ]
+  },
+  {
+   "id": "foot:0",
+   "k": "say",
+   "text": "Prices are made up.",
+   "quiet": true
+  }
+ ]
+}

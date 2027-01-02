@@ -1,0 +1,328 @@
+{
+ "at": "/money/income",
+ "title": "Dividends",
+ "look": "plain",
+ "up": {
+  "href": "/money/held",
+  "label": "Investments"
+ },
+ "parts": [
+  {
+   "id": "side",
+   "k": "choose",
+   "label": "What to show",
+   "items": [
+    {
+     "id": "coming",
+     "label": "Coming"
+    },
+    {
+     "id": "paid",
+     "label": "Paid"
+    },
+    {
+     "id": "tax",
+     "label": "Tax year"
+    }
+   ],
+   "on": "coming"
+  },
+  {
+   "id": "coming",
+   "k": "deep",
+   "mark": "bars",
+   "name": "Dividends expected, by month",
+   "inks": [
+    0.03,
+    null
+   ],
+   "rest": "2027-02-01",
+   "tall": 250,
+   "axis": [
+    {
+     "at": 0,
+     "label": "Dec"
+    },
+    {
+     "at": 0.2727,
+     "label": "Mar"
+    },
+    {
+     "at": 0.5455,
+     "label": "Jun"
+    },
+    {
+     "at": 0.8182,
+     "label": "Sep"
+    }
+   ],
+   "lead": {
+    "value": "About £129",
+    "text": "a year, if they pay what they did last year"
+   },
+   "title": "None of it is promised",
+   "text": "Each is what it paid last year, a year on. The money comes a few weeks after the day.",
+   "scale": {
+    "low": 0,
+    "high": 42,
+    "unit": "pounds"
+   },
+   "figs": [],
+   "stops": [
+    {
+     "id": "2026-12-01",
+     "at": 0,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Dec",
+     "figs": [],
+     "title": "December 2026",
+     "text": "Nothing expected",
+     "said": "December 2026. Nothing expected"
+    },
+    {
+     "id": "2027-01-01",
+     "at": 0.0909,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Jan",
+     "figs": [],
+     "title": "January 2027",
+     "text": "Nothing expected",
+     "said": "January 2027. Nothing expected"
+    },
+    {
+     "id": "2027-02-01",
+     "at": 0.1818,
+     "values": [
+      0,
+      0.974
+     ],
+     "top": "About £41",
+     "foot": "Feb",
+     "figs": [],
+     "said": "February 2027. About £41 expected: Lakeland Water and Northlake Energy"
+    },
+    {
+     "id": "2027-03-01",
+     "at": 0.2727,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Mar",
+     "figs": [],
+     "title": "March 2027",
+     "text": "Nothing expected",
+     "said": "March 2027. Nothing expected"
+    },
+    {
+     "id": "2027-04-01",
+     "at": 0.3636,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Apr",
+     "figs": [],
+     "title": "April 2027",
+     "text": "Nothing expected",
+     "said": "April 2027. Nothing expected"
+    },
+    {
+     "id": "2027-05-01",
+     "at": 0.4545,
+     "values": [
+      0,
+      0.4
+     ],
+     "top": "About £17",
+     "foot": "May",
+     "figs": [],
+     "title": "May 2027",
+     "text": "About £17 expected: Northlake Energy",
+     "said": "May 2027. About £17 expected: Northlake Energy"
+    },
+    {
+     "id": "2027-06-01",
+     "at": 0.5455,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Jun",
+     "figs": [],
+     "title": "June 2027",
+     "text": "Nothing expected",
+     "said": "June 2027. Nothing expected"
+    },
+    {
+     "id": "2027-07-01",
+     "at": 0.6364,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Jul",
+     "figs": [],
+     "title": "July 2027",
+     "text": "Nothing expected",
+     "said": "July 2027. Nothing expected"
+    },
+    {
+     "id": "2027-08-01",
+     "at": 0.7273,
+     "values": [
+      0,
+      0.283
+     ],
+     "top": "About £12",
+     "foot": "Aug",
+     "figs": [],
+     "title": "August 2027",
+     "text": "About £12 expected: Lakeland Water",
+     "said": "August 2027. About £12 expected: Lakeland Water"
+    },
+    {
+     "id": "2027-09-01",
+     "at": 0.8182,
+     "values": [
+      0,
+      1
+     ],
+     "top": "About £42",
+     "foot": "Sep",
+     "figs": [],
+     "title": "September 2027",
+     "text": "About £42 expected: Fell Hundred Index Fund",
+     "said": "September 2027. About £42 expected: Fell Hundred Index Fund"
+    },
+    {
+     "id": "2027-10-01",
+     "at": 0.9091,
+     "values": [
+      0,
+      0
+     ],
+     "top": "None",
+     "foot": "Oct",
+     "figs": [],
+     "title": "October 2027",
+     "text": "Nothing expected",
+     "said": "October 2027. Nothing expected"
+    },
+    {
+     "id": "2027-11-01",
+     "at": 1,
+     "values": [
+      0,
+      0.41
+     ],
+     "top": "About £17",
+     "foot": "Nov",
+     "figs": [],
+     "title": "November 2027",
+     "text": "About £17 expected: Northlake Energy",
+     "said": "November 2027. About £17 expected: Northlake Energy"
+    }
+   ]
+  },
+  {
+   "id": "expected",
+   "k": "list",
+   "rows": [
+    {
+     "id": "due:0:itm_north",
+     "title": "Northlake Energy",
+     "detail": "About 12 February. 120 shares. ISA",
+     "end": "£16.80",
+     "href": "/money/held/itm_north"
+    },
+    {
+     "id": "due:1:itm_lake",
+     "title": "Lakeland Water",
+     "detail": "About 26 February. 120 shares",
+     "end": "£24.10",
+     "href": "/money/held/itm_lake"
+    },
+    {
+     "id": "due:2:itm_north",
+     "title": "Northlake Energy",
+     "detail": "About 14 May. 120 shares. ISA",
+     "end": "£16.80",
+     "href": "/money/held/itm_north"
+    },
+    {
+     "id": "due:3:itm_lake",
+     "title": "Lakeland Water",
+     "detail": "About 27 August 2027. 120 shares",
+     "end": "£11.90",
+     "href": "/money/held/itm_lake"
+    },
+    {
+     "id": "due:4:itm_fell",
+     "title": "Fell Hundred Index Fund",
+     "detail": "About 10 September 2027. 120 shares. Pension",
+     "end": "£42",
+     "href": "/money/held/itm_fell"
+    },
+    {
+     "id": "due:5:itm_ada",
+     "title": "Ada’s fund",
+     "detail": "About 1 October 2027. 120 shares. Shared with you, so it isn’t counted",
+     "end": "£99",
+     "href": "/money/held/itm_ada"
+    }
+   ],
+   "title": "Expected",
+   "end": {
+    "id": "every",
+    "label": "See all"
+   }
+  },
+  {
+   "id": "payers",
+   "k": "list",
+   "rows": [
+    {
+     "id": "payer:itm_lake",
+     "title": "Lakeland Water",
+     "detail": "3.9% of what it’s worth, 4.4% of what you paid. Paid in 9 of the last 9 years. Raised it in 3 running. Paid less in 2020",
+     "end": "£36",
+     "href": "/money/held/itm_lake"
+    },
+    {
+     "id": "payer:itm_north",
+     "title": "Northlake Energy",
+     "detail": "2.7% of what it’s worth, 3.1% of what you paid",
+     "end": "£51",
+     "href": "/money/held/itm_north"
+    },
+    {
+     "id": "payer:itm_fell",
+     "title": "Fell Hundred Index Fund",
+     "detail": "0.3% of what it’s worth. Paid last year too",
+     "end": "£42",
+     "href": "/money/held/itm_fell"
+    }
+   ],
+   "title": "Who pays, over a year"
+  },
+  {
+   "id": "foot:0",
+   "k": "say",
+   "text": "Prices are made up.",
+   "quiet": true
+  }
+ ]
+}

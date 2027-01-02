@@ -1,0 +1,33 @@
+{
+ "at": "/money/held",
+ "title": "Investments",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [],
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "No investments yet",
+   "text": "Add what you hold, and see what it’s worth. Or follow something without owning it."
+  },
+  {
+   "id": "begin",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "follow",
+     "label": "Follow something"
+    },
+    {
+     "id": "holding",
+     "label": "Add an investment",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

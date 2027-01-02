@@ -1,0 +1,786 @@
+{
+ "at": "/money/held",
+ "title": "Investments",
+ "look": "plain",
+ "up": {
+  "href": "/money",
+  "label": "Money"
+ },
+ "acts": [
+  {
+   "id": "order",
+   "label": "In order of: Your order",
+   "glyph": "list",
+   "acts": [
+    {
+     "id": "by:worth",
+     "label": "Worth",
+     "on": false
+    },
+    {
+     "id": "by:today",
+     "label": "Today",
+     "on": false
+    },
+    {
+     "id": "by:name",
+     "label": "Name",
+     "on": false
+    },
+    {
+     "id": "by:own",
+     "label": "Your order",
+     "on": true
+    }
+   ]
+  },
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "here:0",
+     "label": "Add an investment",
+     "glyph": "plus"
+    },
+    {
+     "id": "here:1",
+     "label": "Follow something",
+     "glyph": "eye"
+    },
+    {
+     "id": "here:2",
+     "label": "Tell me each evening",
+     "glyph": "bell",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "worth",
+   "k": "deep",
+   "mark": "curve",
+   "name": "What it’s worth",
+   "inks": [
+    0.03,
+    null
+   ],
+   "stops": [
+    {
+     "id": "2026-12-01",
+     "at": 0,
+     "values": [
+      0.591,
+      0.054
+     ],
+     "foot": "1 Dec",
+     "figs": [
+      "£14,275.31",
+      "£12,900"
+     ],
+     "title": "1 December",
+     "said": "1 December. £14,275.31, £12,900 put in"
+    },
+    {
+     "id": "2026-12-02",
+     "at": 0.0345,
+     "values": [
+      0.64,
+      0.054
+     ],
+     "foot": "2 Dec",
+     "figs": [
+      "£14,401.90",
+      "£12,900"
+     ],
+     "title": "2 December",
+     "said": "2 December. £14,401.90, £12,900 put in"
+    },
+    {
+     "id": "2026-12-03",
+     "at": 0.069,
+     "values": [
+      0.661,
+      0.054
+     ],
+     "foot": "3 Dec",
+     "figs": [
+      "£14,456.47",
+      "£12,900"
+     ],
+     "title": "3 December",
+     "said": "3 December. £14,456.47, £12,900 put in"
+    },
+    {
+     "id": "2026-12-04",
+     "at": 0.1034,
+     "values": [
+      0.648,
+      0.054
+     ],
+     "foot": "4 Dec",
+     "figs": [
+      "£14,421.49",
+      "£12,900"
+     ],
+     "title": "4 December",
+     "said": "4 December. £14,421.49, £12,900 put in"
+    },
+    {
+     "id": "2026-12-05",
+     "at": 0.1379,
+     "values": [
+      0.619,
+      0.054
+     ],
+     "foot": "5 Dec",
+     "figs": [
+      "£14,347.23",
+      "£12,900"
+     ],
+     "title": "5 December",
+     "said": "5 December. £14,347.23, £12,900 put in"
+    },
+    {
+     "id": "2026-12-06",
+     "at": 0.1724,
+     "values": [
+      0.606,
+      0.054
+     ],
+     "foot": "6 Dec",
+     "figs": [
+      "£14,313.65",
+      "£12,900"
+     ],
+     "title": "6 December",
+     "said": "6 December. £14,313.65, £12,900 put in"
+    },
+    {
+     "id": "2026-12-07",
+     "at": 0.2069,
+     "values": [
+      0.628,
+      0.054
+     ],
+     "foot": "7 Dec",
+     "figs": [
+      "£14,369.95",
+      "£12,900"
+     ],
+     "title": "7 December",
+     "said": "7 December. £14,369.95, £12,900 put in"
+    },
+    {
+     "id": "2026-12-08",
+     "at": 0.2414,
+     "values": [
+      0.677,
+      0.054
+     ],
+     "foot": "8 Dec",
+     "figs": [
+      "£14,497.30",
+      "£12,900"
+     ],
+     "title": "8 December",
+     "said": "8 December. £14,497.30, £12,900 put in"
+    },
+    {
+     "id": "2026-12-09",
+     "at": 0.2759,
+     "values": [
+      0.726,
+      0.054
+     ],
+     "foot": "9 Dec",
+     "figs": [
+      "£14,623.10",
+      "£12,900"
+     ],
+     "title": "9 December",
+     "said": "9 December. £14,623.10, £12,900 put in"
+    },
+    {
+     "id": "2026-12-10",
+     "at": 0.3103,
+     "values": [
+      0.747,
+      0.054
+     ],
+     "foot": "10 Dec",
+     "figs": [
+      "£14,675.93",
+      "£12,900"
+     ],
+     "title": "10 December",
+     "said": "10 December. £14,675.93, £12,900 put in"
+    },
+    {
+     "id": "2026-12-11",
+     "at": 0.3448,
+     "values": [
+      0.733,
+      0.054
+     ],
+     "foot": "11 Dec",
+     "figs": [
+      "£14,639.58",
+      "£12,900"
+     ],
+     "title": "11 December",
+     "said": "11 December. £14,639.58, £12,900 put in"
+    },
+    {
+     "id": "2026-12-12",
+     "at": 0.3793,
+     "values": [
+      0.704,
+      0.054
+     ],
+     "foot": "12 Dec",
+     "figs": [
+      "£14,565.35",
+      "£12,900"
+     ],
+     "title": "12 December",
+     "said": "12 December. £14,565.35, £12,900 put in"
+    },
+    {
+     "id": "2026-12-13",
+     "at": 0.4138,
+     "values": [
+      0.691,
+      0.054
+     ],
+     "foot": "13 Dec",
+     "figs": [
+      "£14,533.18",
+      "£12,900"
+     ],
+     "title": "13 December",
+     "said": "13 December. £14,533.18, £12,900 put in"
+    },
+    {
+     "id": "2026-12-14",
+     "at": 0.4483,
+     "values": [
+      0.714,
+      0.054
+     ],
+     "foot": "14 Dec",
+     "figs": [
+      "£14,591.20",
+      "£12,900"
+     ],
+     "title": "14 December",
+     "said": "14 December. £14,591.20, £12,900 put in"
+    },
+    {
+     "id": "2026-12-15",
+     "at": 0.4828,
+     "values": [
+      0.764,
+      0.054
+     ],
+     "foot": "15 Dec",
+     "figs": [
+      "£14,719.28",
+      "£12,900"
+     ],
+     "title": "15 December",
+     "said": "15 December. £14,719.28, £12,900 put in"
+    },
+    {
+     "id": "2026-12-16",
+     "at": 0.5172,
+     "values": [
+      0.813,
+      0.054
+     ],
+     "foot": "16 Dec",
+     "figs": [
+      "£14,844.27",
+      "£12,900"
+     ],
+     "title": "16 December",
+     "said": "16 December. £14,844.27, £12,900 put in"
+    },
+    {
+     "id": "2026-12-17",
+     "at": 0.5517,
+     "values": [
+      0.833,
+      0.054
+     ],
+     "foot": "17 Dec",
+     "figs": [
+      "£14,895.36",
+      "£12,900"
+     ],
+     "title": "17 December",
+     "said": "17 December. £14,895.36, £12,900 put in"
+    },
+    {
+     "id": "2026-12-18",
+     "at": 0.5862,
+     "values": [
+      0.818,
+      0.054
+     ],
+     "foot": "18 Dec",
+     "figs": [
+      "£14,857.66",
+      "£12,900"
+     ],
+     "title": "18 December",
+     "said": "18 December. £14,857.66, £12,900 put in"
+    },
+    {
+     "id": "2026-12-19",
+     "at": 0.6207,
+     "values": [
+      0.789,
+      0.054
+     ],
+     "foot": "19 Dec",
+     "figs": [
+      "£14,783.48",
+      "£12,900"
+     ],
+     "title": "19 December",
+     "said": "19 December. £14,783.48, £12,900 put in"
+    },
+    {
+     "id": "2026-12-20",
+     "at": 0.6552,
+     "values": [
+      0.777,
+      0.054
+     ],
+     "foot": "20 Dec",
+     "figs": [
+      "£14,752.74",
+      "£12,900"
+     ],
+     "title": "20 December",
+     "said": "20 December. £14,752.74, £12,900 put in"
+    },
+    {
+     "id": "2026-12-21",
+     "at": 0.6897,
+     "values": [
+      0.8,
+      0.054
+     ],
+     "foot": "21 Dec",
+     "figs": [
+      "£14,812.48",
+      "£12,900"
+     ],
+     "title": "21 December",
+     "said": "21 December. £14,812.48, £12,900 put in"
+    },
+    {
+     "id": "2026-12-22",
+     "at": 0.7241,
+     "values": [
+      0.851,
+      0.054
+     ],
+     "foot": "22 Dec",
+     "figs": [
+      "£14,941.26",
+      "£12,900"
+     ],
+     "title": "22 December",
+     "said": "22 December. £14,941.26, £12,900 put in"
+    },
+    {
+     "id": "2026-12-23",
+     "at": 0.7586,
+     "values": [
+      0.899,
+      0.054
+     ],
+     "foot": "23 Dec",
+     "figs": [
+      "£15,065.41",
+      "£12,900"
+     ],
+     "title": "23 December",
+     "said": "23 December. £15,065.41, £12,900 put in"
+    },
+    {
+     "id": "2026-12-24",
+     "at": 0.7931,
+     "values": [
+      0.918,
+      0.054
+     ],
+     "foot": "24 Dec",
+     "figs": [
+      "£15,114.75",
+      "£12,900"
+     ],
+     "title": "24 December",
+     "said": "24 December. £15,114.75, £12,900 put in"
+    },
+    {
+     "id": "2026-12-25",
+     "at": 0.8276,
+     "values": [
+      0.903,
+      0.054
+     ],
+     "foot": "25 Dec",
+     "figs": [
+      "£15,075.72",
+      "£12,900"
+     ],
+     "title": "25 December",
+     "said": "25 December. £15,075.72, £12,900 put in"
+    },
+    {
+     "id": "2026-12-26",
+     "at": 0.8621,
+     "values": [
+      0.874,
+      0.054
+     ],
+     "foot": "26 Dec",
+     "figs": [
+      "£15,001.63",
+      "£12,900"
+     ],
+     "title": "26 December",
+     "said": "26 December. £15,001.63, £12,900 put in"
+    },
+    {
+     "id": "2026-12-27",
+     "at": 0.8966,
+     "values": [
+      0.863,
+      0.054
+     ],
+     "foot": "27 Dec",
+     "figs": [
+      "£14,972.34",
+      "£12,900"
+     ],
+     "title": "27 December",
+     "said": "27 December. £14,972.34, £12,900 put in"
+    },
+    {
+     "id": "2026-12-28",
+     "at": 0.931,
+     "values": [
+      0.887,
+      0.054
+     ],
+     "foot": "28 Dec",
+     "figs": [
+      "£15,033.78",
+      "£12,900"
+     ],
+     "title": "28 December",
+     "said": "28 December. £15,033.78, £12,900 put in"
+    },
+    {
+     "id": "2026-12-29",
+     "at": 0.9655,
+     "values": [
+      0.937,
+      0.054
+     ],
+     "foot": "29 Dec",
+     "figs": [
+      "£15,163.24",
+      "£12,900"
+     ],
+     "title": "29 December",
+     "said": "29 December. £15,163.24, £12,900 put in"
+    },
+    {
+     "id": "2026-12-30",
+     "at": 1,
+     "values": [
+      0.946,
+      0.054
+     ],
+     "foot": "30 Dec",
+     "figs": [
+      "£15,186.50",
+      "£12,900"
+     ],
+     "said": "30 December. £15,186.50, £12,900 put in"
+    }
+   ],
+   "rest": "2026-12-30",
+   "axis": [
+    {
+     "at": 0,
+     "label": "1 Dec"
+    },
+    {
+     "at": 0.3448,
+     "label": "11 Dec"
+    },
+    {
+     "at": 0.6552,
+     "label": "20 Dec"
+    },
+    {
+     "at": 1,
+     "label": "30 Dec"
+    }
+   ],
+   "lead": {
+    "value": "£15,186.50",
+    "text": "Up £42.10 today, 0.3%. Priced at 14:18"
+   },
+   "figs": [
+    {
+     "id": "yours",
+     "label": "Worth",
+     "ink": 0.03,
+     "part": 0
+    },
+    {
+     "id": "beside",
+     "label": "What you put in",
+     "part": 1
+    }
+   ],
+   "tall": 260,
+   "title": "Since you bought: up £2,286.50, with £310 of dividends",
+   "text": "Past days, not a promise of later ones.",
+   "scale": {
+    "low": 12762.81,
+    "high": 15323.69,
+    "unit": "pounds"
+   }
+  },
+  {
+   "id": "span",
+   "k": "choose",
+   "label": "How far back",
+   "items": [
+    {
+     "id": "week",
+     "label": "Week"
+    },
+    {
+     "id": "month",
+     "label": "Month"
+    },
+    {
+     "id": "year",
+     "label": "Year"
+    },
+    {
+     "id": "five",
+     "label": "5 years"
+    }
+   ],
+   "on": "month"
+  },
+  {
+   "id": "beside",
+   "k": "choose",
+   "label": "Against the market",
+   "title": "Against the market",
+   "items": [
+    {
+     "id": "none",
+     "label": "On its own"
+    },
+    {
+     "id": "ISF.L",
+     "label": "FTSE 100"
+    },
+    {
+     "id": "VWRL.L",
+     "label": "All the world"
+    },
+    {
+     "id": "SPY",
+     "label": "S&P 500"
+    }
+   ],
+   "on": "none"
+  },
+  {
+   "id": "move:head",
+   "k": "say",
+   "text": "Your order",
+   "strong": true
+  },
+  {
+   "id": "move",
+   "k": "nearOrder",
+   "press": "move",
+   "items": [
+    {
+     "id": "itm_fell",
+     "title": "Fell Hundred Index Fund",
+     "detail": "310 shares"
+    },
+    {
+     "id": "itm_north",
+     "title": "Northlake Energy",
+     "detail": "120 shares"
+    },
+    {
+     "id": "itm_lake",
+     "title": "Lakeland Water",
+     "detail": "85 shares"
+    }
+   ]
+  },
+  {
+   "id": "moved",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "moved",
+     "label": "Done"
+    }
+   ]
+  },
+  {
+   "id": "mix",
+   "k": "deepSplit",
+   "title": "What it’s made of",
+   "items": [
+    {
+     "id": "0:Fell Hundred Index Fund",
+     "part": 0.8166,
+     "ink": 0.03,
+     "value": "82%",
+     "label": "Fell Hundred Index Fund"
+    },
+    {
+     "id": "1:Northlake Energy",
+     "part": 0.1227,
+     "ink": 0.33,
+     "value": "12%",
+     "label": "Northlake Energy"
+    },
+    {
+     "id": "2:Lakeland Water",
+     "part": 0.0606,
+     "ink": 0.6,
+     "value": "6%",
+     "label": "Lakeland Water"
+    }
+   ]
+  },
+  {
+   "id": "mixed",
+   "k": "choose",
+   "label": "Shared out",
+   "items": [
+    {
+     "id": "holding",
+     "label": "By holding"
+    },
+    {
+     "id": "kind",
+     "label": "By kind"
+    },
+    {
+     "id": "account",
+     "label": "By account"
+    }
+   ],
+   "on": "holding"
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:0",
+     "title": "82% of this is in Fell Hundred Index Fund."
+    },
+    {
+     "id": "fact:1",
+     "title": "£6,400 of your ISA allowance is left until 5 April.",
+     "href": "/money/isa"
+    }
+   ],
+   "title": "Worth knowing"
+  },
+  {
+   "id": "watching",
+   "k": "list",
+   "rows": [
+    {
+     "id": "watch:itm_york",
+     "title": "York Rail",
+     "detail": "Up 1.1%. YORK.L",
+     "end": "£8.42",
+     "href": "/money/held/itm_york",
+     "left": {
+      "id": "own:itm_york",
+      "label": "I’ve bought it",
+      "glyph": "plus"
+     }
+    }
+   ],
+   "title": "Watching",
+   "end": {
+    "id": "follow",
+    "label": "Follow something"
+   }
+  },
+  {
+   "id": "sold",
+   "k": "list",
+   "rows": [
+    {
+     "id": "sold:itm_kes",
+     "title": "Keswick Mills",
+     "detail": "Sold 3 March. Paid you £18.20 while you had it",
+     "end": "Up £120",
+     "href": "/money/held/itm_kes"
+    }
+   ],
+   "fold": "Sold, 1"
+  },
+  {
+   "id": "doors",
+   "k": "list",
+   "rows": [
+    {
+     "id": "income",
+     "title": "Dividends",
+     "detail": "What they’ve paid you, and what may come",
+     "href": "/money/income"
+    },
+    {
+     "id": "ahead",
+     "title": "Looking ahead",
+     "detail": "Twenty years, on your own figures",
+     "href": "/money/ahead"
+    },
+    {
+     "id": "isa",
+     "title": "Your ISA",
+     "detail": "What you’ve paid in this year, and what’s left",
+     "href": "/money/isa"
+    }
+   ]
+  },
+  {
+   "id": "foot",
+   "k": "say",
+   "text": "Prices are made up. Exchange rates are from 29 December. Some prices are minutes behind. InFlite shows prices. It doesn’t give advice, and never buys or sells.",
+   "quiet": true
+  }
+ ]
+}

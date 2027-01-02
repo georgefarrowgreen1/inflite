@@ -2,8 +2,8 @@
 // get to. Pure, in whole pence. The first four parts are core's sums again (services/core/src/views/{income,savings}.ts), for before
 // anything's saved and with no connection: both are tested with tools/test/cases/income.json.
 import type { AnswerOf, ItemData } from '@inflite/contract';
-import { addDays, cap, coins, dateName, daysFrom, listOf, LOCALE, money, monthName } from '../../parts/words.ts';
-import { isCash, totals, type Answer, type Cash, type Sum } from './sums.ts';
+import { addDays, cap, coins, dateName, dayShort, daysFrom, listOf, LOCALE, money, monthName } from '../../parts/words.ts';
+import { isCash, totals, under, type Answer, type Cash, type Sum } from './sums.ts';
 
 export type Dividends = AnswerOf<'money.income'>; export type Payout = Dividends['got'][number]; export type Payer = Dividends['payers'][number]; export type Plan = Answer['plan'];
 type Saving = Pick<ItemData['money'], 'amount' | 'interest'>; export type Interest = NonNullable<ItemData['money']['interest']>;
@@ -88,6 +88,13 @@ export function healthSaid(h: Payer['health']): string {
 /** "4.2% of what it's worth, 5.1% of what you paid" */
 export const yieldSaid = (p: Pick<Payer, 'yield' | 'onCost'>): string => { const pc = (n: number) => `${n.toLocaleString(LOCALE, { maximumFractionDigits: 1 })}%`; return cap([p.yield && `${pc(p.yield)} of what it’s worth`, p.onCost && `${pc(p.onCost)} of what you paid`].filter(Boolean).join(', ')); };
 
+/* ---- what each says under its name ---- */
+const whose = (p: { own: boolean }) => !p.own && 'Shared with you, so it isn’t counted';
+/** One that's been paid, one that's to come, and who pays over a year. */
+export const paidSaid = (p: Payout, today: string): string => under(cap(dayShort(p.on, today)), sharesSaid(p.units), heldSaid(p.held), p.special && 'A one-off, so not expected again', whose(p));
+export const dueSaid = (p: Payout, today: string): string => under(p.on <= today ? 'Any day now' : `About ${dateName(p.on, today)}`, sharesSaid(p.units), heldSaid(p.held), whose(p));
+export const payerSaid = (p: Payer): string => under(yieldSaid(p), healthSaid(p.health).replace(/\.$/, ''), whose(p));
+
 /* ---- a tax year's dividends ---- */
 const sheltered = (p: Pick<Payout, 'held'>) => p.held === 'isa' || p.held === 'sipp';
 /** Theirs in a tax year: paid inside an ISA or a pension and outside, what's still to come outside by its end, and what's counted as outside only because nothing says where it's held. */
@@ -95,6 +102,10 @@ export function taxed(r: Pick<Dividends, 'got' | 'coming'>, start: number) {
   const { from, to, name } = taxYear(start), within = <T extends Payout>(all: readonly T[]) => own(all).filter((p) => p.on >= from && p.on <= to), got = within(r.got), out = got.filter((p) => !sheltered(p)), due = within(r.coming).filter((p) => !sheltered(p));
   return { name, from, to, got, inside: sum(got.filter(sheltered)), outside: sum(out), due: sum(due), unsaid: [...new Set([...out, ...due].filter((p) => !p.held).map((p) => p.title))].sort() };
 }
+/** The tax years there's anything of, this one first. */
+export const taxYears = (r: Pick<Dividends, 'years'>, now: number): number[] => [...new Set([now, ...r.years])].filter((y) => y <= now).sort((a, b) => b - a);
+/** What's counted as outside only because nothing says where it's held. */
+export const unsaidSaid = (of: string[]): string => `Nothing says what ${of.length > 3 ? `${of.length} of these are` : `${of.join(' or ')} ${of.length > 1 ? 'are' : 'is'}`} held in, so ${of.length > 1 ? 'they’re' : 'it’s'} counted as outside. You can say so on ${of.length > 1 ? 'each one’s' : 'its own'} page.`;
 /** What outside dividends come to against the allowance, and what that means. Facts only: whether there's tax on it turns on everything else they earn. */
 export function allowanceSaid(outside: number, allowance: number | null, name: string): { /** what the sum outside is of */ of: string; more: string } {
   if (allowance === null) return { of: `outside an ISA or a pension in ${name}`, more: name < '2016' ? 'There was no dividend allowance before April 2016.' : `The dividend allowance for ${name} isn’t known here yet.` };
