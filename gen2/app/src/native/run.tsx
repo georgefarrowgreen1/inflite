@@ -1,11 +1,11 @@
 // Keeps the iPhone app's own pages going: runs the maker of whatever page this one is at, and of Today, which is kept ready; hands the app
 // what they say; and does what's pressed there. Only fetched in the app (native.ts), and only while its own pages are used.
 import { base64, small } from './small.ts';
-import { Component, render, type ComponentChildren } from 'preact'; import { signal } from '@preact/signals';
+import { Component, render, type ComponentChildren } from 'preact'; import { effect, signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { unsay } from '@inflite/ui';
 import { goes } from '@inflite/ui/goes.ts';
-import { underApp } from '../parts/under-app.ts'; import { veiled } from '../parts/veiled.ts';
+import { appHas, underApp } from '../parts/under-app.ts'; import { veiled } from '../parts/veiled.ts';
 import { under } from '@inflite/ui/orb-live.ts';
 import { Quiet, afresh, load, me, onGone, refresh, shut, state } from '../data.ts';
 import { ask, hello, passHere, tv } from '../native.ts';
@@ -60,7 +60,7 @@ let replays = false; export const isLate = (): boolean => replays;
 /** Whether this app came after that page did. */
 const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way)) && (fits7() || !SINCE7.includes(way)) && (rest8() || !SINCE8.includes(way)) && (deep14() || !(SINCE14 as readonly string[]).includes(way)) && (locksHere() || !LOCKS.includes(way));
 /** Those of the newest pages whose maker has nothing to say of them as they are: they're read, as any other page is. */
-const left = new Set<string>(), newest = (path: string): boolean => SINCE4.includes(fits(path)?.way ?? '');
+const leaves = signal(0), moved = () => { leaves.value = leaves.peek() + 1; }, left = new (class extends Set<string> { override add(x: string) { super.add(x); moved(); return this; } override delete(x: string) { const was = super.delete(x); if (was) moved(); return was; } override clear() { super.clear(); moved(); } })(), newest = (path: string): boolean => SINCE4.includes(fits(path)?.way ?? '');
 /** Whether a maker says what's on it, and nothing's read there. */
 const made = (path: string): boolean => isNative(path) && !left.has(path) && since(fits(path)?.way ?? '');
 /** Whether one whose maker has nothing to say of it is read. In an app built from the ground up they all are, so it always has a page of its own for it. */
@@ -154,8 +154,8 @@ export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string 
   for (const way of NATIVE) { const w = way.split('/'); if (w.length === p.length && w.every((x, i) => x === p[i] || x === ':id')) return w.includes(':id') ? { way, id: p[w.indexOf(':id')]! } : { way }; } return null;
 }
 class Safe extends Component<{ path: string; children?: ComponentChildren }> { override state = { gone: false }; static override getDerivedStateFromError() { return { gone: true }; } override componentDidCatch() { wrong(this.props.path, 'threw', this.props.path === here()); } override render() { return this.state.gone ? null : this.props.children; } }
-/** Fitness's pages and Astra's, but for routes, which were never in the older one alone. */
-const OLDER = /^\/(?:fitness(?!\/routes)|astra)(?:\/|$)/;
+/** Fitness's pages and Astra's, but for routes, which were never in the older one alone, and recording: a ride of theirs is always reached, wherever their training is, so that page sees to it itself (./record.tsx). */
+const OLDER = /^\/(?:fitness(?!\/(?:routes|record)(?:\/|$))|astra)(?:\/|$)/;
 /** While they're in the older InFlite still, each of those is the one page that says so (./older-page.tsx). The app never shows the older ones. */
 function Homed({ is: Is, ...p }: MakerProps & { is: Maker }) {
   const home = useHome(p.at.startsWith('/astra') ? 'astra.home' : 'fitness.get'), old = home.is === 'older', [Old, set] = useState<{ is: Maker } | null>(null);
@@ -218,4 +218,4 @@ function All() {
 export const fetchPage = (): void => { const f = fits(plain(at.peek().path)), open = f && PAGES[f.way]; if (open) quietly(open()); };
 let root: HTMLElement | undefined;
 /** What the pages are made in. It's in this page, and takes no room there: a sheet that one of them opens itself (a file's earlier versions, a chat to send something in, what opens sealed notes) can't be shown from outside it, and the page that opened it was given up. */
-export function begin(): void { if (root) return; root = document.createElement('div'); root.dataset.part = 'makers'; document.body.appendChild(root); goes.say = cover.say; watch(); shutting.add((shut, on) => { if (shut.length) unlearn(); /* (the app lets go of all it's kept as something's first locked) */ if (on.length) keep.forgot(); }); turned.subscribe(again); render(<All />, root); }
+export function begin(): void { if (root) return; root = document.createElement('div'); root.dataset.part = 'makers'; document.body.appendChild(root); goes.say = cover.say; watch(); effect(() => { void [at.value, hello.value, state.value, veiled.value, tv.value, leaves.value]; appHas.value = deep14() && never() && !tv.peek().on && made(here()); }); shutting.add((shut, on) => { if (shut.length) unlearn(); /* (the app lets go of all it's kept as something's first locked) */ if (on.length) keep.forgot(); }); turned.subscribe(again); render(<All />, root); }

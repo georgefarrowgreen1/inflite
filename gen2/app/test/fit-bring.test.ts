@@ -159,6 +159,15 @@ test('only the newest answer is given, for each place', async () => {
   const a = r.traces(of('itm_a')); await until(() => goes.size === 1); const b = r.traces(of('itm_b')), c = r.traces(of('itm_c'), { in: 'beside' }); await until(() => goes.size === 3); goes.get('itm_b')!(); assert.equal((await b)!.s.t.length, 121); goes.get('itm_a')!(); goes.get('itm_c')!(); assert.equal(await a, undefined); assert.equal((await c)!.s.t.length, 61, 'two can be looked at side by side');
 });
 
+test('one that’s on its way is fetched once, however many places wait for it, and goes on while any of them does', async () => {
+  const goes: { ok(): void; no(e: unknown): void; signal: AbortSignal }[] = [], r = reading({ fetch: (_, signal) => new Promise((ok, no) => { goes.push({ ok: () => ok(packed(ridden())), no, signal }); }) });
+  const web = r.traces(MINE), app = r.traces(MINE, { in: 'app' }); await until(() => goes.length > 0); await new Promise((ok) => setTimeout(ok, 30)); assert.equal(goes.length, 1, 'the same file twice');
+  // (one of them has gone on to another, and the other still has its own)
+  const next = r.traces({ ...MINE, id: 'itm_b' }, { in: 'app' }); assert.equal(await app, undefined); assert.equal(goes[0]!.signal.aborted, false); goes[0]!.ok(); assert.equal((await web)!.s.t.length, 361); await until(() => goes.length === 2); goes[1]!.ok(); await next;
+  const only = r.traces({ ...MINE, id: 'itm_c' }); await until(() => goes.length === 3); void r.traces({ ...MINE, id: 'itm_b' }); assert.equal(await only, undefined); assert.ok(goes[2]!.signal.aborted, 'and nobody waits for it now');
+  // (what didn't come is asked for afresh)
+  const both = [r.traces({ ...MINE, id: 'itm_d' }), r.traces({ ...MINE, id: 'itm_d' }, { in: 'app' })]; await until(() => goes.length === 4); goes[3]!.no(new CallFailed('offline')); for (const x of both) await assert.rejects(x, { code: 'offline' }); const again = r.traces({ ...MINE, id: 'itm_d' }); await until(() => goes.length === 5); goes[4]!.ok(); assert.ok(await again);
+});
 test('pacing is worked out in the worker, and a ride is looked at beside its plan', { timeout: 60_000 }, async () => {
   const coords = Array.from({ length: 60 }, (_, i) => [-.1 + i / 1000, 50.9 + i / 2000, 60 + 20 * Math.sin(i / 9)] as [number, number, number]), options = { ftpWatts: 250, riderKg: 70 }, r = reading(); const [old, plan] = await Promise.all([r.pace.plan({ coords, options }), r.pace.plan({ coords, options })]); assert.equal(old, undefined); assert.ok(plan!.timeS > 60 && plan!.segments.length);
   // (the course they rode, and the ride of it)

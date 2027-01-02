@@ -180,10 +180,12 @@ const PARTS = ['easy', 'middle', 'hard'] as const, SAID: Record<Part, string> = 
 export function partsOf(w: Week): Record<Part, number> | null {
   const power = sum(w.power ?? []), heart = sum(w.heart ?? []), z = power >= heart ? w.power : w.heart; if (!z || !(power || heart)) return null; return { easy: ((z[0] ?? 0) + (z[1] ?? 0)) / 60, middle: (z[2] ?? 0) / 60, hard: sum(z.slice(3)) / 60 };
 }
+/** What's said of the time in a week that isn't in any of its parts, where that's more than a clock's few minutes: it was measured the other way, or not at all. */
+export const unsaidOf = (w: Week, rest: number): string | null => rest > Math.max(5, w.minutes * .1) ? sum(w.power ?? []) && sum(w.heart ?? []) ? 'measured another way, or not at all' : 'without power or heart rate' : null;
 export function weekPoints(weeks: Week[], which: Hard, today: string): ReadPoint[] {
   return weeks.map((w, i) => {
-    const p = partsOf(w), all = lengthName(w.minutes), known = p ? sum(PARTS.map((k) => p[k])) : 0, rest = w.minutes - known, parts = p ? PARTS.filter((k) => Math.round(p[k]) > 0).map((k) => `${lengthName(p[k])} ${SAID[k]}`) : [], month = short(w.from), tick = weeks.length <= 6 ? `${Number(w.from.slice(8))} ${month}` : i > 0 && weeks[i - 1]!.from.slice(0, 7) !== w.from.slice(0, 7) ? month : undefined;
-    const said = !w.count && !w.minutes ? 'Nothing recorded' : !p ? `${all}, without power or heart rate` : which === 'all' ? `${all}: ${listOf([...parts, ...(rest > Math.max(5, w.minutes * .1) ? [`${lengthName(rest)} ${sum(w.power ?? []) && sum(w.heart ?? []) ? 'measured another way, or not at all' : 'without power or heart rate'}`] : [])])}` : Math.round(p[which]) ? `${lengthName(p[which])} ${SAID[which]}, of ${all}` : `None of it ${SAID[which]}, of ${all}`;
+    const p = partsOf(w), all = lengthName(w.minutes), known = p ? sum(PARTS.map((k) => p[k])) : 0, rest = w.minutes - known, unsaid = unsaidOf(w, rest), parts = p ? PARTS.filter((k) => Math.round(p[k]) > 0).map((k) => `${lengthName(p[k])} ${SAID[k]}`) : [], month = short(w.from), tick = weeks.length <= 6 ? `${Number(w.from.slice(8))} ${month}` : i > 0 && weeks[i - 1]!.from.slice(0, 7) !== w.from.slice(0, 7) ? month : undefined;
+    const said = !w.count && !w.minutes ? 'Nothing recorded' : !p ? `${all}, without power or heart rate` : which === 'all' ? `${all}: ${listOf([...parts, ...(unsaid ? [`${lengthName(rest)} ${unsaid}`] : [])])}` : Math.round(p[which]) ? `${lengthName(p[which])} ${SAID[which]}, of ${all}` : `None of it ${SAID[which]}, of ${all}`;
     return { at: weekName(w.from, today), tick, value: which === 'all' ? w.minutes / 60 : (p?.[which] ?? 0) / 60, said, ...(which === 'all' ? {} : { level: LEVEL[which] }) };
   });
 }

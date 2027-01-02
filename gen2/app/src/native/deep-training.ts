@@ -2,7 +2,7 @@
 // is by the web's own sums (says.ts). Pure.
 import type { Session } from '@inflite/contract';
 import { addDays, cap, count, distance, listOf, monthName } from '../parts/words.ts';
-import { mixOf, mixSaid, partsOf, planDone, planMarks, planSaid, rowSaid, trainedSaid, usualWeek, type Got, type Week } from '../screens/fitness/says.ts';
+import { mixOf, mixSaid, partsOf, planDone, planMarks, planSaid, rowSaid, trainedSaid, unsaidOf, usualWeek, type Got, type Week } from '../screens/fitness/says.ts';
 import { mondayOf } from '../screens/fitness/week.ts';
 import { INK, dayFoot, monthsAlong, shareOf, tell, timeAbout, timeHeard, timeShown, weekOf } from './deep-bits.ts';
 import type { Page } from './page-bits.ts';
@@ -17,7 +17,7 @@ const SAID = 'Easy is when you can still talk. Hard is about as much as you coul
 /** One week: how long it was, what of it was easy, and what there was in it. */
 function stopOf(w: Week, at: number, most: number, known: boolean, today: string): DeepStop {
   const p = partsOf(w), now = w.from === mondayOf(today), name = weekOf(w.from, today), rest = p ? Math.max(0, w.minutes - p.easy - p.middle - p.hard) : w.minutes, scale = p ? Math.min(1, w.minutes / (p.easy + p.middle + p.hard)) : 1, did = w.count > 0 || w.minutes > 0;
-  const heard = p ? listOf(KINDS.filter((k) => Math.round(p[k]) > 0).map((k) => `${timeHeard(p[k])} ${HEARD[k]}`)) : known ? 'without power or heart rate' : '';
+  const unsaid = p && unsaidOf(w, rest), heard = p ? listOf([...KINDS.filter((k) => Math.round(p[k]) > 0).map((k) => `${timeHeard(p[k])} ${HEARD[k]}`), ...(unsaid ? [`${timeHeard(rest)} ${unsaid}`] : [])]) : known ? 'without power or heart rate' : '';
   return { id: w.from, at, values: known ? [...KINDS.map((k) => shareOf((p?.[k] ?? 0) * scale, most)), shareOf(rest, most)] : [shareOf(w.minutes, most)], top: did ? timeShown(w.minutes) : 'None', foot: dayFoot(w.from), figs: known ? KINDS.map((k) => p ? timeShown(p[k]) : did ? '' : '0 min') : [timeShown(w.minutes)],
     title: now ? 'This week so far' : name, text: did ? `${NAMES[w.count] ?? w.count.toLocaleString('en-GB')} ${w.count === 1 ? 'activity' : 'activities'}${w.distance > 0 ? `, ${distance(w.distance)}` : ''}` : 'Nothing recorded', said: `${name}. ${did ? `${timeHeard(w.minutes)}${heard ? `: ${heard}` : ''}` : 'Nothing recorded'}` };
 }

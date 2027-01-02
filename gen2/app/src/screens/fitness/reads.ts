@@ -75,10 +75,10 @@ export const useSeason = (on = true) => useRoute('season.get', on ? {} : null);
 export const useAfter = (id: string | null) => useRoute('fitness.after', id ? { params: { id } } : null);
 export type Ask = SendBody<'season.try'>; export interface Tried { season: Season; says: string[]; days?: number[] }
 /** What the year would be, asked a moment after they've stopped changing it. What was last said stays until there's something else to say. */
-export function useTry(ask: Ask | null): { of: Tried | null; /** it's of what's asked now */ ready: boolean; error: CallFailed | null } {
-  const key = ask ? JSON.stringify(ask) : '', [got, set] = useState<{ key: string; of: Tried | null; error: CallFailed | null }>({ key: '', of: null, error: null }), first = useRef(true), up = online.value;
-  useEffect(() => { if (!key) return; let on = true; const t = setTimeout(() => { call('season.try', { body: JSON.parse(key) as Ask }).then((of) => { if (on) set({ key, of, error: null }); }, (e: unknown) => { if (on) set((was) => ({ key, of: was.of, error: failed(e) })); }); }, first.current ? 0 : 250); first.current = false; return () => { on = false; clearTimeout(t); }; }, [key, up]);
-  return { of: got.of, ready: !!key && got.key === key && !got.error, error: got.key === key ? got.error : null };
+export function useTry(ask: Ask | null): { of: Tried | null; /** it's of what's asked now */ ready: boolean; error: CallFailed | null; /** asks once more, where it couldn't be worked out */ again: () => void } {
+  const key = ask ? JSON.stringify(ask) : '', [got, set] = useState<{ key: string; of: Tried | null; error: CallFailed | null }>({ key: '', of: null, error: null }), first = useRef(true), up = online.value, [n, more] = useState(0);
+  useEffect(() => { if (!key) return; let on = true; const t = setTimeout(() => { call('season.try', { body: JSON.parse(key) as Ask }).then((of) => { if (on) set({ key, of, error: null }); }, (e: unknown) => { if (on) set((was) => ({ key, of: was.of, error: failed(e) })); }); }, first.current ? 0 : 250); first.current = false; return () => { on = false; clearTimeout(t); }; }, [key, up, n]);
+  return { again: () => { set((was) => ({ ...was, key: '', error: null })); more(n + 1); }, of: got.of, ready: !!key && got.key === key && !got.error, error: got.key === key ? got.error : null };
 }
 type New = Omit<Stretch, 'id' | 'revision'>; const keep = (id: string, revision: number, s: New) => call('breaks.set', { params: { id }, body: { revision, ...s } }), drop = (id: string) => call('breaks.remove', { params: { id } });
 const wrong = (e: unknown) => say(failed(e).message), undo = (go: () => Promise<unknown>) => () => { void go().then(() => { again(); say('It’s as it was'); }, wrong); };

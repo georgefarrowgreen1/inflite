@@ -7,7 +7,7 @@ import type { Fitness, Race } from '@inflite/contract';
 import { online, useRoute } from '../../data.ts';
 import { Trouble } from '../../parts/doing.tsx';
 import { drawnOf, sizeOf, usedOf } from '../../parts/fit/workout.ts';
-import { useNow } from '../../parts/now.ts';
+import { useNow } from '../../parts/now.ts'; import { appHas } from '../../parts/under-app.ts';
 import { Failed, NeedsConnection } from '../../parts/state.tsx';
 import { cap, dateName, dayShort, weekdayName } from '../../parts/words.ts';
 import { AIMS, DAYS, EVERY, FOLLOW, GOALS, KINDS, LEVELS, STARTS, after, alsoSaid, answersOf, before, changing, closeSaid, daysSaid, firstDays, followSaid, following, newDraft, raceName, raceSaid, settingsOf, startsFor, stepSaid, weekSaid, weeksOf, weeksSummary, wrongIn, type Phase, type PlanDraft, type Step } from './plan-draft.ts'; import { leftSaid, raceId, useHad, useMaking, usePreview, type Preview, type Previewed } from './making.ts';
@@ -24,7 +24,7 @@ function Making({ f, races, had, again }: { f: Fitness; races: Race[]; had: Plan
   const { today, zone, now, d, set, to, old, tried, trying, doing, change, clash, afresh, save, mine } = useMaking({ f, races, had, again }), was = useRef(d.on);
   // (each question starts at its top, and when Next has gone the cursor goes to the page it was on)
   useLayoutEffect(() => { if (was.current === d.on) return; was.current = d.on; scrollTo(0, 0); const main = document.querySelector<HTMLElement>('#main'), on = document.activeElement; main?.parentElement?.scrollTo(0, 0); if (!on || on === document.body) main?.focus({ preventScroll: true }); }, [d.on]);
-  const seeing = d.on === 'see' && !clash, preview = usePreview(seeing ? settingsOf(d, today) : null), wrong = wrongIn(d, d.on, today), next = after(d, d.on), back = before(d, d.on), answers = answersOf(d, today), onward = () => { if (Object.keys(wrong).length) { trying(true); return; } to(d.been ? 'see' : next ?? 'see'); };
+  const seeing = d.on === 'see' && !clash, preview = usePreview(seeing && !appHas.value ? settingsOf(d, today) : null), wrong = wrongIn(d, d.on, today), next = after(d, d.on), back = before(d, d.on), answers = answersOf(d, today), onward = () => { if (Object.keys(wrong).length) { trying(true); return; } to(d.been ? 'see' : next ?? 'see'); };
   if (clash) return <Stack gap={4}><Head f={f} /><Clash f={f} races={races} mine={d} today={today} onKeep={afresh} onMine={mine} /></Stack>;
   const p = { d, set, wrong: tried ? wrong : {}, today, races };
   return <Stack gap={4}><Head f={f} detail={seeing ? change ? undefined : stepSaid(d, 'see') : d.been ? 'Change what you like, then see what it comes to' : stepSaid(d, d.on)} />

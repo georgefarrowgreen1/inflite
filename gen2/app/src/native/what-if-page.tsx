@@ -1,12 +1,12 @@
 // What if, for the app to draw from 14 on. It asks for what the web's own page does (../screens/fitness/what-if.tsx) and does the same with it; an app from before is left to that one, as it was.
 import { say as pass } from '@inflite/ui';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { Season } from '@inflite/contract';
 import { failed, newId, online } from '../data.ts';
 import { useNow } from '../parts/now.ts';
 import { go } from '../router.ts';
 import { setRace, told } from '../screens/fitness/race-reads.ts';
-import { breakId, setBreak, setDays, useSeason, useTry } from '../screens/fitness/reads.ts';
+import { breakId, setBreak, setDays, useSeason, useTry, type Tried } from '../screens/fitness/reads.ts';
 import { older } from './bits.ts';
 import { DO, askedOf, firstTry, turnedTo, whatIfPaper, type Press, type Trying, type What } from './deep-what-if.ts';
 import { deep14 } from './here.ts';
@@ -26,7 +26,8 @@ function Year(p: MakerProps) {
 const Wait = ({ say, paper, again }: { say: MakerProps['say']; paper: Parameters<typeof usePaper>[1]; again: () => void }) => { usePaper(say, paper, { [AGAIN]: again }); return null; };
 function Whole({ query, say, was, notes, again }: MakerProps & { was: Season; notes: Part[]; again: () => void }) {
   const { today } = useNow(), [t, set] = useState<Trying>(() => firstTry(was, today, DO.find((d) => d.id === query.do)?.id ?? FIRST[query.do ?? ''] ?? 'lose')), [ids] = useState(() => ({ race: `rac_${newId('key')}`, stretch: breakId() })), [busy, does_] = useState(false), [wrong, err] = useState<{ message: string } | null>(null), had = was.breaks.find((b) => b.kind === 'ill' && !b.to && b.from <= today) ?? null;
-  const { ask } = askedOf(t, today, was, had), { of, ready, error } = useTry(ask), got = whatIfPaper({ was, ask: t, of: ask ? of : null, ready, error: ask ? error ?? wrong : wrong, online: online.value, busy, today, had, notes }), on = (to: Partial<Trying>) => { err(null); set((x) => ({ ...x, ...to })); };
+  const { ask } = askedOf(t, today, was, had), { of, ready, error, again: retry } = useTry(ask), last = useRef<{ of: Tried; ask: Trying } | null>(null), got = whatIfPaper({ was, ask: t, of: ready ? of : null, ready, last: last.current, error: ask && error ? { message: error.message, again: !error.field } : wrong, online: online.value, busy, today, had, notes }), on = (to: Partial<Trying>) => { err(null); set((x) => ({ ...x, ...to })); };
+  if (ready && of) last.current = { of, ask: t };
   const real = async () => {
     if (busy || !ask || !of || !ready) return; does_(true); err(null);
     try {
@@ -34,6 +35,6 @@ function Whole({ query, say, was, notes, again }: MakerProps & { was: Season; no
       go('/fitness/season');
     } catch (e) { err(failed(e)); } finally { does_(false); }
   };
-  const press = (p: Press) => (value = '') => p === 'real' ? real() : p === 'again' ? again() : p === 'is' ? DO.some((d) => d.id === value) && on({ is: value as What }) : 'turn' in p ? on(turnedTo(t, p.turn, today)) : on({ [p.set]: value } as Partial<Trying>);
+  const press = (p: Press) => (value = '') => p === 'real' ? real() : p === 'again' ? again() : p === 'retry' ? retry() : p === 'is' ? DO.some((d) => d.id === value) && on({ is: value as What }) : 'turn' in p ? on(turnedTo(t, p.turn, today)) : on({ [p.set]: value } as Partial<Trying>);
   const does: Does = { [AGAIN]: again, ...Object.fromEntries(Object.entries(got.does).map(([k, p]) => [k, press(p)])) }; usePaper(say, got.paper, does); return null;
 }

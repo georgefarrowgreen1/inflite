@@ -51,6 +51,18 @@
  ],
  "parts": [
   {
+   "id": "facts",
+   "k": "deepFacts",
+   "across": 3,
+   "items": [
+    {
+     "id": "load",
+     "value": "23",
+     "label": "Load"
+    }
+   ]
+  },
+  {
    "id": "why",
    "k": "deepSay",
    "title": "Why today",

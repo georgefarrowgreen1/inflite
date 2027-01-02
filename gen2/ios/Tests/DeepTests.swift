@@ -376,6 +376,18 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(hills.lines([0.2, 0.5]).last?.last?.x, 448)
   }
 
+  /// A short one keeps more of its height for what’s drawn: a road’s hills are as steep as they were, and there’s no gap under their colour.
+  func testAShortCurveIsNotFlattened() throws {
+    for name in ["ride-set-up", "ride-set-up-bare", "ride-set-up-world"] {
+      let part = try XCTUnwrap(charts(try paper(name)).first)
+      XCTAssertEqual(part.tall, 160, name)
+      for wide in [375.0, 402, 440] {
+        let room = LensRoom(part, wide: wide, tall: 160)
+        XCTAssertEqual([room.top, room.foot, room.ground, room.lensTop, room.lensTop + room.lensTall, room.words], [40, 128, 128, 32, 140, 146], name)
+      }
+    }
+  }
+
   func testTheLensIsNeverUnderItsOwnStep() throws {
     var part = try XCTUnwrap(charts(try paper("deep-engine")).first)
     let usual = LensRoom(part, wide: 440, tall: 308)

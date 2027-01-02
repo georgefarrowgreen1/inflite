@@ -55,10 +55,14 @@ struct LensRoom: Equatable {
     /// The words along the foot: where they begin, from the foot.
     var words: Double
   }
+  /// A curve that’s this tall was drawn with the room it has below. A shorter one (a road’s hills) stands as bars do, or what it’s of would be a third flatter.
+  private static let short = 200.0
   private var stands: Stands {
+    let low = Stands(foot: 32, ground: 32, top: hasTop ? 40 : 26, lens: hasTop ? 32 : 18, end: 20, words: 14)
     switch mark {
-    case .bars, .dots: return Stands(foot: 32, ground: 32, top: hasTop ? 40 : 26, lens: hasTop ? 32 : 18, end: 20, words: 14)
+    case .bars, .dots: return low
     case .twin: return Stands(foot: 32, ground: 32, top: hasTop ? 40 : 16, lens: hasTop ? 32 : 4, end: 0, words: 26)
+    case .curve where tall < Self.short: return low
     case .curve: return Stands(foot: 50, ground: 30, top: hasTop ? 48 : 26, lens: 40, end: 32, words: 24)
     case .steps: return Stands(foot: 46, ground: 34, top: 18, lens: 62, end: 30, words: 22)
     case .ribbon: return Stands(foot: 50, ground: 32, top: 34, lens: 66, end: 28, words: 22)

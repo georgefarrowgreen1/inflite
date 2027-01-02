@@ -8,17 +8,19 @@ import { tell } from './deep-bits.ts';
 import type { Page } from './page-bits.ts';
 import type { Act, Part, Row } from './paper.ts';
 
-export interface Older { id: Extract<MoveId, 'fitness' | 'astra'>; /** undefined: it isn't known, or there's none to bring */ move: Move | undefined; /** it has to come, so it does by itself */ must: boolean; online: boolean; /** it has just been asked for, and not begun */ busy?: boolean; notes: Part[] }
+export interface Older { id: Extract<MoveId, 'fitness' | 'astra'>; /** undefined: it isn't known, or there's none to bring */ move: Move | undefined; /** they've nothing in the older InFlite at all, so there's nothing to bring and only opening it to try again */ none?: boolean; /** it has to come, so it does by itself */ must: boolean; online: boolean; /** it has just been asked for, and not begun */ busy?: boolean; notes: Part[] }
 /** Where bringing it is done, which asks who they are first. */
 const BRING = '/settings/moved', GLYPH = { done: 'check', now: 'repeat', waiting: 'clock', stuck: 'cloud' } as const;
-export function olderPaper({ id, move: m, must, online, busy, notes }: Older): Page {
+const still = (id: Older['id']): Part[] => id === 'fitness' ? list('still', [{ id: 'still:routes', title: 'Routes', detail: 'Planned, kept and ridden from here already', glyph: 'route', href: '/fitness/routes' }], { title: 'Here meanwhile' }) : [];
+export function olderPaper({ id, move: m, none, must, online, busy, notes }: Older): Page {
+  if (none) return { title: id === 'astra' ? 'Astra' : 'Fitness', look: 'plain', parts: [...notes, tell('is', id === 'astra' ? 'Astra couldn’t be opened' : 'Your training is still in the older InFlite', { text: online ? 'InFlite couldn’t get it ready for you here just now.' : 'It needs a connection the first time.', ...(online ? { acts: [{ id: 'retry', label: busy ? 'Trying again' : 'Try again', kind: 'go', ...(busy ? { off: true } : {}) }] } : {}) }), ...still(id)] };
   const w = wordsOf(id), first = m?.state === 'offered' ? firstOf(m)[0] : undefined, keeps = !!m && keepsTrying(m, must), begun = !!m && m.state !== 'offered', act = m ? actOf(m) : null, name = id === 'astra' ? 'Astra' : 'Fitness', see = (label: string, go = false): Act[] => [{ id: 'bring', label, href: BRING, ...(go && online ? { kind: 'go' as const } : {}) }];
   const text = [...(!m ? ['It can be brought here, and nothing there is deleted.'] : begun ? leadOf(m) : first ? [first.detail] : w.says), ...(online ? [] : ['Bringing it needs a connection.'])].join(' ');
   const steps = m && begun ? stepsOf(m, keeps).map((s): Row => ({ id: `step:${s.id}`, title: s.title, ...(s.detail ? { detail: s.detail } : {}), glyph: GLYPH[s.state ?? 'waiting'], ...(s.state === 'stuck' ? { tone: 'late' as const } : {}), ...(s.href ? { href: s.href } : {}) })) : [];
   return { title: name, look: 'plain', parts: [...notes,
     tell('is', begun ? titleOf(m, keeps) : `${cap(w.name)} is still in the older InFlite`, { ...(text ? { text } : {}), acts: !m ? see('See what comes') : !begun ? first ? see('See what’s ready to move', true) : online ? [{ id: 'start', label: busy ? 'Bringing it here' : w.go, kind: 'go', ...(busy ? { off: true } : {}) }] : see('See what comes') : act === 'again' && online && !keeps ? [{ id: 'start', label: busy ? 'Trying again' : 'Try again', kind: 'go', ...(busy ? { off: true } : {}) }, ...see('Look at it')] : act && act !== 'again' ? see(act === 'switch' ? w.use ?? 'Look at it' : 'Look at it', act === 'switch') : m.state === 'stuck' && !keeps ? see('Look at it') : see('See how it’s going') }),
     ...list('steps', steps, { title: 'How far it’s got' }), ...(m && !begun ? [...list('happens', w.happens.map((t, i): Row => ({ id: `happens:${i}`, title: t, glyph: 'check' })), { title: 'What happens' }), ...list('stays', staysOf(m).map((t, i): Row => ({ id: `stays:${i}`, title: t })), { title: 'What stays there' })] : m?.left.length ? list('left', m.left.map((t, i): Row => ({ id: `left:${i}`, title: t })), { title: someHere(m) ? 'What couldn’t come' : 'What stays there' }) : []),
-    ...(id === 'fitness' ? list('still', [{ id: 'still:routes', title: 'Routes', detail: 'Planned, kept and ridden from here already', glyph: 'route', href: '/fitness/routes' }], { title: 'Here meanwhile' }) : [])] };
+    ...still(id)] };
 }
 
 /* ---- what it left on this device ---- */

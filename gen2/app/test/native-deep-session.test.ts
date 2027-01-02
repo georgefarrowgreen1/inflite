@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import type { Session, Workout } from '@inflite/contract';
 import { TODAY, at, fitness, on, session, tomorrow, workout, yesterday } from './fit-answers.ts'; import { fixture, renamed } from './native-fit-made.ts'; import { isPaper } from './native-good.ts'; import { isDeep } from './native-deep-good.ts';
-import { sessionPaper, goneSession, type Shown } from '../src/native/deep-session.ts'; import { lost } from '../src/native/page-bits.ts'; import type { Part, Paper } from '../src/native/paper.ts'; import type { Deep, DeepSay, DeepSplit } from '../src/native/parts-deep.ts';
+import { sessionPaper, goneSession, type Shown } from '../src/native/deep-session.ts'; import { lost } from '../src/native/page-bits.ts'; import type { Part, Paper } from '../src/native/paper.ts'; import type { Deep, DeepFacts, DeepSay, DeepSplit } from '../src/native/parts-deep.ts';
 
 const AT = '/fitness/session/ses_today', NOW = Date.parse(at(TODAY, '09:00')), MENU = ['Move', 'Shorter', 'Easier', 'Another workout', 'Rest today', 'I did this without recording it', 'Ask someone along', 'Change your numbers'].map((label, i) => ({ label, ...(i === 7 ? { href: '/fitness/numbers' } : {}) }));
 const made = (o: Partial<Shown> = {}) => sessionPaper({ s: session, numbers: fitness.numbers, known: true, best: null, today: TODAY, now: NOW, zone: 'UTC', waits: false, menu: MENU, start: { label: 'Start', href: '/fitness/record?session=ses_today' }, send: 'Send to your Garmin', after: false, older: false, route: null, notes: [], ...o });
@@ -42,6 +42,7 @@ test('what can be done, all of it, and one thing that stands out', () => {
   assert.match(page({ s: with_({ day: on(-1), state: 'planned' }), start: null, send: null }).says!, /Not done\./); assert.match(page({ s: with_({ state: 'reduced' }), start: null, send: null }).says!, /cut short/); assert.match(page({ s: with_({ state: 'skipped' }), start: null, send: null }).says!, /Skipped/); assert.match(page({ waits: true }).says!, /Waiting for a connection/);
 });
 test('a strength session has no shape, and has all it asks', () => {
+  const heavy = page({ s: with_({ sport: 'strength', workout: strong, is: { minutes: 20, load: 23, intensity: .9, hard: true } }), send: null }); assert.deepEqual(part<DeepFacts>(heavy, 'facts').items.map((x) => [x.value, x.label]), [['23', 'Load']], 'as the web has it: how hard is only said of what’s ridden or run');
   const p = page({ s: with_({ sport: 'strength', workout: strong, is: { minutes: 20, load: 0, intensity: 0, hard: true } }), send: null }); assert.equal(part(p, 'shape'), undefined); assert.equal(part(p, 'zones'), undefined); assert.match(JSON.stringify(part(p, 'steps')), /Squats.*Three sets of five/); assert.ok(part<DeepSay>(p, 'why').text!.includes(session.why!));
 });
 test('a route for it: what it has, one that’s gone, and how to give it one', () => {
@@ -55,7 +56,7 @@ test('the made-up ones the app draws', () => {
   fixture('deep-session', page({ s: with_({ workout: fours, is: { minutes: 60, load: 76, intensity: .87, hard: true } }), best }));
   fixture('deep-session-first', page({ s: { ...tomorrow, day: TODAY }, numbers: {}, menu: MENU.slice(0, 5) }));
   fixture('deep-session-done', renamed(page({ s: { ...yesterday }, menu: [], start: null, send: null }, '/fitness/session/ses_done')));
-  fixture('deep-session-strength', page({ s: with_({ sport: 'strength', workout: strong, is: { minutes: 20, load: 0, intensity: 0, hard: true } }), send: null }));
+  fixture('deep-session-strength', page({ s: with_({ sport: 'strength', workout: strong, is: { minutes: 20, load: 23, intensity: 0, hard: true } }), send: null }));
   fixture('deep-session-none', { at: AT, ...goneSession() }); fixture('deep-session-late', { at: AT, ...lost('This session', { code: 'busy', message: 'InFlite took too long to answer.' }, true, { up: { href: '/fitness/plan', label: 'Your plan' } }) });
   fixture('deep-session-long', page({ s: with_({ workout: { ...fours, name: 'Five by four minutes as hard as can be held, round the head of the lake', steps: [{ kind: 'warmup', secs: 900, from: .5, to: .75 }, { repeat: 20, steps: [{ kind: 'work', secs: 240, from: 1.3 }, { kind: 'rest', secs: 180, from: .5 }] }] }, why: `${session.why} `.repeat(4).trim(), is: { minutes: 155, load: 244, intensity: .97, hard: true } }), best, after: true, older: true, route: { title: 'Round the head of the lake and home by the old railway', says: '142 km, 2,310 m climbing', line: '_p~iF~ps|U_ulLnnqC_mqNvxq`@', href: '/fitness/routes/itm_river', may: true, gone: false } }));
 });

@@ -8,12 +8,12 @@ before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands
 const HARD = { id: 'thr-5x3-in', sport: 'ride' as const, kind: 'threshold', name: 'Five by three, indoors', about: '', steps: [{ kind: 'warmup' as const, secs: 600, from: .5, to: .75 }, { repeat: 5, steps: [{ kind: 'work' as const, name: 'Hard', secs: 180, from: 1.02, to: 1.12 }, { kind: 'rest' as const, secs: 240, from: .5 }] }, { kind: 'cooldown' as const, secs: 360, from: .6, to: .4 }] };
 
 /** Ben, with his numbers and a hard session on a turbo today. */
-async function ben(name: string) {
+async function ben(name: string, native = '12') {
   const d = await device(b, s, { ...PHONE }), p = d.page, { account } = await join(d, await s.invite(), name); d.context.setDefaultTimeout(15_000); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in');
   // (today's session has to be today's for as long as it takes to open it: in the last of a day it waits for the next)
   const left = await p.evaluate(() => { const [h, m, s] = new Intl.DateTimeFormat('en-GB', { timeZone: hands.data.me.value!.zone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(Date.now()).split(':').map(Number) as [number, number, number]; return 86_400 - (h * 3600 + m * 60 + s); }); if (left < 25) await p.waitForTimeout((left + 1) * 1000);
   const session = await p.evaluate(async (workout) => { const { data } = hands, day = new Intl.DateTimeFormat('en-CA', { timeZone: data.me.value!.zone }).format(Date.now()); await data.call('fitness.number.set', { params: { what: 'ftp', day }, body: { value: 250 } }); return (await data.call('session.add', { body: { day, workout } })).session.id; }, HARD);
-  await d.context.addInitScript(() => { sessionStorage.setItem('pretend.native', '12'); }); await d.context.addInitScript(standIn); await d.context.addInitScript(standInside);
+  await d.context.addInitScript((n) => { sessionStorage.setItem('pretend.native', n); }, native); await d.context.addInitScript(standIn); await d.context.addInitScript(standInside);
   const ride = async (state: string, is: (r: Ride) => boolean = () => true): Promise<Ride> => {
     let last: Paper | null = null; for (const end = Date.now() + 20_000; Date.now() < end; await p.waitForTimeout(150)) { last = await p.evaluate((at) => pretend.papers[at] ?? null, AT); const r = last?.parts.find((x): x is Ride => x.k === 'ride'); if (last && r?.state === state && is(r)) { isPaper(last); assert.doesNotMatch(JSON.stringify(last), /undefined|NaN|\[object/); return r; } }
     throw new Error(`never ${state}: ${JSON.stringify(last)?.slice(0, 1500)}`);
@@ -54,4 +54,13 @@ test('opened with nothing to say it’s indoors: where they are is never asked, 
 test('on the TV half-way: what’s done is saved by itself, and Astra’s opened at where they’d got to', { timeout: 60_000 }, async () => {
   const { p, account, session, ride, press, saved, held } = await ben('Jo'); await (await s.db('core')).prepare("INSERT INTO crossings (account, area, state, started, switched) VALUES (?1, 'astra', 'on', ?2, ?2)").bind(account, Date.now()).run(); await p.goto(`${AT}?session=${session}&indoor=1`); await ride('ready', (r) => r.tv?.id === 'tv' && (r.plan?.bits.length ?? 0) > 1); await press('start'); await ride('on', (r) => r.tv?.id === 'tv' && (r.inside?.figures.at(-1)?.value ?? '') >= '0:04'); await press('tv'); await p.getByText('Astra begins at Warm up.').waitFor(); await p.getByRole('button', { name: 'Stay here' }).click(); await ride('on');
   await press('tv'); await p.getByRole('button', { name: 'Go on in Astra' }).click(); await p.waitForURL(/\/astra\/ride/); const to = new URL(p.url()); assert.equal(to.searchParams.get('session'), session); assert.ok(Number(to.searchParams.get('from')) >= 4, to.search); const its = await saved(1); assert.equal(its.length, 1); assert.equal((await held()).activity, its[0]!.item);
+});
+test('a ride of theirs is always reached, paused or not yet saved, wherever their training is by then', { timeout: 100_000 }, async () => {
+  const { d, p, ride, press, saved } = await ben('Cass', '14'); await p.goto(`${AT}?indoor=1`); await ride('ready', (r) => r.acts[0]?.id === 'start' && !r.acts[0].off); await press('start'); await ride('on', (r) => r.inside?.main.value === '200'); await press('pause'); await ride('paused');
+  // (it's been sent back to the older InFlite from somewhere else meanwhile: the answers are real but for that)
+  await d.context.route(/\/v2\/fitness(?:\?.*)?$/, async (r) => { if (r.request().method() !== 'GET') return r.continue(); const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json() as object, home: 'older' } }); });
+  const told = () => p.evaluate((at) => JSON.stringify(pretend.papers[at] ?? null), AT); await p.reload(); assert.deepEqual((await ride('paused')).acts.map((a) => a.id), ['finish', 'carryOn']); await p.waitForTimeout(3000); assert.match(await told(), /carryOn/); await press('finish'); await ride('finished');
+  await p.reload(); await ride('finished'); await p.waitForTimeout(3000); assert.match(await told(), /"state":"finished"/); await press('save'); await ride('kept'); assert.equal((await saved(1)).length, 1);
+  // (and with none, it's as the rest of Fitness is)
+  await p.goto(AT); await p.waitForFunction(() => Object.values(pretend.papers).some((x) => JSON.stringify(x).includes('still in the older InFlite')), undefined, { timeout: 20_000 }); assert.deepEqual(d.errors, []); await d.close();
 });

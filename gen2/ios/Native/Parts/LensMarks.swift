@@ -279,9 +279,9 @@ struct LensGround: View, Equatable {
       if let along = LensInk.along(drawing.part, room, scheme) {
         // (the colour goes along it, and it fades down a layer at a time: two gradients can’t be one)
         context.drawLayer { its in
-          its.fill(line.down(to: room.foot, from: first, last: last), with: along)
+          its.fill(line.down(to: room.ground, from: first, last: last), with: along)
           its.blendMode = .destinationIn
-          its.fill(Path(CGRect(x: 0, y: 0, width: room.wide, height: room.foot)), with: .linearGradient(Gradient(colors: [Color.black.opacity(most), Color.black.opacity(0)]), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: room.foot)))
+          its.fill(Path(CGRect(x: 0, y: 0, width: room.wide, height: room.ground)), with: .linearGradient(Gradient(colors: [Color.black.opacity(most), Color.black.opacity(0)]), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: room.ground)))
         }
         continue
       }

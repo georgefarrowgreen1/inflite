@@ -26,6 +26,11 @@ test('what’s usual is by the web’s own sum, and the sentence under it only s
   const d = part<Deep>(made(), 'training'); assert.equal(trainedSaid(weeks.slice(-26), TODAY), '6 h 15 min in a usual week'); assert.equal(d.title, 'About 6 hours a week'); assert.equal(d.text, 'Mostly easy, which is how it should be.');
   const hard = part<Deep>(good(made({ got: { ...answers['fitness.progress'], weeks: weeks.map((w) => ({ ...w, power: [0, w.minutes * 30, 0, w.minutes * 30, 0, 0, 0] })) } })), 'training'); assert.doesNotMatch(hard.text!, /should be/); assert.match(hard.text!, /hard/);
 });
+test('a week that was only partly measured is read out whole', () => {
+  const only = (w: Partial<Week>) => part<Deep>(good(made({ got: { ...answers['fitness.progress'], weeks: [...weeks.slice(0, -1), { ...weeks.at(-1)!, ...w }] } })), 'training').stops.at(-1)!.said;
+  assert.equal(only({ minutes: 64, power: [0, 240, 120, 60, 0, 0, 0] }), 'This week. 1 hour 4 minutes: 4 minutes easy, 2 minutes in the middle, 1 minute hard and 57 minutes without power or heart rate');
+  assert.match(only({ minutes: 64, power: [0, 240, 120, 60, 0, 0, 0], heart: [0, 60, 0, 0, 0] }), /and 57 minutes measured another way, or not at all$/); /* (a few minutes either way is a clock’s, as the web has it) */ assert.doesNotMatch(only({ minutes: 64, power: [0, 3000, 300, 300, 0, 0, 0] }), /without/);
+});
 test('the half year’s shares are the web’s, and what nobody measured is said and not guessed', () => {
   const s = part<DeepSplit>(made(), 'mix'), m = mixOf(weeks.slice(-26))!; assert.equal(s.title, 'The last half year'); assert.ok(Math.abs(s.items.reduce((n, x) => n + x.part, 0) - 1) < 1e-3); assert.equal(s.items[0]!.label, `${Math.round(m.easy * 100)}%`); assert.match(s.items[0]!.value, /^\d+ h easy$/); assert.match(s.text!, /^Easy is when you can still talk\./);
   const some = part<DeepSplit>(good(made({ got: { ...answers['fitness.progress'], weeks: weeks.map((w, i) => i % 2 ? w : { ...w, power: undefined }) } })), 'mix'); assert.match(some.text!, /had no power or heart rate/);

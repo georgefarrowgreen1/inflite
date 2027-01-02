@@ -62,16 +62,23 @@ export function reader(d: ReadDeps) {
     try { const r = await go(c.signal); return c.signal.aborted ? undefined : r; } catch (e) { if (c.signal.aborted) return undefined; throw e; } finally { if (places.get(place) === c) places.delete(place); }
   }
 
+  /** Those on their way, by whose they are and which recording: whoever else wants one meanwhile waits for the same. It's called off once nobody does. */
+  interface Coming { bytes: Promise<ArrayBuffer>; off: AbortController; waits: number } const coming = new Map<string, Coming>();
+  function join(key: string, id: string): { bytes(signal: AbortSignal): Promise<ArrayBuffer>; leave(): void } {
+    let it = coming.get(key); if (!it) { const off = new AbortController(), made: Coming = { bytes: d.fetch(id, off.signal), off, waits: 0 }; made.bytes.catch(() => { if (coming.get(key) === made) coming.delete(key); }); coming.set(key, it = made); } const its = it; its.waits++;
+    return { bytes: async (signal) => { let gone = () => {}; try { return await Promise.race([its.bytes, new Promise<never>((_, no) => { gone = () => no(signal.reason); signal.addEventListener('abort', gone); })]); } finally { signal.removeEventListener('abort', gone); } }, leave: () => { if (--its.waits) return; if (coming.get(key) === its) coming.delete(key); its.off.abort(); } };
+  }
   /** Its samples as they come, tried with `use`. `old`: from before, and InFlite couldn't be asked whether there's a better one. */
   async function samples<T>(a: Traced, signal: AbortSignal, use: (packed: ArrayBuffer) => Promise<T>): Promise<{ got: T; old: boolean } | null> {
     const who = d.account(); if (!who) throw new CallFailed('signed_out'); const fine = async (b: ArrayBuffer) => { try { return { got: await use(b) }; } catch (e) { if (signal.aborted) throw e; return null; } };
     const here = await d.waiting(a.id, who).catch(() => null), ours = here && await fine(here); if (ours) return { ...ours, old: false }; if (!a.recorded) return null;
     const mark = markOf(a), had = await d.kept.get(a.id, who), good = had && (mark === null || had.mark === mark) ? await fine(had.bytes) : null; if (good) return { ...good, old: false }; signal.throwIfAborted();
-    let bytes: ArrayBuffer; try { bytes = await d.fetch(a.id, signal); } catch (e) {
+    // (it's let go of only once it's kept, so whoever comes meanwhile never has it fetched again)
+    const it = join(`${who} ${a.id} ${mark ?? ''}`, a.id); try { let bytes: ArrayBuffer; try { bytes = await it.bytes(signal); } catch (e) {
       const { code } = failed(e); if (signal.aborted) throw e; if (code === 'not_found') { await d.kept.drop(a.id); return null; }
       const was = had && await fine(had.bytes); if (was) return { ...was, old: true }; throw e;
     }
-    const got = await use(bytes); if (d.account() === who) await d.kept.put({ id: a.id, account: who, mark: mark ?? had?.mark ?? '', bytes }); return { got, old: false };
+    const got = await use(bytes); if (d.account() === who) await d.kept.put({ id: a.id, account: who, mark: mark ?? had?.mark ?? '', bytes }); return { got, old: false }; } finally { it.leave(); }
   }
   type In = { /** which part of the screen it's for: two side by side need one each */ in?: string };
   return {

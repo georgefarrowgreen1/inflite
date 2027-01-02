@@ -15,9 +15,10 @@ import { NOT_HURT, NOT_ILL, poorly, stopped } from '../parts/fit/stopped.ts'; im
 import { minutesLeft } from '../screens/fitness/routes/follow-say.ts'; import { back, findBack, follow, followed, how, leaveBack, readHow, setHow, told as toldWay } from '../screens/fitness/routes/followed.ts'; import { CARE, finish, useRouteWay } from '../screens/fitness/routes/following.tsx';
 import { useAstra, useFitnessHome } from '../screens/fitness/reads.ts';
 import { ask, plainly, type TrainerNow } from '../native.ts';
-import { insides, useScene } from './here.ts'; import { SHARES, besides, insideOf, spanOf, trainerRows, trainerSign } from './inside-paper.ts'; import type { Does, Maker, MakerProps } from './made.ts';
+import { deep14, insides, useScene } from './here.ts'; import { SHARES, besides, insideOf, spanOf, trainerRows, trainerSign } from './inside-paper.ts'; import type { Does, Maker, MakerProps } from './made.ts';
 import type { Act, RideShown } from './paper.ts';
 import { bitsOf, fig, goingOf, hillsOf, lapsShown, routeCells, sensorRows, signsOf, theirs, type Beat, type Near } from './record-paper.ts';
+import Older from './older-page.tsx';
 import { Not, sheet, usePaper } from './wires.tsx';
 import { SheetIs } from '../parts/sheet-is.tsx';
 
@@ -60,8 +61,8 @@ function useDropped(near: Near | null): string {
 
 /* ---- which it is ---- */
 interface Over { id: string; started: number; one: string; metres: number; ms: number }
-const Recording: Maker = ({ say, query, shows }) => {
-  const now = recorder.now.value, done = recorder.done.value, other = recorder.other.value, home = useFitnessHome(), [ready, set] = useState(false), [review, hold] = useState<Review | null>(null), [leaving, leaves] = useState<Now | null>(null), [over, end] = useState<Over | null>(null), shown = review ?? done;
+const Recording: Maker = (p) => {
+  const { say, query, shows } = p, now = recorder.now.value, done = recorder.done.value, other = recorder.other.value, home = useFitnessHome(), [ready, set] = useState(false), [review, hold] = useState<Review | null>(null), [leaving, leaves] = useState<Now | null>(null), [over, end] = useState<Over | null>(null), shown = review ?? done;
   useEffect(() => { let on = true; void recorder.look().finally(() => { if (on) set(true); }); return () => { on = false; }; }, []); useEffect(() => { if (now) end(null); }, [now?.id]);
   // (once it's saved the recorder has nothing of it, so what's on the page is held until there's something to put there)
   const save = async (of: Review, said: Said) => { hold(of); try { const id = await recorder.save(said); end({ id, started: of.ride.started, one: oneOf(of.ride.sport), metres: of.of.metres, ms: of.of.now().ms }); } finally { hold(null); } };
@@ -72,6 +73,8 @@ const Recording: Maker = ({ say, query, shows }) => {
   };
   if (leaving) return <On key={leaving.id} say={say} v={leaving} shows={shows} astra={astra} />; if (over) return <Kept say={say} of={over} />; if (shown) return <Finished key={shown.ride.id} say={say} of={shown} onSave={(x) => save(shown, x)} />;
   if (now) return now.cut !== undefined ? <Cut say={say} v={now} /> : <On key={now.id} say={say} v={now} shows={shows} astra={astra} />;
+  // (with none of theirs it's as every other page of Fitness is, and run.tsx leaves it to this one to say so)
+  if (deep14() && home.is === 'older' && !other && me.value) return ready ? <Older {...p} /> : <Not say={say} wait />;
   // (anything else there is of one, and a Fitness that isn't here yet, is the web's own page to tell them of)
   return other || !me.value || home.is && home.is !== 'here' ? <Not say={say} wait={false} /> : ready && home.is ? <Ready say={say} query={query} shows={shows} /> : <Not say={say} wait={!home.error} />;
 };
