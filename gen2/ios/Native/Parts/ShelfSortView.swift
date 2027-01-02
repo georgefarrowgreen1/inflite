@@ -39,7 +39,7 @@ struct ShelfSortLine: View {
   private var words: some View {
     ZStack(alignment: .topLeading) {
       // (as much room as the longest takes, so that nothing under it moves with a finger)
-      Text(sort.says).font(.system(size: size, weight: .semibold)).opacity(held == nil ? 1 : 0).accessibilityHidden(held != nil)
+      Text(sort.says).font(.system(size: size, weight: .semibold)).opacity(held == nil ? 1 : 0).accessibilityHidden(true, isEnabled: held != nil)
       ForEach(Array(sort.longest.enumerated()), id: \.offset) { Text($1).font(.system(size: size, weight: .semibold)).monospacedDigit() }.hidden().accessibilityHidden(true)
       if let held, sort.at.indices.contains(held) { Text(sort.at[held]).font(.system(size: size, weight: .semibold)).monospacedDigit() }
     }
