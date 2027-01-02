@@ -69,7 +69,7 @@ test('a recording goes to core as bytes, and mail still says what it is', async 
 /* ---- notices, ways in, and leaving ---- */
 test('a notice that says how long it’s any use isn’t waited for longer than that, and the device never hears of it', async () => {
   const w = await world(), b = await browser(), sub = { endpoint: b.sub.endpoint, ...b.sub.keys }, n = { title: 'Left in 200 m', url: '/astra/phone', kind: 'fitness' as const }, ttl = async (more: object) => { await sendTo(w.env, w.deps, sub, { ...n, ...more }, w.now()); return new Headers(w.out.at(-1)!.init.headers).get('ttl'); };
-  assert.deepEqual([await ttl({ ttl: 60 }), await ttl({}), await ttl({ ttl: 9e9 })], ['60', '86400', '86400']); await ttl({ ttl: 60 }); assert.deepEqual(await b.read(w.out.at(-1)!.init.body as Uint8Array<ArrayBuffer>), { title: n.title, body: '', url: n.url });
+  assert.deepEqual([await ttl({ ttl: 60 }), await ttl({}), await ttl({ ttl: 9e9 })], ['60', '86400', '86400']); await ttl({ ttl: 60 }); assert.deepEqual(await b.read(w.out.at(-1)!.init.body as Uint8Array<ArrayBuffer>), { title: n.title, body: '', url: n.url, k: 'fitness' });
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair, env = { ...w.env, APPLE_APP: 'TEAM.example.inflite', APNS_KEY_ID: 'K', APNS_KEY: Buffer.from(await crypto.subtle.exportKey('pkcs8', pair.privateKey) as ArrayBuffer).toString('base64') };
   await sendApple(env, w.deps, { ...sub, endpoint: `https://api.push.apple.com/3/device/${'a'.repeat(64)}` }, { ...n, ttl: 60 }, w.now()); assert.equal(new Headers(w.out.at(-1)!.init.headers).get('apns-expiration'), String(Math.round(w.now() / 1000) + 60));
 });
