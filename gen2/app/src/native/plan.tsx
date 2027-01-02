@@ -45,7 +45,7 @@ import { openOut } from './out.ts';
 import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
 const Page: Maker = (p) => {
-  const { on, ...rest } = p.query, ok = whole() && !!p.id && !Object.keys(rest).length && (on === undefined || isDay(on)), { item } = useItem(ok ? p.id! : null), of = useRoute('items.get', ok ? { params: { id: p.id! } } : null), clock = useNow();
+  const { on: asked, ...rest } = p.query, on = asked !== undefined && isDay(asked) ? asked : undefined, ok = whole() && !!p.id && (deep14() || !Object.keys(rest).length && on === asked), { item } = useItem(ok ? p.id! : null), of = useRoute('items.get', ok ? { params: { id: p.id! } } : null), clock = useNow();
   const its = item && !item.sealed && (item.type === 'event' || item.type === 'task' || item.type === 'activity' && item.data.planned && !item.data.done) || item && deep14() && ownHere(item) ? item : null;
   // (a bill that's locked on this iPhone: Money's own page has the way in)
   const area = p.id && !its ? areaOf(p.id) : null, isBill = !!area && (area === 'money' || deep14()) && isShut(area) && p.shows; useEffect(() => { if (isBill) go(area === 'money' ? '/money' : area === 'mail' ? '/mail' : '/people', { replace: true }); }, [isBill]);
