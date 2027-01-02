@@ -125,7 +125,7 @@ final class ShelfPurseTests: XCTestCase {
     XCTAssertEqual(full.y(-0.05), full.nothing + ShelfTrySums.under, accuracy: 0.01)
     XCTAssertEqual(full.y(-1), full.nothing + ShelfTrySums.under, "never out of the picture")
     // the more it costs, the lower both are, and they’re never out of it
-    let costs = try XCTUnwrap(its.more?.try?.costs), bent = costs.map { ShelfTrySums.bent(full, end: $0.end, day: 4, count: 9) }
+    let costs = try XCTUnwrap(its.more?.try?.costs), bent = costs.map { ShelfTrySums.bent(full, end: $0.end, x: ShelfTrySums.across(4, sums, count: 9)) }
     XCTAssertTrue(zip(bent, bent.dropFirst()).allSatisfy { $0.cost.y <= $1.cost.y && $0.end.y <= $1.end.y })
     XCTAssertTrue(bent.allSatisfy { $0.end.y <= tall && $0.cost.y <= tall && $0.today.y == bent[0].today.y && $0.cost.x == bent[0].cost.x })
     XCTAssertGreaterThan(bent[3].end.y, bent[3].cost.y, "it still goes down to payday")

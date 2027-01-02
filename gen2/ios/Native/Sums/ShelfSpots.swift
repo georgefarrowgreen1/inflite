@@ -108,6 +108,9 @@ enum ShelfSpots {
     return all[min(all.count - 1, max(0, at + (on ? 1 : -1)))]
   }
 
+  /// How far down a name goes at the end of a line that’s there: over it or under it, and never off the picture either way.
+  static func beside(_ y: Double, isOver: Bool, tall: Double) -> Double { min(max(0, tall - 20), max(0, isOver ? y - 26 : y + 9)) }
+
   // MARK: A strip
 
   /// How wide each part of it is, with 4 between them: by how much of it each is, and never too little to be seen.

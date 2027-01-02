@@ -86,9 +86,9 @@ enum ShelfTrySums {
   }
 
   /// The dotted line as it’s bent: from today to the cost on its day, and on to what there’d be at the end. On its day it’s as far under where the line was as it is at the end: what it costs.
-  static func bent(_ its: Drawn, end: Double, day: Int?, count: Int) -> (today: Spot, cost: Spot, end: Spot) {
+  static func bent(_ its: Drawn, end: Double, x: Double) -> (today: Spot, cost: Spot, end: Spot) {
     let sums = its.line, now = sums.parts.last ?? 0, last = sums.last ?? now
-    let from = sums.x(sums.today), to = sums.x(part: 1), x = across(day, sums, count: count)
+    let from = sums.x(sums.today), to = sums.x(part: 1)
     let was = RoomsSums.between(now, last, to > from ? RoomsSums.within((x - from) / (to - from)) : 1)
     return (Spot(from, its.y(now)), Spot(x, its.y(was - (last - end))), Spot(to, its.y(end)))
   }

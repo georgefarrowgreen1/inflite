@@ -393,6 +393,7 @@ struct SidePages<Behind: View, Mini: View, Inside: View>: View {
   func scrolled(_ id: String, to now: Double) {
     downs[id] = now
     guard id == hand.open else { return }
+    hand.read = now
     let veil = RoomsSums.within(now / 24)
     if self.veil != veil { self.veil = veil }
   }
@@ -489,6 +490,7 @@ private struct SideScroll<Inside: View>: View, Equatable {
     }
     .scrollIndicators(.hidden)
     .scrollPosition($position)
+    .modifier(FitsHolds(hand: way.hand))
     .onScrollGeometryChange(for: Double.self) { scroll in
       (Double(scroll.contentOffset.y + scroll.contentInsets.top) * 2).rounded() / 2
     } action: { _, now in
@@ -537,6 +539,7 @@ private struct SideScroll<Inside: View>: View, Equatable {
     if stage.veil != 0 { stage.veil = 0 }
     if stage.sheetUp { stage.sheetUp = false }
     if isNew {
+      way.hand.read = now
       mind.turned = now
       if stage.tucked { stage.tucked = false }
     } else { mind.turned = stage.reads(to: now, since: mind.turned) }

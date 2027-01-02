@@ -24,6 +24,10 @@ import SwiftUI
   var drew: Set<String> = []
   /// What’s slid along by itself, on the screen: a side swipe that begins on one is its own (`.fitsKeeps`).
   @ObservationIgnored var keeps: [String: CGRect] = [:]
+  /// Two fingers are on a picture that turns over under them: the page holds still until they’re gone.
+  var isPinched = false
+  /// How far down the open one’s been read, for a pull that only begins at its top. (Not watched: it changes at every step of a scroll)
+  @ObservationIgnored var read: Double = 0
 
   init(_ ids: [String] = FitsId.allCases.map(\.rawValue)) { self.ids = ids }
 
@@ -38,6 +42,7 @@ import SwiftUI
   /// A finger, or the bar, begins to move the pages. All the others are whole from here on, so that nothing’s blank as it’s swiped in.
   func begins() {
     if isStill { isStill = false }
+    if isPinched { isPinched = false }
     if drew.count < count { drew = Set(ids) }
   }
   /// They’ve come to rest.
@@ -65,6 +70,12 @@ extension View {
   func fitsDraws(_ id: FitsId) -> some View { modifier(FitsDraws(id: id.rawValue)) }
   /// The same, on one of Library’s. (By another name: both have an `.all`)
   func shelfDraws(_ id: ShelfId) -> some View { modifier(FitsDraws(id: id.rawValue)) }
+}
+
+/// The page under two fingers holds still: one of them going down as they’re drawn apart would scroll it as well. (By itself, so that the page isn’t made again for it)
+struct FitsHolds: ViewModifier {
+  let hand: FitsHand
+  func body(content: Content) -> some View { content.scrollDisabled(hand.isPinched) }
 }
 
 private struct FitsKeeps: ViewModifier {

@@ -91,6 +91,8 @@ extension EnvironmentValues {
   @Entry var actsAreFlat: Bool = false
   /// Whether the picture this is in has drawn itself in. Anywhere but on the page Fitness or Library has just opened on it has (`.fitsDraws`).
   @Entry var fitsDrawn: Bool = true
+  /// What’s pressed here is answered here first: true, and nothing else is told of it. (Never mind, on Money’s cost, is the app’s own)
+  @Entry var actDoes: ((Act) -> Bool)? = nil
 }
 
 /// The colour of words and lines, by whether what’s behind them is light or dark. (`colorScheme` is the page’s own: over the
