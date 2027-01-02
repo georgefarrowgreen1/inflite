@@ -1,0 +1,24 @@
+{
+ "at": "/fitness/progress/explore",
+ "title": "Explore",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "Nothing to look at yet",
+   "text": "One ride in the last 12 months, and its figures are here.",
+   "acts": [
+    {
+     "id": "sources",
+     "label": "Where it comes from",
+     "href": "/fitness/sources"
+    }
+   ]
+  }
+ ]
+}

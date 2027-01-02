@@ -1,0 +1,354 @@
+{
+ "at": "/fitness/progress/year/2027",
+ "title": "2027",
+ "says": "So far",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "years",
+   "label": "Other years",
+   "acts": [
+    {
+     "id": "year:2027",
+     "label": "2027",
+     "on": true
+    },
+    {
+     "id": "year:2026",
+     "label": "2026",
+     "on": false
+    },
+    {
+     "id": "year:2025",
+     "label": "2025",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "by",
+   "k": "choose",
+   "label": "What to count",
+   "items": [
+    {
+     "id": "distance",
+     "label": "Distance"
+    },
+    {
+     "id": "climb",
+     "label": "Climbing"
+    },
+    {
+     "id": "time",
+     "label": "Time"
+    }
+   ],
+   "on": "distance"
+  },
+  {
+   "id": "year",
+   "k": "deep",
+   "mark": "twin",
+   "name": "2027, by month",
+   "inks": [
+    1,
+    null
+   ],
+   "stops": [
+    {
+     "id": "1",
+     "at": 0,
+     "values": [
+      0,
+      0.554
+     ],
+     "foot": "J",
+     "figs": [
+      "0 km",
+      "465 km"
+     ],
+     "title": "January",
+     "text": "465 km less than last January.",
+     "said": "January. nothing, and 465 km the year before"
+    },
+    {
+     "id": "2",
+     "at": 0.091,
+     "values": [
+      0,
+      0.589
+     ],
+     "foot": "F",
+     "figs": [
+      "0 km",
+      "495 km"
+     ],
+     "title": "February",
+     "text": "495 km less than last February.",
+     "said": "February. nothing, and 495 km the year before"
+    },
+    {
+     "id": "3",
+     "at": 0.182,
+     "values": [
+      0,
+      0.75
+     ],
+     "foot": "M",
+     "figs": [
+      "0 km",
+      "630 km"
+     ],
+     "said": "March. nothing, and 630 km the year before"
+    },
+    {
+     "id": "4",
+     "at": 0.273,
+     "values": [
+      null,
+      0.768
+     ],
+     "foot": "A",
+     "figs": [
+      "",
+      "645 km"
+     ],
+     "title": "April",
+     "text": "Still to come. 645 km last April.",
+     "said": "April. Still to come, and 645 km the year before"
+    },
+    {
+     "id": "5",
+     "at": 0.364,
+     "values": [
+      null,
+      0.911
+     ],
+     "foot": "M",
+     "figs": [
+      "",
+      "765 km"
+     ],
+     "title": "May",
+     "text": "Still to come. 765 km last May.",
+     "said": "May. Still to come, and 765 km the year before"
+    },
+    {
+     "id": "6",
+     "at": 0.455,
+     "values": [
+      null,
+      0.929
+     ],
+     "foot": "J",
+     "figs": [
+      "",
+      "780 km"
+     ],
+     "title": "June",
+     "text": "Still to come. 780 km last June.",
+     "said": "June. Still to come, and 780 km the year before"
+    },
+    {
+     "id": "7",
+     "at": 0.545,
+     "values": [
+      null,
+      1
+     ],
+     "foot": "J",
+     "figs": [
+      "",
+      "840 km"
+     ],
+     "title": "July",
+     "text": "Still to come. 840 km last July.",
+     "said": "July. Still to come, and 840 km the year before"
+    },
+    {
+     "id": "8",
+     "at": 0.636,
+     "values": [
+      null,
+      0.857
+     ],
+     "foot": "A",
+     "figs": [
+      "",
+      "720 km"
+     ],
+     "title": "August",
+     "text": "Still to come. 720 km last August.",
+     "said": "August. Still to come, and 720 km the year before"
+    },
+    {
+     "id": "9",
+     "at": 0.727,
+     "values": [
+      null,
+      0.768
+     ],
+     "foot": "S",
+     "figs": [
+      "",
+      "645 km"
+     ],
+     "title": "September",
+     "text": "Still to come. 645 km last September.",
+     "said": "September. Still to come, and 645 km the year before"
+    },
+    {
+     "id": "10",
+     "at": 0.818,
+     "values": [
+      null,
+      0.625
+     ],
+     "foot": "O",
+     "figs": [
+      "",
+      "525 km"
+     ],
+     "title": "October",
+     "text": "Still to come. 525 km last October.",
+     "said": "October. Still to come, and 525 km the year before"
+    },
+    {
+     "id": "11",
+     "at": 0.909,
+     "values": [
+      null,
+      0.464
+     ],
+     "foot": "N",
+     "figs": [
+      "",
+      "390 km"
+     ],
+     "title": "November",
+     "text": "Still to come. 390 km last November.",
+     "said": "November. Still to come, and 390 km the year before"
+    },
+    {
+     "id": "12",
+     "at": 1,
+     "values": [
+      null,
+      0.393
+     ],
+     "foot": "D",
+     "figs": [
+      "",
+      "330 km"
+     ],
+     "title": "December",
+     "text": "Still to come. 330 km last December.",
+     "said": "December. Still to come, and 330 km the year before"
+    }
+   ],
+   "rest": "3",
+   "tall": 222,
+   "axis": [],
+   "figs": [
+    {
+     "id": "now",
+     "label": "2027",
+     "ink": 1,
+     "part": 0
+    },
+    {
+     "id": "was",
+     "label": "2026",
+     "part": 1
+    }
+   ],
+   "title": "Nothing yet in 2027",
+   "text": "Your first ride or run of the year starts it.",
+   "scale": {
+    "low": 0,
+    "high": 840,
+    "unit": "kilometres"
+   }
+  },
+  {
+   "id": "all",
+   "k": "deepFacts",
+   "across": 3,
+   "items": [
+    {
+     "id": "row",
+     "value": "4",
+     "label": "days in a row",
+     "said": "4 days in a row"
+    }
+   ]
+  },
+  {
+   "id": "spans",
+   "k": "list",
+   "rows": [
+    {
+     "id": "week",
+     "title": "This week",
+     "detail": "1 ride, 28 km, 412 m, 74 min"
+    },
+    {
+     "id": "month",
+     "title": "March",
+     "detail": "11 rides, 392 km, 4,680 m, 16 h 55 min"
+    }
+   ],
+   "title": "What you’ve done"
+  },
+  {
+   "id": "five",
+   "k": "list",
+   "rows": [
+    {
+     "id": "itm_loop",
+     "title": "River loop",
+     "detail": "Yesterday, 10:02, 28 km",
+     "end": "Load 61",
+     "href": "/fitness/activities/itm_loop"
+    },
+    {
+     "id": "itm_2",
+     "title": "Hill repeats",
+     "detail": "6 March, 10:02, 28 km",
+     "end": "Load 61",
+     "href": "/fitness/activities/itm_2"
+    }
+   ],
+   "title": "The last five",
+   "end": {
+    "id": "all-of",
+    "label": "All of them",
+    "href": "/fitness/activities"
+   }
+  },
+  {
+   "id": "since",
+   "k": "deepSay",
+   "title": "312 activities since 4 October 2021",
+   "small": true
+  },
+  {
+   "id": "known",
+   "k": "list",
+   "rows": [
+    {
+     "id": "numbers",
+     "title": "Your numbers",
+     "detail": "250 W, 74 kg",
+     "href": "/fitness/numbers"
+    }
+   ]
+  }
+ ]
+}

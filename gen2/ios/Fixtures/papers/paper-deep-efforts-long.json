@@ -1,0 +1,345 @@
+{
+ "at": "/fitness/activities/itm_held/review",
+ "title": "Three by twelve at just under what you can hold, with four minutes easy between",
+ "says": "Today, 12:30, 1 h 8",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/activities/itm_held",
+  "label": "Lunch ride"
+ },
+ "parts": [
+  {
+   "id": "efforts",
+   "k": "deep",
+   "mark": "blocks",
+   "name": "Three by twelve at just under what you can hold, with four minutes easy between, in seven parts",
+   "inks": [],
+   "stops": [
+    {
+     "id": "0",
+     "at": 0,
+     "wide": 0.219,
+     "ink": 0.03,
+     "values": [
+      0.42,
+      0.42
+     ],
+     "figs": [
+      "140 W",
+      "119"
+     ],
+     "title": "Warm up",
+     "text": "15:00, asked for 110 to 170 W, on average, on target.",
+     "said": "Warm up. 15:00, asked for 110 to 170 W, on average, on target. 140 W, heart 119"
+    },
+    {
+     "id": "1",
+     "at": 0.221,
+     "wide": 0.174,
+     "ink": 0.84,
+     "values": [
+      0.729,
+      0.729
+     ],
+     "figs": [
+      "243 W",
+      "157"
+     ],
+     "line": [
+      0.682,
+      0.73,
+      0.76,
+      0.778,
+      0.788,
+      0.795,
+      0.799,
+      0.801,
+      0.803,
+      0.804,
+      0.804,
+      0.805,
+      0.805,
+      0.805,
+      0.805,
+      0.805,
+      0.805,
+      0.805,
+      0.805,
+      0.805,
+      0.805,
+      0.805,
+      0.805,
+      0.805
+     ],
+     "title": "Work, 1 of 3",
+     "text": "12:00, asked for 242 W, on target.",
+     "said": "Work, 1 of 3. 12:00, asked for 242 W, on target. 243 W, heart 157"
+    },
+    {
+     "id": "2",
+     "at": 0.397,
+     "wide": 0.056999999999999995,
+     "ink": 0.03,
+     "values": [
+      0.36,
+      0.36
+     ],
+     "figs": [
+      "120 W",
+      "127"
+     ],
+     "title": "Recovery",
+     "text": "4:00, asked for 120 W, on target.",
+     "said": "Recovery. 4:00, asked for 120 W, on target. 120 W, heart 127"
+    },
+    {
+     "id": "3",
+     "at": 0.456,
+     "wide": 0.174,
+     "ink": 0.84,
+     "values": [
+      0.735,
+      0.735
+     ],
+     "figs": [
+      "245 W",
+      "162"
+     ],
+     "line": [
+      0.746,
+      0.795,
+      0.825,
+      0.843,
+      0.853,
+      0.86,
+      0.864,
+      0.866,
+      0.868,
+      0.869,
+      0.869,
+      0.87,
+      0.87,
+      0.87,
+      0.87,
+      0.87,
+      0.87,
+      0.87,
+      0.87,
+      0.87,
+      0.87,
+      0.87,
+      0.87,
+      0.87
+     ],
+     "title": "Work, 2 of 3",
+     "text": "12:00, asked for 242 W, on target.",
+     "said": "Work, 2 of 3. 12:00, asked for 242 W, on target. 245 W, heart 162"
+    },
+    {
+     "id": "4",
+     "at": 0.632,
+     "wide": 0.056999999999999995,
+     "ink": 0.03,
+     "values": [
+      0.354,
+      0.354
+     ],
+     "figs": [
+      "118 W",
+      "129"
+     ],
+     "title": "Recovery",
+     "text": "4:00, asked for 120 W, on target.",
+     "said": "Recovery. 4:00, asked for 120 W, on target. 118 W, heart 129"
+    },
+    {
+     "id": "5",
+     "at": 0.691,
+     "wide": 0.174,
+     "ink": 0.84,
+     "values": [
+      0.663,
+      0.663
+     ],
+     "figs": [
+      "221 W",
+      "166"
+     ],
+     "line": [
+      0.798,
+      0.847,
+      0.877,
+      0.894,
+      0.905,
+      0.912,
+      0.916,
+      0.918,
+      0.92,
+      0.921,
+      0.921,
+      0.922,
+      0.922,
+      0.922,
+      0.922,
+      0.922,
+      0.922,
+      0.922,
+      0.922,
+      0.922,
+      0.922,
+      0.922,
+      0.922,
+      0.922
+     ],
+     "said": "Hold it all the way to the top of the long drag past the reservoir, 3 of 3. 12:00, asked for 242 W, below target. 221 W, heart 166"
+    },
+    {
+     "id": "6",
+     "at": 0.868,
+     "wide": 0.13,
+     "ink": 0.03,
+     "values": [
+      0.33,
+      0.33
+     ],
+     "figs": [
+      "110 W",
+      "117"
+     ],
+     "title": "Cool down",
+     "text": "9:00, asked for 115 W, on target.",
+     "said": "Cool down. 9:00, asked for 115 W, on target. 110 W, heart 117"
+    }
+   ],
+   "rest": "5",
+   "tall": 262,
+   "axis": [],
+   "figs": [
+    {
+     "id": "main",
+     "label": "Power",
+     "ink": 0.84
+    },
+    {
+     "id": "heart",
+     "label": "Heart",
+     "ink": 0.6
+    }
+   ],
+   "title": "Two of three held",
+   "text": "The third was 221 W, and 242 W was asked for.",
+   "band": {
+    "low": 0.682,
+    "high": 0.769,
+    "label": "242 W asked for"
+   },
+   "scale": {
+    "low": 0,
+    "high": 333.5,
+    "unit": "watts"
+   }
+  },
+  {
+   "id": "each",
+   "k": "deepTable",
+   "head": [
+    "Power",
+    "Heart"
+   ],
+   "rows": [
+    {
+     "id": "1",
+     "label": "First",
+     "stop": "1",
+     "cells": [
+      {
+       "value": "243 W"
+      },
+      {
+       "value": "157",
+       "ink": 0.6
+      }
+     ],
+     "said": "Work, 1 of 3. 243 W, heart 157"
+    },
+    {
+     "id": "3",
+     "label": "Second",
+     "stop": "3",
+     "cells": [
+      {
+       "value": "245 W"
+      },
+      {
+       "value": "162",
+       "ink": 0.6
+      }
+     ],
+     "said": "Work, 2 of 3. 245 W, heart 162"
+    },
+    {
+     "id": "5",
+     "label": "Third",
+     "stop": "5",
+     "cells": [
+      {
+       "value": "221 W"
+      },
+      {
+       "value": "166",
+       "ink": 0.6
+      }
+     ],
+     "said": "Hold it all the way to the top of the long drag past the reservoir, 3 of 3. 221 W, heart 166"
+    }
+   ]
+  },
+  {
+   "id": "felt",
+   "k": "choose",
+   "label": "How did it feel?",
+   "title": "How did it feel?",
+   "items": [
+    {
+     "id": "2",
+     "label": "Easy"
+    },
+    {
+     "id": "4",
+     "label": "Steady"
+    },
+    {
+     "id": "6",
+     "label": "Hard"
+    },
+    {
+     "id": "8",
+     "label": "Very hard"
+    },
+    {
+     "id": "10",
+     "label": "All out"
+    }
+   ],
+   "on": ""
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "whole",
+     "title": "The whole ride",
+     "href": "/fitness/activities/itm_held"
+    }
+   ]
+  },
+  {
+   "id": "how",
+   "k": "deepSay",
+   "title": "How it’s compared",
+   "small": true,
+   "text": "On target is an average within 6% of what was asked. Where each began is worked out from the time since the start."
+  }
+ ]
+}

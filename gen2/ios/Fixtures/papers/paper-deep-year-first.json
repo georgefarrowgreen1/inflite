@@ -1,0 +1,298 @@
+{
+ "at": "/fitness/progress/year/2026",
+ "title": "2026",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "parts": [
+  {
+   "id": "by",
+   "k": "choose",
+   "label": "What to count",
+   "items": [
+    {
+     "id": "distance",
+     "label": "Distance"
+    },
+    {
+     "id": "climb",
+     "label": "Climbing"
+    },
+    {
+     "id": "time",
+     "label": "Time"
+    }
+   ],
+   "on": "distance"
+  },
+  {
+   "id": "year",
+   "k": "deep",
+   "mark": "twin",
+   "name": "2026, by month",
+   "inks": [
+    1,
+    null
+   ],
+   "stops": [
+    {
+     "id": "1",
+     "at": 0,
+     "values": [
+      0.554,
+      null
+     ],
+     "foot": "J",
+     "figs": [
+      "465 km"
+     ],
+     "title": "January",
+     "said": "January. 465 km"
+    },
+    {
+     "id": "2",
+     "at": 0.091,
+     "values": [
+      0.589,
+      null
+     ],
+     "foot": "F",
+     "figs": [
+      "495 km"
+     ],
+     "title": "February",
+     "said": "February. 495 km"
+    },
+    {
+     "id": "3",
+     "at": 0.182,
+     "values": [
+      0.75,
+      null
+     ],
+     "foot": "M",
+     "figs": [
+      "630 km"
+     ],
+     "title": "March",
+     "said": "March. 630 km"
+    },
+    {
+     "id": "4",
+     "at": 0.273,
+     "values": [
+      0.768,
+      null
+     ],
+     "foot": "A",
+     "figs": [
+      "645 km"
+     ],
+     "title": "April",
+     "said": "April. 645 km"
+    },
+    {
+     "id": "5",
+     "at": 0.364,
+     "values": [
+      0.911,
+      null
+     ],
+     "foot": "M",
+     "figs": [
+      "765 km"
+     ],
+     "title": "May",
+     "said": "May. 765 km"
+    },
+    {
+     "id": "6",
+     "at": 0.455,
+     "values": [
+      0.929,
+      null
+     ],
+     "foot": "J",
+     "figs": [
+      "780 km"
+     ],
+     "title": "June",
+     "said": "June. 780 km"
+    },
+    {
+     "id": "7",
+     "at": 0.545,
+     "values": [
+      1,
+      null
+     ],
+     "foot": "J",
+     "figs": [
+      "840 km"
+     ],
+     "said": "July. 840 km"
+    },
+    {
+     "id": "8",
+     "at": 0.636,
+     "values": [
+      0.857,
+      null
+     ],
+     "foot": "A",
+     "figs": [
+      "720 km"
+     ],
+     "title": "August",
+     "said": "August. 720 km"
+    },
+    {
+     "id": "9",
+     "at": 0.727,
+     "values": [
+      0.768,
+      null
+     ],
+     "foot": "S",
+     "figs": [
+      "645 km"
+     ],
+     "title": "September",
+     "said": "September. 645 km"
+    },
+    {
+     "id": "10",
+     "at": 0.818,
+     "values": [
+      0.625,
+      null
+     ],
+     "foot": "O",
+     "figs": [
+      "525 km"
+     ],
+     "title": "October",
+     "said": "October. 525 km"
+    },
+    {
+     "id": "11",
+     "at": 0.909,
+     "values": [
+      0.464,
+      null
+     ],
+     "foot": "N",
+     "figs": [
+      "390 km"
+     ],
+     "title": "November",
+     "said": "November. 390 km"
+    },
+    {
+     "id": "12",
+     "at": 1,
+     "values": [
+      0.393,
+      null
+     ],
+     "foot": "D",
+     "figs": [
+      "330 km"
+     ],
+     "title": "December",
+     "said": "December. 330 km"
+    }
+   ],
+   "rest": "7",
+   "tall": 222,
+   "axis": [],
+   "lead": {
+    "value": "7,230",
+    "unit": "km"
+   },
+   "figs": [
+    {
+     "id": "now",
+     "label": "2026",
+     "ink": 1,
+     "part": 0
+    }
+   ],
+   "title": "July was your biggest month",
+   "scale": {
+    "low": 0,
+    "high": 840,
+    "unit": "kilometres"
+   }
+  },
+  {
+   "id": "all",
+   "k": "deepFacts",
+   "across": 3,
+   "items": [
+    {
+     "id": "climb",
+     "value": "72,300 m",
+     "label": "climbed"
+    },
+    {
+     "id": "time",
+     "value": "318 h",
+     "label": "moving",
+     "said": "318 hours moving"
+    },
+    {
+     "id": "count",
+     "value": "120",
+     "label": "activities"
+    }
+   ]
+  },
+  {
+   "id": "out",
+   "k": "list",
+   "rows": [
+    {
+     "id": "Longest",
+     "title": "Longest",
+     "detail": "To the sea and back, 142 km, 18 July 2026",
+     "end": "6 h 5 min",
+     "href": "/fitness/activities/itm_sea"
+    },
+    {
+     "id": "Biggest week",
+     "title": "Biggest week",
+     "detail": "13 to 19 July 2026",
+     "end": "12 hours"
+    },
+    {
+     "id": "Best 20 minutes",
+     "title": "Best 20 minutes",
+     "detail": "18 July 2026",
+     "end": "271 W",
+     "href": "/fitness/activities/itm_b"
+    },
+    {
+     "id": "Fittest",
+     "title": "Fittest",
+     "detail": "20 August 2026",
+     "end": "58"
+    }
+   ],
+   "fold": "What stood out"
+  },
+  {
+   "id": "give",
+   "k": "list",
+   "rows": [
+    {
+     "id": "share",
+     "title": "Share a picture",
+     "press": "share"
+    }
+   ]
+  }
+ ]
+}

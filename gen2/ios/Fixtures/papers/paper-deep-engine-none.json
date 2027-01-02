@@ -1,0 +1,38 @@
+{
+ "at": "/fitness/progress/engine",
+ "title": "What you can hold",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "No FTP yet",
+   "text": "It’s about what you could hold for an hour, and everything here is worked out from it. Say what yours is, or let InFlite see it in your rides.",
+   "acts": [
+    {
+     "id": "say",
+     "label": "Your numbers",
+     "href": "/fitness/numbers"
+    }
+   ]
+  },
+  {
+   "id": "same",
+   "k": "deepSay",
+   "title": "At the same heartbeat",
+   "small": true,
+   "text": "Four steady rides of 20 minutes or longer, with power and a heart-rate strap, and this shows how it’s changing."
+  },
+  {
+   "id": "two",
+   "k": "deepSay",
+   "title": "After two hours",
+   "small": true,
+   "text": "A ride of two and a half hours or longer, with power, and how well you hold on is here."
+  }
+ ]
+}

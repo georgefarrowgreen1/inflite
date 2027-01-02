@@ -1,0 +1,326 @@
+{
+ "at": "/fitness/progress/power",
+ "title": "Power",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "by",
+   "label": "Ride, last 3 months",
+   "acts": [
+    {
+     "id": "sport:ride",
+     "label": "Ride",
+     "on": true
+    },
+    {
+     "id": "sport:run",
+     "label": "Run",
+     "on": false
+    },
+    {
+     "id": "back:6w",
+     "label": "Last 6 weeks",
+     "on": false
+    },
+    {
+     "id": "back:3m",
+     "label": "Last 3 months",
+     "on": true
+    },
+    {
+     "id": "back:6m",
+     "label": "Last 6 months",
+     "on": false
+    },
+    {
+     "id": "back:12m",
+     "label": "Last 12 months",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "power",
+   "k": "deep",
+   "mark": "curve",
+   "name": "The most you’ve held, by how long, last 3 months",
+   "inks": [
+    0.33,
+    null
+   ],
+   "stops": [
+    {
+     "id": "5",
+     "at": 0,
+     "values": [
+      0.971,
+      0.978
+     ],
+     "foot": "5 s",
+     "figs": [
+      "812 W",
+      "820 W"
+     ],
+     "title": "Down 8 watts at 5 seconds",
+     "text": "River loop, 6 December.",
+     "said": "5 seconds. 812 W, and 820 W before. 6 December",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    },
+    {
+     "id": "15",
+     "at": 0.167,
+     "values": [
+      0.826,
+      0.83
+     ],
+     "foot": "15 s",
+     "figs": [
+      "668 W",
+      "672 W"
+     ],
+     "title": "Down 4 watts at 15 seconds",
+     "text": "River loop, 6 December.",
+     "said": "15 seconds. 668 W, and 672 W before. 6 December",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    },
+    {
+     "id": "60",
+     "at": 0.378,
+     "values": [
+      0.5,
+      0.488
+     ],
+     "foot": "1 min",
+     "figs": [
+      "431 W",
+      "424 W"
+     ],
+     "title": "Up 7 watts at 1 minute",
+     "text": "Hill repeats, 1 December.",
+     "said": "1 minute. 431 W, and 424 W before. 1 December",
+     "href": "/fitness/activities/itm_hills",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "300",
+     "at": 0.622,
+     "values": [
+      0.221,
+      0.198
+     ],
+     "foot": "5 min",
+     "figs": [
+      "296 W",
+      "287 W"
+     ],
+     "title": "Up 9 watts at 5 minutes",
+     "text": "River loop, 15 December.",
+     "said": "5 minutes. 296 W, and 287 W before. 15 December",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    },
+    {
+     "id": "1200",
+     "at": 0.833,
+     "values": [
+      0.119,
+      0.092
+     ],
+     "foot": "20 min",
+     "figs": [
+      "258 W",
+      "249 W"
+     ],
+     "said": "20 minutes. 258 W, and 249 W before. 20 December",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    },
+    {
+     "id": "3600",
+     "at": 1,
+     "values": [
+      0.068,
+      0.046
+     ],
+     "foot": "1 h",
+     "figs": [
+      "241 W",
+      "234 W"
+     ],
+     "title": "Up 7 watts at an hour",
+     "text": "River loop, 20 December.",
+     "said": "An hour. 241 W, and 234 W before. 20 December",
+     "href": "/fitness/activities/itm_loop",
+     "open": "River loop"
+    }
+   ],
+   "rest": "1200",
+   "runs": "both",
+   "tall": 312,
+   "axis": [
+    {
+     "at": 0,
+     "label": "5 s"
+    },
+    {
+     "at": 0.167,
+     "label": "15 s"
+    },
+    {
+     "at": 0.378,
+     "label": "1 min"
+    },
+    {
+     "at": 0.622,
+     "label": "5 min"
+    },
+    {
+     "at": 0.833,
+     "label": "20 min"
+    },
+    {
+     "at": 1,
+     "label": "1 h"
+    }
+   ],
+   "figs": [
+    {
+     "id": "now",
+     "label": "Now",
+     "ink": 0.33,
+     "part": 0
+    },
+    {
+     "id": "before",
+     "label": "Before",
+     "part": 1
+    }
+   ],
+   "title": "Up 9 watts at 20 minutes",
+   "text": "River loop, 20 December.",
+   "scale": {
+    "low": 220,
+    "high": 844.6,
+    "unit": "watts"
+   }
+  },
+  {
+   "id": "better",
+   "k": "deepSay",
+   "title": "Better than before at four of six lengths",
+   "small": true,
+   "text": "Set against the 3 months before."
+  },
+  {
+   "id": "limits",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "hour",
+     "value": "240 W",
+     "label": "could hold for an hour",
+     "said": "About 240 watts, for an hour"
+    },
+    {
+     "id": "above",
+     "value": "15.3 kJ",
+     "label": "to spend above that",
+     "text": "0.4 kJ up on the 3 months before"
+    },
+    {
+     "id": "critical",
+     "value": "247 W",
+     "label": "critical power",
+     "text": "6 W up on the 3 months before"
+    },
+    {
+     "id": "held",
+     "value": "49 min",
+     "label": "the longest you’ve held 247 W"
+    }
+   ]
+  },
+  {
+   "id": "mean",
+   "k": "deepSay",
+   "title": "What these are",
+   "small": true,
+   "text": "Critical power is about the hardest you can go without slowly running out. What you can spend above it is W′ (say “W prime”): it empties while you’re over, and fills again while you’re under. They’re worked out from your best rides of two to twenty minutes, so they’re only as good as the hardest of those."
+  },
+  {
+   "id": "rider",
+   "k": "deepSay",
+   "title": "All-rounder",
+   "text": "You hold a steady pace better than you sprint.",
+   "small": true
+  },
+  {
+   "id": "against",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "5 seconds",
+     "value": "10% below",
+     "label": "5 seconds",
+     "part": 0.833,
+     "ink": 0.33
+    },
+    {
+     "id": "1 minute",
+     "value": "As usual",
+     "label": "1 minute",
+     "part": 0.926,
+     "ink": 0.33
+    },
+    {
+     "id": "5 minutes",
+     "value": "4% above",
+     "label": "5 minutes",
+     "part": 0.963,
+     "ink": 0.33
+    },
+    {
+     "id": "An hour",
+     "value": "8% above",
+     "label": "An hour",
+     "part": 1,
+     "ink": 0.33
+    }
+   ]
+  },
+  {
+   "id": "usual",
+   "k": "deepSay",
+   "title": "Against what’s usual",
+   "small": true,
+   "text": "Each length is set against what’s usual for somebody with your FTP, over the last three months."
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "best",
+     "title": "Best ever at 20 minutes",
+     "detail": "18 July",
+     "end": "271 W",
+     "href": "/fitness/activities/itm_b"
+    },
+    {
+     "id": "records",
+     "title": "Records",
+     "detail": "Your best at every length",
+     "href": "/fitness/progress/power?show=records&sport=ride"
+    }
+   ]
+  }
+ ]
+}

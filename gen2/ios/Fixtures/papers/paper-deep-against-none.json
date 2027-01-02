@@ -1,0 +1,59 @@
+{
+ "at": "/fitness/races/rac_fell",
+ "title": "Against the plan",
+ "says": "Fell Hundred",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/races/rac_fell",
+  "label": "Fell Hundred"
+ },
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "How did it go?",
+   "text": "Say how it went, and it’s held up beside the plan."
+  },
+  {
+   "id": "times",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "plan",
+     "value": "1:20:00",
+     "label": "was the plan"
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "result",
+     "title": "Say how it went",
+     "press": "result"
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "k": "list",
+   "rows": [
+    {
+     "id": "cue:0",
+     "title": "0 to 20 km",
+     "detail": "near enough flat, 29 km/h, out of it at 41:22",
+     "end": "245 W"
+    },
+    {
+     "id": "cue:1",
+     "title": "20 to 40 km",
+     "detail": "near enough flat, 31 km/h, out of it at 1:20:00",
+     "end": "235 W"
+    }
+   ],
+   "fold": "The plan you had"
+  }
+ ]
+}

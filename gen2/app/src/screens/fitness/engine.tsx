@@ -47,7 +47,7 @@ function Beats({ got, threshold, today }: { got: Got; threshold?: number; today:
   const all = got.efficiency, beats = Math.round((threshold ?? 168) * .83 / 5) * 5, enough = all.length >= ENOUGH, said = enough ? beatSaid(all, beats) : moreNeeded(all.length);
   return <div><Label>Watts at the same heartbeat</Label><Card><Stack gap={3}><Text>{said}</Text>{enough && <><ReadChart label={`Watts at ${beats} beats a minute`} points={beatPoints(all, beats, today)} summary={said} format={(n) => `${Math.round(n)} W`} least={30} first={all.length - 1} table={{ head: ['Ride', 'Watts'] }} /><Text size={2} tone="mut">More watts for the same heartbeat is a stronger engine. Heat, tiredness and hills move it about, so look at the way it’s going and not at one ride.</Text></>}</Stack></Card></div>;
 }
-const LONG = 140;
+export const LONG = 140;
 /** On the longest ride there's a recording of. (InFlite keeps this for each ride, and doesn't yet give them all together.) */
 function Lasting({ got, today }: { got: Got; today: string }) {
   const rides = useDated('fitness.activities', 'long rides', { query: { sport: 'ride', from: addDays(today, -182), sort: 'distance', limit: 10 } }), long = rides.data?.activities.find((a) => a.minutes >= LONG && a.how === 'power' && a.recorded), one = useRoute('fitness.activity', long ? { params: { id: long.id } } : null), fresh = got.curve.find((c) => c.at === 1200)?.value ?? 0;

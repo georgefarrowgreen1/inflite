@@ -1,0 +1,491 @@
+{
+ "at": "/fitness/progress/explore",
+ "title": "Explore",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "sport",
+   "label": "Rides",
+   "acts": [
+    {
+     "id": "sport:ride",
+     "label": "Rides",
+     "on": true
+    },
+    {
+     "id": "sport:run",
+     "label": "Runs",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "by",
+   "k": "choose",
+   "label": "By week or month",
+   "items": [
+    {
+     "id": "week",
+     "label": "By week"
+    },
+    {
+     "id": "month",
+     "label": "By month"
+    }
+   ],
+   "on": "week"
+  },
+  {
+   "id": "explore",
+   "k": "deep",
+   "mark": "bars",
+   "name": "Load, by week",
+   "inks": [
+    0.33
+   ],
+   "stops": [
+    {
+     "id": "2026-06-29",
+     "at": 0,
+     "values": [
+      0.878
+     ],
+     "top": "165",
+     "foot": "29 Jun",
+     "figs": [
+      "165"
+     ],
+     "title": "Load 165",
+     "text": "29 June to 5 July.",
+     "said": "29 June to 5 July. Load 165"
+    },
+    {
+     "id": "2026-07-06",
+     "at": 0.04,
+     "values": [
+      0.484
+     ],
+     "top": "91",
+     "foot": "6 Jul",
+     "figs": [
+      "91"
+     ],
+     "title": "Load 91",
+     "text": "6 to 12 July.",
+     "said": "6 to 12 July. Load 91"
+    },
+    {
+     "id": "2026-07-13",
+     "at": 0.08,
+     "values": [
+      0.596
+     ],
+     "top": "112",
+     "foot": "13 Jul",
+     "figs": [
+      "112"
+     ],
+     "title": "Load 112",
+     "text": "13 to 19 July.",
+     "said": "13 to 19 July. Load 112"
+    },
+    {
+     "id": "2026-07-20",
+     "at": 0.12,
+     "values": [
+      0.537
+     ],
+     "top": "101",
+     "foot": "20 Jul",
+     "figs": [
+      "101"
+     ],
+     "title": "Load 101",
+     "text": "20 to 26 July.",
+     "said": "20 to 26 July. Load 101"
+    },
+    {
+     "id": "2026-07-27",
+     "at": 0.16,
+     "values": [
+      0.91
+     ],
+     "top": "171",
+     "foot": "27 Jul",
+     "figs": [
+      "171"
+     ],
+     "title": "Load 171",
+     "text": "27 July to 2 August.",
+     "said": "27 July to 2 August. Load 171"
+    },
+    {
+     "id": "2026-08-03",
+     "at": 0.2,
+     "values": [
+      0.548
+     ],
+     "top": "103",
+     "foot": "3 Aug",
+     "figs": [
+      "103"
+     ],
+     "title": "Load 103",
+     "text": "3 to 9 August.",
+     "said": "3 to 9 August. Load 103"
+    },
+    {
+     "id": "2026-08-10",
+     "at": 0.24,
+     "values": [
+      0.298
+     ],
+     "top": "56",
+     "foot": "10 Aug",
+     "figs": [
+      "56"
+     ],
+     "title": "Load 56",
+     "text": "10 to 16 August.",
+     "said": "10 to 16 August. Load 56"
+    },
+    {
+     "id": "2026-08-17",
+     "at": 0.28,
+     "values": [
+      0.75
+     ],
+     "top": "141",
+     "foot": "17 Aug",
+     "figs": [
+      "141"
+     ],
+     "title": "Load 141",
+     "text": "17 to 23 August.",
+     "said": "17 to 23 August. Load 141"
+    },
+    {
+     "id": "2026-08-24",
+     "at": 0.32,
+     "values": [
+      0.548
+     ],
+     "top": "103",
+     "foot": "24 Aug",
+     "figs": [
+      "103"
+     ],
+     "title": "Load 103",
+     "text": "24 to 30 August.",
+     "said": "24 to 30 August. Load 103"
+    },
+    {
+     "id": "2026-08-31",
+     "at": 0.36,
+     "values": [
+      0.766
+     ],
+     "top": "144",
+     "foot": "31 Aug",
+     "figs": [
+      "144"
+     ],
+     "title": "Load 144",
+     "text": "31 August to 6 September.",
+     "said": "31 August to 6 September. Load 144"
+    },
+    {
+     "id": "2026-09-07",
+     "at": 0.4,
+     "values": [
+      0.245
+     ],
+     "top": "46",
+     "foot": "7 Sep",
+     "figs": [
+      "46"
+     ],
+     "title": "Load 46",
+     "text": "7 to 13 September.",
+     "said": "7 to 13 September. Load 46"
+    },
+    {
+     "id": "2026-09-14",
+     "at": 0.44,
+     "values": [
+      0.952
+     ],
+     "top": "179",
+     "foot": "14 Sep",
+     "figs": [
+      "179"
+     ],
+     "title": "Load 179",
+     "text": "14 to 20 September.",
+     "said": "14 to 20 September. Load 179"
+    },
+    {
+     "id": "2026-09-21",
+     "at": 0.48,
+     "values": [
+      0.441
+     ],
+     "top": "83",
+     "foot": "21 Sep",
+     "figs": [
+      "83"
+     ],
+     "title": "Load 83",
+     "text": "21 to 27 September.",
+     "said": "21 to 27 September. Load 83"
+    },
+    {
+     "id": "2026-09-28",
+     "at": 0.52,
+     "values": [
+      0.915
+     ],
+     "top": "172",
+     "foot": "28 Sep",
+     "figs": [
+      "172"
+     ],
+     "title": "Load 172",
+     "text": "28 September to 4 October.",
+     "said": "28 September to 4 October. Load 172"
+    },
+    {
+     "id": "2026-10-05",
+     "at": 0.56,
+     "values": [
+      0.197
+     ],
+     "top": "37",
+     "foot": "5 Oct",
+     "figs": [
+      "37"
+     ],
+     "title": "Load 37",
+     "text": "5 to 11 October.",
+     "said": "5 to 11 October. Load 37"
+    },
+    {
+     "id": "2026-10-12",
+     "at": 0.6,
+     "values": [
+      0.495
+     ],
+     "top": "93",
+     "foot": "12 Oct",
+     "figs": [
+      "93"
+     ],
+     "title": "Load 93",
+     "text": "12 to 18 October.",
+     "said": "12 to 18 October. Load 93"
+    },
+    {
+     "id": "2026-10-19",
+     "at": 0.64,
+     "values": [
+      1
+     ],
+     "top": "188",
+     "foot": "19 Oct",
+     "figs": [
+      "188"
+     ],
+     "title": "Load 188",
+     "text": "19 to 25 October.",
+     "said": "19 to 25 October. Load 188"
+    },
+    {
+     "id": "2026-10-26",
+     "at": 0.68,
+     "values": [
+      0.447
+     ],
+     "top": "84",
+     "foot": "26 Oct",
+     "figs": [
+      "84"
+     ],
+     "title": "Load 84",
+     "text": "26 October to 1 November.",
+     "said": "26 October to 1 November. Load 84"
+    },
+    {
+     "id": "2026-11-02",
+     "at": 0.72,
+     "values": [
+      0.574
+     ],
+     "top": "108",
+     "foot": "2 Nov",
+     "figs": [
+      "108"
+     ],
+     "title": "Load 108",
+     "text": "2 to 8 November.",
+     "said": "2 to 8 November. Load 108"
+    },
+    {
+     "id": "2026-11-09",
+     "at": 0.76,
+     "values": [
+      0.505
+     ],
+     "top": "95",
+     "foot": "9 Nov",
+     "figs": [
+      "95"
+     ],
+     "title": "Load 95",
+     "text": "9 to 15 November.",
+     "said": "9 to 15 November. Load 95"
+    },
+    {
+     "id": "2026-11-16",
+     "at": 0.8,
+     "values": [
+      0.84
+     ],
+     "top": "158",
+     "foot": "16 Nov",
+     "figs": [
+      "158"
+     ],
+     "title": "Load 158",
+     "text": "16 to 22 November.",
+     "said": "16 to 22 November. Load 158"
+    },
+    {
+     "id": "2026-11-23",
+     "at": 0.84,
+     "values": [
+      0.622
+     ],
+     "top": "117",
+     "foot": "23 Nov",
+     "figs": [
+      "117"
+     ],
+     "title": "Load 117",
+     "text": "23 to 29 November.",
+     "said": "23 to 29 November. Load 117"
+    },
+    {
+     "id": "2026-11-30",
+     "at": 0.88,
+     "values": [
+      0.202
+     ],
+     "top": "38",
+     "foot": "30 Nov",
+     "figs": [
+      "38"
+     ],
+     "title": "Load 38",
+     "text": "30 November to 6 December.",
+     "said": "30 November to 6 December. Load 38"
+    },
+    {
+     "id": "2026-12-07",
+     "at": 0.92,
+     "values": [
+      0.867
+     ],
+     "top": "163",
+     "foot": "7 Dec",
+     "figs": [
+      "163"
+     ],
+     "title": "Load 163",
+     "text": "7 to 13 December.",
+     "said": "7 to 13 December. Load 163"
+    },
+    {
+     "id": "2026-12-14",
+     "at": 0.96,
+     "values": [
+      0.516
+     ],
+     "top": "97",
+     "foot": "14 Dec",
+     "figs": [
+      "97"
+     ],
+     "said": "Last week. Load 97"
+    },
+    {
+     "id": "2026-12-21",
+     "at": 1,
+     "values": [
+      0.628
+     ],
+     "top": "118",
+     "foot": "21 Dec",
+     "figs": [
+      "118"
+     ],
+     "title": "Load 118 so far",
+     "text": "This week.",
+     "said": "This week. Load 118 so far"
+    }
+   ],
+   "rest": "2026-12-14",
+   "axis": [
+    {
+     "at": 0.2,
+     "label": "August"
+    },
+    {
+     "at": 0.56,
+     "label": "October"
+    },
+    {
+     "at": 0.92,
+     "label": "December"
+    }
+   ],
+   "figs": [
+    {
+     "id": "it",
+     "label": "Load",
+     "ink": 0.33
+    }
+   ],
+   "title": "Load 114 in a usual week",
+   "text": "It’s holding steady.",
+   "scale": {
+    "low": 0,
+    "high": 188,
+    "unit": "load"
+   }
+  },
+  {
+   "id": "which",
+   "k": "list",
+   "rows": [
+    {
+     "id": "show",
+     "title": "Showing",
+     "end": "Load",
+     "press": "pick:show"
+    },
+    {
+     "id": "with",
+     "title": "Set against",
+     "end": "Nothing yet",
+     "press": "pick:with"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,419 @@
+{
+ "at": "/fitness/progress/year/2027",
+ "title": "2027",
+ "says": "So far",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "years",
+   "label": "Other years",
+   "acts": [
+    {
+     "id": "year:2027",
+     "label": "2027",
+     "on": true
+    },
+    {
+     "id": "year:2026",
+     "label": "2026",
+     "on": false
+    },
+    {
+     "id": "year:2025",
+     "label": "2025",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "by",
+   "k": "choose",
+   "label": "What to count",
+   "items": [
+    {
+     "id": "distance",
+     "label": "Distance"
+    },
+    {
+     "id": "climb",
+     "label": "Climbing"
+    },
+    {
+     "id": "time",
+     "label": "Time"
+    }
+   ],
+   "on": "distance"
+  },
+  {
+   "id": "year",
+   "k": "deep",
+   "mark": "twin",
+   "name": "2027, by month",
+   "inks": [
+    1,
+    null
+   ],
+   "stops": [
+    {
+     "id": "1",
+     "at": 0,
+     "values": [
+      0.554,
+      0.016
+     ],
+     "foot": "J",
+     "figs": [
+      "14,415 km",
+      "420 km"
+     ],
+     "title": "January",
+     "text": "13,995 km more than last January.",
+     "said": "January. 14,415 km, and 420 km the year before"
+    },
+    {
+     "id": "2",
+     "at": 0.091,
+     "values": [
+      0.589,
+      0.017
+     ],
+     "foot": "F",
+     "figs": [
+      "15,345 km",
+      "435 km"
+     ],
+     "title": "February",
+     "text": "14,910 km more than last February.",
+     "said": "February. 15,345 km, and 435 km the year before"
+    },
+    {
+     "id": "3",
+     "at": 0.182,
+     "values": [
+      0.75,
+      0.021
+     ],
+     "foot": "M",
+     "figs": [
+      "19,530 km",
+      "540 km"
+     ],
+     "title": "March so far",
+     "text": "540 km in all of last March.",
+     "said": "March. 19,530 km, and 540 km the year before"
+    },
+    {
+     "id": "4",
+     "at": 0.273,
+     "values": [
+      null,
+      0.023
+     ],
+     "foot": "A",
+     "figs": [
+      "",
+      "600 km"
+     ],
+     "title": "April",
+     "text": "Still to come. 600 km last April.",
+     "said": "April. Still to come, and 600 km the year before"
+    },
+    {
+     "id": "5",
+     "at": 0.364,
+     "values": [
+      null,
+      0.026
+     ],
+     "foot": "M",
+     "figs": [
+      "",
+      "675 km"
+     ],
+     "title": "May",
+     "text": "Still to come. 675 km last May.",
+     "said": "May. Still to come, and 675 km the year before"
+    },
+    {
+     "id": "6",
+     "at": 0.455,
+     "values": [
+      null,
+      0.027
+     ],
+     "foot": "J",
+     "figs": [
+      "",
+      "705 km"
+     ],
+     "title": "June",
+     "text": "Still to come. 705 km last June.",
+     "said": "June. Still to come, and 705 km the year before"
+    },
+    {
+     "id": "7",
+     "at": 0.545,
+     "values": [
+      null,
+      0.025
+     ],
+     "foot": "J",
+     "figs": [
+      "",
+      "660 km"
+     ],
+     "said": "July. Still to come, and 660 km the year before"
+    },
+    {
+     "id": "8",
+     "at": 0.636,
+     "values": [
+      null,
+      0.025
+     ],
+     "foot": "A",
+     "figs": [
+      "",
+      "645 km"
+     ],
+     "title": "August",
+     "text": "Still to come. 645 km last August.",
+     "said": "August. Still to come, and 645 km the year before"
+    },
+    {
+     "id": "9",
+     "at": 0.727,
+     "values": [
+      null,
+      0.021
+     ],
+     "foot": "S",
+     "figs": [
+      "",
+      "555 km"
+     ],
+     "title": "September",
+     "text": "Still to come. 555 km last September.",
+     "said": "September. Still to come, and 555 km the year before"
+    },
+    {
+     "id": "10",
+     "at": 0.818,
+     "values": [
+      null,
+      0.018
+     ],
+     "foot": "O",
+     "figs": [
+      "",
+      "465 km"
+     ],
+     "title": "October",
+     "text": "Still to come. 465 km last October.",
+     "said": "October. Still to come, and 465 km the year before"
+    },
+    {
+     "id": "11",
+     "at": 0.909,
+     "values": [
+      null,
+      0.013
+     ],
+     "foot": "N",
+     "figs": [
+      "",
+      "345 km"
+     ],
+     "title": "November",
+     "text": "Still to come. 345 km last November.",
+     "said": "November. Still to come, and 345 km the year before"
+    },
+    {
+     "id": "12",
+     "at": 1,
+     "values": [
+      null,
+      0.01
+     ],
+     "foot": "D",
+     "figs": [
+      "",
+      "270 km"
+     ],
+     "title": "December",
+     "text": "Still to come. 270 km last December.",
+     "said": "December. Still to come, and 270 km the year before"
+    }
+   ],
+   "rest": "7",
+   "tall": 222,
+   "axis": [],
+   "lead": {
+    "value": "224,130",
+    "unit": "km",
+    "text": "217,815 km further than by this day last year"
+   },
+   "figs": [
+    {
+     "id": "now",
+     "label": "2027",
+     "ink": 1,
+     "part": 0
+    },
+    {
+     "id": "was",
+     "label": "2026",
+     "part": 1
+    }
+   ],
+   "title": "July’s been your biggest month",
+   "text": "Still to come. 660 km last July.",
+   "scale": {
+    "low": 0,
+    "high": 26040,
+    "unit": "kilometres"
+   }
+  },
+  {
+   "id": "all",
+   "k": "deepFacts",
+   "across": 3,
+   "items": [
+    {
+     "id": "climb",
+     "value": "2,241,300 m",
+     "label": "climbed"
+    },
+    {
+     "id": "time",
+     "value": "9,862 h",
+     "label": "moving",
+     "said": "9,862 hours moving"
+    },
+    {
+     "id": "count",
+     "value": "120",
+     "label": "activities"
+    },
+    {
+     "id": "row",
+     "value": "4",
+     "label": "days in a row",
+     "said": "4 days in a row"
+    }
+   ]
+  },
+  {
+   "id": "out",
+   "k": "list",
+   "rows": [
+    {
+     "id": "Longest",
+     "title": "Longest",
+     "detail": "The long way round by Keswick, over Honister and back along the water before breakfast, 1,142 km, 18 January",
+     "end": "33 h 52 min",
+     "href": "/fitness/activities/itm_sea"
+    },
+    {
+     "id": "Biggest week",
+     "title": "Biggest week",
+     "detail": "13 to 19 July",
+     "end": "12 hours"
+    },
+    {
+     "id": "Best 20 minutes",
+     "title": "Best 20 minutes",
+     "detail": "18 July",
+     "end": "271 W",
+     "href": "/fitness/activities/itm_b"
+    },
+    {
+     "id": "Fittest",
+     "title": "Fittest",
+     "detail": "20 August",
+     "end": "58"
+    }
+   ],
+   "fold": "What stood out"
+  },
+  {
+   "id": "give",
+   "k": "list",
+   "rows": [
+    {
+     "id": "share",
+     "title": "Share a picture",
+     "press": "share"
+    }
+   ]
+  },
+  {
+   "id": "spans",
+   "k": "list",
+   "rows": [
+    {
+     "id": "week",
+     "title": "This week",
+     "detail": "1 ride, 28 km, 412 m, 74 min"
+    },
+    {
+     "id": "month",
+     "title": "March",
+     "detail": "11 rides, 392 km, 4,680 m, 16 h 55 min"
+    }
+   ],
+   "title": "What you’ve done"
+  },
+  {
+   "id": "five",
+   "k": "list",
+   "rows": [
+    {
+     "id": "itm_loop",
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "detail": "Yesterday, 10:02, 28 km",
+     "end": "Load 61",
+     "href": "/fitness/activities/itm_loop"
+    },
+    {
+     "id": "itm_2",
+     "title": "The long way round by Keswick, over Honister and back along the water before breakfast",
+     "detail": "6 March, 10:02, 28 km",
+     "end": "Load 61",
+     "href": "/fitness/activities/itm_2"
+    }
+   ],
+   "title": "The last five",
+   "end": {
+    "id": "all-of",
+    "label": "All of them",
+    "href": "/fitness/activities"
+   }
+  },
+  {
+   "id": "since",
+   "k": "deepSay",
+   "title": "312 activities since 4 October 2021",
+   "small": true
+  },
+  {
+   "id": "known",
+   "k": "list",
+   "rows": [
+    {
+     "id": "numbers",
+     "title": "Your numbers",
+     "detail": "250 W, 74 kg",
+     "href": "/fitness/numbers"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,394 @@
+{
+ "at": "/fitness/progress/engine",
+ "title": "The same heartbeat",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress/engine",
+  "label": "What you can hold"
+ },
+ "parts": [
+  {
+   "id": "beats",
+   "k": "deep",
+   "mark": "curve",
+   "name": "Watts at 140 beats a minute, 24 rides",
+   "inks": [
+    0.6
+   ],
+   "stops": [
+    {
+     "id": "0:2026-07-01",
+     "at": 0,
+     "values": [
+      0.338
+     ],
+     "foot": "1 Jul",
+     "figs": [
+      "203 W"
+     ],
+     "title": "203 W",
+     "text": "1 July.",
+     "said": "1 July. 203 watts at 140 beats a minute"
+    },
+    {
+     "id": "1:2026-07-08",
+     "at": 0.04,
+     "values": [
+      0.352
+     ],
+     "foot": "8 Jul",
+     "figs": [
+      "203 W"
+     ],
+     "title": "203 W",
+     "text": "8 July.",
+     "said": "8 July. 203 watts at 140 beats a minute"
+    },
+    {
+     "id": "2:2026-07-15",
+     "at": 0.08,
+     "values": [
+      0.365
+     ],
+     "foot": "15 Jul",
+     "figs": [
+      "204 W"
+     ],
+     "title": "204 W",
+     "text": "15 July.",
+     "said": "15 July. 204 watts at 140 beats a minute"
+    },
+    {
+     "id": "3:2026-07-22",
+     "at": 0.121,
+     "values": [
+      0.382
+     ],
+     "foot": "22 Jul",
+     "figs": [
+      "204 W"
+     ],
+     "title": "204 W",
+     "text": "22 July.",
+     "said": "22 July. 204 watts at 140 beats a minute"
+    },
+    {
+     "id": "4:2026-08-01",
+     "at": 0.178,
+     "values": [
+      0.395
+     ],
+     "foot": "1 Aug",
+     "figs": [
+      "205 W"
+     ],
+     "title": "205 W",
+     "text": "1 August.",
+     "said": "1 August. 205 watts at 140 beats a minute"
+    },
+    {
+     "id": "5:2026-08-08",
+     "at": 0.218,
+     "values": [
+      0.408
+     ],
+     "foot": "8 Aug",
+     "figs": [
+      "205 W"
+     ],
+     "title": "205 W",
+     "text": "8 August.",
+     "said": "8 August. 205 watts at 140 beats a minute"
+    },
+    {
+     "id": "6:2026-08-15",
+     "at": 0.259,
+     "values": [
+      0.422
+     ],
+     "foot": "15 Aug",
+     "figs": [
+      "206 W"
+     ],
+     "title": "206 W",
+     "text": "15 August.",
+     "said": "15 August. 206 watts at 140 beats a minute"
+    },
+    {
+     "id": "7:2026-08-22",
+     "at": 0.299,
+     "values": [
+      0.435
+     ],
+     "foot": "22 Aug",
+     "figs": [
+      "206 W"
+     ],
+     "title": "206 W",
+     "text": "22 August.",
+     "said": "22 August. 206 watts at 140 beats a minute"
+    },
+    {
+     "id": "8:2026-09-01",
+     "at": 0.356,
+     "values": [
+      0.452
+     ],
+     "foot": "1 Sep",
+     "figs": [
+      "206 W"
+     ],
+     "title": "206 W",
+     "text": "1 September.",
+     "said": "1 September. 206 watts at 140 beats a minute"
+    },
+    {
+     "id": "9:2026-09-08",
+     "at": 0.397,
+     "values": [
+      0.465
+     ],
+     "foot": "8 Sep",
+     "figs": [
+      "207 W"
+     ],
+     "title": "207 W",
+     "text": "8 September.",
+     "said": "8 September. 207 watts at 140 beats a minute"
+    },
+    {
+     "id": "10:2026-09-15",
+     "at": 0.437,
+     "values": [
+      0.478
+     ],
+     "foot": "15 Sep",
+     "figs": [
+      "207 W"
+     ],
+     "title": "207 W",
+     "text": "15 September.",
+     "said": "15 September. 207 watts at 140 beats a minute"
+    },
+    {
+     "id": "11:2026-09-22",
+     "at": 0.477,
+     "values": [
+      0.492
+     ],
+     "foot": "22 Sep",
+     "figs": [
+      "208 W"
+     ],
+     "title": "208 W",
+     "text": "22 September.",
+     "said": "22 September. 208 watts at 140 beats a minute"
+    },
+    {
+     "id": "12:2026-10-01",
+     "at": 0.529,
+     "values": [
+      0.505
+     ],
+     "foot": "1 Oct",
+     "figs": [
+      "208 W"
+     ],
+     "title": "208 W",
+     "text": "1 October.",
+     "said": "1 October. 208 watts at 140 beats a minute"
+    },
+    {
+     "id": "13:2026-10-08",
+     "at": 0.569,
+     "values": [
+      0.522
+     ],
+     "foot": "8 Oct",
+     "figs": [
+      "209 W"
+     ],
+     "title": "209 W",
+     "text": "8 October.",
+     "said": "8 October. 209 watts at 140 beats a minute"
+    },
+    {
+     "id": "14:2026-10-15",
+     "at": 0.609,
+     "values": [
+      0.535
+     ],
+     "foot": "15 Oct",
+     "figs": [
+      "209 W"
+     ],
+     "title": "209 W",
+     "text": "15 October.",
+     "said": "15 October. 209 watts at 140 beats a minute"
+    },
+    {
+     "id": "15:2026-10-22",
+     "at": 0.649,
+     "values": [
+      0.548
+     ],
+     "foot": "22 Oct",
+     "figs": [
+      "209 W"
+     ],
+     "title": "209 W",
+     "text": "22 October.",
+     "said": "22 October. 209 watts at 140 beats a minute"
+    },
+    {
+     "id": "16:2026-11-01",
+     "at": 0.707,
+     "values": [
+      0.562
+     ],
+     "foot": "1 Nov",
+     "figs": [
+      "210 W"
+     ],
+     "title": "210 W",
+     "text": "1 November.",
+     "said": "1 November. 210 watts at 140 beats a minute"
+    },
+    {
+     "id": "17:2026-11-08",
+     "at": 0.747,
+     "values": [
+      0.575
+     ],
+     "foot": "8 Nov",
+     "figs": [
+      "210 W"
+     ],
+     "title": "210 W",
+     "text": "8 November.",
+     "said": "8 November. 210 watts at 140 beats a minute"
+    },
+    {
+     "id": "18:2026-11-15",
+     "at": 0.787,
+     "values": [
+      0.592
+     ],
+     "foot": "15 Nov",
+     "figs": [
+      "211 W"
+     ],
+     "title": "211 W",
+     "text": "15 November.",
+     "said": "15 November. 211 watts at 140 beats a minute"
+    },
+    {
+     "id": "19:2026-11-22",
+     "at": 0.828,
+     "values": [
+      0.605
+     ],
+     "foot": "22 Nov",
+     "figs": [
+      "211 W"
+     ],
+     "title": "211 W",
+     "text": "22 November.",
+     "said": "22 November. 211 watts at 140 beats a minute"
+    },
+    {
+     "id": "20:2026-12-01",
+     "at": 0.879,
+     "values": [
+      0.618
+     ],
+     "foot": "1 Dec",
+     "figs": [
+      "211 W"
+     ],
+     "title": "211 W",
+     "text": "1 December.",
+     "said": "1 December. 211 watts at 140 beats a minute"
+    },
+    {
+     "id": "21:2026-12-08",
+     "at": 0.92,
+     "values": [
+      0.632
+     ],
+     "foot": "8 Dec",
+     "figs": [
+      "212 W"
+     ],
+     "title": "212 W",
+     "text": "8 December.",
+     "said": "8 December. 212 watts at 140 beats a minute"
+    },
+    {
+     "id": "22:2026-12-15",
+     "at": 0.96,
+     "values": [
+      0.645
+     ],
+     "foot": "15 Dec",
+     "figs": [
+      "212 W"
+     ],
+     "title": "212 W",
+     "text": "15 December.",
+     "said": "15 December. 212 watts at 140 beats a minute"
+    },
+    {
+     "id": "23:2026-12-22",
+     "at": 1,
+     "values": [
+      0.662
+     ],
+     "foot": "22 Dec",
+     "figs": [
+      "213 W"
+     ],
+     "said": "22 December. 213 watts at 140 beats a minute"
+    }
+   ],
+   "rest": "23:2026-12-22",
+   "runs": "both",
+   "axis": [
+    {
+     "at": 0,
+     "label": "1 Jul"
+    },
+    {
+     "at": 0.529,
+     "label": "1 Oct"
+    },
+    {
+     "at": 1,
+     "label": "22 Dec"
+    }
+   ],
+   "figs": [
+    {
+     "id": "watts",
+     "label": "At 140 beats a minute",
+     "ink": 0.6,
+     "part": 0
+    }
+   ],
+   "title": "8 W more than at the start",
+   "text": "Look at the way it’s going, and not at one ride.",
+   "scale": {
+    "low": 193,
+    "high": 223,
+    "unit": "watts"
+   }
+  },
+  {
+   "id": "mean",
+   "k": "deepSay",
+   "title": "What this says",
+   "small": true,
+   "text": "More watts for the same heartbeat is a stronger engine. Heat, tiredness and hills move it about."
+  }
+ ]
+}

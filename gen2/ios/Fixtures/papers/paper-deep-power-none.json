@@ -1,0 +1,52 @@
+{
+ "at": "/fitness/progress/power",
+ "title": "Power",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "by",
+   "label": "Last 3 months",
+   "acts": [
+    {
+     "id": "back:6w",
+     "label": "Last 6 weeks",
+     "on": false
+    },
+    {
+     "id": "back:3m",
+     "label": "Last 3 months",
+     "on": true
+    },
+    {
+     "id": "back:6m",
+     "label": "Last 6 months",
+     "on": false
+    },
+    {
+     "id": "back:12m",
+     "label": "Last 12 months",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "none",
+   "k": "deepSay",
+   "title": "No power yet",
+   "text": "One ride with a power meter or a smart trainer, and how much you can hold is here.",
+   "acts": [
+    {
+     "id": "sources",
+     "label": "Where it comes from",
+     "href": "/fitness/sources"
+    }
+   ]
+  }
+ ]
+}

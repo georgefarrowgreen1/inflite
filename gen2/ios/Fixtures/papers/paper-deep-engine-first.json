@@ -1,0 +1,79 @@
+{
+ "at": "/fitness/progress/engine",
+ "title": "What you can hold",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "parts": [
+  {
+   "id": "hold",
+   "k": "deep",
+   "mark": "steps",
+   "name": "What you can hold for an hour, since 20 December",
+   "inks": [
+    1
+   ],
+   "stops": [
+    {
+     "id": "2026-12-20",
+     "at": 0.3,
+     "values": [
+      0.5
+     ],
+     "top": "Since 20 December",
+     "figs": [],
+     "said": "228 watts, since 20 December"
+    }
+   ],
+   "rest": "2026-12-20",
+   "tall": 308,
+   "lead": {
+    "value": "228 W",
+    "unit": "for an hour"
+   },
+   "axis": [],
+   "figs": [],
+   "title": "It’s been this since 20 December",
+   "scale": {
+    "low": 218,
+    "high": 238,
+    "unit": "watts"
+   }
+  },
+  {
+   "id": "goals",
+   "k": "list",
+   "rows": [
+    {
+     "id": "new",
+     "title": "Set a goal",
+     "detail": "Say what you’re working towards, and by when, and this says whether you’ll be there in time.",
+     "press": "goal:new"
+    }
+   ]
+  },
+  {
+   "id": "same",
+   "k": "deepSay",
+   "title": "At the same heartbeat",
+   "small": true,
+   "text": "Three more steady rides with power and a heart-rate strap, 20 minutes or longer."
+  },
+  {
+   "id": "two",
+   "k": "deepSay",
+   "title": "After two hours",
+   "small": true,
+   "text": "A ride of two and a half hours or longer, with power, and how well you hold on is here."
+  },
+  {
+   "id": "ftp",
+   "k": "deepSay",
+   "title": "What this is",
+   "small": true,
+   "text": "It’s your FTP: about what you could hold for an hour, on a day when you’re fresh."
+  }
+ ]
+}

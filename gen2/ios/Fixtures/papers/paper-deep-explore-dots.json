@@ -1,0 +1,1133 @@
+{
+ "at": "/fitness/progress/explore",
+ "title": "Explore",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "sport",
+   "label": "Rides",
+   "acts": [
+    {
+     "id": "sport:ride",
+     "label": "Rides",
+     "on": true
+    },
+    {
+     "id": "sport:run",
+     "label": "Runs",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "explore",
+   "k": "deep",
+   "mark": "dots",
+   "name": "Load against time, 60 of them",
+   "inks": [
+    0.33
+   ],
+   "stops": [
+    {
+     "id": "itm_0",
+     "at": 0.097,
+     "values": [
+      0.097
+     ],
+     "top": "1 May",
+     "figs": [
+      "55 min",
+      "34"
+     ],
+     "title": "Hill repeats",
+     "text": "1 May.",
+     "said": "Hill repeats, 1 May. 55 min, load 34",
+     "href": "/fitness/activities/itm_0",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_9",
+     "at": 0.103,
+     "values": [
+      0.105
+     ],
+     "top": "6 Jun",
+     "figs": [
+      "56 min",
+      "35"
+     ],
+     "title": "Hill repeats",
+     "text": "6 June.",
+     "said": "Hill repeats, 6 June. 56 min, load 35",
+     "href": "/fitness/activities/itm_9",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_40",
+     "at": 0.103,
+     "values": [
+      0.122
+     ],
+     "top": "8 Oct",
+     "figs": [
+      "56 min",
+      "37"
+     ],
+     "title": "Hill repeats",
+     "text": "8 October.",
+     "said": "Hill repeats, 8 October. 56 min, load 37",
+     "href": "/fitness/activities/itm_40",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_18",
+     "at": 0.11,
+     "values": [
+      0.105
+     ],
+     "top": "12 Jul",
+     "figs": [
+      "57 min",
+      "35"
+     ],
+     "title": "Hill repeats",
+     "text": "12 July.",
+     "said": "Hill repeats, 12 July. 57 min, load 35",
+     "href": "/fitness/activities/itm_18",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_49",
+     "at": 0.11,
+     "values": [
+      0.122
+     ],
+     "top": "13 Nov",
+     "figs": [
+      "57 min",
+      "37"
+     ],
+     "title": "Hill repeats",
+     "text": "13 November.",
+     "said": "Hill repeats, 13 November. 57 min, load 37",
+     "href": "/fitness/activities/itm_49",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_58",
+     "at": 0.116,
+     "values": [
+      0.13
+     ],
+     "top": "19 Dec",
+     "figs": [
+      "58 min",
+      "38"
+     ],
+     "title": "Hill repeats",
+     "text": "19 December.",
+     "said": "Hill repeats, 19 December. 58 min, load 38",
+     "href": "/fitness/activities/itm_58",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_36",
+     "at": 0.123,
+     "values": [
+      0.122
+     ],
+     "top": "22 Sep",
+     "figs": [
+      "59 min",
+      "37"
+     ],
+     "title": "Hill repeats",
+     "text": "22 September.",
+     "said": "Hill repeats, 22 September. 59 min, load 37",
+     "href": "/fitness/activities/itm_36",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_5",
+     "at": 0.123,
+     "values": [
+      0.172
+     ],
+     "top": "21 May",
+     "figs": [
+      "59 min",
+      "43"
+     ],
+     "title": "Hill repeats",
+     "text": "21 May.",
+     "said": "Hill repeats, 21 May. 59 min, load 43",
+     "href": "/fitness/activities/itm_5",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_45",
+     "at": 0.13,
+     "values": [
+      0.122
+     ],
+     "top": "28 Oct",
+     "figs": [
+      "1 hour",
+      "37"
+     ],
+     "title": "Hill repeats",
+     "text": "28 October.",
+     "said": "Hill repeats, 28 October. 1 hour, load 37",
+     "href": "/fitness/activities/itm_45",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_14",
+     "at": 0.13,
+     "values": [
+      0.181
+     ],
+     "top": "26 Jun",
+     "figs": [
+      "1 hour",
+      "44"
+     ],
+     "title": "Hill repeats",
+     "text": "26 June.",
+     "said": "Hill repeats, 26 June. 1 hour, load 44",
+     "href": "/fitness/activities/itm_14",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_54",
+     "at": 0.136,
+     "values": [
+      0.13
+     ],
+     "top": "3 Dec",
+     "figs": [
+      "61 min",
+      "38"
+     ],
+     "title": "Hill repeats",
+     "text": "3 December.",
+     "said": "Hill repeats, 3 December. 61 min, load 38",
+     "href": "/fitness/activities/itm_54",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_1",
+     "at": 0.143,
+     "values": [
+      0.181
+     ],
+     "top": "5 May",
+     "figs": [
+      "62 min",
+      "44"
+     ],
+     "title": "Hill repeats",
+     "text": "5 May.",
+     "said": "Hill repeats, 5 May. 62 min, load 44",
+     "href": "/fitness/activities/itm_1",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_32",
+     "at": 0.143,
+     "values": [
+      0.198
+     ],
+     "top": "6 Sep",
+     "figs": [
+      "62 min",
+      "46"
+     ],
+     "title": "Hill repeats",
+     "text": "6 September.",
+     "said": "Hill repeats, 6 September. 62 min, load 46",
+     "href": "/fitness/activities/itm_32",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_10",
+     "at": 0.149,
+     "values": [
+      0.181
+     ],
+     "top": "10 Jun",
+     "figs": [
+      "63 min",
+      "44"
+     ],
+     "title": "Hill repeats",
+     "text": "10 June.",
+     "said": "Hill repeats, 10 June. 63 min, load 44",
+     "href": "/fitness/activities/itm_10",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_41",
+     "at": 0.149,
+     "values": [
+      0.198
+     ],
+     "top": "12 Oct",
+     "figs": [
+      "63 min",
+      "46"
+     ],
+     "title": "Hill repeats",
+     "text": "12 October.",
+     "said": "Hill repeats, 12 October. 63 min, load 46",
+     "href": "/fitness/activities/itm_41",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_50",
+     "at": 0.156,
+     "values": [
+      0.206
+     ],
+     "top": "17 Nov",
+     "figs": [
+      "64 min",
+      "47"
+     ],
+     "title": "Hill repeats",
+     "text": "17 November.",
+     "said": "Hill repeats, 17 November. 64 min, load 47",
+     "href": "/fitness/activities/itm_50",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_28",
+     "at": 0.162,
+     "values": [
+      0.198
+     ],
+     "top": "21 Aug",
+     "figs": [
+      "65 min",
+      "46"
+     ],
+     "title": "Hill repeats",
+     "text": "21 August.",
+     "said": "Hill repeats, 21 August. 65 min, load 46",
+     "href": "/fitness/activities/itm_28",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_6",
+     "at": 0.169,
+     "values": [
+      0.181
+     ],
+     "top": "25 May",
+     "figs": [
+      "66 min",
+      "44"
+     ],
+     "title": "Hill repeats",
+     "text": "25 May.",
+     "said": "Hill repeats, 25 May. 66 min, load 44",
+     "href": "/fitness/activities/itm_6",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_37",
+     "at": 0.169,
+     "values": [
+      0.198
+     ],
+     "top": "26 Sep",
+     "figs": [
+      "66 min",
+      "46"
+     ],
+     "title": "Hill repeats",
+     "text": "26 September.",
+     "said": "Hill repeats, 26 September. 66 min, load 46",
+     "href": "/fitness/activities/itm_37",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_46",
+     "at": 0.175,
+     "values": [
+      0.206
+     ],
+     "top": "1 Nov",
+     "figs": [
+      "67 min",
+      "47"
+     ],
+     "title": "Hill repeats",
+     "text": "1 November.",
+     "said": "Hill repeats, 1 November. 67 min, load 47",
+     "href": "/fitness/activities/itm_46",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_24",
+     "at": 0.182,
+     "values": [
+      0.198
+     ],
+     "top": "5 Aug",
+     "figs": [
+      "68 min",
+      "46"
+     ],
+     "title": "Hill repeats",
+     "text": "5 August.",
+     "said": "Hill repeats, 5 August. 68 min, load 46",
+     "href": "/fitness/activities/itm_24",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_2",
+     "at": 0.189,
+     "values": [
+      0.181
+     ],
+     "top": "9 May",
+     "figs": [
+      "69 min",
+      "44"
+     ],
+     "title": "Hill repeats",
+     "text": "9 May.",
+     "said": "Hill repeats, 9 May. 69 min, load 44",
+     "href": "/fitness/activities/itm_2",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_33",
+     "at": 0.189,
+     "values": [
+      0.198
+     ],
+     "top": "10 Sep",
+     "figs": [
+      "69 min",
+      "46"
+     ],
+     "title": "Hill repeats",
+     "text": "10 September.",
+     "said": "Hill repeats, 10 September. 69 min, load 46",
+     "href": "/fitness/activities/itm_33",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_42",
+     "at": 0.195,
+     "values": [
+      0.206
+     ],
+     "top": "16 Oct",
+     "figs": [
+      "70 min",
+      "47"
+     ],
+     "title": "Hill repeats",
+     "text": "16 October.",
+     "said": "Hill repeats, 16 October. 70 min, load 47",
+     "href": "/fitness/activities/itm_42",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_20",
+     "at": 0.202,
+     "values": [
+      0.189
+     ],
+     "top": "20 Jul",
+     "figs": [
+      "71 min",
+      "45"
+     ],
+     "title": "Hill repeats",
+     "text": "20 July.",
+     "said": "Hill repeats, 20 July. 71 min, load 45",
+     "href": "/fitness/activities/itm_20",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_29",
+     "at": 0.208,
+     "values": [
+      0.198
+     ],
+     "top": "25 Aug",
+     "figs": [
+      "72 min",
+      "46"
+     ],
+     "title": "Hill repeats",
+     "text": "25 August.",
+     "said": "Hill repeats, 25 August. 72 min, load 46",
+     "href": "/fitness/activities/itm_29",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_38",
+     "at": 0.215,
+     "values": [
+      0.198
+     ],
+     "top": "30 Sep",
+     "figs": [
+      "73 min",
+      "46"
+     ],
+     "title": "Hill repeats",
+     "text": "30 September.",
+     "said": "Hill repeats, 30 September. 73 min, load 46",
+     "href": "/fitness/activities/itm_38",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_16",
+     "at": 0.221,
+     "values": [
+      0.282
+     ],
+     "top": "4 Jul",
+     "figs": [
+      "74 min",
+      "56"
+     ],
+     "title": "Hill repeats",
+     "text": "4 July.",
+     "said": "Hill repeats, 4 July. 74 min, load 56",
+     "href": "/fitness/activities/itm_16",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_56",
+     "at": 0.228,
+     "values": [
+      0.214
+     ],
+     "top": "11 Dec",
+     "figs": [
+      "75 min",
+      "48"
+     ],
+     "title": "Hill repeats",
+     "text": "11 December.",
+     "said": "Hill repeats, 11 December. 75 min, load 48",
+     "href": "/fitness/activities/itm_56",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_25",
+     "at": 0.228,
+     "values": [
+      0.29
+     ],
+     "top": "9 Aug",
+     "figs": [
+      "75 min",
+      "57"
+     ],
+     "title": "Hill repeats",
+     "text": "9 August.",
+     "said": "Hill repeats, 9 August. 75 min, load 57",
+     "href": "/fitness/activities/itm_25",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_34",
+     "at": 0.234,
+     "values": [
+      0.29
+     ],
+     "top": "14 Sep",
+     "figs": [
+      "76 min",
+      "57"
+     ],
+     "title": "Hill repeats",
+     "text": "14 September.",
+     "said": "Hill repeats, 14 September. 76 min, load 57",
+     "href": "/fitness/activities/itm_34",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_12",
+     "at": 0.241,
+     "values": [
+      0.273
+     ],
+     "top": "18 Jun",
+     "figs": [
+      "77 min",
+      "55"
+     ],
+     "title": "Hill repeats",
+     "text": "18 June.",
+     "said": "Hill repeats, 18 June. 77 min, load 55",
+     "href": "/fitness/activities/itm_12",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_21",
+     "at": 0.248,
+     "values": [
+      0.282
+     ],
+     "top": "24 Jul",
+     "figs": [
+      "78 min",
+      "56"
+     ],
+     "title": "Hill repeats",
+     "text": "24 July.",
+     "said": "Hill repeats, 24 July. 78 min, load 56",
+     "href": "/fitness/activities/itm_21",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_52",
+     "at": 0.248,
+     "values": [
+      0.307
+     ],
+     "top": "25 Nov",
+     "figs": [
+      "78 min",
+      "59"
+     ],
+     "title": "Hill repeats",
+     "text": "25 November.",
+     "said": "Hill repeats, 25 November. 78 min, load 59",
+     "href": "/fitness/activities/itm_52",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_30",
+     "at": 0.254,
+     "values": [
+      0.29
+     ],
+     "top": "29 Aug",
+     "figs": [
+      "79 min",
+      "57"
+     ],
+     "title": "Hill repeats",
+     "text": "29 August.",
+     "said": "Hill repeats, 29 August. 79 min, load 57",
+     "href": "/fitness/activities/itm_30",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_8",
+     "at": 0.261,
+     "values": [
+      0.273
+     ],
+     "top": "2 Jun",
+     "figs": [
+      "80 min",
+      "55"
+     ],
+     "title": "Hill repeats",
+     "text": "2 June.",
+     "said": "Hill repeats, 2 June. 80 min, load 55",
+     "href": "/fitness/activities/itm_8",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_17",
+     "at": 0.267,
+     "values": [
+      0.282
+     ],
+     "top": "8 Jul",
+     "figs": [
+      "81 min",
+      "56"
+     ],
+     "title": "Hill repeats",
+     "text": "8 July.",
+     "said": "Hill repeats, 8 July. 81 min, load 56",
+     "href": "/fitness/activities/itm_17",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_48",
+     "at": 0.267,
+     "values": [
+      0.298
+     ],
+     "top": "9 Nov",
+     "figs": [
+      "81 min",
+      "58"
+     ],
+     "title": "Hill repeats",
+     "text": "9 November.",
+     "said": "Hill repeats, 9 November. 81 min, load 58",
+     "href": "/fitness/activities/itm_48",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_26",
+     "at": 0.274,
+     "values": [
+      0.282
+     ],
+     "top": "13 Aug",
+     "figs": [
+      "82 min",
+      "56"
+     ],
+     "title": "Hill repeats",
+     "text": "13 August.",
+     "said": "Hill repeats, 13 August. 82 min, load 56",
+     "href": "/fitness/activities/itm_26",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_57",
+     "at": 0.274,
+     "values": [
+      0.307
+     ],
+     "top": "15 Dec",
+     "figs": [
+      "82 min",
+      "59"
+     ],
+     "title": "Hill repeats",
+     "text": "15 December.",
+     "said": "Hill repeats, 15 December. 82 min, load 59",
+     "href": "/fitness/activities/itm_57",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_4",
+     "at": 0.28,
+     "values": [
+      0.265
+     ],
+     "top": "17 May",
+     "figs": [
+      "83 min",
+      "54"
+     ],
+     "title": "Hill repeats",
+     "text": "17 May.",
+     "said": "Hill repeats, 17 May. 83 min, load 54",
+     "href": "/fitness/activities/itm_4",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_13",
+     "at": 0.287,
+     "values": [
+      0.273
+     ],
+     "top": "22 Jun",
+     "figs": [
+      "84 min",
+      "55"
+     ],
+     "title": "Hill repeats",
+     "text": "22 June.",
+     "said": "Hill repeats, 22 June. 84 min, load 55",
+     "href": "/fitness/activities/itm_13",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_44",
+     "at": 0.287,
+     "values": [
+      0.298
+     ],
+     "top": "24 Oct",
+     "figs": [
+      "84 min",
+      "58"
+     ],
+     "title": "Hill repeats",
+     "text": "24 October.",
+     "said": "Hill repeats, 24 October. 84 min, load 58",
+     "href": "/fitness/activities/itm_44",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_22",
+     "at": 0.293,
+     "values": [
+      0.282
+     ],
+     "top": "28 Jul",
+     "figs": [
+      "85 min",
+      "56"
+     ],
+     "title": "Hill repeats",
+     "text": "28 July.",
+     "said": "Hill repeats, 28 July. 85 min, load 56",
+     "href": "/fitness/activities/itm_22",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_53",
+     "at": 0.293,
+     "values": [
+      0.298
+     ],
+     "top": "29 Nov",
+     "figs": [
+      "85 min",
+      "58"
+     ],
+     "title": "Hill repeats",
+     "text": "29 November.",
+     "said": "Hill repeats, 29 November. 85 min, load 58",
+     "href": "/fitness/activities/itm_53",
+     "open": "Hill repeats"
+    },
+    {
+     "id": "itm_31",
+     "at": 0.72,
+     "values": [
+      0.634
+     ],
+     "top": "2 Sep",
+     "figs": [
+      "2 h 30 min",
+      "98"
+     ],
+     "title": "River loop",
+     "text": "2 September.",
+     "said": "River loop, 2 September. 2 h 30 min, load 98",
+     "href": "/fitness/activities/itm_31",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_27",
+     "at": 0.739,
+     "values": [
+      0.609
+     ],
+     "top": "17 Aug",
+     "figs": [
+      "2 h 33 min",
+      "95"
+     ],
+     "title": "River loop",
+     "text": "17 August.",
+     "said": "River loop, 17 August. 2 h 33 min, load 95",
+     "href": "/fitness/activities/itm_27",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_23",
+     "at": 0.759,
+     "values": [
+      0.777
+     ],
+     "top": "1 Aug",
+     "figs": [
+      "2 h 36 min",
+      "115"
+     ],
+     "title": "River loop",
+     "text": "1 August.",
+     "said": "River loop, 1 August. 2 h 36 min, load 115",
+     "href": "/fitness/activities/itm_23",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_19",
+     "at": 0.779,
+     "values": [
+      0.752
+     ],
+     "top": "16 Jul",
+     "figs": [
+      "2 h 39 min",
+      "112"
+     ],
+     "title": "River loop",
+     "text": "16 July.",
+     "said": "River loop, 16 July. 2 h 39 min, load 112",
+     "href": "/fitness/activities/itm_19",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_59",
+     "at": 0.785,
+     "values": [
+      0.802
+     ],
+     "top": "23 Dec",
+     "figs": [
+      "2 h 40 min",
+      "118"
+     ],
+     "said": "River loop, 23 December. 2 h 40 min, load 118",
+     "href": "/fitness/activities/itm_59",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_15",
+     "at": 0.798,
+     "values": [
+      0.727
+     ],
+     "top": "30 Jun",
+     "figs": [
+      "2 h 42 min",
+      "109"
+     ],
+     "title": "River loop",
+     "text": "30 June.",
+     "said": "River loop, 30 June. 2 h 42 min, load 109",
+     "href": "/fitness/activities/itm_15",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_55",
+     "at": 0.805,
+     "values": [
+      0.777
+     ],
+     "top": "7 Dec",
+     "figs": [
+      "2 h 43 min",
+      "115"
+     ],
+     "title": "River loop",
+     "text": "7 December.",
+     "said": "River loop, 7 December. 2 h 43 min, load 115",
+     "href": "/fitness/activities/itm_55",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_11",
+     "at": 0.818,
+     "values": [
+      0.693
+     ],
+     "top": "14 Jun",
+     "figs": [
+      "2 h 45 min",
+      "105"
+     ],
+     "title": "River loop",
+     "text": "14 June.",
+     "said": "River loop, 14 June. 2 h 45 min, load 105",
+     "href": "/fitness/activities/itm_11",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_51",
+     "at": 0.825,
+     "values": [
+      0.744
+     ],
+     "top": "21 Nov",
+     "figs": [
+      "2 h 46 min",
+      "111"
+     ],
+     "title": "River loop",
+     "text": "21 November.",
+     "said": "River loop, 21 November. 2 h 46 min, load 111",
+     "href": "/fitness/activities/itm_51",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_7",
+     "at": 0.838,
+     "values": [
+      0.878
+     ],
+     "top": "29 May",
+     "figs": [
+      "2 h 48 min",
+      "127"
+     ],
+     "title": "River loop",
+     "text": "29 May.",
+     "said": "River loop, 29 May. 2 h 48 min, load 127",
+     "href": "/fitness/activities/itm_7",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_47",
+     "at": 0.844,
+     "values": [
+      0.718
+     ],
+     "top": "5 Nov",
+     "figs": [
+      "2 h 49 min",
+      "108"
+     ],
+     "title": "River loop",
+     "text": "5 November.",
+     "said": "River loop, 5 November. 2 h 49 min, load 108",
+     "href": "/fitness/activities/itm_47",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_3",
+     "at": 0.857,
+     "values": [
+      0.844
+     ],
+     "top": "13 May",
+     "figs": [
+      "2 h 51 min",
+      "123"
+     ],
+     "title": "River loop",
+     "text": "13 May.",
+     "said": "River loop, 13 May. 2 h 51 min, load 123",
+     "href": "/fitness/activities/itm_3",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_43",
+     "at": 0.864,
+     "values": [
+      0.903
+     ],
+     "top": "20 Oct",
+     "figs": [
+      "2 h 52 min",
+      "130"
+     ],
+     "title": "River loop",
+     "text": "20 October.",
+     "said": "River loop, 20 October. 2 h 52 min, load 130",
+     "href": "/fitness/activities/itm_43",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_39",
+     "at": 0.884,
+     "values": [
+      0.87
+     ],
+     "top": "4 Oct",
+     "figs": [
+      "2 h 55 min",
+      "126"
+     ],
+     "title": "River loop",
+     "text": "4 October.",
+     "said": "River loop, 4 October. 2 h 55 min, load 126",
+     "href": "/fitness/activities/itm_39",
+     "open": "River loop"
+    },
+    {
+     "id": "itm_35",
+     "at": 0.903,
+     "values": [
+      0.836
+     ],
+     "top": "18 Sep",
+     "figs": [
+      "2 h 58 min",
+      "122"
+     ],
+     "title": "River loop",
+     "text": "18 September.",
+     "said": "River loop, 18 September. 2 h 58 min, load 122",
+     "href": "/fitness/activities/itm_35",
+     "open": "River loop"
+    }
+   ],
+   "rest": "itm_59",
+   "axis": [
+    {
+     "at": 0.097,
+     "label": "55 min"
+    },
+    {
+     "at": 0.5,
+     "label": "117 min"
+    },
+    {
+     "at": 0.903,
+     "label": "2 h 58 min"
+    }
+   ],
+   "figs": [
+    {
+     "id": "x",
+     "label": "Time",
+     "bare": true
+    },
+    {
+     "id": "y",
+     "label": "Load",
+     "ink": 0.33
+    }
+   ],
+   "title": "They go closely together",
+   "text": "As one goes up, so does the other. That doesn’t say one is why.",
+   "usual": {
+    "low": [
+     0,
+     0.227,
+     0.453,
+     0.679,
+     0.906
+    ],
+    "middle": [
+     0.036,
+     0.263,
+     0.489,
+     0.715,
+     0.942
+    ],
+    "high": [
+     0.072,
+     0.298,
+     0.525,
+     0.751,
+     0.978
+    ]
+   },
+   "scale": {
+    "low": 34,
+    "high": 130.01,
+    "unit": "load"
+   }
+  },
+  {
+   "id": "which",
+   "k": "list",
+   "rows": [
+    {
+     "id": "show",
+     "title": "Along the bottom",
+     "end": "Time",
+     "press": "pick:show"
+    },
+    {
+     "id": "with",
+     "title": "Up the side",
+     "end": "Load",
+     "press": "pick:with"
+    }
+   ]
+  }
+ ]
+}

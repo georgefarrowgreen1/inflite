@@ -1,0 +1,28 @@
+{
+ "at": "/fitness/activities/itm_ride-1",
+ "title": "That activity isn’t here",
+ "says": "You took it away. It’s in the bin if you want it back.",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "to",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "bin",
+     "label": "Open the bin",
+     "href": "/bin"
+    },
+    {
+     "id": "all",
+     "label": "Go to Activities",
+     "href": "/fitness/activities"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/fitness/activities",
+  "label": "Activities"
+ }
+}

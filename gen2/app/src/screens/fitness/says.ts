@@ -145,11 +145,11 @@ export const paceName = (secs: number, sport: 'run' | 'swim') => sport === 'swim
 export const wherePace = (secs: number, metres: number, sport: 'run' | 'swim') => paceName(secs / metres * (sport === 'swim' ? 100 : 1000), sport);
 /** About how hard they could go for an hour: their best hour, where it was about as hard as their shorter bests say they could, or else what those come to, with the usual fall past half an hour (packages/fit/src/model.js).
  *  When those weren't hard enough to tell, it's null, and there's only what they've done. */
-function hourOf({ model: m, curve }: Pick<Got, 'curve'> & { model: NonNullable<Got['model']> }): number | null {
+export function hourOf({ model: m, curve }: Pick<Got, 'curve'> & { model: NonNullable<Got['model']> }): number | null {
   const usual = m.critical * (1 - .036 * Math.LN2) + (told(m.reserve) ? m.reserve / (1800 + m.reserve / Math.max(1, m.peak - m.critical)) : 0), hour = curve.find((b) => b.at === 3600)?.value ?? 0, near = hour >= usual * .9 ? hour : told(m.reserve) ? usual : null; return near === null ? null : Math.round(near / 5) * 5;
 }
 /** The longest they've gone at about their critical power. */
-const doneOf = ({ model: m, curve }: Parameters<typeof hourOf>[0]): string => { const b = curve.findLast((x) => x.value >= m.critical * .9) ?? curve.at(-1); return b ? `${whole(b.value)} W for ${forOne(b.at)}` : ''; };
+export const doneOf = ({ model: m, curve }: Parameters<typeof hourOf>[0]): string => { const b = curve.findLast((x) => x.value >= m.critical * .9) ?? curve.at(-1); return b ? `${whole(b.value)} W for ${forOne(b.at)}` : ''; };
 /** Nothing, where nothing's known. */
 export function holdSaid(got: Parameters<typeof hourOf>[0]): string { const hour = hourOf(got), done = doneOf(got); return hour ? `You could hold ${hour} W for about an hour` : done && `You’ve held ${done}`; }
 /** The least and the most the sums let W′ be (packages/fit/src/model.js). At either, their best rides weren't hard enough to tell, and it's no figure of theirs. */

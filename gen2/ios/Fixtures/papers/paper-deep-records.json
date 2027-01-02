@@ -1,0 +1,141 @@
+{
+ "at": "/fitness/progress/power",
+ "title": "Records",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "by",
+   "label": "Ride",
+   "acts": [
+    {
+     "id": "sport:ride",
+     "label": "Ride",
+     "on": true
+    },
+    {
+     "id": "sport:run",
+     "label": "Run",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "since",
+   "k": "choose",
+   "label": "Since when",
+   "on": "all",
+   "items": [
+    {
+     "id": "all",
+     "label": "All time"
+    },
+    {
+     "id": "year",
+     "label": "This year"
+    },
+    {
+     "id": "90",
+     "label": "90 days"
+    }
+   ]
+  },
+  {
+   "id": "bests",
+   "k": "deepBests",
+   "title": "Your best, at every length",
+   "rows": [
+    {
+     "id": "power:300",
+     "label": "5 minutes",
+     "value": "302 W",
+     "day": "16 August",
+     "href": "/fitness/activities/itm_a",
+     "line": [
+      0.35,
+      1
+     ],
+     "was": [
+      {
+       "id": "was",
+       "value": "296 W",
+       "text": "before that"
+      }
+     ]
+    },
+    {
+     "id": "power:1200",
+     "label": "20 minutes",
+     "value": "271 W",
+     "day": "18 July",
+     "href": "/fitness/activities/itm_b",
+     "line": [
+      0.35,
+      1
+     ],
+     "was": [
+      {
+       "id": "was",
+       "value": "262 W",
+       "text": "before that"
+      }
+     ]
+    },
+    {
+     "id": "power:3600",
+     "label": "An hour",
+     "value": "252 W",
+     "day": "20 December",
+     "href": "/fitness/activities/itm_loop",
+     "was": [],
+     "fresh": true
+    }
+   ]
+  },
+  {
+   "id": "big",
+   "k": "list",
+   "rows": [
+    {
+     "id": "longest",
+     "title": "Longest",
+     "detail": "To the sea, 18 July",
+     "end": "142 km",
+     "href": "/fitness/activities/itm_10"
+    },
+    {
+     "id": "highest",
+     "title": "Most climbing",
+     "detail": "Three passes, 2 June",
+     "end": "2,410 m",
+     "href": "/fitness/activities/itm_12"
+    },
+    {
+     "id": "hardest",
+     "title": "Hardest",
+     "detail": "Fell Hundred, 19 April",
+     "end": "Load 312",
+     "href": "/fitness/activities/itm_12"
+    }
+   ],
+   "title": "Biggest rides"
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "power",
+     "title": "Power",
+     "detail": "What you can hold now, and for how long",
+     "href": "/fitness/progress/power?sport=ride"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1407 @@
+{
+ "at": "/fitness/heart",
+ "title": "Heart",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "day",
+   "k": "deepDays",
+   "on": "2026-12-24",
+   "items": [
+    {
+     "id": "2026-12-21",
+     "short": "M",
+     "n": "21",
+     "said": "Monday 21 December"
+    },
+    {
+     "id": "2026-12-22",
+     "short": "T",
+     "n": "22",
+     "said": "Tuesday 22 December"
+    },
+    {
+     "id": "2026-12-23",
+     "short": "W",
+     "n": "23",
+     "said": "Yesterday"
+    },
+    {
+     "id": "2026-12-24",
+     "short": "T",
+     "n": "24",
+     "said": "Today"
+    },
+    {
+     "id": "2026-12-25",
+     "short": "F",
+     "n": "25",
+     "said": "Tomorrow",
+     "off": true
+    },
+    {
+     "id": "2026-12-26",
+     "short": "S",
+     "n": "26",
+     "said": "Saturday 26 December",
+     "off": true
+    },
+    {
+     "id": "2026-12-27",
+     "short": "S",
+     "n": "27",
+     "said": "Sunday 27 December",
+     "off": true
+    }
+   ]
+  },
+  {
+   "id": "heart",
+   "k": "deep",
+   "mark": "ribbon",
+   "name": "Heart through Today",
+   "inks": [
+    0.6
+   ],
+   "stops": [
+    {
+     "id": "0",
+     "at": 0.005,
+     "values": [
+      0.047,
+      0.109,
+      0.078
+     ],
+     "foot": "00:00",
+     "figs": [
+      "53"
+     ],
+     "beside": "49 to 57",
+     "said": "00:00 to 00:15. 53 a minute, from 49 to 57"
+    },
+    {
+     "id": "1",
+     "at": 0.016,
+     "values": [
+      0.054,
+      0.116,
+      0.085
+     ],
+     "foot": "00:15",
+     "figs": [
+      "54"
+     ],
+     "beside": "50 to 58",
+     "said": "00:15 to 00:30. 54 a minute, from 50 to 58"
+    },
+    {
+     "id": "2",
+     "at": 0.026,
+     "values": [
+      0.062,
+      0.124,
+      0.093
+     ],
+     "foot": "00:30",
+     "figs": [
+      "55"
+     ],
+     "beside": "51 to 59",
+     "said": "00:30 to 00:45. 55 a minute, from 51 to 59"
+    },
+    {
+     "id": "3",
+     "at": 0.036,
+     "values": [
+      0.047,
+      0.109,
+      0.078
+     ],
+     "foot": "00:45",
+     "figs": [
+      "53"
+     ],
+     "beside": "49 to 57",
+     "said": "00:45 to 01:00. 53 a minute, from 49 to 57"
+    },
+    {
+     "id": "4",
+     "at": 0.047,
+     "values": [
+      0.054,
+      0.116,
+      0.085
+     ],
+     "foot": "01:00",
+     "figs": [
+      "54"
+     ],
+     "beside": "50 to 58",
+     "said": "01:00 to 01:15. 54 a minute, from 50 to 58"
+    },
+    {
+     "id": "5",
+     "at": 0.057,
+     "values": [
+      0.062,
+      0.124,
+      0.093
+     ],
+     "foot": "01:15",
+     "figs": [
+      "55"
+     ],
+     "beside": "51 to 59",
+     "said": "01:15 to 01:30. 55 a minute, from 51 to 59"
+    },
+    {
+     "id": "6",
+     "at": 0.068,
+     "values": [
+      0.047,
+      0.109,
+      0.078
+     ],
+     "foot": "01:30",
+     "figs": [
+      "53"
+     ],
+     "beside": "49 to 57",
+     "said": "01:30 to 01:45. 53 a minute, from 49 to 57"
+    },
+    {
+     "id": "7",
+     "at": 0.078,
+     "values": [
+      0.054,
+      0.116,
+      0.085
+     ],
+     "foot": "01:45",
+     "figs": [
+      "54"
+     ],
+     "beside": "50 to 58",
+     "said": "01:45 to 02:00. 54 a minute, from 50 to 58"
+    },
+    {
+     "id": "8",
+     "at": 0.089,
+     "values": [
+      0.062,
+      0.124,
+      0.093
+     ],
+     "foot": "02:00",
+     "figs": [
+      "55"
+     ],
+     "beside": "51 to 59",
+     "said": "02:00 to 02:15. 55 a minute, from 51 to 59"
+    },
+    {
+     "id": "9",
+     "at": 0.099,
+     "values": [
+      0.047,
+      0.109,
+      0.078
+     ],
+     "foot": "02:15",
+     "figs": [
+      "53"
+     ],
+     "beside": "49 to 57",
+     "said": "02:15 to 02:30. 53 a minute, from 49 to 57"
+    },
+    {
+     "id": "10",
+     "at": 0.109,
+     "values": [
+      0.054,
+      0.116,
+      0.085
+     ],
+     "foot": "02:30",
+     "figs": [
+      "54"
+     ],
+     "beside": "50 to 58",
+     "said": "02:30 to 02:45. 54 a minute, from 50 to 58"
+    },
+    {
+     "id": "11",
+     "at": 0.12,
+     "values": [
+      0.062,
+      0.124,
+      0.093
+     ],
+     "foot": "02:45",
+     "figs": [
+      "55"
+     ],
+     "beside": "51 to 59",
+     "said": "02:45 to 03:00. 55 a minute, from 51 to 59"
+    },
+    {
+     "id": "12",
+     "at": 0.13,
+     "values": [
+      0.047,
+      0.109,
+      0.078
+     ],
+     "foot": "03:00",
+     "figs": [
+      "53"
+     ],
+     "beside": "49 to 57",
+     "said": "03:00 to 03:15. 53 a minute, from 49 to 57"
+    },
+    {
+     "id": "13",
+     "at": 0.141,
+     "values": [
+      0.054,
+      0.116,
+      0.085
+     ],
+     "foot": "03:15",
+     "figs": [
+      "54"
+     ],
+     "beside": "50 to 58",
+     "said": "03:15 to 03:30. 54 a minute, from 50 to 58"
+    },
+    {
+     "id": "14",
+     "at": 0.151,
+     "values": [
+      0.062,
+      0.124,
+      0.093
+     ],
+     "foot": "03:30",
+     "figs": [
+      "55"
+     ],
+     "beside": "51 to 59",
+     "said": "03:30 to 03:45. 55 a minute, from 51 to 59"
+    },
+    {
+     "id": "15",
+     "at": 0.161,
+     "values": [
+      0.047,
+      0.109,
+      0.078
+     ],
+     "foot": "03:45",
+     "figs": [
+      "53"
+     ],
+     "beside": "49 to 57",
+     "said": "03:45 to 04:00. 53 a minute, from 49 to 57"
+    },
+    {
+     "id": "16",
+     "at": 0.172,
+     "values": [
+      0.054,
+      0.116,
+      0.085
+     ],
+     "foot": "04:00",
+     "figs": [
+      "54"
+     ],
+     "beside": "50 to 58",
+     "said": "04:00 to 04:15. 54 a minute, from 50 to 58"
+    },
+    {
+     "id": "17",
+     "at": 0.182,
+     "values": [
+      0.062,
+      0.124,
+      0.093
+     ],
+     "foot": "04:15",
+     "figs": [
+      "55"
+     ],
+     "beside": "51 to 59",
+     "said": "04:15 to 04:30. 55 a minute, from 51 to 59"
+    },
+    {
+     "id": "18",
+     "at": 0.193,
+     "values": [
+      0.047,
+      0.109,
+      0.078
+     ],
+     "foot": "04:30",
+     "figs": [
+      "53"
+     ],
+     "beside": "49 to 57",
+     "said": "04:30 to 04:45. 53 a minute, from 49 to 57"
+    },
+    {
+     "id": "19",
+     "at": 0.203,
+     "values": [
+      0.054,
+      0.116,
+      0.085
+     ],
+     "foot": "04:45",
+     "figs": [
+      "54"
+     ],
+     "beside": "50 to 58",
+     "said": "04:45 to 05:00. 54 a minute, from 50 to 58"
+    },
+    {
+     "id": "20",
+     "at": 0.214,
+     "values": [
+      null,
+      null,
+      null
+     ],
+     "foot": "05:00",
+     "figs": [
+      ""
+     ],
+     "said": "05:00 to 05:15. No reading"
+    },
+    {
+     "id": "21",
+     "at": 0.224,
+     "values": [
+      0.047,
+      0.109,
+      0.078
+     ],
+     "foot": "05:15",
+     "figs": [
+      "53"
+     ],
+     "beside": "49 to 57",
+     "said": "05:15 to 05:30. 53 a minute, from 49 to 57"
+    },
+    {
+     "id": "22",
+     "at": 0.234,
+     "values": [
+      0.054,
+      0.116,
+      0.085
+     ],
+     "foot": "05:30",
+     "figs": [
+      "54"
+     ],
+     "beside": "50 to 58",
+     "said": "05:30 to 05:45. 54 a minute, from 50 to 58"
+    },
+    {
+     "id": "23",
+     "at": 0.245,
+     "values": [
+      0.062,
+      0.124,
+      0.093
+     ],
+     "foot": "05:45",
+     "figs": [
+      "55"
+     ],
+     "beside": "51 to 59",
+     "said": "05:45 to 06:00. 55 a minute, from 51 to 59"
+    },
+    {
+     "id": "24",
+     "at": 0.255,
+     "values": [
+      0.047,
+      0.109,
+      0.078
+     ],
+     "foot": "06:00",
+     "figs": [
+      "53"
+     ],
+     "beside": "49 to 57",
+     "said": "06:00 to 06:15. 53 a minute, from 49 to 57"
+    },
+    {
+     "id": "25",
+     "at": 0.266,
+     "values": [
+      0.054,
+      0.116,
+      0.085
+     ],
+     "foot": "06:15",
+     "figs": [
+      "54"
+     ],
+     "beside": "50 to 58",
+     "said": "06:15 to 06:30. 54 a minute, from 50 to 58"
+    },
+    {
+     "id": "26",
+     "at": 0.276,
+     "values": [
+      0.062,
+      0.124,
+      0.093
+     ],
+     "foot": "06:30",
+     "figs": [
+      "55"
+     ],
+     "beside": "51 to 59",
+     "said": "06:30 to 06:45. 55 a minute, from 51 to 59"
+    },
+    {
+     "id": "27",
+     "at": 0.286,
+     "values": [
+      0.047,
+      0.109,
+      0.078
+     ],
+     "foot": "06:45",
+     "figs": [
+      "53"
+     ],
+     "beside": "49 to 57",
+     "said": "06:45 to 07:00. 53 a minute, from 49 to 57"
+    },
+    {
+     "id": "28",
+     "at": 0.297,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "07:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "07:00 to 07:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "29",
+     "at": 0.307,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "07:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "07:15 to 07:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "30",
+     "at": 0.318,
+     "values": [
+      0.109,
+      0.217,
+      0.163
+     ],
+     "foot": "07:30",
+     "figs": [
+      "64"
+     ],
+     "beside": "57 to 71",
+     "said": "07:30 to 07:45. 64 a minute, from 57 to 71"
+    },
+    {
+     "id": "31",
+     "at": 0.328,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "07:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "07:45 to 08:00. 65 a minute, from 58 to 72"
+    },
+    {
+     "id": "32",
+     "at": 0.339,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "08:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "08:00 to 08:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "33",
+     "at": 0.349,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "08:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "08:15 to 08:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "34",
+     "at": 0.359,
+     "values": [
+      0.109,
+      0.217,
+      0.163
+     ],
+     "foot": "08:30",
+     "figs": [
+      "64"
+     ],
+     "beside": "57 to 71",
+     "said": "08:30 to 08:45. 64 a minute, from 57 to 71"
+    },
+    {
+     "id": "35",
+     "at": 0.37,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "08:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "08:45 to 09:00. 65 a minute, from 58 to 72"
+    },
+    {
+     "id": "36",
+     "at": 0.38,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "09:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "09:00 to 09:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "37",
+     "at": 0.391,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "09:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "09:15 to 09:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "38",
+     "at": 0.401,
+     "values": [
+      0.109,
+      0.217,
+      0.163
+     ],
+     "foot": "09:30",
+     "figs": [
+      "64"
+     ],
+     "beside": "57 to 71",
+     "said": "09:30 to 09:45. 64 a minute, from 57 to 71"
+    },
+    {
+     "id": "39",
+     "at": 0.411,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "09:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "09:45 to 10:00. 65 a minute, from 58 to 72"
+    },
+    {
+     "id": "40",
+     "at": 0.422,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "10:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "10:00 to 10:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "41",
+     "at": 0.432,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "10:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "10:15 to 10:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "42",
+     "at": 0.443,
+     "values": [
+      0.109,
+      0.217,
+      0.163
+     ],
+     "foot": "10:30",
+     "figs": [
+      "64"
+     ],
+     "beside": "57 to 71",
+     "said": "10:30 to 10:45. 64 a minute, from 57 to 71"
+    },
+    {
+     "id": "43",
+     "at": 0.453,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "10:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "10:45 to 11:00. 65 a minute, from 58 to 72"
+    },
+    {
+     "id": "44",
+     "at": 0.464,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "11:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "11:00 to 11:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "45",
+     "at": 0.474,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "11:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "11:15 to 11:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "46",
+     "at": 0.484,
+     "values": [
+      0.109,
+      0.217,
+      0.163
+     ],
+     "foot": "11:30",
+     "figs": [
+      "64"
+     ],
+     "beside": "57 to 71",
+     "said": "11:30 to 11:45. 64 a minute, from 57 to 71"
+    },
+    {
+     "id": "47",
+     "at": 0.495,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "11:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "11:45 to 12:00. 65 a minute, from 58 to 72"
+    },
+    {
+     "id": "48",
+     "at": 0.505,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "12:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "12:00 to 12:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "49",
+     "at": 0.516,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "12:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "12:15 to 12:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "50",
+     "at": 0.526,
+     "values": [
+      0.55,
+      0.953,
+      0.752
+     ],
+     "foot": "12:30",
+     "figs": [
+      "140"
+     ],
+     "beside": "114 to 166",
+     "said": "12:30 to 12:45. 140 a minute, from 114 to 166"
+    },
+    {
+     "id": "51",
+     "at": 0.536,
+     "values": [
+      0.55,
+      0.953,
+      0.752
+     ],
+     "foot": "12:45",
+     "figs": [
+      "140"
+     ],
+     "beside": "114 to 166",
+     "said": "12:45 to 13:00. 140 a minute, from 114 to 166"
+    },
+    {
+     "id": "52",
+     "at": 0.547,
+     "values": [
+      0.55,
+      0.953,
+      0.752
+     ],
+     "foot": "13:00",
+     "figs": [
+      "140"
+     ],
+     "beside": "114 to 166",
+     "said": "13:00 to 13:15. 140 a minute, from 114 to 166"
+    },
+    {
+     "id": "53",
+     "at": 0.557,
+     "values": [
+      0.55,
+      0.953,
+      0.752
+     ],
+     "foot": "13:15",
+     "figs": [
+      "140"
+     ],
+     "beside": "114 to 166",
+     "said": "13:15 to 13:30. 140 a minute, from 114 to 166"
+    },
+    {
+     "id": "54",
+     "at": 0.568,
+     "values": [
+      0.295,
+      0.403,
+      0.349
+     ],
+     "foot": "13:30",
+     "figs": [
+      "88"
+     ],
+     "beside": "81 to 95",
+     "said": "13:30 to 13:45. 88 a minute, from 81 to 95"
+    },
+    {
+     "id": "55",
+     "at": 0.578,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "13:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "13:45 to 14:00. 65 a minute, from 58 to 72"
+    },
+    {
+     "id": "56",
+     "at": 0.589,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "14:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "14:00 to 14:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "57",
+     "at": 0.599,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "14:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "14:15 to 14:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "58",
+     "at": 0.609,
+     "values": [
+      0.109,
+      0.217,
+      0.163
+     ],
+     "foot": "14:30",
+     "figs": [
+      "64"
+     ],
+     "beside": "57 to 71",
+     "said": "14:30 to 14:45. 64 a minute, from 57 to 71"
+    },
+    {
+     "id": "59",
+     "at": 0.62,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "14:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "14:45 to 15:00. 65 a minute, from 58 to 72"
+    },
+    {
+     "id": "60",
+     "at": 0.63,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "15:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "15:00 to 15:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "61",
+     "at": 0.641,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "15:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "15:15 to 15:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "62",
+     "at": 0.651,
+     "values": [
+      0.109,
+      0.217,
+      0.163
+     ],
+     "foot": "15:30",
+     "figs": [
+      "64"
+     ],
+     "beside": "57 to 71",
+     "said": "15:30 to 15:45. 64 a minute, from 57 to 71"
+    },
+    {
+     "id": "63",
+     "at": 0.661,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "15:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "15:45 to 16:00. 65 a minute, from 58 to 72"
+    },
+    {
+     "id": "64",
+     "at": 0.672,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "16:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "16:00 to 16:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "65",
+     "at": 0.682,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "16:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "16:15 to 16:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "66",
+     "at": 0.693,
+     "values": [
+      0.109,
+      0.217,
+      0.163
+     ],
+     "foot": "16:30",
+     "figs": [
+      "64"
+     ],
+     "beside": "57 to 71",
+     "said": "16:30 to 16:45. 64 a minute, from 57 to 71"
+    },
+    {
+     "id": "67",
+     "at": 0.703,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "16:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "16:45 to 17:00. 65 a minute, from 58 to 72"
+    },
+    {
+     "id": "68",
+     "at": 0.714,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "17:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "17:00 to 17:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "69",
+     "at": 0.724,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "17:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "17:15 to 17:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "70",
+     "at": 0.734,
+     "values": [
+      0.109,
+      0.217,
+      0.163
+     ],
+     "foot": "17:30",
+     "figs": [
+      "64"
+     ],
+     "beside": "57 to 71",
+     "said": "17:30 to 17:45. 64 a minute, from 57 to 71"
+    },
+    {
+     "id": "71",
+     "at": 0.745,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "17:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "17:45 to 18:00. 65 a minute, from 58 to 72"
+    },
+    {
+     "id": "72",
+     "at": 0.755,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "18:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "18:00 to 18:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "73",
+     "at": 0.766,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "18:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "18:15 to 18:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "74",
+     "at": 0.776,
+     "values": [
+      0.109,
+      0.217,
+      0.163
+     ],
+     "foot": "18:30",
+     "figs": [
+      "64"
+     ],
+     "beside": "57 to 71",
+     "said": "18:30 to 18:45. 64 a minute, from 57 to 71"
+    },
+    {
+     "id": "75",
+     "at": 0.786,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "18:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "18:45 to 19:00. 65 a minute, from 58 to 72"
+    },
+    {
+     "id": "76",
+     "at": 0.797,
+     "values": [
+      0.093,
+      0.202,
+      0.147
+     ],
+     "foot": "19:00",
+     "figs": [
+      "62"
+     ],
+     "beside": "55 to 69",
+     "said": "19:00 to 19:15. 62 a minute, from 55 to 69"
+    },
+    {
+     "id": "77",
+     "at": 0.807,
+     "values": [
+      0.101,
+      0.209,
+      0.155
+     ],
+     "foot": "19:15",
+     "figs": [
+      "63"
+     ],
+     "beside": "56 to 70",
+     "said": "19:15 to 19:30. 63 a minute, from 56 to 70"
+    },
+    {
+     "id": "78",
+     "at": 0.818,
+     "values": [
+      0.109,
+      0.217,
+      0.163
+     ],
+     "foot": "19:30",
+     "figs": [
+      "64"
+     ],
+     "beside": "57 to 71",
+     "said": "19:30 to 19:45. 64 a minute, from 57 to 71"
+    },
+    {
+     "id": "79",
+     "at": 0.828,
+     "values": [
+      0.116,
+      0.225,
+      0.171
+     ],
+     "foot": "19:45",
+     "figs": [
+      "65"
+     ],
+     "beside": "58 to 72",
+     "said": "19:45 to 20:00. 65 a minute, from 58 to 72"
+    }
+   ],
+   "rest": "79",
+   "tall": 266,
+   "inside": true,
+   "axis": [
+    {
+     "at": 0.25,
+     "label": "06:00"
+    },
+    {
+     "at": 0.5,
+     "label": "12:00"
+    },
+    {
+     "at": 0.75,
+     "label": "18:00"
+    }
+   ],
+   "figs": [
+    {
+     "id": "beats",
+     "label": "Beats a minute",
+     "ink": 0.6
+    }
+   ],
+   "title": "Settled after your session",
+   "text": "Back near 65 in about 1 hour.",
+   "spans": [
+    {
+     "from": 0.521,
+     "to": 0.542,
+     "label": "The long way round by Keswick, over Honister and back along the water before breakfast"
+    },
+    {
+     "from": 0.75,
+     "to": 0.781,
+     "label": "Evening intervals with everybody from the club"
+    }
+   ],
+   "ahead": {
+    "at": 1,
+    "value": 0.159
+   },
+   "scale": {
+    "low": 43,
+    "high": 172,
+    "unit": "beats a minute"
+   }
+  },
+  {
+   "id": "said",
+   "k": "deepSay",
+   "title": "Your heart is as it usually is",
+   "small": true
+  },
+  {
+   "id": "night",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "low",
+     "value": "49",
+     "label": "lowest, at 00:00"
+    },
+    {
+     "id": "high",
+     "value": "166",
+     "label": "highest, at 12:30"
+    },
+    {
+     "id": "hrv",
+     "value": "64 ms",
+     "label": "HRV overnight",
+     "text": "Within your usual 49 to 66"
+    },
+    {
+     "id": "rest",
+     "value": "52",
+     "label": "resting",
+     "text": "Within your usual 47 to 54"
+    },
+    {
+     "id": "asleep",
+     "value": "51",
+     "label": "asleep",
+     "text": "Within your usual 48 to 54"
+    },
+    {
+     "id": "taken",
+     "value": "61 ms",
+     "label": "HRV, last at 03:40"
+    }
+   ]
+  },
+  {
+   "id": "now",
+   "k": "list",
+   "rows": [
+    {
+     "id": "today",
+     "title": "Three by twelve",
+     "detail": "As planned. Nothing here says to change it.",
+     "href": "/fitness/session/ses_today"
+    }
+   ],
+   "title": "Today"
+  },
+  {
+   "id": "never",
+   "k": "deepSay",
+   "title": "Nothing here makes a session harder",
+   "small": true,
+   "text": "It takes two signs that agree before a session is eased, and nothing here ever makes one harder. This is a guide to training, not to your health."
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "before",
+     "title": "The week before",
+     "press": "go:2026-12-17"
+    },
+    {
+     "id": "from",
+     "title": "Where it comes from",
+     "end": "Apple Health",
+     "href": "/fitness/sources"
+    },
+    {
+     "id": "forget",
+     "title": "Take these readings away",
+     "press": "forget"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,123 @@
+{
+ "at": "/fitness/activities/itm_held/review",
+ "title": "Three by twelve",
+ "says": "Today, 12:30, 1 h 8",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/activities/itm_held",
+  "label": "Lunch ride"
+ },
+ "parts": [
+  {
+   "id": "efforts",
+   "k": "deep",
+   "mark": "blocks",
+   "name": "Three by twelve, in one part",
+   "inks": [],
+   "stops": [
+    {
+     "id": "1",
+     "at": 0,
+     "wide": 0.998,
+     "ink": 0.84,
+     "values": [
+      0.729,
+      0.729
+     ],
+     "figs": [
+      "243 W"
+     ],
+     "said": "Work. 12:00, asked for 242 W, on target. 243 W"
+    }
+   ],
+   "rest": "1",
+   "tall": 262,
+   "axis": [],
+   "figs": [
+    {
+     "id": "main",
+     "label": "Power",
+     "ink": 0.84
+    }
+   ],
+   "title": "It held",
+   "band": {
+    "low": 0.682,
+    "high": 0.769,
+    "label": "242 W asked for"
+   },
+   "scale": {
+    "low": 0,
+    "high": 333.5,
+    "unit": "watts"
+   }
+  },
+  {
+   "id": "each",
+   "k": "deepTable",
+   "head": [
+    "Power"
+   ],
+   "rows": [
+    {
+     "id": "1",
+     "label": "First",
+     "stop": "1",
+     "cells": [
+      {
+       "value": "243 W"
+      }
+     ],
+     "said": "Work. 243 W"
+    }
+   ]
+  },
+  {
+   "id": "felt",
+   "k": "choose",
+   "label": "How did it feel?",
+   "title": "How did it feel?",
+   "items": [
+    {
+     "id": "2",
+     "label": "Easy"
+    },
+    {
+     "id": "4",
+     "label": "Steady"
+    },
+    {
+     "id": "6",
+     "label": "Hard"
+    },
+    {
+     "id": "8",
+     "label": "Very hard"
+    },
+    {
+     "id": "10",
+     "label": "All out"
+    }
+   ],
+   "on": ""
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "whole",
+     "title": "The whole ride",
+     "href": "/fitness/activities/itm_held"
+    }
+   ]
+  },
+  {
+   "id": "how",
+   "k": "deepSay",
+   "title": "How it’s compared",
+   "small": true,
+   "text": "On target is an average within 6% of what was asked. Where each began is worked out from the time since the start."
+  }
+ ]
+}

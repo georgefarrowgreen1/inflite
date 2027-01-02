@@ -1,0 +1,88 @@
+{
+ "at": "/fitness/progress/power",
+ "title": "Power",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "by",
+   "label": "Last 3 months",
+   "acts": [
+    {
+     "id": "back:6w",
+     "label": "Last 6 weeks",
+     "on": false
+    },
+    {
+     "id": "back:3m",
+     "label": "Last 3 months",
+     "on": true
+    },
+    {
+     "id": "back:6m",
+     "label": "Last 6 months",
+     "on": false
+    },
+    {
+     "id": "back:12m",
+     "label": "Last 12 months",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "power",
+   "k": "deep",
+   "mark": "curve",
+   "name": "The most you’ve held, by how long, last 3 months",
+   "inks": [
+    0.33
+   ],
+   "stops": [
+    {
+     "id": "300",
+     "at": 0.5,
+     "values": [
+      0.677
+     ],
+     "foot": "5 min",
+     "figs": [
+      "296 W"
+     ],
+     "said": "5 minutes. 296 W. 15 December",
+     "href": "/fitness/activities/itm_loop",
+     "open": "The ride it was"
+    }
+   ],
+   "rest": "300",
+   "runs": "both",
+   "tall": 312,
+   "axis": [
+    {
+     "at": 0.5,
+     "label": "5 min"
+    }
+   ],
+   "figs": [
+    {
+     "id": "now",
+     "label": "The last 3 months",
+     "ink": 0.33,
+     "part": 0
+    }
+   ],
+   "title": "296 W for 5 minutes",
+   "text": "15 December.",
+   "scale": {
+    "low": 278.2,
+    "high": 304.9,
+    "unit": "watts"
+   }
+  }
+ ]
+}

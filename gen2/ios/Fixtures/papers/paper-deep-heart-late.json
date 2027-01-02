@@ -1,0 +1,22 @@
+{
+ "at": "/fitness/heart",
+ "title": "Your heart couldn’t be opened",
+ "says": "Something went wrong at our end.",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "try",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "again",
+     "label": "Try again"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ }
+}

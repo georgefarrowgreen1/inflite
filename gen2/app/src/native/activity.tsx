@@ -1,4 +1,4 @@
-// One thing they've done, for the app to draw. It asks for what the web's own page does (../screens/fitness/activity.tsx), and opens its sheets. One that's still only on this device, or was never here, is the web's own page.
+// One thing they've done, for the app to draw. It asks for what the web's own page does (../screens/fitness/activity.tsx), and opens its sheets. One that's still only on this device, or was never here, is unsaved.tsx's from 14 on, and the web's own page before that.
 import { useState } from 'preact/hooks';
 import { say as pass } from '@inflite/ui';
 import type { FitActivity, Item } from '@inflite/contract';
@@ -11,25 +11,35 @@ import { saving } from '../parts/rides.ts';
 import { useWhyNot } from '../parts/where.tsx';
 import { daysFrom } from '../parts/words.ts';
 import { closePane } from '../router.ts';
-import { felt, removedHere, withOwn } from '../screens/fitness/activity.tsx';
+import { felt, removedHere, stillOf, withOwn } from '../screens/fitness/activity.tsx';
 import { again, lineOf, ownOf, useOne, useServices } from '../screens/fitness/asked.ts';
-import { twinOf } from '../screens/fitness/done.ts';
+import { fromHere, twinOf } from '../screens/fitness/done.ts';
 import { useAfter, useFitnessHome } from '../screens/fitness/reads.ts';
 import { Apart, Download, Picture, Rename, Same } from '../screens/fitness/sheets.tsx';
 import { useThrough } from '../screens/fitness/through.tsx';
 import { activityPaper, type Press } from './activity-paper.ts';
 import { older } from './bits.ts';
+import { deep14 } from './here.ts';
 import type { Maker, MakerProps } from './made.ts';
-import { AGAIN } from './page-bits.ts';
+import { AGAIN, lost } from './page-bits.ts';
+import { goneNow } from './unsaved-paper.ts';
+import { Here, Line, Made, Only, useWaited } from './unsaved.tsx';
 import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
 const Activity: Maker = (p) => {
   const id = p.id ?? '', { is, error } = useFitnessHome(), can = !!me.value && !Object.keys(p.query).length && is === 'here', r = useOne(id), own = ownOf(id), a = r.data;
   if (!can) return <Not say={p.say} wait={!!me.value && !Object.keys(p.query).length && !is && !error} />;
+  if (deep14()) return <Any key={id} {...p} id={id} read={r} />;
   if (saving.value.some((s) => s.item === id) || own?.made || a && removedHere(own, id, a)) return <Not say={p.say} wait={false} />;
   return a ? <Whole key={id} {...p} of={withOwn(a, own?.item ?? null)} read={r} /> : <Not say={p.say} wait={!r.error || r.waiting} />;
 };
 export default Activity;
+/** Whatever's known of it. */
+function Any({ id, read: r, ...p }: MakerProps & { id: string; read: ReturnType<typeof useOne> }) {
+  const { zone } = useNow(), own = ownOf(id), a = r.data, waited = useWaited(id, saving.value.find((s) => s.item === id), r.refresh), line = lineOf(id), none = r.error && !r.waiting ? r.error : null, retry = () => r.refresh(), all = { ...p, id };
+  if (removedHere(own, id, a)) return <Only say={p.say} paper={goneNow(true)} retry={retry} />; if (a) return <Whole {...all} of={withOwn(a, own?.item ?? null)} read={r} />; if (waited) return <Here {...all} of={waited} />; if (own?.item && own.made) return <Made {...all} of={fromHere(stillOf(own.item), zone)} />;
+  return none?.code === 'not_found' ? <Only say={p.say} paper={goneNow(false)} retry={retry} /> : line && none ? <Line {...all} of={line} read={r} /> : <Only say={p.say} paper={none ? lost('This activity', none, online.value, { up: { href: '/fitness/activities', label: 'Activities' } }) : undefined} retry={retry} />;
+}
 function Whole({ at, say, of: a, read }: MakerProps & { of: FitActivity; read: ReturnType<typeof useOne> }) {
   const clock = useNow(), { zone, today } = clock, t = useThrough(a), { item } = useItem(a.id), fixed = useWhyNot(item), services = useServices(true), after = useAfter(daysFrom(a.day, today) <= 7 ? a.id : null).data, shell = useShellSaid(at), [lane, look] = useState(''), [zones, by] = useState<'power' | 'heart'>('power'), [busy, set] = useState(false), [kept, keep] = useState(false);
   const twin = twinOf(a, (id) => lineOf(id)?.starts), { paper, does } = activityPaper({ a, twin: !!twin, lanes: t.lanes, way: t.way, ...(t.error ? { lost: t.error.message } : {}), lane, zones, after: after ?? null, kept, has: !!item, fixed: fixed ?? null, strava: !!services?.on.some((c) => c.id === 'strava' && c.writes.includes('activity')), online: online.value, busy, today, zone, notes: [...shell, ...older(read, online.value, clock)], at });
