@@ -2,14 +2,15 @@
 // assumed about which bank it is: the headings, the way dates are written and the sign of money are worked out from the
 // file itself. What a cell says is only ever text; a payee that looks like a formula or markup stays the words it is.
 import { Refused } from '@inflite/contract';
+import { clean, payeeKey, payeeOf } from '@inflite/purse/payee.ts';
 import { addDays, isDay } from './when.ts';
+export { payeeKey, payeeOf } from '@inflite/purse/payee.ts';
 
 export interface Payment { date: string; /** minor units; negative is money out */ amount: number; currency: string; payee: string; /** the bank's own id for it */ id?: string; category?: string }
 export interface Statement { kind: 'csv' | 'ofx' | 'qif' | 'text'; rows: Payment[]; /** lines that should have been payments and couldn't be read */ skipped: number; balance?: { amount: number; currency: string; day: string } }
 interface Options { currency: string; /** today, where the person is */ today: string }
 
 const cannot = (say: string) => new Refused('cannot', say, { field: 'text' });
-const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 /* ---- money ---- */
 const digitsOf = (currency: string) => { try { return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2; } catch { return 2; } };
@@ -57,17 +58,6 @@ export function orderOf(dates: string[], today: string): Order {
   if (day || month) return day ? 'dmy' : 'mdy';
   const limit = addDays(today, 7), late = (o: Order) => dates.some((d) => (dateOf(d, o) ?? '') > limit); return late('dmy') && !late('mdy') ? 'mdy' : 'dmy';
 }
-
-/* ---- payees ---- */
-/** Who it was to, out of what a bank wraps round it: "'1234 20DEC26 , TESCO STORES 3214 , LONDON GB" is Tesco Stores 3214. */
-export function payeeOf(raw: string): string {
-  let s = clean(raw.split('\t')[0]!).replace(/^'/, '').replace(/^\d{4} \d{2}[A-Z]{3}\d{2}\s*,?\s*(?:CD?\s*,\s*)?/, '').replace(/^(?:CARD PAYMENT TO|DIRECT DEBIT PAYMENT TO|BILL PAYMENT (?:VIA FASTER PAYMENT )?TO|FASTER PAYMENTS? (?:RECEIPT )?(?:TO|FROM)|STANDING ORDER (?:VIA FASTER PAYMENT )?TO|CREDIT FROM|BANK GIRO CREDIT REF)\s+/i, '');
-  s = s.replace(/\s*\){3}\s*$/, '').replace(/\s+ON \d{1,2} [A-Z]{3}(?:\s+[A-Z]{3})?$/i, '').replace(/,?\s+(?:ON \d\d-\d\d-\d{4}|REFERENCE .*|REF[. :].*|MANDATE NO .*)$/i, '').replace(/\s+,.*$/, '').trim() || clean(raw);
-  if (/[A-Z]{3}/.test(s) && s === s.toUpperCase()) s = s.toLowerCase().replace(/(^|[\s&/*.(-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()).replace(/\b(Uk|Bp|Ee|Hmrc|Dvla|Tv|Bt|Ikea|Hsbc|Tfl)\b/g, (w) => w.toUpperCase()).replace(/\bTFL\b/, 'TfL');
-  return [...s].slice(0, 200).join('');
-}
-/** What's the same about a payee however a bank writes it. */
-export const payeeKey = (s: string) => payeeOf(s).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
 
 /* ---- the balance ---- */
 /** What was left after a payment, in the order the file has them. */

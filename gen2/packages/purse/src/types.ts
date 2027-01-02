@@ -5,6 +5,7 @@ export type Cash = Extract<Item, { type: 'money' }>;
 export interface PurseIn {
   today: string; zone: string; me: string; items: Cash[]; tasks: { id: string; links: string[]; title: string; due?: string; done: boolean }[];
   /** costs they're to be reminded of, on this device */ thought?: { cost: number; task: string }[]; /** offers put away, on this device: key, and until when */ away?: Record<string, string>;
+  /** they can't read a statement in now: a guest, or with no connection */ cantRead?: boolean;
 }
 /** How it's known what sort a payment is: they said so, it's for a bill of theirs, the bank's own word, or whose name it is. */
 export type By = 'you' | 'bill' | 'bank' | 'name';
@@ -16,9 +17,9 @@ export interface Sort {
 }
 export interface Income { key: string; title: string; /** the least of the last three */ amount: number; last: string; next: string; then: string; rule: 'last' | number | 'four'; by: 'found' | 'told'; item: string }
 export interface Due { id: string; title: string; on: string; amount: number; is: 'due' | 'late' | /** marked paid, and not on a statement yet */ 'ticked' | /** should have gone, and not seen */ 'taken' | /** comes round and isn't written down */ 'regular' }
-export interface Ahead { id: string; title: string; amount: number; on: string; is: 'yearly' | 'seldom' | 'once' }
+export interface Ahead { id: string; title: string; amount: number; on: string; is: 'yearly' | 'seldom' | 'once'; /** what it would take from each payday before it, where there are one to twelve: its own sheet offers it */ by?: { each: number; on: string[] } }
 export type Offer = { key: string } & (
-  | { is: 'today'; by?: { title: string; each: number }; cost?: number; tasks: string[] }
+  | { is: 'today'; by?: { title: string; each: number }; cost?: number; /** pence a day after that cost, where it can be said */ day?: number; tasks: string[] }
   | { is: 'statement'; account: string; to: string }
   | { is: 'came'; income: Income }
   | { is: 'payday'; found: Income[] }
@@ -35,7 +36,8 @@ export interface Purse {
   /** more that's usual or due before then, and isn't in the sums */ also: { title: string; on: string; amount: number; currency: string; is: 'income' | 'currency' }[];
   /** up since the last time at the old amount */ up: Record<string, { by: number; since: string; now: number }>;
   payday: Income | null; rate: { /** pence a day */ day: number; days: number; free: number; /** whether a verdict can be given */ sure: boolean } | null;
-  usual: number | null; sorts: Sort[] | null; /** out of every sort: what nobody's sorted, newest first */ loose: Pay[]; moved: number;
+  /** as far as can be known, what there'll be for each day of the next span, before any cost: its pay less its bills */ next?: { free: number; days: number };
+  usual: number | null; sorts: Sort[] | null; /** out of every sort: what nobody's sorted, newest first */ loose: Pay[]; /** how much of `out` only went to another account of theirs, and is in no sort */ moved: number;
   year: { months: { id: string; name: string; kept: number | null; partly?: true; going?: true }[]; kept: number; from: string; /** nothing in it may have been moved and not spent */ sure: boolean } | null;
   ahead: Ahead[];
   by: { id: string; title: string; each: number; on: string[]; /** reminders there are, one for each of `on`; none is an offer */ tasks: string[]; done: number } | null;
