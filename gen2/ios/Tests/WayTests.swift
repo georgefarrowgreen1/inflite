@@ -51,7 +51,7 @@ final class WayTests: XCTestCase {
     XCTAssertFalse(WayCode.isWhole(Array(rows.dropLast())))
     XCTAssertFalse(WayCode.isWhole(rows.dropLast() + [line + "1"]))
     XCTAssertFalse(WayCode.isWhole(rows.dropLast() + [String(line.dropLast()) + "x"]))
-    XCTAssertThrowsError(try paper([["id": "qr", "k": "qr", "rows": ["101"], "says": "A code"]]))
+    XCTAssertThrowsError(try paper([["id": "qr", "k": "scan", "rows": ["101"], "says": "A code"]]))
     let runs = WayCode(rows: ["1101", "0011", "0000", "1111"], says: "").runs
     XCTAssertEqual(runs.map { [$0.x, $0.y, $0.long] }, [[0, 0, 2], [3, 0, 1], [2, 1, 2], [0, 3, 4]])
   }

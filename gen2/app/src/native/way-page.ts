@@ -62,11 +62,11 @@ export function readWay(root: Element, eyes: WayEyes): WayRead {
     if (e.matches('.i-checks')) { rows([...e.querySelectorAll('li')], said(e.querySelector('h2'))); const a = e.querySelector(':scope > .i-acts'); if (a) go(a); return; }
     if (e.matches('.i-li, .i-b1-option')) return rows([e]);
     if (e.matches('.i-b1-loud')) { const text = said(e.querySelector('b')); if (text) add({ id: id('loud', text), k: 'loud', label: said(e.querySelector('span')), text }); return; }
-    if (e.matches('.i-b1-qr')) { const rows = rowsOf(e.querySelector('path')?.getAttribute('d') ?? '', (e as SVGSVGElement).viewBox.baseVal.width); if (rows) add({ id: 'qr', k: 'qr', rows, says: tidy(e.getAttribute('aria-label')) }); return; }
+    if (e.matches('.i-b1-qr')) { const rows = rowsOf(e.querySelector('path')?.getAttribute('d') ?? '', (e as SVGSVGElement).viewBox.baseVal.width); if (rows) add({ id: 'qr', k: 'scan', rows, says: tidy(e.getAttribute('aria-label')) }); return; }
     if (e.matches('.i-b1-copy')) {
       // (what it's called is never what it is)
       const text = (e.querySelector('code')?.textContent ?? '').trim(), label = said(e.querySelector(':scope > span')), hint = said(e.querySelector(':scope > p')); if (!text) return;
-      if (e.hasAttribute('data-secret')) return add({ id: id('secret', label), k: 'secret', label, text, ...(hint ? { hint } : {}) } as Part); return add({ id: id('code', label), k: 'code', label, text, ...(e.hasAttribute('data-brief') ? { brief: true } : {}), ...(hint ? { hint } : {}) } as Part);
+      if (e.hasAttribute('data-secret')) return add({ id: id('secret', label), k: 'keep', label, text, ...(hint ? { hint } : {}) } as Part); return add({ id: id('code', label), k: 'code', label, text, ...(e.hasAttribute('data-brief') ? { brief: true } : {}), ...(hint ? { hint } : {}) } as Part);
     }
     if (e.matches('.i-answers')) {
       const all = [...e.querySelectorAll('input')], label = tidy(e.querySelector('legend')?.textContent), it = id('choose', label), on = all.find((x) => x.checked); does[it] = (v) => { const x = all.find((y) => y.value === v); if (x?.isConnected) x.click(); };

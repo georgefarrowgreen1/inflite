@@ -28,7 +28,7 @@
     },
     {
       "id": "secret",
-      "k": "secret",
+      "k": "keep",
       "label": "Your recovery key",
       "text": "MADE-UPAA-BBCC-DDEE-FFGG-HHJJ-KKMM",
       "hint": "Write it on paper, or put it in a password manager. InFlite can’t show it again, or find it for you."

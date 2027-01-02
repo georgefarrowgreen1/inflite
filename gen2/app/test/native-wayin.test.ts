@@ -1,6 +1,6 @@
 // Signing in, and the pages that are open to anybody, as the app's own pages (../src/native/way-sums.ts, parts-wayin.ts): what's read, what's never said, and the made-up ones the app's own tests draw.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { join } from 'node:path';
-import { isPaper } from './native-good.ts'; import { WAY_KINDS, WAY_ONLY } from '../src/native/parts-wayin.ts'; import { OPENLY, inputOf, rowsOf, stepAt, type Typing } from '../src/native/way-sums.ts'; import { WAYS } from './native-wayin-made.ts';
+import { KINDS, isPaper } from './native-good.ts'; import { WAY_KINDS, WAY_ONLY } from '../src/native/parts-wayin.ts'; import { OPENLY, inputOf, rowsOf, stepAt, type Typing } from '../src/native/way-sums.ts'; import { WAYS } from './native-wayin-made.ts';
 const field = (x: Partial<Typing>): Typing => ({ label: 'Your email address', type: 'email', value: '', before: '', keys: '', fill: '', capitals: '', rows: 0, most: -1, off: false, holds: '', hint: '', error: '', ...x });
 
 test('what’s typed is never said back, only that something is', () => {
@@ -34,3 +34,4 @@ test('the recovery key’s way in says what it always has, in its own order', ()
   // (whoever at Apple looks at the app gets in by these three, with a key that works more than once)
   const act = (name: string) => JSON.stringify(WAYS[name]); assert.match(act('way-recover'), /"A recovery key"/); assert.match(act('way-key'), /"Get back in"/); const welcome = readFileSync(join(import.meta.dirname, '../src/screens/welcome.tsx'), 'utf8'); for (const t of ['I can’t get in', 'A recovery key', 'Get back in']) assert.ok(welcome.includes(t), t);
 });
+test('no two kinds of part have one name: the app reads the first it knows by it, and the other would be a page it can’t read', () => { const twice = KINDS.filter((k, i) => KINDS.indexOf(k) !== i); assert.deepEqual(twice, []); });

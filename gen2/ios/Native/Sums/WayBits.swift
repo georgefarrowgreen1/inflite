@@ -7,9 +7,9 @@ enum WayMore: Equatable {
   static func read(_ kind: String, from decoder: Decoder) throws -> WayMore? {
     switch kind {
     case "way": return .frame(try WayFrame(from: decoder))
-    case "qr": return .code(try WayCode(from: decoder))
+    case "scan": return .code(try WayCode(from: decoder))
     case "loud": return .loud(try WayLoud(from: decoder))
-    case "secret": return .secret(try WaySecret(from: decoder))
+    case "keep": return .secret(try WaySecret(from: decoder))
     case "verdict": return .verdict(try WayVerdict(from: decoder))
     case "told": return .told(try WayTold(from: decoder))
     default: return nil
