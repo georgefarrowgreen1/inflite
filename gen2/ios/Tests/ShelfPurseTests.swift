@@ -232,6 +232,106 @@ final class ShelfPurseTests: XCTestCase {
     }
   }
 
+  // MARK: A paper with something wrong in it
+
+  /// Each thing in it in turn taken out, or something else put in its place. What’s wrong in `more` never costs Money itself, and whatever’s read can be drawn and gone into.
+  func testWhateverIsWrongWithItMoneyStaysAndCanBeDrawn() throws {
+    for name in ["shelf-purse"] {
+      let at = try XCTUnwrap(Bundle(for: ShelfPurseTests.self).url(forResource: "paper-\(name)", withExtension: "json"))
+      let whole = try XCTUnwrap(Self.money(in: try JSONSerialization.jsonObject(with: Data(contentsOf: at))))
+      var tried = 0
+      for (path, its) in Self.wronged(whole) {
+        tried += 1
+        let read = try? JSONDecoder().decode(ShelfMoney.self, from: JSONSerialization.data(withJSONObject: its))
+        if path.hasPrefix(".more") { XCTAssertNotNil(read, "\(name)\(path)") }
+        if let read, read.isSound { draws(read, "\(name)\(path)") }
+      }
+      XCTAssertGreaterThan(tried, 500)
+    }
+  }
+  private static func money(in json: Any) -> [String: Any]? {
+    if let its = json as? [String: Any] {
+      if its["more"] != nil, its["bills"] != nil { return its }
+      for one in its.values { if let found = money(in: one) { return found } }
+    }
+    if let all = json as? [Any] { for one in all { if let found = money(in: one) { return found } } }
+    return nil
+  }
+  /// (the first two and the last of a list are all that need it)
+  private static func wronged(_ whole: [String: Any]) -> [(String, [String: Any])] {
+    let odd: [Any] = [NSNull(), "", -7, 1e300, 51, [Any]()]
+    func changed(_ json: Any, _ path: String) -> [(String, Any)] {
+      var all: [(String, Any)] = []
+      if let its = json as? [String: Any] {
+        for (key, one) in its {
+          var less = its
+          less[key] = nil
+          all.append(("\(path).\(key) gone", less))
+          for (at, now) in odd.enumerated().map({ ("\(path).\(key) as \($0)", $1) }) + changed(one, "\(path).\(key)") {
+            var next = its
+            next[key] = now
+            all.append((at, next))
+          }
+        }
+      }
+      if let its = json as? [Any] {
+        for n in Set([0, 1, its.count - 1]) where its.indices.contains(n) {
+          var less = its
+          less.remove(at: n)
+          all.append(("\(path)[\(n)] gone", less))
+          all.append(("\(path)[\(n)] twice", its + [its[n]]))
+          for (at, now) in odd.enumerated().map({ ("\(path)[\(n)] as \($0)", $1) }) + changed(its[n], "\(path)[\(n)]") {
+            var next = its
+            next[n] = now
+            all.append((at, next))
+          }
+        }
+      }
+      return all
+    }
+    return changed(whole, "").compactMap { at, its in (its as? [String: Any]).map { (at, $0) } }
+  }
+  /// Everything that’s worked out as it’s drawn or has a finger on it, at the ends and between.
+  private func draws(_ its: ShelfMoney, _ what: String) {
+    let wide = 375.0, tall = 192.0, sums = ShelfSpots.line(parts: its.days.map(\.part), long: its.long, bills: its.bills.map(\.at), last: its.last, zero: its.zero, wide: wide, isSmall: false, tall: tall)
+    func there(_ all: Double..., line: UInt = #line) { for one in all { XCTAssertTrue(one.isFinite && abs(one) < 4000, "\(what): \(one)", line: line) } }
+    for day in its.days.indices { there(sums.x(day), sums.y(its.days[day].part)) }
+    for x in stride(from: -20.0, through: 400, by: 30) { _ = sums.near(x) }
+    for on in [true, false] { _ = ShelfSpots.step(from: nil, on: on, sums) }
+    if let spent = its.spent {
+      for one in ShelfSpots.parts(spent.map(\.part), wide: wide) { XCTAssertTrue(one.isFinite && one >= 0 && one <= wide, "\(what): \(one)") }
+      for x in [-5.0, 0, 100, 375, 500] { if let n = ShelfSpots.part(x, parts: spent.map(\.part), wide: wide) { XCTAssertTrue(spent.indices.contains(n), what) } }
+    }
+    guard let more = its.more else { return }
+    for sort in more.sorts ?? [] {
+      let long = sort.long(in: its.long), line = ShelfSpots.line(parts: sort.days, long: long, bills: [], last: nil, zero: nil, wide: wide, isSmall: false, tall: tall)
+      for day in sort.days.indices {
+        there(line.x(day), line.y(sort.days[day]))
+        XCTAssertLessThanOrEqual(line.x(day), wide, what)
+      }
+      XCTAssertTrue(sort.days.isEmpty || sort.at.indices.contains(line.today), what)
+    }
+    if let tries = more.try {
+      for step in tries.costs.indices {
+        for day in [nil, 0, tries.days.count - 1] as [Int?] {
+          XCTAssertEqual(ShelfShowing.trying(step: step, day: day).there(in: more), .trying(step: step, day: day), what)
+          let bent = ShelfTrySums.bent(ShelfTrySums.drawn(sums, tall: tall, by: 1), end: tries.costs[step].end, x: ShelfTrySums.across(day, sums, count: tries.days.count))
+          there(bent.today.x, bent.today.y, bent.cost.x, bent.cost.y, bent.end.x, bent.end.y)
+        }
+        _ = (tries.then(step), tries.acts(step), tries.spoken(step))
+      }
+      for x in stride(from: -20.0, through: 400, by: 30) { XCTAssertTrue(tries.days.indices.contains(ShelfTrySums.day(x, sums, count: tries.days.count)), what) }
+      for down in [-1e9, -40, 0, 7, 1e9] { if let step = ShelfTrySums.step(from: tries.from, down: down, count: tries.costs.count) { XCTAssertTrue(tries.costs.indices.contains(step), what) } }
+    }
+    if let year = more.year {
+      let bars = ShelfYearSums(parts: year.months.map(\.part), wide: 343, tall: 170)
+      for n in year.months.indices {
+        let bar = bars.bar(n), glass = bars.glass(n)
+        there(bar.x, bar.top, bar.tall, glass.x, glass.top, glass.tall)
+      }
+    }
+  }
+
   // MARK: A colour
 
   /// Both of its lines are all in the picture, whatever a page says: as many days as the month, the last time, or this one, whichever’s most.
