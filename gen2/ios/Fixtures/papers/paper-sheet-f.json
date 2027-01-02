@@ -1,0 +1,41 @@
+{
+ "at": "/~over",
+ "title": "Add a race",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "type:What’s it called?",
+   "k": "input",
+   "label": "What’s it called?",
+   "kind": "text",
+   "value": "Fell Hundred"
+  },
+  {
+   "id": "type:When is it?",
+   "k": "input",
+   "label": "When is it?",
+   "kind": "date",
+   "value": "2027-04-04"
+  },
+  {
+   "id": "type:How far, in km",
+   "k": "input",
+   "label": "How far, in km",
+   "kind": "number",
+   "value": "160"
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "add",
+     "label": "Add the race",
+     "kind": "go"
+    }
+   ]
+  }
+ ],
+ "focus": "type:What’s it called?",
+ "shape": "f"
+}

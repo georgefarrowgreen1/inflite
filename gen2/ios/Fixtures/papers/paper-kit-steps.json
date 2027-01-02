@@ -1,0 +1,150 @@
+{
+ "at": "/fitness/progress/engine",
+ "title": "What you can hold",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "hold",
+   "k": "deep",
+   "mark": "steps",
+   "name": "What you can hold for an hour, this year",
+   "inks": [
+    1
+   ],
+   "rest": "oct",
+   "tall": 308,
+   "runs": "before",
+   "lead": {
+    "value": "245 W",
+    "unit": "for an hour",
+    "text": "3.31 W a kilo, at 74 kg"
+   },
+   "axis": [
+    {
+     "at": 0.02,
+     "label": "January"
+    },
+    {
+     "at": 0.4,
+     "label": "July"
+    },
+    {
+     "at": 0.62,
+     "label": "October"
+    },
+    {
+     "at": 0.96,
+     "label": "April"
+    }
+   ],
+   "figs": [],
+   "title": "15 watts to go",
+   "text": "You’re up 17 since January.",
+   "ahead": {
+    "at": 0.97,
+    "value": 0.864,
+    "label": "260"
+   },
+   "scale": {
+    "low": 222,
+    "high": 266,
+    "unit": "watts"
+   },
+   "stops": [
+    {
+     "id": "jan",
+     "at": 0,
+     "values": [
+      0.136
+     ],
+     "top": "Since 8 January",
+     "figs": [],
+     "title": "228 W",
+     "text": "Since 8 January.",
+     "said": "228 watts since 8 January"
+    },
+    {
+     "id": "mar",
+     "at": 0.129,
+     "values": [
+      0.273
+     ],
+     "top": "Since 8 March",
+     "figs": [],
+     "title": "234 W",
+     "text": "Since 8 March.",
+     "said": "234 watts since 8 March"
+    },
+    {
+     "id": "jul",
+     "at": 0.395,
+     "values": [
+      0.386
+     ],
+     "top": "Since 8 July",
+     "figs": [],
+     "title": "239 W",
+     "text": "Since 8 July.",
+     "said": "239 watts since 8 July"
+    },
+    {
+     "id": "oct",
+     "at": 0.62,
+     "values": [
+      0.523
+     ],
+     "top": "Since 12 October",
+     "figs": [],
+     "title": "245 W",
+     "text": "Since 12 October.",
+     "said": "245 watts since 12 October"
+    }
+   ]
+  },
+  {
+   "id": "way",
+   "k": "deepSplit",
+   "items": [
+    {
+     "id": "been",
+     "part": 0.53,
+     "ink": 1,
+     "value": "17 of 32 watts",
+     "label": "since January"
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "same",
+     "value": "9 W more",
+     "label": "at July’s heart rate"
+    },
+    {
+     "id": "after",
+     "value": "95%",
+     "label": "kept after two hours"
+    }
+   ]
+  },
+  {
+   "id": "goal",
+   "k": "list",
+   "rows": [
+    {
+     "id": "goal",
+     "title": "Your goal",
+     "end": "260 W by 4 April",
+     "press": "goal"
+    }
+   ]
+  }
+ ]
+}

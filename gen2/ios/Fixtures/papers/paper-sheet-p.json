@@ -1,0 +1,60 @@
+{
+ "at": "/~over",
+ "title": "Who can see this?",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "rows",
+   "k": "list",
+   "rows": [
+    {
+     "id": "me",
+     "title": "Only you",
+     "press": "press:me",
+     "glyph": "lock",
+     "chosen": false
+    },
+    {
+     "id": "home",
+     "title": "Home",
+     "press": "press:home",
+     "detail": "Ada Lind and Sam",
+     "face": {
+      "id": "ada",
+      "name": "Ada Lind"
+     },
+     "chosen": true
+    },
+    {
+     "id": "kitchen",
+     "title": "Kitchen",
+     "press": "press:kitchen",
+     "detail": "Ada Lind",
+     "face": {
+      "id": "ada",
+      "name": "Ada Lind"
+     },
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "id": "say:Ada and Sam will see it, and can change it.",
+   "k": "say",
+   "text": "Ada and Sam will see it, and can change it.",
+   "quiet": true
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "share",
+     "label": "Share with Home",
+     "kind": "go"
+    }
+   ]
+  }
+ ],
+ "shape": "p"
+}

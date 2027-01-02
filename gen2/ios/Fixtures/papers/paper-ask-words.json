@@ -1,0 +1,36 @@
+{
+ "at": "/fitness/plan/new",
+ "title": "What’s it for?",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "for",
+   "k": "ask1",
+   "step": 1,
+   "of": 5,
+   "title": "What are you training for?",
+   "answer": {
+    "is": "words",
+    "label": "What it’s for",
+    "value": "",
+    "holds": "A hundred miles in the fells",
+    "most": 120,
+    "long": true
+   },
+   "skip": {
+    "id": "skip",
+    "label": "Nothing yet"
+   },
+   "next": {
+    "id": "next",
+    "label": "Next",
+    "kind": "go",
+    "off": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,246 @@
+{
+ "at": "/fitness/activities/itm_held/review",
+ "title": "Three by twelve",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "efforts",
+   "k": "deep",
+   "mark": "blocks",
+   "name": "Three by twelve, in seven parts",
+   "inks": [],
+   "rest": "3",
+   "tall": 262,
+   "axis": [],
+   "band": {
+    "low": 0.71,
+    "high": 0.76,
+    "label": "236 to 248 W"
+   },
+   "figs": [
+    {
+     "id": "power",
+     "label": "Power",
+     "ink": 0.84
+    },
+    {
+     "id": "heart",
+     "label": "Heart",
+     "ink": 0.6
+    }
+   ],
+   "title": "All three held",
+   "text": "The second was your steadiest.",
+   "scale": {
+    "low": 0,
+    "high": 330,
+    "unit": "watts"
+   },
+   "stops": [
+    {
+     "id": "0",
+     "at": 0,
+     "wide": 0.22,
+     "ink": 0.03,
+     "values": [
+      0.17,
+      0.34
+     ],
+     "figs": [
+      "",
+      ""
+     ],
+     "title": "Warm up",
+     "text": "15 minutes.",
+     "said": "Warm up. 15 minutes"
+    },
+    {
+     "id": "1",
+     "at": 0.221,
+     "wide": 0.175,
+     "ink": 0.84,
+     "values": [
+      0.74,
+      0.74
+     ],
+     "figs": [
+      "243 W",
+      "158"
+     ],
+     "title": "First",
+     "text": "12 minutes.",
+     "said": "First. 12 minutes",
+     "line": [
+      0.78,
+      0.84,
+      0.87,
+      0.88,
+      0.89,
+      0.9
+     ]
+    },
+    {
+     "id": "2",
+     "at": 0.397,
+     "wide": 0.043,
+     "ink": 0.03,
+     "values": [
+      0.18,
+      0.18
+     ],
+     "figs": [
+      "",
+      ""
+     ],
+     "title": "Easy",
+     "text": "3 minutes.",
+     "said": "Easy. 3 minutes"
+    },
+    {
+     "id": "3",
+     "at": 0.441,
+     "wide": 0.175,
+     "ink": 0.84,
+     "values": [
+      0.75,
+      0.75
+     ],
+     "figs": [
+      "245 W",
+      "163"
+     ],
+     "title": "Second",
+     "text": "12 minutes.",
+     "said": "Second. 12 minutes",
+     "line": [
+      0.78,
+      0.84,
+      0.87,
+      0.88,
+      0.89,
+      0.9
+     ]
+    },
+    {
+     "id": "4",
+     "at": 0.618,
+     "wide": 0.043,
+     "ink": 0.03,
+     "values": [
+      0.18,
+      0.18
+     ],
+     "figs": [
+      "",
+      ""
+     ],
+     "title": "Easy again",
+     "text": "3 minutes.",
+     "said": "Easy again. 3 minutes"
+    },
+    {
+     "id": "5",
+     "at": 0.662,
+     "wide": 0.175,
+     "ink": 0.84,
+     "values": [
+      0.72,
+      0.72
+     ],
+     "figs": [
+      "238 W",
+      "167"
+     ],
+     "title": "Third",
+     "text": "12 minutes.",
+     "said": "Third. 12 minutes",
+     "line": [
+      0.78,
+      0.84,
+      0.87,
+      0.88,
+      0.89,
+      0.9
+     ]
+    },
+    {
+     "id": "6",
+     "at": 0.838,
+     "wide": 0.161,
+     "ink": 0.03,
+     "values": [
+      0.2,
+      0.2
+     ],
+     "figs": [
+      "",
+      ""
+     ],
+     "title": "Cool down",
+     "text": "11 minutes.",
+     "said": "Cool down. 11 minutes"
+    }
+   ]
+  },
+  {
+   "id": "each",
+   "k": "deepTable",
+   "head": [
+    "Power",
+    "Heart"
+   ],
+   "rows": [
+    {
+     "id": "First",
+     "label": "First",
+     "stop": "1",
+     "cells": [
+      {
+       "value": "243 W"
+      },
+      {
+       "value": "158",
+       "ink": 0.6
+      }
+     ],
+     "said": "First. 243 watts, heart 158"
+    },
+    {
+     "id": "Second",
+     "label": "Second",
+     "stop": "3",
+     "cells": [
+      {
+       "value": "245 W"
+      },
+      {
+       "value": "163",
+       "ink": 0.6
+      }
+     ],
+     "said": "Second. 245 watts, heart 163"
+    },
+    {
+     "id": "Third",
+     "label": "Third",
+     "stop": "5",
+     "cells": [
+      {
+       "value": "238 W"
+      },
+      {
+       "value": "167",
+       "ink": 0.6
+      }
+     ],
+     "said": "Third. 238 watts, heart 167"
+    }
+   ]
+  }
+ ],
+ "says": "Today, 1 h 8"
+}

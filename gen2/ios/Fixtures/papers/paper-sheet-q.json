@@ -1,0 +1,28 @@
+{
+ "at": "/~over",
+ "title": "Delete this draft?",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "say:It’s to Hollin Plumbing. It can’t be brought back.",
+   "k": "say",
+   "text": "It’s to Hollin Plumbing. It can’t be brought back."
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "keep",
+     "label": "Keep it"
+    },
+    {
+     "id": "bin",
+     "label": "Delete the draft",
+     "kind": "danger"
+    }
+   ]
+  }
+ ],
+ "shape": "q"
+}

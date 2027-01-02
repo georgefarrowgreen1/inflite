@@ -1,0 +1,37 @@
+{
+ "at": "/~over",
+ "title": "Boiler guarantee",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "move",
+     "label": "Move",
+     "glyph": "folder"
+    },
+    {
+     "id": "share",
+     "label": "Share",
+     "glyph": "share"
+    }
+   ]
+  },
+  {
+   "id": "bad",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "bin",
+     "label": "Remove",
+     "glyph": "bin",
+     "kind": "danger"
+    }
+   ]
+  }
+ ],
+ "menu": true,
+ "shape": "a"
+}

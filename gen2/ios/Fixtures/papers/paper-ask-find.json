@@ -1,0 +1,47 @@
+{
+ "at": "/fitness/plan/new",
+ "title": "Which route?",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "course",
+   "k": "ask1",
+   "step": 2,
+   "of": 3,
+   "title": "Which way does it go?",
+   "text": "Choose one you have, or carry on without.",
+   "answer": {
+    "is": "find",
+    "label": "Look for a route",
+    "value": "fell",
+    "rows": [
+     {
+      "id": "fell",
+      "title": "Fell Hundred",
+      "detail": "160 km, 2,900 m up",
+      "press": "fell"
+     }
+    ],
+    "none": "None of yours is called that."
+   },
+   "back": {
+    "id": "back",
+    "label": "Back"
+   },
+   "skip": {
+    "id": "skip",
+    "label": "Without one"
+   },
+   "next": {
+    "id": "next",
+    "label": "Next",
+    "kind": "go",
+    "off": true
+   }
+  }
+ ]
+}

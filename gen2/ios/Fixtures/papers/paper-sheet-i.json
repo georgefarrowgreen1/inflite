@@ -1,0 +1,48 @@
+{
+ "at": "/~over",
+ "title": "What goes with it?",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "type:Look for something",
+   "k": "input",
+   "label": "Look for something",
+   "kind": "search",
+   "value": "boil"
+  },
+  {
+   "id": "rows",
+   "k": "list",
+   "rows": [
+    {
+     "id": "guarantee",
+     "title": "Boiler guarantee",
+     "press": "press:guarantee",
+     "detail": "Paper, 2 pages",
+     "glyph": "file",
+     "chosen": true
+    },
+    {
+     "id": "visit",
+     "title": "Boiler visit",
+     "press": "press:visit",
+     "detail": "Tuesday 12 January",
+     "glyph": "calendar",
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "link",
+     "label": "Link 1 thing",
+     "kind": "go"
+    }
+   ]
+  }
+ ],
+ "shape": "i"
+}

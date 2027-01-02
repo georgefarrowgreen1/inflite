@@ -1,0 +1,433 @@
+{
+ "at": "/fitness/progress/explore",
+ "title": "Explore",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "explore",
+   "k": "deep",
+   "mark": "dots",
+   "name": "Hours asleep against how you felt, 24 weeks",
+   "inks": [
+    0.33
+   ],
+   "rest": "20",
+   "axis": [
+    {
+     "at": 0.1,
+     "label": "6 h"
+    },
+    {
+     "at": 0.5,
+     "label": "7 h"
+    },
+    {
+     "at": 0.9,
+     "label": "8 h"
+    }
+   ],
+   "figs": [
+    {
+     "id": "asleep",
+     "label": "Asleep",
+     "bare": true
+    },
+    {
+     "id": "felt",
+     "label": "Felt",
+     "ink": 0.33
+    }
+   ],
+   "title": "They’ve gone together",
+   "text": "In weeks with more sleep, you’ve mostly said it felt easier. That doesn’t say one is why.",
+   "scale": {
+    "low": 1,
+    "high": 5,
+    "unit": "of five"
+   },
+   "usual": {
+    "low": [
+     0.1,
+     0.25,
+     0.4
+    ],
+    "middle": [
+     0.25,
+     0.42,
+     0.6
+    ],
+    "high": [
+     0.42,
+     0.6,
+     0.78
+    ]
+   },
+   "stops": [
+    {
+     "id": "0",
+     "at": 0.038,
+     "values": [
+      0.099
+     ],
+     "top": "Week 1",
+     "figs": [
+      "6.1 h",
+      "Easy"
+     ],
+     "title": "Week 1",
+     "text": "Four sessions.",
+     "said": "Week 1. 6.1 hours asleep, and easy"
+    },
+    {
+     "id": "1",
+     "at": 0.308,
+     "values": [
+      0.294
+     ],
+     "top": "Week 2",
+     "figs": [
+      "6.6 h",
+      "Easy"
+     ],
+     "title": "Week 2",
+     "text": "Four sessions.",
+     "said": "Week 2. 6.6 hours asleep, and easy"
+    },
+    {
+     "id": "2",
+     "at": 0.577,
+     "values": [
+      0.489
+     ],
+     "top": "Week 3",
+     "figs": [
+      "7.2 h",
+      "Easy"
+     ],
+     "title": "Week 3",
+     "text": "Four sessions.",
+     "said": "Week 3. 7.2 hours asleep, and easy"
+    },
+    {
+     "id": "3",
+     "at": 0.846,
+     "values": [
+      0.683
+     ],
+     "top": "Week 4",
+     "figs": [
+      "7.7 h",
+      "Easy"
+     ],
+     "title": "Week 4",
+     "text": "Four sessions.",
+     "said": "Week 4. 7.7 hours asleep, and easy"
+    },
+    {
+     "id": "4",
+     "at": 0.192,
+     "values": [
+      0.416
+     ],
+     "top": "Week 5",
+     "figs": [
+      "6.4 h",
+      "Easy"
+     ],
+     "title": "Week 5",
+     "text": "Four sessions.",
+     "said": "Week 5. 6.4 hours asleep, and easy"
+    },
+    {
+     "id": "5",
+     "at": 0.462,
+     "values": [
+      0.311
+     ],
+     "top": "Week 6",
+     "figs": [
+      "6.9 h",
+      "Easy"
+     ],
+     "title": "Week 6",
+     "text": "Four sessions.",
+     "said": "Week 6. 6.9 hours asleep, and easy"
+    },
+    {
+     "id": "6",
+     "at": 0.731,
+     "values": [
+      0.506
+     ],
+     "top": "Week 7",
+     "figs": [
+      "7.5 h",
+      "Easy"
+     ],
+     "title": "Week 7",
+     "text": "Four sessions.",
+     "said": "Week 7. 7.5 hours asleep, and easy"
+    },
+    {
+     "id": "7",
+     "at": 0.077,
+     "values": [
+      0.239
+     ],
+     "top": "Week 8",
+     "figs": [
+      "6.2 h",
+      "Easy"
+     ],
+     "title": "Week 8",
+     "text": "Four sessions.",
+     "said": "Week 8. 6.2 hours asleep, and easy"
+    },
+    {
+     "id": "8",
+     "at": 0.346,
+     "values": [
+      0.433
+     ],
+     "top": "Week 9",
+     "figs": [
+      "6.7 h",
+      "Easy"
+     ],
+     "title": "Week 9",
+     "text": "Four sessions.",
+     "said": "Week 9. 6.7 hours asleep, and easy"
+    },
+    {
+     "id": "9",
+     "at": 0.615,
+     "values": [
+      0.628
+     ],
+     "top": "Week 10",
+     "figs": [
+      "7.2 h",
+      "Easy"
+     ],
+     "title": "Week 10",
+     "text": "Four sessions.",
+     "said": "Week 10. 7.2 hours asleep, and easy"
+    },
+    {
+     "id": "10",
+     "at": 0.885,
+     "values": [
+      0.523
+     ],
+     "top": "Week 11",
+     "figs": [
+      "7.8 h",
+      "Easy"
+     ],
+     "title": "Week 11",
+     "text": "Four sessions.",
+     "said": "Week 11. 7.8 hours asleep, and easy"
+    },
+    {
+     "id": "11",
+     "at": 0.231,
+     "values": [
+      0.256
+     ],
+     "top": "Week 12",
+     "figs": [
+      "6.5 h",
+      "Easy"
+     ],
+     "title": "Week 12",
+     "text": "Four sessions.",
+     "said": "Week 12. 6.5 hours asleep, and easy"
+    },
+    {
+     "id": "12",
+     "at": 0.5,
+     "values": [
+      0.45
+     ],
+     "top": "Week 13",
+     "figs": [
+      "7.0 h",
+      "Easy"
+     ],
+     "title": "Week 13",
+     "text": "Four sessions.",
+     "said": "Week 13. 7.0 hours asleep, and easy"
+    },
+    {
+     "id": "13",
+     "at": 0.769,
+     "values": [
+      0.645
+     ],
+     "top": "Week 14",
+     "figs": [
+      "7.5 h",
+      "Easy"
+     ],
+     "title": "Week 14",
+     "text": "Four sessions.",
+     "said": "Week 14. 7.5 hours asleep, and easy"
+    },
+    {
+     "id": "14",
+     "at": 0.115,
+     "values": [
+      0.378
+     ],
+     "top": "Week 15",
+     "figs": [
+      "6.2 h",
+      "Easy"
+     ],
+     "title": "Week 15",
+     "text": "Four sessions.",
+     "said": "Week 15. 6.2 hours asleep, and easy"
+    },
+    {
+     "id": "15",
+     "at": 0.385,
+     "values": [
+      0.273
+     ],
+     "top": "Week 16",
+     "figs": [
+      "6.8 h",
+      "Easy"
+     ],
+     "title": "Week 16",
+     "text": "Four sessions.",
+     "said": "Week 16. 6.8 hours asleep, and easy"
+    },
+    {
+     "id": "16",
+     "at": 0.654,
+     "values": [
+      0.467
+     ],
+     "top": "Week 17",
+     "figs": [
+      "7.3 h",
+      "Easy"
+     ],
+     "title": "Week 17",
+     "text": "Four sessions.",
+     "said": "Week 17. 7.3 hours asleep, and easy"
+    },
+    {
+     "id": "17",
+     "at": 0.923,
+     "values": [
+      0.662
+     ],
+     "top": "Week 18",
+     "figs": [
+      "7.8 h",
+      "Easy"
+     ],
+     "title": "Week 18",
+     "text": "Four sessions.",
+     "said": "Week 18. 7.8 hours asleep, and easy"
+    },
+    {
+     "id": "18",
+     "at": 0.269,
+     "values": [
+      0.395
+     ],
+     "top": "Week 19",
+     "figs": [
+      "6.5 h",
+      "Easy"
+     ],
+     "title": "Week 19",
+     "text": "Four sessions.",
+     "said": "Week 19. 6.5 hours asleep, and easy"
+    },
+    {
+     "id": "19",
+     "at": 0.538,
+     "values": [
+      0.589
+     ],
+     "top": "Week 20",
+     "figs": [
+      "7.1 h",
+      "Easy"
+     ],
+     "title": "Week 20",
+     "text": "Four sessions.",
+     "said": "Week 20. 7.1 hours asleep, and easy"
+    },
+    {
+     "id": "20",
+     "at": 0.808,
+     "values": [
+      0.484
+     ],
+     "top": "Week 21",
+     "figs": [
+      "7.6 h",
+      "Easy"
+     ],
+     "title": "Week 21",
+     "text": "Four sessions.",
+     "said": "Week 21. 7.6 hours asleep, and easy"
+    },
+    {
+     "id": "21",
+     "at": 0.154,
+     "values": [
+      0.217
+     ],
+     "top": "Week 22",
+     "figs": [
+      "6.3 h",
+      "Easy"
+     ],
+     "title": "Week 22",
+     "text": "Four sessions.",
+     "said": "Week 22. 6.3 hours asleep, and easy"
+    },
+    {
+     "id": "22",
+     "at": 0.423,
+     "values": [
+      0.412
+     ],
+     "top": "Week 23",
+     "figs": [
+      "6.8 h",
+      "Easy"
+     ],
+     "title": "Week 23",
+     "text": "Four sessions.",
+     "said": "Week 23. 6.8 hours asleep, and easy"
+    },
+    {
+     "id": "23",
+     "at": 0.692,
+     "values": [
+      0.606
+     ],
+     "top": "Week 24",
+     "figs": [
+      "7.4 h",
+      "Easy"
+     ],
+     "title": "Week 24",
+     "text": "Four sessions.",
+     "said": "Week 24. 7.4 hours asleep, and easy"
+    }
+   ]
+  }
+ ]
+}

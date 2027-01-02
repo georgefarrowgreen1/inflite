@@ -1,0 +1,26 @@
+// Which of the eight shapes a sheet has (../src/native/shape.ts), told from what's read off it, and a made-up one of each for the app's gallery: `node --test` with WRITE=1 writes them. Nobody in them is real.
+import assert from 'node:assert/strict'; import { test } from 'node:test'; import { readFileSync } from 'node:fs';
+import { fixture } from './native-fit-made.ts'; import { isDeep } from './native-deep-good.ts';
+import { shapeOf, shaped, shapesIf } from '../src/native/shape.ts'; import type { Act, Paper, Part, Row } from '../src/native/paper.ts'; import type { Shape } from '../src/native/parts-deep.ts';
+type Sheet = Omit<Paper, 'at'>; const of = (title: string, parts: Part[], o: Partial<Sheet> = {}): Sheet => ({ title, look: 'plain', parts, ...o }), say = (text: string, quiet?: true): Part => ({ id: `say:${text}`, k: 'say', text, ...(quiet ? { quiet } : {}) }), acts = (...all: Act[]): Part => ({ id: 'do', k: 'acts', acts: all }), list = (rows: Row[], id = 'rows'): Part => ({ id, k: 'list', rows }), input = (label: string, kind: 'text' | 'date' | 'time' | 'search' | 'number' | 'long', value = ''): Part => ({ id: `type:${label}`, k: 'input', label, kind, value });
+const row = (id: string, title: string, o: Partial<Row> = {}): Row => ({ id, title, press: `press:${id}`, ...o });
+const SHEETS: Record<Shape, Sheet> = {
+  q: of('Delete this draft?', [say('It’s to Hollin Plumbing. It can’t be brought back.'), acts({ id: 'keep', label: 'Keep it' }, { id: 'bin', label: 'Delete the draft', kind: 'danger' })]),
+  c: of('Move to a folder', [list([row('none', 'No folder', { glyph: 'folder', chosen: false }), row('kitchen', 'Kitchen', { glyph: 'folder', chosen: true, detail: '9 things' }), row('boiler', 'Boiler and heating, and everything that goes with it', { glyph: 'folder', chosen: false }), row('whitby', 'Whitby', { glyph: 'folder', chosen: false })])]),
+  f: of('Add a race', [input('What’s it called?', 'text', 'Fell Hundred'), input('When is it?', 'date', '2027-04-04'), input('How far, in km', 'number', '160'), acts({ id: 'add', label: 'Add the race', kind: 'go' })], { focus: 'type:What’s it called?' }),
+  w: of('Come back later', [list([row('tonight', 'Tonight', { end: '18:00' }), row('tomorrow', 'Tomorrow', { end: 'Friday, 08:00' }), row('week', 'Next week', { end: 'Monday, 08:00' })]), input('Another day', 'date', '2026-12-29'), input('At', 'time', '09:00'), acts({ id: 'set', label: 'Come back then', kind: 'go' })]),
+  p: of('Who can see this?', [list([row('me', 'Only you', { glyph: 'lock', chosen: false }), row('home', 'Home', { detail: 'Ada Lind and Sam', face: { id: 'ada', name: 'Ada Lind' }, chosen: true }), row('kitchen', 'Kitchen', { detail: 'Ada Lind', face: { id: 'ada', name: 'Ada Lind' }, chosen: false })]), say('Ada and Sam will see it, and can change it.', true), acts({ id: 'share', label: 'Share with Home', kind: 'go' })]),
+  i: of('What goes with it?', [input('Look for something', 'search', 'boil'), list([row('guarantee', 'Boiler guarantee', { detail: 'Paper, 2 pages', glyph: 'file', chosen: true }), row('visit', 'Boiler visit', { detail: 'Tuesday 12 January', glyph: 'calendar', chosen: false })]), acts({ id: 'link', label: 'Link 1 thing', kind: 'go' })]),
+  d: of('Adding your files', [{ id: 'going', k: 'going', label: '3 of 7', part: .43, said: 'River loop.fit' }, say('You can close this. It carries on.', true)]),
+  a: of('Boiler guarantee', [acts({ id: 'move', label: 'Move', glyph: 'folder' }, { id: 'share', label: 'Share', glyph: 'share' }), { id: 'bad', k: 'acts', acts: [{ id: 'bin', label: 'Remove', glyph: 'bin', kind: 'danger' }] }], { menu: true }),
+};
+for (const [shape, sheet] of Object.entries(SHEETS)) test(`told from what’s in it: ${shape}, ${sheet.title}`, () => { assert.equal(shapeOf(sheet), shape); });
+test('what can’t be told apart says nothing, and keeps the look it had', () => {
+  assert.equal(shapeOf(of('Earlier versions', [list([row('a', 'Yesterday', { acts: [{ id: 'back', label: 'Put it back' }] })])])), undefined); assert.equal(shapeOf(of('About it', [list([{ id: 'a', title: 'Ada Lind' }])])), undefined); assert.equal(shapeOf(of('Nothing', [])), undefined);
+  assert.equal(shapeOf(of('Settings', [list([row('a', 'Warnings', { turn: { id: 'w', on: true } })])])), undefined); const sheet = JSON.parse(readFileSync(new URL('../../ios/Fixtures/papers/paper-read-sheet.json', import.meta.url), 'utf8')) as Paper; assert.equal(shapeOf(sheet), 'f');
+});
+test('only an app that has them is told, and a sheet that says its own is believed', () => {
+  const over = (own?: string) => ({ matches: () => false, querySelector: () => own === undefined ? null : { getAttribute: () => own } }) as unknown as Element, can = (yes: boolean) => shapesIf(() => yes);
+  can(false); assert.equal(shaped(SHEETS.q, over()), SHEETS.q); can(true); assert.equal(shaped(SHEETS.q, over()).shape, 'q'); assert.equal(shaped(SHEETS.q, over('c')).shape, 'c'); assert.equal(shaped(SHEETS.q, over('odd')).shape, 'q'); can(false);
+});
+test('the made-up ones the app draws', () => { for (const [shape, sheet] of Object.entries(SHEETS)) { const p: Paper = { at: '/~over', ...sheet, shape: shape as Shape }; isDeep(p); fixture(`sheet-${shape}`, p, true); } });

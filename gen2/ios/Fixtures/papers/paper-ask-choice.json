@@ -1,0 +1,50 @@
+{
+ "at": "/fitness/plan/new",
+ "title": "What hurts?",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "hurts",
+   "k": "ask1",
+   "step": 0,
+   "of": 0,
+   "title": "What hurts?",
+   "text": "InFlite takes anything that would use it out of your plan.",
+   "answer": {
+    "is": "choice",
+    "many": true,
+    "on": [
+     "knee"
+    ],
+    "items": [
+     {
+      "id": "knee",
+      "title": "A knee"
+     },
+     {
+      "id": "back",
+      "title": "My back, low down or between the shoulders"
+     },
+     {
+      "id": "foot",
+      "title": "A foot or an ankle",
+      "text": "Running stops, and riding stays"
+     },
+     {
+      "id": "other",
+      "title": "Something else"
+     }
+    ]
+   },
+   "next": {
+    "id": "next",
+    "label": "Ease my plan",
+    "kind": "go"
+   }
+  }
+ ]
+}

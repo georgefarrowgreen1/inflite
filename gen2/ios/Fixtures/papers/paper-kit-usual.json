@@ -1,0 +1,191 @@
+{
+ "at": "/fitness/progress/heart",
+ "title": "Heart",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "day",
+   "k": "deepDays",
+   "on": "25",
+   "items": [
+    {
+     "id": "21",
+     "short": "M",
+     "n": "21",
+     "said": "Monday 21 December"
+    },
+    {
+     "id": "22",
+     "short": "T",
+     "n": "22",
+     "said": "Tuesday 22 December"
+    },
+    {
+     "id": "23",
+     "short": "W",
+     "n": "23",
+     "said": "Wednesday 23 December"
+    },
+    {
+     "id": "24",
+     "short": "T",
+     "n": "24",
+     "said": "Thursday 24 December"
+    },
+    {
+     "id": "25",
+     "short": "F",
+     "n": "25",
+     "said": "Friday 25 December",
+     "off": true
+    },
+    {
+     "id": "26",
+     "short": "S",
+     "n": "26",
+     "said": "Saturday 26 December",
+     "off": true
+    },
+    {
+     "id": "27",
+     "short": "S",
+     "n": "27",
+     "said": "Sunday 27 December",
+     "off": true
+    }
+   ]
+  },
+  {
+   "id": "heart",
+   "k": "deep",
+   "mark": "ribbon",
+   "name": "Heart through Friday 25 December",
+   "inks": [
+    0.6
+   ],
+   "stops": [],
+   "rest": "",
+   "tall": 244,
+   "axis": [
+    {
+     "at": 0.25,
+     "label": "06:00"
+    },
+    {
+     "at": 0.5,
+     "label": "12:00"
+    },
+    {
+     "at": 0.75,
+     "label": "18:00"
+    }
+   ],
+   "figs": [],
+   "title": "Nothing yet today",
+   "text": "The last reading came at 22:40 yesterday.",
+   "usual": {
+    "label": "Where it usually is",
+    "middle": [
+     0.078,
+     0.078,
+     0.078,
+     0.078,
+     0.078,
+     0.078,
+     0.078,
+     0.078,
+     0.186,
+     0.186,
+     0.186,
+     0.186,
+     0.186,
+     0.186,
+     0.186,
+     0.186,
+     0.186,
+     0.186,
+     0.186,
+     0.186,
+     0.186,
+     0.186,
+     0.078,
+     0.078,
+     0.078
+    ],
+    "low": [
+     0.031,
+     0.031,
+     0.031,
+     0.031,
+     0.031,
+     0.031,
+     0.031,
+     0.031,
+     0.109,
+     0.109,
+     0.109,
+     0.109,
+     0.109,
+     0.109,
+     0.109,
+     0.109,
+     0.109,
+     0.109,
+     0.109,
+     0.109,
+     0.109,
+     0.109,
+     0.031,
+     0.031,
+     0.031
+    ],
+    "high": [
+     0.14,
+     0.14,
+     0.14,
+     0.14,
+     0.14,
+     0.14,
+     0.14,
+     0.14,
+     0.279,
+     0.279,
+     0.279,
+     0.279,
+     0.279,
+     0.279,
+     0.279,
+     0.279,
+     0.279,
+     0.279,
+     0.279,
+     0.279,
+     0.279,
+     0.279,
+     0.14,
+     0.14,
+     0.14
+    ]
+   },
+   "scale": {
+    "low": 42,
+    "high": 171,
+    "unit": "beats a minute"
+   }
+  },
+  {
+   "id": "see",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "yesterday",
+     "label": "See yesterday"
+    }
+   ]
+  }
+ ]
+}

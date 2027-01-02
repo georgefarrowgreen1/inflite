@@ -656,7 +656,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case ride(OutPart)
     case plan(PlanMore), done(DoneMore), kit(KitMore), planner(PlannerMore)
     case letter(LetterMore), invest(InvestMore), kept(KeptMore), late(LateMore)
-    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore), shelf(ShelfMore)
+    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore), shelf(ShelfMore), deep(DeepMore)
     case mind(MindPart)
   }
   let id: String
@@ -759,6 +759,7 @@ struct Part: Decodable, Equatable, Identifiable {
       if let p = try RoomMore.read(kind, from: decoder) { return .room(p) }
       if let p = try FitsMore.read(kind, from: decoder) { return .fits(p) }
       if let p = try ShelfMore.read(kind, from: decoder) { return .shelf(p) }
+      if let p = try DeepMore.read(kind, from: decoder) { return .deep(p) }
       return .other
     }
   }
@@ -776,7 +777,7 @@ private struct PartRead: Decodable {
   struct Whole: Error {}
   /// What a page would mislead without: its words and its warnings, what’s been typed, set or said on it, who it goes to, and what’s the whole of its page.
   // (not a `field`, whose own button goes with it, nor a `choose`, which is mostly how a page is looked at)
-  static let needed: Set<String> = ["say", "note", "write", "input", "people", "pick", "slide", "talk", "mind", "ride", "planner"]
+  static let needed: Set<String> = ["say", "note", "write", "input", "people", "pick", "slide", "talk", "mind", "ride", "planner", "ask1", "rows"]
   private enum Keys: String, CodingKey { case id, k }
 
   init(from decoder: Decoder) throws {
@@ -842,7 +843,7 @@ extension CardPart: Decodable {
 }
 
 extension Paper: Decodable {
-  private enum Keys: String, CodingKey { case at, title, says, look, scene, parts, acts, up, waiting, hello, menu, focus, hero }
+  private enum Keys: String, CodingKey { case at, title, says, look, scene, parts, acts, up, waiting, hello, menu, focus, hero, shape }
 
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
@@ -854,6 +855,8 @@ extension Paper: Decodable {
     hello = try c.decodeIfPresent([String].self, forKey: .hello)
     menu = try c.decodeIfPresent(Bool.self, forKey: .menu)
     focus = try c.decodeIfPresent(String.self, forKey: .focus)
+    // (one this app hasn’t got is laid out as any other sheet is)
+    shape = (try c.decodeIfPresent(String.self, forKey: .shape)).flatMap { SheetShape(rawValue: $0) }
     parts = try c.parts(.parts)
     // (what’s only how it looks, or another way back, isn’t missed)
     do { scene = try c.decodeIfPresent(Scene.self, forKey: .scene) } catch { if decoder.isStrict { throw error } }
@@ -888,6 +891,8 @@ struct Paper: Equatable {
   var focus: String?
   /// What a page about one thing begins with.
   var hero: Hero?
+  /// Which of the eight a sheet is. Without, it’s laid out as a page is.
+  var shape: SheetShape?
   /// One of the corner’s buttons couldn’t be read, so it isn’t there.
   var isShort = false
 
@@ -920,6 +925,8 @@ struct Paper: Equatable {
 /// The paths there are. Any page may be drawn by the app: `all` are the ones with a page made for them, and the rest are drawn from what’s read off the web’s.
 /// The web page says which it can’t be (`native.none`): Astra’s 3D garage.
 enum NativePaths {
+  /// What `can.native` says: the parts and pages there are, all in one number.
+  static let says = 14
   static let all = [
     "/", "/day/:id", "/week", "/week/:id", "/weather", "/fitness", "/fitness/season", "/fitness/routes", "/fitness/routes/:id", "/people", "/people/chat/:id", "/people/group/:id",
     "/library", "/ask", "/mail", "/money", "/settings", "/astra", "/astra/ride",
@@ -928,6 +935,7 @@ enum NativePaths {
     "/fitness/races", "/fitness/races/:id", "/fitness/gear", "/fitness/gear/:id", "/fitness/friends", "/fitness/routes/new",
     "/mail/new", "/money/held/:id", "/money/company", "/search", "/file/:id", "/space/:id", "/bin", "/weather/map", "/people/chat/:id/about", "/people/group/:id/about", "/welcome",
     "/astra/garage", "/astra/events", "/astra/event/:id", "/astra/times", "/astra/phone", "/settings/jobs", "/settings/jobs/:id", "/settings/likes", "/ask/checked/:id", "/settings/connections", "/settings/recovery", "/settings/storage", "/settings/look", "/settings/lock",
+    "/fitness/progress/training",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"

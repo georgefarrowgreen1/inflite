@@ -1,0 +1,636 @@
+{
+ "at": "/fitness/progress/training",
+ "title": "Training",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "parts": [
+  {
+   "id": "training",
+   "k": "deep",
+   "mark": "bars",
+   "name": "Training, 26 weeks",
+   "inks": [
+    0.03,
+    0.33,
+    0.84,
+    null
+   ],
+   "stops": [
+    {
+     "id": "2026-06-29",
+     "at": 0,
+     "values": [
+      0.702,
+      0.088,
+      0.093,
+      0
+     ],
+     "top": "19 h",
+     "foot": "29 Jun",
+     "figs": [
+      "15 h 6",
+      "1 h 54",
+      "2 h"
+     ],
+     "title": "Week of 29 June",
+     "text": "22 activities, 1,436 km",
+     "said": "Week of 29 June. 19 hours: 15 hours 6 minutes easy, 1 hour 54 minutes in the middle and 2 hours hard"
+    },
+    {
+     "id": "2026-07-06",
+     "at": 0.04,
+     "values": [
+      0,
+      0,
+      0,
+      0.942
+     ],
+     "top": "20 h 15",
+     "foot": "6 Jul",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 6 July",
+     "text": "23 activities, 1,531 km",
+     "said": "Week of 6 July. 20 hours 15 minutes: without power or heart rate"
+    },
+    {
+     "id": "2026-07-13",
+     "at": 0.08,
+     "values": [
+      0.507,
+      0.051,
+      0.047,
+      0
+     ],
+     "top": "13 h",
+     "foot": "13 Jul",
+     "figs": [
+      "10 h 54",
+      "1 h 6",
+      "1 h"
+     ],
+     "title": "Week of 13 July",
+     "text": "24 activities, 983 km",
+     "said": "Week of 13 July. 13 hours: 10 hours 54 minutes easy, 1 hour 6 minutes in the middle and 1 hour hard"
+    },
+    {
+     "id": "2026-07-20",
+     "at": 0.12,
+     "values": [
+      0,
+      0,
+      0,
+      0.872
+     ],
+     "top": "18 h 45",
+     "foot": "20 Jul",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 20 July",
+     "text": "25 activities, 1,418 km",
+     "said": "Week of 20 July. 18 hours 45 minutes: without power or heart rate"
+    },
+    {
+     "id": "2026-07-27",
+     "at": 0.16,
+     "values": [
+      0.712,
+      0.093,
+      0.102,
+      0
+     ],
+     "top": "19 h 30",
+     "foot": "27 Jul",
+     "figs": [
+      "15 h 18",
+      "2 h",
+      "2 h 12"
+     ],
+     "title": "Week of 27 July",
+     "text": "26 activities, 1,474 km",
+     "said": "Week of 27 July. 19 hours 30 minutes: 15 hours 18 minutes easy, 2 hours in the middle and 2 hours 12 minutes hard"
+    },
+    {
+     "id": "2026-08-03",
+     "at": 0.2,
+     "values": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "top": "21 h 30",
+     "foot": "3 Aug",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 3 August",
+     "text": "27 activities, 1,625 km",
+     "said": "Week of 3 August. 21 hours 30 minutes: without power or heart rate"
+    },
+    {
+     "id": "2026-08-10",
+     "at": 0.24,
+     "values": [
+      0.54,
+      0.056,
+      0.056,
+      0
+     ],
+     "top": "14 h",
+     "foot": "10 Aug",
+     "figs": [
+      "11 h 36",
+      "1 h 12",
+      "1 h 12"
+     ],
+     "title": "Week of 10 August",
+     "text": "28 activities, 1,058 km",
+     "said": "Week of 10 August. 14 hours: 11 hours 36 minutes easy, 1 hour 12 minutes in the middle and 1 hour 12 minutes hard"
+    },
+    {
+     "id": "2026-08-17",
+     "at": 0.28,
+     "values": [
+      0,
+      0,
+      0,
+      0.872
+     ],
+     "top": "18 h 45",
+     "foot": "17 Aug",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 17 August",
+     "text": "29 activities, 1,418 km",
+     "said": "Week of 17 August. 18 hours 45 minutes: without power or heart rate"
+    },
+    {
+     "id": "2026-08-24",
+     "at": 0.32,
+     "values": [
+      0.742,
+      0.093,
+      0.107,
+      0
+     ],
+     "top": "20 h 15",
+     "foot": "24 Aug",
+     "figs": [
+      "15 h 57",
+      "2 h",
+      "2 h 18"
+     ],
+     "title": "Week of 24 August",
+     "text": "30 activities, 1,531 km",
+     "said": "Week of 24 August. 20 hours 15 minutes: 15 hours 57 minutes easy, 2 hours in the middle and 2 hours 18 minutes hard"
+    },
+    {
+     "id": "2026-08-31",
+     "at": 0.36,
+     "values": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "top": "21 h 30",
+     "foot": "31 Aug",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 31 August",
+     "text": "31 activities, 1,625 km",
+     "said": "Week of 31 August. 21 hours 30 minutes: without power or heart rate"
+    },
+    {
+     "id": "2026-09-07",
+     "at": 0.4,
+     "values": [
+      0.502,
+      0.051,
+      0.051,
+      0
+     ],
+     "top": "13 h",
+     "foot": "7 Sep",
+     "figs": [
+      "10 h 48",
+      "1 h 6",
+      "1 h 6"
+     ],
+     "title": "Week of 7 September",
+     "text": "32 activities, 983 km",
+     "said": "Week of 7 September. 13 hours: 10 hours 48 minutes easy, 1 hour 6 minutes in the middle and 1 hour 6 minutes hard"
+    },
+    {
+     "id": "2026-09-14",
+     "at": 0.44,
+     "values": [
+      0,
+      0,
+      0,
+      0.791
+     ],
+     "top": "17 h",
+     "foot": "14 Sep",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 14 September",
+     "text": "33 activities, 1,285 km",
+     "said": "Week of 14 September. 17 hours: without power or heart rate"
+    },
+    {
+     "id": "2026-09-21",
+     "at": 0.48,
+     "values": [
+      0.691,
+      0.084,
+      0.098,
+      0
+     ],
+     "top": "18 h 45",
+     "foot": "21 Sep",
+     "figs": [
+      "14 h 51",
+      "1 h 48",
+      "2 h 6"
+     ],
+     "title": "Week of 21 September",
+     "text": "34 activities, 1,418 km",
+     "said": "Week of 21 September. 18 hours 45 minutes: 14 hours 51 minutes easy, 1 hour 48 minutes in the middle and 2 hours 6 minutes hard"
+    },
+    {
+     "id": "2026-09-28",
+     "at": 0.52,
+     "values": [
+      0,
+      0,
+      0,
+      0.942
+     ],
+     "top": "20 h 15",
+     "foot": "28 Sep",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 28 September",
+     "text": "35 activities, 1,531 km",
+     "said": "Week of 28 September. 20 hours 15 minutes: without power or heart rate"
+    },
+    {
+     "id": "2026-10-05",
+     "at": 0.56,
+     "values": [
+      0.505,
+      0.056,
+      0.056,
+      0
+     ],
+     "top": "13 h 15",
+     "foot": "5 Oct",
+     "figs": [
+      "10 h 51",
+      "1 h 12",
+      "1 h 12"
+     ],
+     "title": "Week of 5 October",
+     "text": "36 activities, 1,002 km",
+     "said": "Week of 5 October. 13 hours 15 minutes: 10 hours 51 minutes easy, 1 hour 12 minutes in the middle and 1 hour 12 minutes hard"
+    },
+    {
+     "id": "2026-10-12",
+     "at": 0.6,
+     "values": [
+      0,
+      0,
+      0,
+      0.826
+     ],
+     "top": "17 h 45",
+     "foot": "12 Oct",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 12 October",
+     "text": "37 activities, 1,342 km",
+     "said": "Week of 12 October. 17 hours 45 minutes: without power or heart rate"
+    },
+    {
+     "id": "2026-10-19",
+     "at": 0.64,
+     "values": [
+      0.686,
+      0.084,
+      0.102,
+      0
+     ],
+     "top": "18 h 45",
+     "foot": "19 Oct",
+     "figs": [
+      "14 h 45",
+      "1 h 48",
+      "2 h 12"
+     ],
+     "title": "Week of 19 October",
+     "text": "38 activities, 1,418 km",
+     "said": "Week of 19 October. 18 hours 45 minutes: 14 hours 45 minutes easy, 1 hour 48 minutes in the middle and 2 hours 12 minutes hard"
+    },
+    {
+     "id": "2026-10-26",
+     "at": 0.68,
+     "values": [
+      0,
+      0,
+      0,
+      0.942
+     ],
+     "top": "20 h 15",
+     "foot": "26 Oct",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 26 October",
+     "text": "39 activities, 1,531 km",
+     "said": "Week of 26 October. 20 hours 15 minutes: without power or heart rate"
+    },
+    {
+     "id": "2026-11-02",
+     "at": 0.72,
+     "values": [
+      0.53,
+      0.06,
+      0.06,
+      0
+     ],
+     "top": "14 h",
+     "foot": "2 Nov",
+     "figs": [
+      "11 h 24",
+      "1 h 18",
+      "1 h 18"
+     ],
+     "title": "Week of 2 November",
+     "text": "40 activities, 1,058 km",
+     "said": "Week of 2 November. 14 hours: 11 hours 24 minutes easy, 1 hour 18 minutes in the middle and 1 hour 18 minutes hard"
+    },
+    {
+     "id": "2026-11-09",
+     "at": 0.76,
+     "values": [
+      0,
+      0,
+      0,
+      0.826
+     ],
+     "top": "17 h 45",
+     "foot": "9 Nov",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 9 November",
+     "text": "41 activities, 1,342 km",
+     "said": "Week of 9 November. 17 hours 45 minutes: without power or heart rate"
+    },
+    {
+     "id": "2026-11-16",
+     "at": 0.8,
+     "values": [
+      0.693,
+      0.098,
+      0.116,
+      0
+     ],
+     "top": "19 h 30",
+     "foot": "16 Nov",
+     "figs": [
+      "14 h 54",
+      "2 h 6",
+      "2 h 30"
+     ],
+     "title": "Week of 16 November",
+     "text": "42 activities, 1,474 km",
+     "said": "Week of 16 November. 19 hours 30 minutes: 14 hours 54 minutes easy, 2 hours 6 minutes in the middle and 2 hours 30 minutes hard"
+    },
+    {
+     "id": "2026-11-23",
+     "at": 0.84,
+     "values": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "top": "21 h 30",
+     "foot": "23 Nov",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 23 November",
+     "text": "43 activities, 1,625 km",
+     "said": "Week of 23 November. 21 hours 30 minutes: without power or heart rate"
+    },
+    {
+     "id": "2026-11-30",
+     "at": 0.88,
+     "values": [
+      0.493,
+      0.063,
+      0.06,
+      0
+     ],
+     "top": "13 h 15",
+     "foot": "30 Nov",
+     "figs": [
+      "10 h 36",
+      "1 h 21",
+      "1 h 18"
+     ],
+     "title": "Week of 30 November",
+     "text": "44 activities, 1,002 km",
+     "said": "Week of 30 November. 13 hours 15 minutes: 10 hours 36 minutes easy, 1 hour 21 minutes in the middle and 1 hour 18 minutes hard"
+    },
+    {
+     "id": "2026-12-07",
+     "at": 0.92,
+     "values": [
+      0,
+      0,
+      0,
+      0.872
+     ],
+     "top": "18 h 45",
+     "foot": "7 Dec",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "Week of 7 December",
+     "text": "45 activities, 1,418 km",
+     "said": "Week of 7 December. 18 hours 45 minutes: without power or heart rate"
+    },
+    {
+     "id": "2026-12-14",
+     "at": 0.96,
+     "values": [
+      0.674,
+      0.128,
+      0.128,
+      0
+     ],
+     "top": "20 h",
+     "foot": "14 Dec",
+     "figs": [
+      "14 h 30",
+      "2 h 45",
+      "2 h 45"
+     ],
+     "said": "Week of 14 December. 20 hours: 14 hours 30 minutes easy, 2 hours 45 minutes in the middle and 2 hours 45 minutes hard"
+    },
+    {
+     "id": "2026-12-21",
+     "at": 1,
+     "values": [
+      0,
+      0,
+      0,
+      0.174
+     ],
+     "top": "3 h 45",
+     "foot": "21 Dec",
+     "figs": [
+      "",
+      "",
+      ""
+     ],
+     "title": "This week so far",
+     "text": "47 activities, 284 km",
+     "said": "This week. 3 hours 45 minutes: without power or heart rate"
+    }
+   ],
+   "rest": "2026-12-14",
+   "axis": [
+    {
+     "at": 0.2,
+     "label": "August"
+    },
+    {
+     "at": 0.56,
+     "label": "October"
+    },
+    {
+     "at": 0.92,
+     "label": "December"
+    }
+   ],
+   "figs": [
+    {
+     "id": "easy",
+     "label": "Easy",
+     "ink": 0.03,
+     "part": 0
+    },
+    {
+     "id": "middle",
+     "label": "Middle",
+     "ink": 0.33,
+     "part": 1
+    },
+    {
+     "id": "hard",
+     "label": "Hard",
+     "ink": 0.84,
+     "part": 2
+    }
+   ],
+   "title": "About 18 and a half hours a week",
+   "text": "Mostly easy, which is how it should be.",
+   "scale": {
+    "low": 0,
+    "high": 21.5,
+    "unit": "hours"
+   }
+  },
+  {
+   "id": "mix",
+   "k": "deepSplit",
+   "title": "The last half year",
+   "end": "216 h",
+   "items": [
+    {
+     "id": "easy",
+     "part": 0.7931,
+     "ink": 0.03,
+     "value": "172 h easy",
+     "label": "79%"
+    },
+    {
+     "id": "middle",
+     "part": 0.0999,
+     "ink": 0.33,
+     "value": "22 h middle",
+     "label": "10%"
+    },
+    {
+     "id": "hard",
+     "part": 0.1071,
+     "ink": 0.84,
+     "value": "23 h hard",
+     "label": "11%"
+    }
+   ],
+   "text": "Easy is when you can still talk. Hard is about as much as you could hold for an hour, and above. Another 238 h had no power or heart rate."
+  },
+  {
+   "id": "row",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "row",
+     "value": "104",
+     "label": "weeks in a row",
+     "text": "Two or more in each.",
+     "said": "104 weeks in a row with two or more in each."
+    },
+    {
+     "id": "plan",
+     "value": "94%",
+     "label": "of your plan done",
+     "marks": "dddddldddmddddldddddddmddddlddmddddddldddddddddd",
+     "text": "4 shorter or easier, 3 missed",
+     "said": "You did 45 of the 48 sessions planned, four of them shorter or easier."
+    }
+   ]
+  }
+ ]
+}

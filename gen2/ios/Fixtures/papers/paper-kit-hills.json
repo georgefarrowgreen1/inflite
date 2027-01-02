@@ -1,0 +1,340 @@
+{
+ "at": "/fitness/season/what-if",
+ "title": "What if?",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "what",
+   "k": "choose",
+   "label": "What if",
+   "on": "lose",
+   "items": [
+    {
+     "id": "lose",
+     "label": "Lose a week"
+    },
+    {
+     "id": "away",
+     "label": "Away"
+    },
+    {
+     "id": "more",
+     "label": "More time"
+    },
+    {
+     "id": "ill",
+     "label": "I’m ill"
+    }
+   ]
+  },
+  {
+   "id": "hills",
+   "k": "deep",
+   "mark": "hills",
+   "name": "Your fitness to race day",
+   "inks": [
+    0.33,
+    1
+   ],
+   "rest": "15",
+   "axis": [
+    {
+     "at": 0.03,
+     "label": "Now"
+    },
+    {
+     "at": 0.9,
+     "label": "Race day"
+    }
+   ],
+   "figs": [
+    {
+     "id": "plan",
+     "label": "With your plan",
+     "ink": 0.33,
+     "part": 0
+    },
+    {
+     "id": "lose",
+     "label": "If you lose it",
+     "ink": 1,
+     "part": 1
+    }
+   ],
+   "spans": [
+    {
+     "from": 0.16,
+     "to": 0.22,
+     "label": "Week of 11 January"
+    }
+   ],
+   "title": "3 less on the day",
+   "text": "Fell Hundred is Sunday 4 April. You’d still be ready for it.",
+   "scale": {
+    "low": 37,
+    "high": 54,
+    "unit": "fitness"
+   },
+   "stops": [
+    {
+     "id": "0",
+     "at": 0,
+     "values": [
+      0.176,
+      0.176
+     ],
+     "foot": "Week 1",
+     "figs": [
+      "40",
+      "40"
+     ],
+     "said": "Week 1. 40 with your plan, 40 if you lose it"
+    },
+    {
+     "id": "1",
+     "at": 0.063,
+     "values": [
+      0.224,
+      0.224
+     ],
+     "foot": "Week 2",
+     "figs": [
+      "41",
+      "41"
+     ],
+     "said": "Week 2. 41 with your plan, 41 if you lose it"
+    },
+    {
+     "id": "2",
+     "at": 0.125,
+     "values": [
+      0.271,
+      0.271
+     ],
+     "foot": "Week 3",
+     "figs": [
+      "42",
+      "42"
+     ],
+     "said": "Week 3. 42 with your plan, 42 if you lose it"
+    },
+    {
+     "id": "3",
+     "at": 0.188,
+     "values": [
+      0.318,
+      0.318
+     ],
+     "foot": "Week 4",
+     "figs": [
+      "42",
+      "42"
+     ],
+     "said": "Week 4. 42 with your plan, 42 if you lose it"
+    },
+    {
+     "id": "4",
+     "at": 0.25,
+     "values": [
+      0.365,
+      0.188
+     ],
+     "foot": "Week 5",
+     "figs": [
+      "43",
+      "40"
+     ],
+     "said": "Week 5. 43 with your plan, 40 if you lose it"
+    },
+    {
+     "id": "5",
+     "at": 0.313,
+     "values": [
+      0.412,
+      0.235
+     ],
+     "foot": "Week 6",
+     "figs": [
+      "44",
+      "41"
+     ],
+     "said": "Week 6. 44 with your plan, 41 if you lose it"
+    },
+    {
+     "id": "6",
+     "at": 0.375,
+     "values": [
+      0.459,
+      0.282
+     ],
+     "foot": "Week 7",
+     "figs": [
+      "45",
+      "42"
+     ],
+     "said": "Week 7. 45 with your plan, 42 if you lose it"
+    },
+    {
+     "id": "7",
+     "at": 0.438,
+     "values": [
+      0.506,
+      0.329
+     ],
+     "foot": "Week 8",
+     "figs": [
+      "46",
+      "43"
+     ],
+     "said": "Week 8. 46 with your plan, 43 if you lose it"
+    },
+    {
+     "id": "8",
+     "at": 0.5,
+     "values": [
+      0.553,
+      0.376
+     ],
+     "foot": "Week 9",
+     "figs": [
+      "46",
+      "43"
+     ],
+     "said": "Week 9. 46 with your plan, 43 if you lose it"
+    },
+    {
+     "id": "9",
+     "at": 0.563,
+     "values": [
+      0.6,
+      0.424
+     ],
+     "foot": "Week 10",
+     "figs": [
+      "47",
+      "44"
+     ],
+     "said": "Week 10. 47 with your plan, 44 if you lose it"
+    },
+    {
+     "id": "10",
+     "at": 0.625,
+     "values": [
+      0.647,
+      0.471
+     ],
+     "foot": "Week 11",
+     "figs": [
+      "48",
+      "45"
+     ],
+     "said": "Week 11. 48 with your plan, 45 if you lose it"
+    },
+    {
+     "id": "11",
+     "at": 0.688,
+     "values": [
+      0.694,
+      0.518
+     ],
+     "foot": "Week 12",
+     "figs": [
+      "49",
+      "46"
+     ],
+     "said": "Week 12. 49 with your plan, 46 if you lose it"
+    },
+    {
+     "id": "12",
+     "at": 0.75,
+     "values": [
+      0.741,
+      0.565
+     ],
+     "foot": "Week 13",
+     "figs": [
+      "50",
+      "47"
+     ],
+     "said": "Week 13. 50 with your plan, 47 if you lose it"
+    },
+    {
+     "id": "13",
+     "at": 0.813,
+     "values": [
+      0.788,
+      0.612
+     ],
+     "foot": "Week 14",
+     "figs": [
+      "50",
+      "47"
+     ],
+     "said": "Week 14. 50 with your plan, 47 if you lose it"
+    },
+    {
+     "id": "14",
+     "at": 0.875,
+     "values": [
+      0.835,
+      0.659
+     ],
+     "foot": "Week 15",
+     "figs": [
+      "51",
+      "48"
+     ],
+     "said": "Week 15. 51 with your plan, 48 if you lose it"
+    },
+    {
+     "id": "15",
+     "at": 0.938,
+     "values": [
+      0.882,
+      0.706
+     ],
+     "foot": "Race day",
+     "figs": [
+      "52",
+      "49"
+     ],
+     "said": "Week 16. 52 with your plan, 49 if you lose it"
+    },
+    {
+     "id": "16",
+     "at": 1,
+     "values": [
+      0.929,
+      0.753
+     ],
+     "foot": "Week 17",
+     "figs": [
+      "53",
+      "50"
+     ],
+     "said": "Week 17. 53 with your plan, 50 if you lose it"
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "keep",
+     "label": "Keep my plan"
+    },
+    {
+     "id": "away",
+     "label": "Say I’m away that week",
+     "kind": "go"
+    }
+   ]
+  }
+ ],
+ "says": "Your fitness on race day"
+}
