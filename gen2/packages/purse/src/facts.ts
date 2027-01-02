@@ -11,7 +11,7 @@ export interface Account { key: string; name: string; first: number; /** how far
 export const FRESH = 3;
 export interface Facts {
   today: number; zone: string; me: string; /** in order of day, each once, and none after `end` */ all: P[]; accounts: Account[]; live: Account[]; seen: number; behind: number; /** the last day that's counted */ end: number; /** by hand and not since read, whether counted or not */ hand: P[];
-  sortOf(p: P): P['sort']; /** it only went between their own accounts */ isMoved(p: P): boolean; rules: Rules; /** the other side of it, in another of their accounts */ pair: Map<P, P>; /** one by its id, of those that are counted */ one(id: string): P | undefined;
+  sortOf(p: P): P['sort']; /** it only went between their own accounts */ isMoved(p: P): boolean; /** they've said what it was, or what everything to that payee is, though it may be none of the sorts there are */ isSaid(p: P): boolean; rules: Rules; /** the other side of it, in another of their accounts */ pair: Map<P, P>; /** one by its id, of those that are counted */ one(id: string): P | undefined;
 }
 const byDay = (a: P, b: P) => a.day - b.day || (a.id < b.id ? -1 : 1), accountKey = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-');
 /** Pairs of the same money within three days of each other, looked for by the day so that a great many at one price are still quick. */
@@ -42,8 +42,8 @@ export function factsOf(o: PurseIn, rules: Rules): Facts {
   const single = hand.filter((p) => left.has(p)), all = [...read, ...single].filter((p) => p.day <= end).sort(byDay);
   // ---- the same money out of one of their accounts and into another
   const pair = new Map<P, P>(); if (accounts.length > 1) { const mine = all.filter((p) => p.account !== null), pairs = near(mine.filter((p) => p.amount < 0), mine.filter((p) => p.amount > 0), (p) => Math.abs(p.amount), (a, b) => a.account !== b.account); for (const [a, b] of joined(pairs)) { pair.set(a, b); pair.set(b, a); } }
-  let ids: Map<string, P> | undefined; const sorted = (p: P) => p.sort === undefined ? p.sort = sortOf(p.x, rules) : p.sort;
-  return { today, zone: o.zone, me: o.me, all, accounts, live, seen, behind, end, hand: single, rules, pair, one: (id) => (ids ??= new Map(all.map((p) => [p.id, p]))).get(id), sortOf: sorted, isMoved: (p) => { const s = sorted(p); return s?.id === 'moved' || (pair.has(p) && s?.by !== 'you'); } };
+  const said = (p: P) => !!p.x.data.sort || rules.said.has(p.key); let ids: Map<string, P> | undefined; const sorted = (p: P) => p.sort === undefined ? p.sort = sortOf(p.x, rules) : p.sort;
+  return { today, zone: o.zone, me: o.me, all, accounts, live, seen, behind, end, hand: single, rules, pair, one: (id) => (ids ??= new Map(all.map((p) => [p.id, p]))).get(id), sortOf: sorted, isSaid: said, isMoved: (p) => sorted(p)?.id === 'moved' || (pair.has(p) && !said(p)) };
 }
 /** The one most of their payments are in, of the last six months if there are any: never this month's alone, which a holiday would turn. */
 export function currencyOf(f: Pick<Facts, 'all' | 'today'>, bills: Cash[]): string {

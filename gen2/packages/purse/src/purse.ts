@@ -60,7 +60,7 @@ function yearOf(f: Facts, spans: Spans, whole: (s: Span) => boolean, currency: s
   return { months: [...its, { id: now.id, name: now.name, kept: spans.months ? left : kept(now) ?? 0, going: true as const }], kept: sum(full.filter((x) => x.id >= from).map((x) => x.kept!)), from, sure: !round.some((r) => asksMoved(f, r) !== null) };
 }
 /** Something that comes round, £50 or more, that may be savings: nobody's sorted it, and if the bank says anything of it, it's only that it was sent. */
-function asksMoved(f: Facts, r: Found): P | null { const p = f.one(r.payments[0]!)!; return -r.amount >= (hundred(r.currency) ? 5000 : 50) && !f.sortOf(p) ? p : null; }
+function asksMoved(f: Facts, r: Found): P | null { const p = f.one(r.payments[0]!)!; return -r.amount >= (hundred(r.currency) ? 5000 : 50) && !f.sortOf(p) && !f.isSaid(p) ? p : null; }
 /** What's being put by, or what could be: for the soonest bill a good way off that's worth it, and for one at a time. */
 function byOf(f: Facts, pay: Payday, put: Putting[], ahead: Purse['ahead'], currency: string, o: PurseIn): Purse['by'] {
   const going = put.find((x) => !x.paid); if (going) return { id: going.b.x.id, title: going.b.x.title, each: going.each, on: going.tasks.map((t) => t.due!.slice(0, 10)), tasks: going.tasks.map((t) => t.id), done: going.tasks.filter((t) => t.done).length };
