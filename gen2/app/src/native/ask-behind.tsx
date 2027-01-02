@@ -1,5 +1,5 @@
 // What's behind Ask, for the app to draw from 14 on: what was asked before, what it remembers, the model here, and a conversation gone back to. All of it is on this phone, and what each thing does is the web's own page's (../screens/ask/pages.tsx).
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { say as pass } from '@inflite/ui';
 import { me, online, useRoute } from '../data.ts';
 import { useUnlock } from '../parts/locked.tsx';
@@ -25,8 +25,8 @@ function Earlier({ at, say }: MakerProps) {
 }
 
 function Memory({ at, say }: MakerProps) {
-  const m = memory.value, [text, write] = useState(''), [busy, set] = useState(false), [wrong, tell] = useState(''), shell = useShellSaid(at), lock = useUnlock(async () => { await reread(); }); useEffect(() => { void recall(true); }, []);
-  const add = async () => { if (!text.trim() || busy) return; set(true); tell(''); const why = await remember(text); set(false); if (why) tell(why); else { write(''); pass('Remembered'); } };
+  const m = memory.value, [text, write] = useState(''), [busy, set] = useState(false), [wrong, tell] = useState(''), going = useRef(false), shell = useShellSaid(at), lock = useUnlock(async () => { await reread(); }); useEffect(() => { void recall(true); }, []);
+  const add = async () => { if (!text.trim() || going.current) return; going.current = true; set(true); tell(''); const why = await remember(text); going.current = false; set(false); if (why) tell(why); else { write(''); pass('Remembered'); } };
   const rows = m?.state === 'open' ? m.rows : [], drop = async (f: { id: string; text: string }) => { await forget([f.id]); pass('Forgotten', () => { void remember(f.text); }); };
   // (opening it may ask for more than a passkey, and that's a sheet of its own, so it's drawn here)
   usePaper(say, !m ? undefined : m.state === 'open' ? memoryPage({ is: 'open', rows: m.rows, most: MOST, longest: LONGEST, text, busy, ...(wrong ? { wrong } : {}), notes: shell }) : m.state === 'off' ? memoryPage({ is: 'off', why: m.why ?? '', notes: shell }) : memoryPage({ is: m.state === 'none' ? 'none' : 'locked', busy: lock.busy, notes: shell }), {

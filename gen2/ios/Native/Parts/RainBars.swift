@@ -49,9 +49,15 @@ private struct RainBar: View {
   let step: RainBit.Step
   let tall: CGFloat
 
+  /// Another layer’s own colour, or the rain’s.
+  private var ink: Color {
+    if let its = step.ink, let hex = UInt32(its, radix: 16) { return Glow.hex(hex) }
+    return RainInk.bar(step.how, snow: step.snow == true)
+  }
+
   var body: some View {
     let high: CGFloat = step.how == 0 ? 5 : max(8, CGFloat(step.high) * tall)
-    Capsule().fill(step.ink.flatMap { UInt32($0, radix: 16) }.map { Glow.hex($0) } ?? RainInk.bar(step.how, snow: step.snow == true)).frame(height: high).frame(maxWidth: 11).padding(.horizontal, 1.5)
+    Capsule().fill(ink).frame(height: high).frame(maxWidth: 11).padding(.horizontal, 1.5)
   }
 }
 

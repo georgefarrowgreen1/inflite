@@ -332,7 +332,8 @@
      "sums": []
     }
    ],
-   "rest": 10
+   "rest": 10,
+   "look": "way:at"
   },
   {
    "id": "pick:Day",

@@ -9,6 +9,7 @@ struct NearAddView: View {
   @State private var held: (from: Double, to: Double, pull: NearSums.Pull)?
   /// The first hour that’s shown. Nil: what’s being put in is in the middle.
   @State private var first: Double?
+  @GestureState private var isDown = false
   @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -30,6 +31,7 @@ struct NearAddView: View {
     .padding(.horizontal, FitsRoom.side)
     .onChange(of: part.from) { done() }
     .onChange(of: part.to) { done() }
+    .onChange(of: isDown) { _, now in if !now { lost() } }
     .task(id: held == nil ? mine?.from ?? -1 : -2) {
       // (it couldn’t be put there, and the sheet never said so)
       guard held == nil, mine != nil else { return }
@@ -127,6 +129,7 @@ struct NearAddView: View {
 
   private func pulling(_ pull: NearSums.Pull) -> some Gesture {
     DragGesture(minimumDistance: 4, coordinateSpace: .global)
+      .updating($isDown) { _, down, _ in down = true }
       .onChanged { drag in
         if held == nil {
           first = top
@@ -152,6 +155,15 @@ struct NearAddView: View {
   private func tell(_ next: (from: Double, to: Double), _ pull: NearSums.Pull) {
     if pull != .foot { native.press(part.press.from, value: NearSums.clock(next.from)) }
     if pull != .all { native.press(part.press.to, value: NearSums.clock(next.to)) }
+  }
+  /// It was taken from under the finger and not let go: it goes back to where it was.
+  private func lost() {
+    guard held != nil else { return }
+    withAnimation(still ? nil : Animation.page) {
+      held = nil
+      mine = nil
+      first = nil
+    }
   }
   private func done() {
     guard held == nil else { return }

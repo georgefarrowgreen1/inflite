@@ -267,9 +267,9 @@ struct NearBubble: View {
       .padding(.vertical, 8)
       .frame(minHeight: 36)
       .glass(18)
-      .frame(maxWidth: max(80, wide - 2 * Room.side), alignment: .leading)
-      .fixedSize()
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { own = $0 }
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: max(80, wide - 2 * Room.side), alignment: .leading)
       .offset(x: CGFloat(NearSums.left(Double(min(own, wide - 2 * Room.side)), over: Double(x), in: Double(wide), side: Double(Room.side))))
       .frame(maxWidth: .infinity, alignment: .leading)
       .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -393,8 +393,19 @@ struct NearTurn: View {
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
+    // (a place with a long name has the room, and the days either side of it are only their arrows)
+    ViewThatFits(in: .horizontal) {
+      row(isNamed: true)
+      row(isNamed: false)
+    }
+    .frame(height: 44)
+    .glass(22)
+    .sensoryFeedback(.selection, trigger: turn.label)
+  }
+
+  private func row(isNamed: Bool) -> some View {
     HStack(spacing: 0) {
-      way(turn.before, "back", leads: true)
+      way(turn.before, "back", leads: true, isNamed: isNamed)
       VStack(spacing: 0) {
         Text(turn.label).font(.body.weight(.semibold)).foregroundStyle(Ink.main).contentTransition(still ? .identity : .opacity)
         Text(turn.text).font(.caption).foregroundStyle(Ink.soft)
@@ -404,27 +415,25 @@ struct NearTurn: View {
       .layoutPriority(1)
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
-      way(turn.after, "next", leads: false)
+      way(turn.after, "next", leads: false, isNamed: isNamed)
     }
-    .frame(height: 44)
-    .glass(22)
-    .sensoryFeedback(.selection, trigger: turn.label)
   }
 
-  @ViewBuilder private func way(_ act: Act?, _ glyph: String, leads: Bool) -> some View {
+  @ViewBuilder private func way(_ act: Act?, _ glyph: String, leads: Bool, isNamed: Bool) -> some View {
     if let act {
       Button { native.press(act) } label: {
         HStack(spacing: 5) {
           if leads { Glyph(glyph, size: 13) }
-          Text(act.label).font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
+          if isNamed { Text(act.label).font(.subheadline).lineLimit(1) }
           if !leads { Glyph(glyph, size: 13) }
         }
         .foregroundStyle(Ink.main)
         .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: leads ? .leading : .trailing)
+        .frame(minWidth: 44, maxWidth: .infinity, minHeight: 44, alignment: leads ? .leading : .trailing)
         .contentShape(Rectangle())
       }
       .buttonStyle(Pressing())
-    } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+      .accessibilityLabel(act.label)
+    } else { Color.clear.frame(minWidth: 12, maxWidth: .infinity, maxHeight: 1) }
   }
 }

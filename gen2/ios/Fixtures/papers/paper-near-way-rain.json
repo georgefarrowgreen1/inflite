@@ -3617,6 +3617,7 @@
     }
    ],
    "rest": 10,
+   "look": "way:at",
    "own": 10,
    "press": "way:go",
    "word": "Move the ride to"

@@ -34,7 +34,7 @@ export interface NearWay {
   /** how high it is, 0 to 1, evenly along it. None: it isn't known, and it's drawn flat */ heights: number[]; /** “46 km” */ far: string;
   starts: { time: string; /** “back by 12:22” */ back: string; title: string; text?: string; /** what they'd miss, or that it's dark */ bad?: string; /** “24 km/h” and which way it blows to, in degrees from up */ wind?: string; to?: number;
     /** how it meets them, from the start to the end of it */ spans: { to: number; as: 'against' | 'across' | 'behind' }[]; /** “11:20, 20 km, 6°” and “Wind against you” */ stops: { at: number; says: string; under: string }[]; sums: { as: 'against' | 'across' | 'behind'; value: string; label: string }[] }[];
-  /** the one it opens at, and the ride's own */ rest: number; own?: number; /** what's done with one: “Leave at” is said before its time. None: nothing is, from here */ press?: string; word?: string; busy?: true;
+  /** the one it opens at, and the ride's own */ rest: number; own?: number; /** told of the one that's been moved to, so that what's under it goes by the same */ look?: string; /** what's done with one: “Leave at” is said before its time. None: nothing is, from here */ press?: string; word?: string; busy?: true;
 }
 /** The day something's being put in, with what's on already and the new thing in it, to be moved up and down. Each end is told as `HH:MM`, as its own field would be. */
 export interface NearAdd {

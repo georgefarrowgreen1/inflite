@@ -136,7 +136,27 @@ final class NearTests: XCTestCase {
         if let last = start.spans.last { XCTAssertEqual(last.to, 1, accuracy: 0.002, start.time) }
       }
       XCTAssertEqual(its.press == nil, its.word == nil, name)
+      // (the page is told of the one that’s moved to)
+      XCTAssertEqual(its.look, "way:at", name)
     }
+  }
+  func testWhatHasNothingInItIsNeverDrawnAsIfItHad() throws {
+    // (no time to leave at: it’s never read, so that nothing looks for one that isn’t there)
+    var none = try file("near-way")
+    var parts = try XCTUnwrap(none["parts"] as? [[String: Any]])
+    parts[0]["starts"] = [[String: Any]]()
+    none["parts"] = parts
+    XCTAssertThrowsError(try Paper.read(none))
+    // (and a day with nothing in it isn’t said to be one)
+    var yes = try file("near-yes")
+    var its = try XCTUnwrap(yes["parts"] as? [[String: Any]])
+    for n in its.indices where its[n]["k"] as? String == "nearYes" {
+      var day = try XCTUnwrap(its[n]["day"] as? [String: Any])
+      day["blocks"] = [[String: Any]]()
+      its[n]["day"] = day
+    }
+    yes["parts"] = its
+    for part in try Paper.read(yes).parts { if case .near(.yes(let one)) = part.what { XCTAssertNil(one.day) } }
   }
   func testHowHighItIsBetweenTwoHeights() {
     XCTAssertEqual(NearSums.rise(0.25, [0, 1, 0]), 0.5, accuracy: 0.001)

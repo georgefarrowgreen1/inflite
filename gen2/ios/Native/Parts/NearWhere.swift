@@ -26,7 +26,7 @@ struct NearWhere: View {
         ForEach(rings, id: \.id) { ring in
           MapPolygon(coordinates: ring.all).foregroundStyle(ink.opacity(0.36)).stroke(ink, lineWidth: 3)
         }
-        Marker(map.place, systemImage: "house.fill", coordinate: here).tint(Glow.accent)
+        Annotation(map.place, coordinate: here) { NearHere() }
       }
       .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
       .allowsHitTesting(false)
@@ -39,5 +39,12 @@ struct NearWhere: View {
     .accessibilityLabel("Where the \(name.lowercased()) warning covers, with \(map.place) on it")
     .accessibilityHint("Opens the map")
     .accessibilityAddTraits(.isButton)
+  }
+}
+
+/// The place it’s for: a dot, as it’s only home where they’ve said so.
+private struct NearHere: View {
+  var body: some View {
+    Circle().fill(Ink.main).frame(width: 13, height: 13).overlay { Circle().strokeBorder(Color.white, lineWidth: 2.5) }.shadow(color: .black.opacity(0.25), radius: 3, y: 1)
   }
 }

@@ -3606,6 +3606,7 @@
     }
    ],
    "rest": 10,
+   "look": "way:at",
    "press": "way:go",
    "word": "Plan a ride for"
   },

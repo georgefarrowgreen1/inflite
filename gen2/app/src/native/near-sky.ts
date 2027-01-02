@@ -43,10 +43,12 @@ export const keyOf = (w: { id?: string; title: string; from: string }): string =
 export const warnedHref = (spot: Spot | null, w: Parameters<typeof keyOf>[0]): string => { const at = spotHref(spot ?? {}); return `${at}${at.includes('?') ? '&' : '?'}warning=${encodeURIComponent(keyOf(w))}`; };
 /** "Yellow warning of wind", "Amber rain warning", "Wind": what it's for, without its colour, which is beside it. */
 export const forWhat = (title: string): string => { const t = title.replace(/[.\s]+$/, '').replace(/^(?:yellow|amber|orange|red|moderate|severe|extreme)\s+/i, ''), m = /^(?:weather\s+)?warning\s+(?:of|for)\s+(.+)$/i.exec(t) ?? /^(.+?)\s+warning$/i.exec(t); return cap((m ? m[1]! : t).trim()); };
-/** The issuer's own first sentence where it's short enough to be large, and the rest of theirs under that. Nothing in either is ours. */
+/** Where the first sentence of it ends, and what follows starts: never in the middle of "60.5 mph", "9 a.m. on Friday" or "No. 12". */
+function endOf(x: string): [number, number] { for (const m of x.matchAll(/[.!?]+(?=\s|$)|\n/g)) { const at = m.index, rest = x.slice(at + m[0].length); if (m[0] === '.' && rest.trim() && (/^\s+[a-z\d]/.test(rest) || /(?:^|\s)\S*\.\S*$/.test(x.slice(Math.max(0, at - 12), at)))) continue; return [at, at + m[0].length]; } return [x.length, x.length]; }
+/** The issuer's own first sentence where it's short enough to be large, and the rest of theirs under that. Nothing in either is ours, and no word of theirs is lost. */
 export function theirWords(text?: string, advice?: string): { title: string; text: string[] } {
-  const all = [advice, text].map((x) => x?.trim()).filter((x): x is string => !!x), from = all.findIndex((x) => /^[^.!?\n]{6,60}[.!?\n]/.test(`${x}.`)); if (from < 0) return { title: '', text: all };
-  const it = all[from]!, m = /^([^.!?\n]{6,60})(?:[.!?\n]+\s*|$)([\s\S]*)$/.exec(it)!; return { title: m[1]!.trim(), text: [m[2]!.trim(), ...all.filter((_, i) => i !== from)].flatMap((x) => x.split(/\n{2,}/)).map((x) => x.trim()).filter(Boolean) };
+  const all = [advice, text].map((x) => x?.trim()).filter((x): x is string => !!x), ends = all.map(endOf), from = ends.findIndex(([n]) => n >= 6 && n <= 60), apart = (x: string[]) => x.flatMap((y) => y.split(/\n{2,}/)).map((y) => y.trim()).filter(Boolean); if (from < 0) return { title: '', text: apart(all) };
+  const it = all[from]!, [end, next] = ends[from]!; return { title: it.slice(0, end).trim(), text: apart([it.slice(next), ...all.filter((_, i) => i !== from)]) };
 }
 export interface WarnAsked { f: Fcast; w: Fcast['warnings'][number]; /** the same one as the map has it, with where it covers */ on?: Warning; now: number; u: Units; spot: Spot | null; /** what of theirs is in it, when they've said they want that known */ mine: Row[]; notes: Part[] }
 /** The bar along its days: as much of it as there are hours for, and never less than a day. */

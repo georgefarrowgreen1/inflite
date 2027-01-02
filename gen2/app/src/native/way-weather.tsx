@@ -9,9 +9,9 @@ import { wayPart } from './near-way.ts';
 
 const NAME = 'way';
 function Drawn({ x, heights }: { x: Starts; heights?: number[] }) {
-  const { riding, range, at, own, mine, busy, fixed, go } = x, day = riding.along.day, zone = riding.along.zone, u = units.value;
-  const part = useMemo(() => wayPart({ riding, range, at, mine, busy, goes: !!go, instant: (t) => Date.parse(instantOn(zone, day, t)), u, ...(own ? { own } : {}), ...(heights ? { heights } : {}), ...(fixed ? { fixed } : {}) }), [riding, range.first, range.last, at, own, mine, busy, !go, u, heights]);
-  useLayoutEffect(() => keepOwn(NAME, { set: first({ id: 'way', k: 'nearWay', ...part }), does: { 'way:go': (time) => { if (time && part.starts.some((s) => s.time === time)) go?.(time); } } }));
+  const { riding, range, at, own, mine, busy, go, look } = x, day = riding.along.day, zone = riding.along.zone, u = units.value;
+  const part = useMemo(() => wayPart({ riding, range, at, mine, busy, goes: !!go, instant: (t) => Date.parse(instantOn(zone, day, t)), u, ...(own ? { own } : {}), ...(heights ? { heights } : {}) }), [riding, range.first, range.last, at, own, mine, busy, !go, u, heights]);
+  useLayoutEffect(() => keepOwn(NAME, { set: first({ id: 'way', k: 'nearWay', ...part }), does: { 'way:go': (time) => { if (time && part.starts.some((s) => s.time === time)) go?.(time); }, 'way:at': (time) => { if (time && part.starts.some((s) => s.time === time)) look(time); } } }));
   // (the number has it read again when any of it's changed)
   return <span data-near={NAME} data-n={`${day} ${at} ${part.starts.length} ${busy} ${riding.along.updated ?? ''} ${riding.busy.length}`} hidden />;
 }

@@ -21,6 +21,14 @@ struct NearWayView: View {
       if let press = part.press, let word = part.word, near != part.own { go(press, "\(word) \(its.time)", its.time) }
     }
     .onChange(of: part.rest) { withAnimation(still ? nil : Animation.page) { at = nil } }
+    // (another day has times of its own)
+    .onChange(of: part.starts) { at = nil }
+    .task(id: at) {
+      // (once it rests there the page is told, so that what’s under this goes by the same time)
+      guard let at, at != part.rest, part.starts.indices.contains(at), let look = part.look else { return }
+      try? await Task.sleep(nanoseconds: 300_000_000)
+      if !Task.isCancelled, part.starts.indices.contains(at) { native.press(look, value: part.starts[at].time) }
+    }
   }
 
   private func words(_ its: NearWayPart.Start) -> some View {
@@ -164,9 +172,9 @@ private struct NearWayBubble: View {
     .padding(.horizontal, 15)
     .padding(.vertical, 9)
     .glass(18)
-    .frame(maxWidth: max(80, wide - 2 * Room.side), alignment: .leading)
-    .fixedSize()
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { own = $0 }
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: max(80, wide - 2 * Room.side), alignment: .leading)
     .offset(x: CGFloat(NearSums.left(Double(min(own, wide - 2 * Room.side)), over: Double(x), in: Double(wide), side: Double(Room.side))))
     .frame(maxWidth: .infinity, alignment: .leading)
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)

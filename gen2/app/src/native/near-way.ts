@@ -16,7 +16,7 @@ const clock = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)), tw
 /** Every quarter of an hour there is to leave at, and the ride's own time where that's between two. */
 export function timesOf(range: { first: string; last: string }, own?: string): string[] { const out: number[] = [], a = clock(range.first), b = clock(range.last); for (let m = a; m <= b; m += 15) out.push(m); if (own && !out.includes(clock(own))) { out.push(clock(own)); out.sort((x, y) => x - y); } return out.map((m) => `${two(Math.floor(m / 60))}:${two(m % 60)}`); }
 
-export interface WayIn { riding: Riding; range: { first: string; last: string }; at: string; own?: string; mine: boolean; fixed?: string; busy?: boolean; goes: boolean; heights?: readonly number[]; u?: Units; /** the time there, on that day, as ms */ instant: (time: string) => number }
+export interface WayIn { riding: Riding; range: { first: string; last: string }; at: string; own?: string; mine: boolean; busy?: boolean; goes: boolean; heights?: readonly number[]; u?: Units; /** the time there, on that day, as ms */ instant: (time: string) => number }
 export function wayPart(x: WayIn): NearWay {
   const { riding: r, u } = x, k = r.distance / (lengthOf(r.line) || 1), all = r.asked.map((s, i) => ({ at: s.at, hours: r.along.spots[i]?.hours ?? [] })), times = timesOf(x.range, x.own);
   const starts = times.map((time): NearWay['starts'][number] => {
@@ -28,5 +28,5 @@ export function wayPart(x: WayIn): NearWay {
       sums: l.parts.length ? (['against', 'across', 'behind'] as const).map((as) => ({ as, value: distance(total(as), u), label: cap(as) })) : [] };
   });
   const own = x.own ? times.indexOf(x.own) : -1;
-  return { heights: risesOf(x.heights), far: distance(r.distance, u), starts, rest: Math.max(0, times.indexOf(x.at)), ...(own >= 0 ? { own } : {}), ...(x.goes ? { press: 'way:go', word: x.mine ? 'Move the ride to' : 'Plan a ride for' } : {}), ...(x.busy ? { busy: true as const } : {}) };
+  return { heights: risesOf(x.heights), far: distance(r.distance, u), starts, rest: Math.max(0, times.indexOf(x.at)), look: 'way:at', ...(own >= 0 ? { own } : {}), ...(x.goes ? { press: 'way:go', word: x.mine ? 'Move the ride to' : 'Plan a ride for' } : {}), ...(x.busy ? { busy: true as const } : {}) };
 }

@@ -25,7 +25,7 @@ struct NearOrderView: View {
     let items = items, goes = lands(items)
     VStack(spacing: 0) {
       ForEach(Array(items.enumerated()), id: \.element.id) { n, item in
-        NearOrderRow(item: item, isHeld: held == item.id, hasLine: n > 0, pulls: { by in pulls(item.id, by) }, drops: { drops() }, steps: { by in puts(n, n + by) })
+        NearOrderRow(item: item, isHeld: held == item.id, hasLine: n > 0, pulls: { by in pulls(item.id, by) }, drops: { drops() }, lost: { lost(item.id) }, steps: { by in puts(n, n + by) })
           .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { talls[item.id] = Double($0) }
           .offset(y: offset(n, item, goes))
           .zIndex(held == item.id ? 1 : 0)
@@ -65,6 +65,14 @@ struct NearOrderView: View {
       pulled = 0
     }
   }
+  /// It was taken from under the finger, by the page or a call, and not put down: it goes back.
+  private func lost(_ id: String) {
+    guard held == id else { return }
+    withAnimation(still ? nil : Animation.small) {
+      held = nil
+      pulled = 0
+    }
+  }
   /// Told by its place among those that have one.
   private func puts(_ from: Int, _ to: Int) {
     let all = items
@@ -82,9 +90,11 @@ private struct NearOrderRow: View {
   let hasLine: Bool
   let pulls: (CGFloat) -> Void
   let drops: () -> Void
+  let lost: () -> Void
   let steps: (Int) -> Void
   /// Which way it was turned, until the page has said so.
   @State private var mine: Bool?
+  @GestureState private var isDown = false
   @Environment(Native.self) private var native
 
   private var isOn: Bool { mine ?? item.turn?.on ?? true }
@@ -92,21 +102,10 @@ private struct NearOrderRow: View {
   var body: some View {
     HStack(spacing: 12) {
       grip
-      if let turn = item.turn {
-        Toggle(isOn: Binding(get: { isOn }, set: { on in
-          mine = on
-          native.press(turn.id)
-        })) { words }
-          .tint(Glow.turned)
-          .disabled(turn.off == true)
-          .onChange(of: turn.on) { mine = nil }
-          .task(id: mine) {
-            guard mine != nil else { return }
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            if !Task.isCancelled { mine = nil }
-          }
-      } else {
-        words.accessibilityElement(children: .combine)
+      VStack(alignment: .leading, spacing: 0) {
+        switched
+        // (by itself and not in the switch’s own words, so that it can be got to with VoiceOver)
+        if let act = item.act { Button(act.label) { native.press(act) }.font(.subheadline.weight(.semibold)).foregroundStyle(Glow.words).frame(minHeight: 44).buttonStyle(Pressing()) }
       }
     }
     .padding(.vertical, 10)
@@ -117,11 +116,28 @@ private struct NearOrderRow: View {
     .accessibilityAction(named: "Move down") { if item.still != true { steps(1) } }
   }
 
+  @ViewBuilder private var switched: some View {
+    if let turn = item.turn {
+      Toggle(isOn: Binding(get: { isOn }, set: { on in
+        mine = on
+        native.press(turn.id)
+      })) { words }
+        .tint(Glow.turned)
+        .disabled(turn.off == true)
+        .onChange(of: turn.on) { mine = nil }
+        .task(id: mine) {
+          guard mine != nil else { return }
+          try? await Task.sleep(nanoseconds: 5_000_000_000)
+          if !Task.isCancelled { mine = nil }
+        }
+    } else {
+      words.accessibilityElement(children: .combine)
+    }
+  }
   private var words: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(item.title).font(.body.weight(.medium)).foregroundStyle(Ink.main)
       if let detail = item.detail { Text(detail).font(.subheadline).foregroundStyle(Ink.soft) }
-      if let act = item.act { Button(act.label) { native.press(act) }.font(.subheadline.weight(.semibold)).foregroundStyle(Glow.words).frame(minHeight: 44).buttonStyle(Pressing()) }
     }
     .fixedSize(horizontal: false, vertical: true)
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -138,9 +154,11 @@ private struct NearOrderRow: View {
         .contentShape(Rectangle().inset(by: -8))
         .highPriorityGesture(
           DragGesture(minimumDistance: 1, coordinateSpace: .global)
+            .updating($isDown) { _, down, _ in down = true }
             .onChanged { pulls($0.translation.height) }
             .onEnded { _ in drops() }
         )
+        .onChange(of: isDown) { _, now in if !now { lost() } }
         .accessibilityHidden(true)
         .accessibilityIdentifier("near-grip-\(item.id)")
     }

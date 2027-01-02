@@ -8,8 +8,8 @@ enum NearMore: Equatable {
     switch kind {
     case "nearDay": return .day(try NearDayPart(from: decoder))
     case "nearWarn": return .warn(try NearWarnPart(from: decoder))
-    case "nearYes": return .yes(try NearYesPart(from: decoder))
-    case "nearWay": return .way(try NearWayPart(from: decoder))
+    case "nearYes": return .yes(try NearYesPart(from: decoder).sound())
+    case "nearWay": return .way(try NearWayPart(from: decoder).sound(decoder))
     case "nearAdd": return .add(try NearAddPart(from: decoder))
     case "nearOrder": return .order(try NearOrderPart(from: decoder))
     case "nearMonth": return .month(try NearMonthPart(from: decoder).sound(decoder))
@@ -158,6 +158,13 @@ struct NearYesPart: Decodable, Equatable {
   }
   var items: [Item]
   var day: Day?
+
+  /// (a day with nothing in it has nothing to say)
+  func sound() -> NearYesPart {
+    var its = self
+    if day?.blocks.isEmpty == true { its.day = nil }
+    return its
+  }
 }
 
 // MARK: - The weather along a route
@@ -195,9 +202,15 @@ struct NearWayPart: Decodable, Equatable {
   var starts: [Start]
   var rest: Int
   var own: Int?
+  var look: String?
   var press: String?
   var word: String?
   var busy: Bool?
+
+  func sound(_ decoder: Decoder) throws -> NearWayPart {
+    guard !starts.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "there’s a time to leave at")) }
+    return self
+  }
 }
 
 // MARK: - The day something’s being put in
