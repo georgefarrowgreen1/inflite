@@ -21,3 +21,16 @@ test('what’s asked for while it’s shut is written down whole, and something 
     server.refuse = (n) => n === 'items.change' ? new CallFailed('cannot', 'Not this one.') : undefined; await t.items.change(b.id, { title: 'Boiler cover, yearly' }).saved.catch(() => {}); await rest(); assert.equal(t.problems.value.length, 0); sift.value = null; assert.equal(t.problems.value.length, 1);
   } finally { sift.value = null; }
 });
+// (said whenever InFlite's next reached, on whatever page they're on by then)
+for (const [what, change, there, whole] of [
+  ['was removed here', (t, id) => t.items.remove(id), (s, id) => { s.there(id, { data: { amount: -2000 } }); }, /^“Boiler cover” had been changed on another device\. It was removed all the same\.$/],
+  ['was changed in both places', (t, id) => t.items.change(id, { data: { amount: -1900 } }), (s, id) => { s.there(id, { data: { amount: -2000 } }); }, /^“Boiler cover” was changed on another device too\. The .+ was kept\.$/],
+  ['was ticked after it had moved on', (t, id) => t.items.change(id, { data: { done: '2026-12-21T12:00:00Z' } }), (s, id) => { s.there(id, { data: { due: '2027-01-21' } }); }, /^“Boiler cover” has moved on to \d+ \w+\.$/],
+  ['can’t be put back', async (t, id) => { const c = t.items.remove(id); await c.kept; await rest(); await c.undo(); }, (s, id) => { s.thereGone(id); }, /^“Boiler cover” couldn’t be put back\./],
+] as [string, (t: any, id: string) => unknown, (s: ReturnType<typeof core>, id: string) => void, RegExp][]) for (const locked of [false, true]) test(`something that ${what} is ${locked ? 'told of, and not named, while it’s shut' : 'named'}`, async () => {
+  const server = core(), t = browser(server).tab(); await t.signedIn(person()); const { id } = await t.items.make({ ...bill, data: { ...bill.data, repeat: { every: 'month' } } } as never).saved, other = (await t.items.make(walk).saved).id; await rest(); server.net = 'down'; try {
+    void change(t, id); void t.items.remove(other); await rest(); there(server, id); server.there(other, { title: 'Long walk' }); if (locked) sift.value = shut; server.net = 'up'; await until(async () => { await t.flush(); return !t.waiting.value; }); await rest();
+    const [its, walks] = [t.said.filter((x) => !x.includes('Long walk')), t.said.filter((x) => x.includes('Long walk'))]; assert.equal(walks.length, 1, 'what isn’t locked is named'); assert.equal(its.length, 1, t.said.join('\n'));
+    if (locked) { assert.doesNotMatch(its[0]!, /Boiler|“/); assert.match(its[0]!, /^Something that’s locked /); } else assert.match(its[0]!, whole);
+  } finally { sift.value = null; }
+});
