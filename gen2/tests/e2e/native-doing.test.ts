@@ -27,10 +27,10 @@ async function paper(at: string, has = ''): Promise<Paper> {
 const press = (at: string, id: string, value?: string) => p.evaluate(([at, id, value]) => doing.says({ t: 'press', at, id, ...(value === undefined ? {} : { value }) }), [at, id, value] as const), kinds = (x: Paper) => x.parts.map((q) => q.k as string), well = () => assert.deepEqual(c.maya.device.errors.splice(0), []);
 type Ask = Extract<Part, { k: 'ask1' }>; const asked = (x: Paper) => { assert.deepEqual(kinds(x), ['ask1']); return x.parts[0] as Ask; }, every = (x: unknown): Act[] => !x || typeof x !== 'object' ? [] : [...('id' in x && 'label' in x ? [x as Act] : []), ...Object.values(x).flatMap(every)];
 /** Presses something that opens a sheet, and gives back what shape it said, every time it was told. */
-async function shapes(at: string, id: string): Promise<string[]> { await p.evaluate(() => { doing.shapes.length = 0; }); await press(at, id); await p.locator('dialog[open]').first().waitFor(); await p.waitForFunction(() => doing.shapes.length > 0); await p.waitForTimeout(900); const all = await p.evaluate(() => doing.shapes); await p.keyboard.press('Escape'); await p.locator('dialog[open]').waitFor({ state: 'detached' }); return [...new Set(all)]; }
+async function shapes(at: string, id: string): Promise<string[]> { await p.evaluate(() => { doing.shapes.length = 0; }); await press(at, id); await p.locator('dialog[open]').first().waitFor().catch(() => assert.fail(`${id} opened no sheet`)); await p.waitForFunction(() => doing.shapes.length > 0); await p.waitForTimeout(900); const all = await p.evaluate(() => doing.shapes); await p.keyboard.press('Escape'); await p.locator('dialog[open]').waitFor({ state: 'detached' }); return [...new Set(all)]; }
 
 /** With a plan, whichever of these is run alone. */
-async function planned() { const { version, settings } = await c.maya.ok('fitness.get', '/v2/fitness'); if (!settings.plan) await c.maya.ok('fitness.set', '/v2/fitness', { method: 'PATCH', body: { version, settings: { days: [0, 75, 60, 60, 0, 180, 90], level: 'regular', plan: { is: 'rhythm', since: c.today } } } }); }
+async function planned() { const { version, settings } = await c.maya.ok('fitness.get', '/v2/fitness'); if (settings.plan.is === 'none') await c.maya.ok('fitness.set', '/v2/fitness', { method: 'PATCH', body: { version, settings: { days: [0, 75, 60, 60, 0, 180, 90], level: 'regular', plan: { is: 'rhythm', since: c.today } } } }); }
 
 test('a plan’s made one question at a time, and then it’s theirs', { timeout: 120_000 }, async () => {
   const at = '/fitness/plan/new'; await go(at); const seen: string[] = []; let x = await paper(at);
@@ -39,7 +39,7 @@ test('a plan’s made one question at a time, and then it’s theirs', { timeout
     const a = q.answer as { is: string; id?: string; items?: { id: string }[] } | undefined; if (acts.find((n) => n.id === 'next')?.off && a?.items) await press(at, q.id, a.items.at(-1)!.id); await p.waitForFunction((at) => JSON.stringify(doing.papers[at]).includes('"next"'), at);
     await p.waitForTimeout(300); await press(at, 'next'); await p.waitForFunction(([at, was]) => (doing.papers[at!]!.parts[0] as { title?: string } | undefined)?.title !== was, [at, q.title], { timeout: 15_000 }); x = await paper(at);
   }
-  assert.ok(seen.length >= 5, seen.join(' | ')); await p.waitForFunction((at) => { const t = JSON.stringify(doing.papers[at]); return t.includes('"save"') && !/"id":"save"[^}]*"off":true/.test(t); }, at, { timeout: 20_000 }); await press(at, 'save'); await p.waitForURL(/\/fitness\/plan$/); assert.ok((await c.maya.ok('fitness.get', '/v2/fitness')).settings.plan); well();
+  assert.ok(seen.length >= 5, seen.join(' | ')); await p.waitForFunction((at) => { const t = JSON.stringify(doing.papers[at]); return t.includes('"save"') && !/"id":"save"[^}]*"off":true/.test(t); }, at, { timeout: 20_000 }); await press(at, 'save'); await p.waitForURL(/\/fitness\/plan$/); assert.notEqual((await c.maya.ok('fitness.get', '/v2/fitness')).settings.plan.is, 'none'); well();
 });
 test('a session, and every sheet it opens', { timeout: 120_000 }, async () => {
   await planned(); // (next week's: there's always some of that to come, whatever day it is)
@@ -47,6 +47,13 @@ test('a session, and every sheet it opens', { timeout: 120_000 }, async () => {
   for (const [label, shape] of [['Move', 'w'], ['Another workout', 'i'], ['I did this without recording it', 'f']] as const) { const a = every(x).find((y) => y.label === label); if (a) assert.deepEqual(await shapes(at, a.id), [shape], label); } assert.ok(every(x).some((y) => y.label === 'Move')); well();
 });
 test('the month, and what’s said of time off from it', { timeout: 120_000 }, async () => {
-  await planned(); const at = '/fitness/plan'; await go(at); await paper(at); await press(at, 'as', 'month'); const x = await paper(at, '"deepMonth"'); for (const [id, shape] of [['hurt', 'f'], ['ill', 'f'], ['away', 'f'], ['end', 'q']] as const) assert.deepEqual(await shapes(at, id), [shape], id); assert.ok(every(x).some((a) => a.id === 'before')); well();
+  await planned(); const at = '/fitness/plan'; await go(at); assert.ok(every(await paper(at, 'See the month')).some((y) => y.href === `${at}?as=month`)); await go(`${at}?as=month`); const x = await paper(at, '"deepMonth"'); for (const [id, shape] of [['hurt', 'f'], ['ill', 'f'], ['away', 'f'], ['end', 'q']] as const) assert.deepEqual(await shapes(at, id), [shape], id); assert.ok(every(x).some((a) => a.id === 'before')); well();
 });
 for (const at of ['/fitness/progress/engine', '/fitness/season/what-if', '/fitness/workouts/new']) test(`${at} is the app’s own`, { timeout: 60_000 }, async () => { await go(at); const x = await paper(at); assert.ok(x.title); assert.ok(kinds(x).some((k) => k.startsWith('deep')), kinds(x).join(' ')); well(); });
+test('while it’s in the older InFlite still, each of its pages is the one that says so', { timeout: 90_000 }, async () => {
+  // (the answers it has are real but for where it lives, as a person who hasn't moved is told)
+  const q = await c.maya.device.context.newPage(); try {
+    await q.route(/\/v2\/fitness(?:\?.*)?$/, async (r) => { if (r.request().method() !== 'GET') return r.continue(); const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json() as object, home: 'older' } }); });
+    await q.goto('/fitness/workouts'); await q.waitForFunction(() => doing.papers['/fitness/workouts']?.parts.some((x) => x.id === 'is'), null, { timeout: 20_000 }); const x = await q.evaluate(() => doing.papers['/fitness/workouts']!); assert.match(JSON.stringify(x), /still in the older InFlite/); assert.ok(!(await q.evaluate(() => doing.none)).includes('/fitness/workouts'), 'it was told there’s none');
+  } finally { await q.close(); }
+});
