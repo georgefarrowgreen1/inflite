@@ -1,0 +1,22 @@
+{
+ "at": "/fitness/progress/year/2026",
+ "title": "Your year couldn’t be opened",
+ "says": "Something went wrong at our end.",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "try",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "again",
+     "label": "Try again"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ }
+}

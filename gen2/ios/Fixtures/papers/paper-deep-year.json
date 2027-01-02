@@ -1,0 +1,351 @@
+{
+ "at": "/fitness/progress/year/2026",
+ "title": "2026",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "acts": [
+  {
+   "id": "years",
+   "label": "Other years",
+   "acts": [
+    {
+     "id": "year:2027",
+     "label": "2027",
+     "on": false
+    },
+    {
+     "id": "year:2026",
+     "label": "2026",
+     "on": true
+    },
+    {
+     "id": "year:2025",
+     "label": "2025",
+     "on": false
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "by",
+   "k": "choose",
+   "label": "What to count",
+   "items": [
+    {
+     "id": "distance",
+     "label": "Distance"
+    },
+    {
+     "id": "climb",
+     "label": "Climbing"
+    },
+    {
+     "id": "time",
+     "label": "Time"
+    }
+   ],
+   "on": "distance"
+  },
+  {
+   "id": "year",
+   "k": "deep",
+   "mark": "twin",
+   "name": "2026, by month",
+   "inks": [
+    1,
+    null
+   ],
+   "stops": [
+    {
+     "id": "1",
+     "at": 0,
+     "values": [
+      0.554,
+      0.5
+     ],
+     "foot": "J",
+     "figs": [
+      "465 km",
+      "420 km"
+     ],
+     "title": "January",
+     "text": "45 km more than the January before.",
+     "said": "January. 465 km, and 420 km the year before"
+    },
+    {
+     "id": "2",
+     "at": 0.091,
+     "values": [
+      0.589,
+      0.518
+     ],
+     "foot": "F",
+     "figs": [
+      "495 km",
+      "435 km"
+     ],
+     "title": "February",
+     "text": "60 km more than the February before.",
+     "said": "February. 495 km, and 435 km the year before"
+    },
+    {
+     "id": "3",
+     "at": 0.182,
+     "values": [
+      0.75,
+      0.643
+     ],
+     "foot": "M",
+     "figs": [
+      "630 km",
+      "540 km"
+     ],
+     "title": "March",
+     "text": "90 km more than the March before.",
+     "said": "March. 630 km, and 540 km the year before"
+    },
+    {
+     "id": "4",
+     "at": 0.273,
+     "values": [
+      0.768,
+      0.714
+     ],
+     "foot": "A",
+     "figs": [
+      "645 km",
+      "600 km"
+     ],
+     "title": "April",
+     "text": "45 km more than the April before.",
+     "said": "April. 645 km, and 600 km the year before"
+    },
+    {
+     "id": "5",
+     "at": 0.364,
+     "values": [
+      0.911,
+      0.804
+     ],
+     "foot": "M",
+     "figs": [
+      "765 km",
+      "675 km"
+     ],
+     "title": "May",
+     "text": "90 km more than the May before.",
+     "said": "May. 765 km, and 675 km the year before"
+    },
+    {
+     "id": "6",
+     "at": 0.455,
+     "values": [
+      0.929,
+      0.839
+     ],
+     "foot": "J",
+     "figs": [
+      "780 km",
+      "705 km"
+     ],
+     "title": "June",
+     "text": "75 km more than the June before.",
+     "said": "June. 780 km, and 705 km the year before"
+    },
+    {
+     "id": "7",
+     "at": 0.545,
+     "values": [
+      1,
+      0.786
+     ],
+     "foot": "J",
+     "figs": [
+      "840 km",
+      "660 km"
+     ],
+     "said": "July. 840 km, and 660 km the year before"
+    },
+    {
+     "id": "8",
+     "at": 0.636,
+     "values": [
+      0.857,
+      0.768
+     ],
+     "foot": "A",
+     "figs": [
+      "720 km",
+      "645 km"
+     ],
+     "title": "August",
+     "text": "75 km more than the August before.",
+     "said": "August. 720 km, and 645 km the year before"
+    },
+    {
+     "id": "9",
+     "at": 0.727,
+     "values": [
+      0.768,
+      0.661
+     ],
+     "foot": "S",
+     "figs": [
+      "645 km",
+      "555 km"
+     ],
+     "title": "September",
+     "text": "90 km more than the September before.",
+     "said": "September. 645 km, and 555 km the year before"
+    },
+    {
+     "id": "10",
+     "at": 0.818,
+     "values": [
+      0.625,
+      0.554
+     ],
+     "foot": "O",
+     "figs": [
+      "525 km",
+      "465 km"
+     ],
+     "title": "October",
+     "text": "60 km more than the October before.",
+     "said": "October. 525 km, and 465 km the year before"
+    },
+    {
+     "id": "11",
+     "at": 0.909,
+     "values": [
+      0.464,
+      0.411
+     ],
+     "foot": "N",
+     "figs": [
+      "390 km",
+      "345 km"
+     ],
+     "title": "November",
+     "text": "45 km more than the November before.",
+     "said": "November. 390 km, and 345 km the year before"
+    },
+    {
+     "id": "12",
+     "at": 1,
+     "values": [
+      0.393,
+      0.321
+     ],
+     "foot": "D",
+     "figs": [
+      "330 km",
+      "270 km"
+     ],
+     "title": "December",
+     "text": "60 km more than the December before.",
+     "said": "December. 330 km, and 270 km the year before"
+    }
+   ],
+   "rest": "7",
+   "tall": 222,
+   "axis": [],
+   "lead": {
+    "value": "7,230",
+    "unit": "km",
+    "text": "915 km further than the year before"
+   },
+   "figs": [
+    {
+     "id": "now",
+     "label": "2026",
+     "ink": 1,
+     "part": 0
+    },
+    {
+     "id": "was",
+     "label": "2025",
+     "part": 1
+    }
+   ],
+   "title": "July was your biggest month",
+   "text": "180 km more than the July before.",
+   "scale": {
+    "low": 0,
+    "high": 840,
+    "unit": "kilometres"
+   }
+  },
+  {
+   "id": "all",
+   "k": "deepFacts",
+   "across": 3,
+   "items": [
+    {
+     "id": "climb",
+     "value": "72,300 m",
+     "label": "climbed"
+    },
+    {
+     "id": "time",
+     "value": "318 h",
+     "label": "moving",
+     "said": "318 hours moving"
+    },
+    {
+     "id": "count",
+     "value": "120",
+     "label": "activities"
+    }
+   ]
+  },
+  {
+   "id": "out",
+   "k": "list",
+   "rows": [
+    {
+     "id": "Longest",
+     "title": "Longest",
+     "detail": "To the sea and back, 142 km, 18 July 2026",
+     "end": "6 h 5 min",
+     "href": "/fitness/activities/itm_sea"
+    },
+    {
+     "id": "Biggest week",
+     "title": "Biggest week",
+     "detail": "13 to 19 July 2026",
+     "end": "12 hours"
+    },
+    {
+     "id": "Best 20 minutes",
+     "title": "Best 20 minutes",
+     "detail": "18 July 2026",
+     "end": "271 W",
+     "href": "/fitness/activities/itm_b"
+    },
+    {
+     "id": "Fittest",
+     "title": "Fittest",
+     "detail": "20 August 2026",
+     "end": "58"
+    }
+   ],
+   "fold": "What stood out"
+  },
+  {
+   "id": "give",
+   "k": "list",
+   "rows": [
+    {
+     "id": "share",
+     "title": "Share a picture",
+     "press": "share"
+    }
+   ]
+  }
+ ]
+}
