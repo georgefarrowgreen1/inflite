@@ -16,14 +16,41 @@ struct RideShown: Codable, Hashable {
   /// the part of a workout that’s on, and when it ends
   var step: String?
   var stepEnds: Date?
+  // Indoors, where there’s no distance or speed to say (InsideLock.swift). All of them may be left out: one from before this still reads.
+  /// what they’re giving, and their beats a minute
+  var watts: Int?
+  var hr: Int?
+  /// how much of the whole session’s behind them, 0 to 1
+  var at: Double?
+  /// the part that’s on by its name alone, and how hard it is: easy, rest, mid or hard
+  var part: String?
+  var tone: String?
+  /// it’s paused because they stopped pedalling, and carries on when they do
+  var waits: Bool?
+  /// nothing’s joined to it, so nobody will be awake to change what it says
+  var isBare: Bool?
+}
+
+/// A part of a session as it’s drawn: as wide as it’s long and as high as it’s hard, both 0 to 1.
+struct InsideBit: Codable, Hashable {
+  var wide, high: Double
+  var tone: String
 }
 
 /// The words round them, all of them the page’s, with something plain for any it leaves out.
 struct RideSigns: Codable, Hashable {
   var name, time, distance, third, pause, resume, finish, paused, quiet, cut, ended: String
+  /// indoors
+  var togo, watts, indoors, pedal: String?
 
-  init(_ words: [String: String], shows: RideFigures.Shows, sport: String) {
-    func said(_ key: String, _ otherwise: String) -> String { words[key].flatMap { $0.isEmpty ? nil : $0 } ?? otherwise }
+  /// Characters: what’s said at the start and what’s said as it goes may only be 4 KB between them, and the blocks of a session take two of those.
+  static let short = 40, long = 80, button = 24
+
+  init(_ words: [String: String], shows: RideFigures.Shows, sport: String, isInside: Bool = false) {
+    func said(_ key: String, _ otherwise: String) -> String {
+      let all = words[key].flatMap { $0.isEmpty ? nil : $0 } ?? otherwise
+      return isInside ? String(all.prefix(key == "name" ? Self.short : ["cut", "ended"].contains(key) ? Self.long : Self.button)) : all
+    }
     name = said("name", sport == "run" ? "Run" : sport == "walk" ? "Walk" : "Ride")
     time = said("time", "Time")
     distance = said("distance", "Distance")
@@ -35,6 +62,11 @@ struct RideSigns: Codable, Hashable {
     quiet = said("quiet", "No signal")
     cut = said("cut", "Recording stopped. Open InFlite to carry on.")
     ended = said("ended", "Finished. Open InFlite to save it.")
+    guard isInside else { return }
+    togo = said("togo", "to go")
+    watts = said("watts", "watts")
+    indoors = said("indoors", "Indoors")
+    pedal = said("pedal", "Pedal to carry on")
   }
 }
 

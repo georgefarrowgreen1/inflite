@@ -8,6 +8,9 @@ struct RideLock: ActivityAttributes {
   let ride: String
   let sport: String
   let signs: RideSigns
+  /// Indoors, the session as blocks, forty at most. They’re here and not in what it’s told as it goes, since they never change
+  var bits: [InsideBit]? = nil
+  var isInside: Bool? = nil
 }
 
 enum RideHands {

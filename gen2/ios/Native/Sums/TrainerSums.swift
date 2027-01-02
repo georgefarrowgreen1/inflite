@@ -214,6 +214,27 @@ enum TrainerSums {
     }
   }
 
+  // MARK: How it stands with a ride
+
+  /// `none`: there isn’t one, or it hasn’t been found yet. `taken`: something else has it, or it was stopped by hand, and it’s only held again when they
+  /// press for it. `cannot`: it can’t hold watts.
+  enum Stands: String { case none, on, away, taken, cannot }
+
+  /// What an answer to an order means for a ride, or nil to go on. `misses`: how many running weren’t a yes.
+  static func stands(after answer: Answer?, misses: Int) -> Stands? {
+    switch answer {
+    case .done?: return nil
+    case .notOurs?: return .taken
+    case .cannot?, .wrong?: return .cannot
+    case .failed?, nil: return misses >= 3 ? .away : nil
+    }
+  }
+  /// And what it says of itself. Some say they’ve stopped each time the wheel runs down, so with nothing held that means nothing; with something, it may
+  /// be the safety key.
+  static func stands(turned: Turned, isHolding: Bool) -> Stands? { turned == .stopped && !isHolding ? nil : .taken }
+  /// Some say nought turns for ever, so that isn’t believed of somebody who’s pushing.
+  static func turns(_ cadence: Double?, watts: Double?) -> Double? { cadence == 0 && (watts ?? 0) >= InsideBrain.push ? nil : cadence }
+
   // MARK: Keeping it safe
 
   /// Nothing steeper than a trainer’s made to feel, whichever it is.
@@ -234,16 +255,19 @@ enum TrainerSums {
   /// Watts a second that a power goes up by, and per cent a second that a slope does. Less is at once: nobody’s hurt by it getting easier.
   static let wattsASecond = 60.0, gradeASecond = 6.0
 
+  /// A session ridden indoors comes on more slowly than a hill does: as it’s first held, after a pause or a drop, and from then on.
+  static let gently = 10.0, steadily = 30.0
+
   /// The next thing to say on the way from what it holds to what’s wanted, `seconds` on from the last. The first of a kind sets
-  /// off from what they’re doing now.
-  static func ease(from: TrainerAim?, to: TrainerAim, watts now: Double?, seconds: Double) -> TrainerAim {
+  /// off from what they’re doing now. `rise`: the watts a second it may go up by.
+  static func ease(from: TrainerAim?, to: TrainerAim, watts now: Double?, seconds: Double, rise: Double = wattsASecond) -> TrainerAim {
     let by = max(0.05, min(1, seconds))
     switch to {
     case .free: return .free
     case .watts(let want):
       let at: Double
       if case .watts(let had)? = from { at = had } else { at = min(want, now ?? 0) }
-      return .watts(min(want, max(at, 0) + wattsASecond * by))
+      return .watts(min(want, max(at, 0) + rise * by))
     case .grade(let want):
       let at: Double
       if case .grade(let had)? = from { at = had } else { at = min(want, 0) }
