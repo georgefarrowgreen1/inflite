@@ -1,5 +1,6 @@
 // A conversation, open: who it's with, what's been said, and the box to answer in. What's said about it is about.tsx, at /about after its address.
 // `query.at` is a message to go to, and `query.say` puts words in the box without ever sending them, and `query.write` puts the cursor there: Reply on a notification. `query.find` begins looking through it.
+// `query.do`, with `at`, begins changing that message (`edit`) or picking several from it (`pick`), for the iPhone app's own page of a chat (../../native/chat.tsx), which shows again once it's done. Nothing else in `do` is ever done: anybody can send somebody a link.
 import { chatDays } from '@inflite/client';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -66,6 +67,10 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   const doIt = (what: Want, of: Line) => { switch (what) {
     case 'answer': change(undefined); search(false); setRe(of.id); return write(); case 'edit': search(false); return change({ id: of.id, t: of.body?.t ?? '', at: of.body?.at }); case 'forward': return set({ is: 'forward', ids: [of.id] }); case 'pick': change(undefined); return pick([of.id]);
     case 'report': return set({ is: 'report', account: of.by, line: of }); default: return set({ is: what, of }); } };
+  // (once, when the message is here and only if it's offered; and when that's over the chat's own address is where they are, which is the app's page again)
+  const begun = useRef(''), busy = !!changing || !!picked, wants = query.do === 'edit' || query.do === 'pick' ? query.do : undefined, its = wants && at ? `${wants} ${at}` : '', of = its && !opening ? lines.find((l) => shown(l) && l.not !== 'opening') : undefined;
+  useEffect(() => { if (begun.current && !its) { begun.current = ''; change(undefined); pick(null); } if (!of || begun.current === its) return; begun.current = its; if (wants === 'pick' ? !isOut(of) : canEdit(of) && !isOut(of) && !cannot) doIt(wants!, of); }, [its, of?.id]);
+  const was = useRef(false); useEffect(() => { const over = was.current && !busy; was.current = busy; if (over && begun.current && its) go(path, { replace: true }); }, [busy]);
   const to = (line: string) => { if (!hold.current?.to(line)) go(`${path}?at=${encodeURIComponent(line)}`, { replace: true }); };
   // (the same ones each time, so that a message is only drawn again when it's changed)
   const now = useRef({ doIt, to, unsearch: () => {}, pick: (x: string, on: boolean) => pick((all) => on ? [...all ?? [], x] : (all ?? []).filter((y) => y !== x)) }); now.current.doIt = doIt; now.current.to = to;

@@ -3,24 +3,31 @@
 // on a notification has, is this page as well, with the cursor in its box.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { say as pass } from '@inflite/ui';
-import { chats, draft as keep, drop, here as looks, keywarn, mine, read, readBy, redraft, retry, say as send, standing, useTalk, usePhoto, type Card, type Chat as Of, type Line } from '../chat/index.ts';
+import { chats, draft as keep, drop, forward, here as looks, hide, keywarn, mark, mine, read, readBy, redraft, retry, say as send, standing, takeBack, useTalk, usePhoto, type Card, type Chat as Of, type Line } from '../chat/index.ts';
+import { oneEmoji } from '../chat/body.ts';
 import { home } from '../chat/home.ts';
 import { online, seen } from '../data.ts';
 import { useBlocked } from '../parts/chats-here.tsx';
 import { useNow } from '../parts/now.ts';
-import { standingSaid } from '../parts/talk.ts';
+import { chatHref, standingSaid } from '../parts/talk.ts';
 import { count } from '../parts/words.ts';
 import { answerTo, keepTime, useLooks } from '../screens/chat/cards.tsx';
+import { Details } from '../screens/chat/message.tsx';
+import { save } from '../screens/chat/photos.tsx';
+import { ChatPick } from '../screens/chat/pick.tsx';
+import { Report } from '../screens/chat/report.tsx';
 import { useHue } from '../screens/chat/who.tsx';
-import { LETTERS, isOut, newOf } from '../screens/chat/words.ts';
+import { LETTERS, isOut, keepable, newOf } from '../screens/chat/words.ts';
 import { go } from '../router.ts';
 import { quietly, wholeOf } from './bits.ts';
-import { chatPaper, plainOne } from './chat-paper.ts';
+import { canOf, chatPaper, plainOne } from './chat-paper.ts';
 import { ask } from '../native.ts';
-import { glassy, whole } from './here.ts';
+import { glassy, marked, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { sendPic } from './run.tsx';
+import { SayIt } from './say-it.tsx';
 import { small } from './small.ts';
+import { sheet } from './till.tsx';
 import { Not, picOf, tried, useStrip, useShellSaid } from './wires.tsx';
 
 /** How many messages at first, and how many more each time; and of how many photos the app's given a picture. */
@@ -44,11 +51,11 @@ function useLate(is: boolean, ms: number): boolean { const [on, set] = useState(
 const away = new Set<string>();
 
 function Talking({ at, query, say, shows, chat }: MakerProps & { chat: Of }) {
-  const id = chat.id, clock = useNow(), talk = useTalk(id), hue = useHue(), blocked = useBlocked(), shell = useShellSaid(at), [most, show] = useState(FEW), [had, have] = useState<ReadonlySet<string>>(new Set()), [back, put] = useState<string>(), [large, see] = useState<string>(), [days, know] = useState<Record<string, Then>>({}), new4 = whole(), late = useLate(talk.who.state === 'looking', 1500), looking = seen.value;
+  const id = chat.id, clock = useNow(), talk = useTalk(id), hue = useHue(), blocked = useBlocked(), shell = useShellSaid(at), [most, show] = useState(FEW), [had, have] = useState<ReadonlySet<string>>(new Set()), [back, put] = useState<string>(), [large, see] = useState<string>(), [days, know] = useState<Record<string, Then>>({}), new4 = whole(), holds = marked(), late = useLate(talk.who.state === 'looking', 1500), looking = seen.value;
   // (drawn once its words are open, or it'd be drawn twice)
   const drawn = useRef(false), slow = useLate(!drawn.current, 500), opening = talk.chat === undefined || !drawn.current && !slow && (talk.lines.some((l) => l.not === 'opening') || !!talk.coming && chat.unread > 0); if (!opening) drawn.current = true;
   const from = useRef<string | undefined>(undefined); if (talk.chat && !from.current && !talk.coming) from.current = (chat.unread ? newOf(talk.lines, chat.unread) : undefined) ?? talk.newFrom;
-  const stands = standingSaid(standing.value, online.value, true), shut = !!stands && stands.way !== 'again' && stands.way !== 'none', ok = !shut && plainOne(chat, talk, blocked, { mine: keywarn.value.mine, late });
+  const stands = standingSaid(standing.value, online.value, true), shut = !!stands && stands.way !== 'again' && stands.way !== 'none', ok = !shut && plainOne(chat, talk, blocked, { mine: keywarn.value.mine, late, re: holds });
   // (as the web's own page has it: while it's what they're looking at, at its foot, where the app opens it. An app from before never says it isn't there, and one that does has a moment to)
   const [foot, stand] = useState(!away.has(id)); useEffect(() => () => { away.delete(id); }, []);
   const last = talk.lines.findLast((l) => !isOut(l)), upto = last && shows && looking && foot && ok && !opening && !talk.newer && (chat.unread || chat.again) ? last.at : undefined; useEffect(() => { if (upto === undefined) return; const t = setTimeout(() => { void read(id, upto).catch(() => {}); }, 250); return () => clearTimeout(t); }, [upto, chat.unread, chat.again]);
@@ -58,7 +65,10 @@ function Talking({ at, query, say, shows, chat }: MakerProps & { chat: Of }) {
   const sending = useRef(false), typed = useRef<{ now?: string; since?: string; had: Set<string> }>({ had: new Set() }).current, given = useRef(''); if (talk.draft.t === typed.now) typed.had = new Set([talk.draft.t]); else if (!typed.had.has(talk.draft.t)) given.current = talk.draft.t;
   // (it may have been written in the web's own box since this page was last here)
   useEffect(() => { redraft(id); }, []);
-  const keeps = async (t: string) => { typed.had.add(t).add(talk.draft.t); typed.now = t; await keep(id, { ...talk.draft, t }); redraft(id); };
+  // (and so is what it answers, which is known here at once: as the kept draft has it, unless they've just begun to answer something, or stopped. Until that's been kept, and read again, it's this that's so)
+  const [chose, answer] = useState<string | null>(), re = chose === undefined ? talk.draft.re : chose ?? undefined, reNow = useRef(re), keeping = useRef(0); reNow.current = re; const answers = (to: string | undefined) => { reNow.current = to; answer(to ?? null); };
+  useEffect(() => { if (chose !== undefined && !keeping.current && !sending.current && (chose ?? undefined) === talk.draft.re) answer(undefined); }, [chose, talk.draft]);
+  const keeps = async (t: string) => { typed.had.add(t).add(talk.draft.t); typed.now = t; keeping.current++; try { const { re: _, ...rest } = talk.draft, to = reNow.current; await keep(id, { ...rest, t, ...(to ? { re: to } : {}) }); } finally { keeping.current--; } redraft(id); };
   const pics = opening || !ok ? [] : talk.lines.slice(-most).flatMap((l) => l.not ? [] : l.files.filter((f) => f.kind === 'photo' && !f.once && !f.gone).slice(0, 1).map((f) => ({ line: l.id, file: f.id, id: `chat:${f.id}` }))).slice(-Math.min(MOST_PICS, PICS * Math.ceil(most / FEW)));
   // (one person's face is as it is on People)
   const one = chat.kind === 'friend' ? chat.people[0] : undefined, itsPic = picOf(chat.avatar ?? one?.avatar ?? undefined), top = { id: one ? hue(one.account) : id, ...(itsPic ? { pic: itsPic } : {}) };
@@ -66,11 +76,11 @@ function Talking({ at, query, say, shows, chat }: MakerProps & { chat: Of }) {
     earlier: () => { if (talk.lines.length < most + FEW) talk.older?.get(); show(most + FEW); },
     async say(t = '') {
       if (!t.trim()) return; /* (the app's box empties as soon as it's sent, so it has to be given it anew, even if it's just what it was given before) */ const over = t.length - LETTERS, again = () => { setTimeout(() => put(t), 50); }; put(''); if (over > 0) { again(); return pass(`That’s ${count(over, 'letter')} too long. Send it in two.`); }
-      const was = typed.now ?? talk.draft.t; sending.current = true; const went = await tried(() => send(id, { t })); sending.current = false; const next = typed.since; typed.since = undefined;
-      if (!went.ok) { void keeps(t).catch(() => {}); return again(); } typed.had.add(was).add(t).add(talk.draft.t); typed.now = given.current = ''; put(undefined);
+      const was = typed.now ?? talk.draft.t, to = reNow.current; sending.current = true; /* (what it answers goes with it, and comes back with the words if it couldn't) */ if (to) answers(undefined); const went = await tried(() => send(id, { t, ...(to ? { re: to } : {}) })); sending.current = false; const next = typed.since; typed.since = undefined;
+      if (!went.ok) { if (to && !reNow.current) answers(to); void keeps(t).catch(() => {}); return again(); } typed.had.add(was).add(t).add(talk.draft.t); typed.now = given.current = ''; put(undefined);
       // (what was being written on another device, or on the web's page, was in the app's box: it's been sent, or it was taken out)
       if (was && !t.trim().startsWith(was.trim())) await keep(id, { t: '' }).catch(() => {});
-      if (next) void keeps(next).catch(() => {}); else redraft(id);
+      if (next || reNow.current) void keeps(next ?? '').catch(() => {}); else redraft(id);
     },
     // (an app from before doesn't say it. What's typed while the last is on its way is kept once that's gone)
     'say:typed'(t = '') { if (sending.current) { typed.since = t; return; } if (t === typed.now) return; void keeps(t).catch(() => {}); if (t) looks(id, true, true); },
@@ -81,9 +91,20 @@ function Talking({ at, query, say, shows, chat }: MakerProps & { chat: Of }) {
   for (const l of talk.lines) if (l.going?.state === 'stopped') { does[`retry:${l.id}`] = () => tried(() => retry(l.id)); does[`drop:${l.id}`] = () => tried(() => drop(l.id)); }
   const cards = opening || !ok || !new4 ? [] : talk.lines.slice(-most).filter(asks).slice(-ASKS);
   if (new4) for (const l of talk.lines.slice(-most)) { const c = asks(l); if (c?.is === 'event') { for (const w of ['yes', 'maybe', 'no'] as const) does[`${w}:${l.id}`] = () => answerTo(l, c, w); /* (what's said twice is taken back) */ const its = l.marks.find((m) => m.mine)?.mark.say; if (its) does[`back:${l.id}`] = () => answerTo(l, c, its); } else if (c?.is === 'times') does[`keep:${l.id}`] = () => keepTime(c); }
+  // (only what was offered: canOf. What can't be undone the app's asked about already)
+  const over = (l: Line, made: Parameters<typeof sheet>[0]) => () => { if (l.body) sheet(made); }, page = (l: Line, what: 'edit' | 'pick') => () => go(`${chatHref(id, chat.kind === 'group', l.id)}&do=${what}`);
+  /** What's being answered is kept with the words as they are now; but not while some are on their way, as those would be put back. */
+  const replies = (to: string | undefined) => { answers(to); if (!sending.current) void keeps(typed.now ?? talk.draft.t).catch(() => {}); };
+  if (holds) {
+    does['answer:off'] = () => replies(undefined);
+    for (const l of talk.lines.slice(-most)) { const all: Does = {
+      mark: (r = '') => r && !oneEmoji(r) ? undefined : tried(() => mark(l.id, { r: r || undefined })), answer: () => replies(l.id), on: over(l, (shut) => <ChatPick title="Send on" onSend={(to, words) => forward([l.id], to, words || undefined)} onClose={shut} />), plan: over(l, (shut) => <SayIt said={{ text: l.body!.t!, at: l.at }} over={{}} also={[]} onClose={shut} />),
+      save: async () => { for (const f of keepable(l)) if (!await save(l.id, f.id)) return; }, take: () => tried(() => takeBack(l.id)), hide: () => tried(() => hide([l.id])), drop: async () => { if ((await tried(() => drop(l.id))).ok) pass('It won’t be sent'); }, edit: page(l, 'edit'), pick: page(l, 'pick'),
+      details: over(l, (shut) => <Details of={l} chat={chat} onClose={shut} />), report: () => sheet((shut) => <Report account={l.by} chat={id} line={l} onClose={shut} />) }; for (const what of canOf(l)) if (all[what]) does[`${what}:${l.id}`] = all[what]; }
+  }
   for (const x of pics) does[`see:${x.line}`] = () => see(x.id);
   useStrip(say, 'shore', opening ? undefined : !ok ? null : { ...(writes ? { focus: 'say' } : {}), ...chatPaper({ chat, talk, clock, me: mine.value?.account, home: location.origin, most, newFrom: from.current, readBy, photo: (_, file) => had.has(`chat:${file}`) ? `chat:${file}` : undefined, face: (l) => { const pic = picOf(l.avatar ?? undefined); return { id: hue(l.by), ...(pic ? { pic } : {}) }; },
-    text: back ?? given.current, glass: glassy(), whole: new4, day: (line) => days[line], top, notes: [...shell, ...quietly('standing', stands && online.value && `${stands.title}. ${stands.text}`)] }) }, does);
+    text: back ?? given.current, ...(holds ? { marked: true, ...(re ? { re } : {}) } : {}), glass: glassy(), whole: new4, day: (line) => days[line], top, notes: [...shell, ...quietly('standing', stands && online.value && `${stands.title}. ${stands.text}`)] }) }, does);
   return <>{cards.map((l) => <Day key={l.id} of={l} on={(i, then) => know((was) => ({ ...was, [i]: then }))} />)}{pics.map((x) => <Pic key={x.id} {...x} large={large === x.id} on={(i) => have((was) => was.has(i) ? was : new Set([...was, i]))} />)}</>;
 }
 export default Chat;

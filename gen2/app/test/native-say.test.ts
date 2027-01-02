@@ -17,6 +17,10 @@ test('what they’ve chosen isn’t guessed at, and the day it was opened from i
   assert.deepEqual([say('Ideas for Saturday', { sort: 'note' }).draft.title, say('Ideas for Saturday', { sort: 'note' }).bits.length], ['Ideas for Saturday', 0]); const h = say('Dentist', { sort: 'event', over: { day: '2026-10-20' } }); assert.deepEqual([h.draft.day, h.draft.allDay], ['2026-10-20', true]); assert.ok(say('Lunch on 31 November').wrong);
   const days = say('Walking in Wales 3 to 6 November', { sort: 'event' }).draft; assert.deepEqual([days.day, days.until, days.allDay], ['2026-11-03', '2026-11-06', true]);
 });
+test('somebody’s words from another day are read as of then, and named from today', () => {
+  const was = { ...c, now: Date.parse('2026-10-13T08:00:00Z'), today: '2026-10-13' }, h = say('Lunch tomorrow at one', { read: was }); assert.deepEqual([h.draft.day, h.draft.from], ['2026-10-14', '13:00']); assert.match(h.bits[0]!.text, /^Yesterday, 13:00/); assert.equal(say('Lunch on Saturday at one', { read: was }).draft.day, '2026-10-17');
+  assert.equal(say('Lunch tomorrow at one').draft.day, '2026-10-16', 'typed now, it’s meant now'); assert.equal(say('Lunch at one', { read: was }).draft.day, '2026-10-13', 'a time and no day was that day’s'); assert.equal(say('Bring proper boots', { read: was, sort: 'event' }).draft.day, '2026-10-15', 'nothing of when is today');
+});
 test('where each thing was said is known, for it to lift out of the words there', () => {
   const at = (s: string) => say(s).marks.map((m) => [m.of, s.slice(...m.at)]);
   assert.deepEqual(at('Lunch with Priya at the Bridge on Saturday at one'), [['who', 'Priya'], ['where', 'the Bridge'], ['when', 'Saturday at one']]); assert.deepEqual(at('  Call the builder tomorrow at 10'), [['when', 'tomorrow at 10']]); assert.deepEqual(at('Bins out every Tuesday'), [['often', 'every Tuesday']]); assert.deepEqual(at('Water the tomatoes'), []);
