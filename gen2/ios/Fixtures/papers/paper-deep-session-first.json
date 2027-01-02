@@ -1,0 +1,165 @@
+{
+ "at": "/fitness/session/ses_today",
+ "title": "Easy spin",
+ "says": "Today",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/plan",
+  "label": "Your plan"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "more:0",
+     "label": "Move"
+    },
+    {
+     "id": "more:1",
+     "label": "Shorter"
+    },
+    {
+     "id": "more:2",
+     "label": "Easier"
+    },
+    {
+     "id": "more:3",
+     "label": "Another workout"
+    },
+    {
+     "id": "more:4",
+     "label": "Rest today"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "shape",
+   "k": "deep",
+   "mark": "blocks",
+   "name": "Easy spin, in one part",
+   "inks": [],
+   "stops": [
+    {
+     "id": "0",
+     "at": 0,
+     "wide": 0.9985,
+     "ink": 0.03,
+     "values": [
+      0.522,
+      0.522
+     ],
+     "figs": [
+      "60%"
+     ],
+     "beside": "for 45 minutes",
+     "said": "Steady, 45 minutes at 60%"
+    }
+   ],
+   "rest": "0",
+   "tall": 290,
+   "axis": [],
+   "big": true,
+   "figs": [
+    {
+     "id": "asks",
+     "label": "What it asks",
+     "ink": 0.03
+    }
+   ],
+   "title": "Easy, all the way",
+   "text": "An easy one after a hard one.",
+   "scale": {
+    "low": 0,
+    "high": 115,
+    "unit": "%"
+   }
+  },
+  {
+   "id": "facts",
+   "k": "deepFacts",
+   "across": 3,
+   "items": [
+    {
+     "id": "long",
+     "value": "45 min",
+     "label": "altogether",
+     "said": "45 minutes altogether"
+    },
+    {
+     "id": "load",
+     "value": "27",
+     "label": "load"
+    },
+    {
+     "id": "intensity",
+     "value": "0.60",
+     "label": "intensity"
+    }
+   ]
+  },
+  {
+   "id": "about",
+   "k": "deepSay",
+   "title": "What it is",
+   "text": "Light, all the way.",
+   "small": true
+  },
+  {
+   "id": "steps",
+   "k": "steps",
+   "groups": [
+    {
+     "rows": [
+      {
+       "name": "Steady",
+       "long": "45 min",
+       "end": "60%",
+       "detail": "Endurance. You could talk in full sentences.",
+       "zone": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lacks",
+   "k": "list",
+   "rows": [
+    {
+     "id": "lacks:is",
+     "title": "These are shares of what you could hold for an hour",
+     "detail": "Say what that is, and they’re in watts.",
+     "acts": [
+      {
+       "id": "numbers",
+       "label": "Your numbers",
+       "href": "/fitness/numbers"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "send",
+     "label": "Send to your Garmin",
+     "glyph": "send"
+    },
+    {
+     "id": "start",
+     "label": "Start",
+     "kind": "go",
+     "href": "/fitness/record?session=ses_today"
+    }
+   ]
+  }
+ ]
+}

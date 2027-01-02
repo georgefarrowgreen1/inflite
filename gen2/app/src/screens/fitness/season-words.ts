@@ -1,9 +1,9 @@
 // A season in words and in places along it: what's drawn, what's under it, and what being ill or hurt comes to. Only sums and words: nothing here asks InFlite for
 // anything. What's said about seeing somebody goes by the NHS's own pages: it says where to go and when, and never what's wrong.
-import type { AnswerOf, Check, FitSettings, Fitness, Season, SeasonRace, SeasonWeek, Session, Sport, Stretch } from '@inflite/contract';
+import type { AnswerOf, Check, FitSettings, Fitness, Matters, Season, SeasonRace, SeasonWeek, Session, Sport, Stretch } from '@inflite/contract';
 import type { BarDay, ComingRow, GlyphName, Height, SeasonAt, SeasonAway, SeasonFlag, SeasonMonth, WhyRow } from '@inflite/ui'; import { hillsOf } from '@inflite/ui/more/land.ts'; import { minutesSaid, minutesShort } from '@inflite/ui/more/written.ts';
 import { drawnOf, type Used } from '../../parts/fit/workout.ts'; import { addDays, cap, count, dateName, daysFrom, isDay, listOf, monthName, timeAt, weekdayName } from '../../parts/words.ts';
-import { minutesOf, type FullDay, type Planned } from './week.ts';
+import { minutesOf, mondayOf, type FullDay, type Planned } from './week.ts';
 
 const within = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), KINDS = { away: 'Away', busy: 'Busy', ill: 'Ill', hurt: 'Hurt' } as const, GLYPHS: Record<Stretch['kind'], GlyphName> = { away: 'trip', busy: 'clock', ill: 'doctor', hurt: 'doctor' };
 export const nameOf = (b: Pick<Stretch, 'kind' | 'name'>) => b.name ?? KINDS[b.kind];
@@ -99,6 +99,10 @@ export function whyOf(all: Fact[]): WhyRow[] {
 }
 
 /* ---- what if ---- */
+/** How much a race matters, as it's asked. */
+export const MATTERS: { value: Matters; label: string }[] = [{ value: 'main', label: 'A big one' }, { value: 'some', label: 'On the way' }, { value: 'fun', label: 'For fun' }];
+/** A day there's room round: eight weeks after the last of what's coming, or twelve from now. A Saturday, or a Sunday for a run. */
+export function likelyDay(s: Season): string { const last = s.races.filter((r) => r.days >= 0).at(-1)?.day, day = addDays(mondayOf(last ? addDays(last, 56) : addDays(s.today, 84)), 5); return day <= s.to ? day : addDays(mondayOf(addDays(s.today, 42)), 5); }
 const mains = (s: Season) => racesAhead(s).filter((r) => r.matters === 'main' || r.id === 'new');
 export function wouldBe(was: Season, now: Season): { value: string; was?: string; name: string }[] {
   const by = new Map(was.races.map((r) => [r.id, r])), all = mains(now), kept = all.length > 2 ? [...all.filter((r) => r.id === 'new'), ...all.filter((r) => r.id !== 'new')].slice(0, 2).sort((a, b) => a.days - b.days) : all;

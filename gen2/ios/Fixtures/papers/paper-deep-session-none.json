@@ -1,0 +1,24 @@
+{
+ "at": "/fitness/session/ses_today",
+ "title": "That session isn’t here",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/plan",
+  "label": "Your plan"
+ },
+ "parts": [
+  {
+   "id": "gone",
+   "k": "deepSay",
+   "title": "It isn’t in your plan now",
+   "text": "It may have been taken out, or your plan has changed since.",
+   "acts": [
+    {
+     "id": "plan",
+     "label": "Go to your plan",
+     "href": "/fitness/plan"
+    }
+   ]
+  }
+ ]
+}

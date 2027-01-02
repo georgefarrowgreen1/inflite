@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Choice, Field, Label, Line, Picks, Progress, Row, Rows, Select, Sheet, Stack, Text, Tile, Waiting } from '@inflite/ui';
 import type { FitBrief, Matters, Race } from '@inflite/contract';
 import { failed, newId, online, useItem } from '../../data.ts'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { pace } from '../../parts/fit/read.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection } from '../../parts/state.tsx'; import { dayName, distance, instantOn, timeAt } from '../../parts/words.ts';
-import { KINDS } from './plan-draft.ts'; import { askedOf, courseWrong, dayWrong, eachSaid, likeliest, secondsFrom, timeSaid, whenSaid, type Kind, type Paced } from './race.ts'; import { changeRace, removeRace, routeFrom, setRace, told, useOutside, useThatDay } from './race-reads.ts';
+import { KINDS } from './plan-draft.ts'; import { MATTERS } from './season-words.ts'; import { askedOf, courseWrong, dayWrong, eachSaid, likeliest, secondsFrom, timeSaid, whenSaid, type Kind, type Paced } from './race.ts'; import { changeRace, removeRace, routeFrom, setRace, told, useOutside, useThatDay } from './race-reads.ts';
 import { wayOf } from '@inflite/fit/route/route.ts'; import { routeSaid } from './route.ts'; import { BringRoute } from './routes/bring.tsx'; import { isRoute } from './routes/keeping.ts'; import { RouteRows, useKept } from './routes/rows.tsx';
 
-export const MATTERS: { value: Matters; label: string }[] = [{ value: 'main', label: 'A big one' }, { value: 'some', label: 'On the way' }, { value: 'fun', label: 'For fun' }];
 const NO_TIME = 'Write it like 24:31, or 1:05:00 for an hour and five minutes.';
 /** A new one, or one that's changed. `pick`: opened to choose its course. */
 /** `removes`: it can be taken out here, for whoever has no page of its own for it. */

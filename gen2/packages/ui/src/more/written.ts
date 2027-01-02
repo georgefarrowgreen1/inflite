@@ -28,6 +28,19 @@ export function nudge(all: EditPart[], id: string, by: 1 | -1): EditPart[] {
 }
 export const spareId = (all: EditPart[]): string => `n${1 + Math.max(0, ...all.flatMap((p) => isRepeat(p) ? [p, ...p.steps] : [p]).map((p) => Number(/^n(\d+)$/.exec(p.id)?.[1] ?? 0)))}`;
 
+/** A step put at the end of them all, or of a repeat: the first there is warms up, from what that asks for to what an easy one does. */
+export const added = (all: EditPart[], id: string, into: string | null, zones: Zone[] = ZONES): EditPart[] => put(all, { id, kind: 'steady', secs: 600, from: zones[1]?.at ?? .65, ...(into === null && !all.length ? { kind: 'warmup', from: zones[0]?.at ?? .5, to: zones[1]?.at ?? .65 } : {}) }, { in: into, at: into === null ? all.length : (find(all, into)!.part as EditRepeat).steps.length });
+/** The same again after it. `n` is the first number that's spare: a repeat wants one for itself and one for each of its steps. */
+export const copied = (all: EditPart[], p: EditPart, spot: Spot, n: number): EditPart[] => put(all, isRepeat(p) ? { ...p, id: `n${n}`, steps: p.steps.map((s, i) => ({ ...s, id: `n${n + 1 + i}` })) } : { ...p, id: `n${n}` }, { ...spot, at: spot.at + 1 });
+/** Three times over, by itself or with the one after it. */
+export const repeated = (all: EditPart[], p: EditStep, at: number, id: string, two: boolean): EditPart[] => all.toSpliced(at, two ? 2 : 1, { id, repeat: 3, steps: two ? [p, all[at + 1] as EditStep] : [p] });
+/** A repeat's steps, done once. */
+export const apart = (all: EditPart[], id: string): EditPart[] => all.flatMap((p) => p.id === id && isRepeat(p) ? p.steps : [p]);
+/** With one of them changed, wherever it is. */
+export const changed = (all: EditPart[], id: string, to: Partial<EditStep> & { repeat?: number }): EditPart[] => all.map((p) => p.id === id ? { ...p, ...to } as EditPart : isRepeat(p) ? { ...p, steps: p.steps.map((s) => s.id === id ? { ...s, ...to } as EditStep : s) } : p);
+/** What's put back when one's taken out, and where: the last in a repeat takes the repeat with it, so that's what comes back. */
+export function backOf(all: EditPart[], p: EditPart, spot: Spot): [EditPart, Spot] { const at = all.findIndex((x) => x.id === spot.in), group = all[at]; return group && isRepeat(group) && group.steps.length === 1 ? [group, { in: null, at }] : [p, spot]; }
+
 /* ---- how long ---- */
 export interface Length { secs?: number; metres?: number }
 const MOST = 86_400, FAR = 1e6, near = (metres: number): Length | null => metres >= 1 && metres <= FAR ? { metres: Math.round(metres) } : null, lasting = (secs: number): Length | null => secs >= 1 && secs <= MOST ? { secs: Math.round(secs) } : null;

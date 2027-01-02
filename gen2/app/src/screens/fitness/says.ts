@@ -1,6 +1,6 @@
 // What Progress and the pages beside it say, and the sums behind each. Pure: told what day it is, and asking for nothing. Every figure is in the
 // units someone reads, by parts/words.ts.
-import type { AnswerOf, FitActivity, Goal, Night, NumberEntry, Session, YearReview } from '@inflite/contract';
+import type { AnswerOf, FitActivity, FitBrief, Goal, Night, NumberEntry, Session, YearReview } from '@inflite/contract';
 import type { EffortLevel, ReadPoint } from '@inflite/ui';
 import { plainName } from '@inflite/fit/shown.ts';
 import type { YearPicture } from '../../parts/fit/picture.ts';
@@ -11,7 +11,7 @@ export type Got = AnswerOf<'fitness.progress'>; export type Load = Got['days'][n
 export type Ridden = 'ride' | 'run' | 'swim'; type Best = Got['curve'][number];
 const NAMES = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 /** "three", and "14". */
-const few = (n: number) => NAMES[n] ?? n.toLocaleString(LOCALE), some = (n: number, one: string, many = `${one}s`) => `${few(n)} ${n === 1 ? one : many}`, whole = (n: number) => Math.round(n).toLocaleString(LOCALE), mean = (all: number[]) => all.reduce((a, b) => a + b, 0) / all.length, sum = (all: number[]) => all.reduce((a, b) => a + b, 0), short = (day: string) => monthName(day).slice(0, 3);
+export const few = (n: number) => NAMES[n] ?? n.toLocaleString(LOCALE), some = (n: number, one: string, many = `${one}s`) => `${few(n)} ${n === 1 ? one : many}`, whole = (n: number) => Math.round(n).toLocaleString(LOCALE), mean = (all: number[]) => all.reduce((a, b) => a + b, 0) / all.length, sum = (all: number[]) => all.reduce((a, b) => a + b, 0), short = (day: string) => monthName(day).slice(0, 3);
 /** "24:50", "3:20:34" */
 export const clock = (secs: number) => { const n = Math.round(secs), h = Math.floor(n / 3600), m = Math.floor(n % 3600 / 60), two = (x: number) => String(x).padStart(2, '0'); return h ? `${h}:${two(m)}:${two(n % 60)}` : `${m}:${two(n % 60)}`; };
 /** "early July", "mid-July", "late July 2028" */
@@ -219,6 +219,8 @@ export function planSaid({ of, done, less }: PlanDone): string {
 /** What they could keep up for an hour, by what it's said in. */
 export type Hour = 'ftp' | 'run' | 'swim';
 export const hourName = (what: Hour, value: number) => what === 'ftp' ? `${whole(value)} W` : paceName(value, what);
+/** Which of them it's about: their FTP, or a pace for someone who doesn't ride. */
+export const whichHour = (all: NumberEntry[], today: string): Hour | null => (['ftp', 'run', 'swim'] as const).find((w) => inForce(all, w, today)) ?? null;
 /** A pace is drawn as a speed, so that up is better there too. */
 export const drawnAt = (what: Hour, n: number) => what === 'ftp' ? n : (what === 'run' ? 1000 : 100) / n;
 const HOW: Record<NumberEntry['how'], string> = { you: 'set by you', seen: 'seen in your training', older: 'from before' };
@@ -237,10 +239,14 @@ type Beat = Got['efficiency'][number];
 export const ENOUGH = 4;
 /** Watts for each beat, as watts at one heart rate: something they can picture. */
 export const beatPoints = (all: Beat[], beats: number, today: string): ReadPoint[] => all.map((p, i) => ({ at: cap(dayShort(p.day, today)), value: Math.round(p.value * beats * 10) / 10, said: `${Math.round(p.value * beats)} W at ${beats} beats a minute`, tick: i === 0 || i === all.length - 1 || all.length > 8 && i === all.length >> 1 ? `${Number(p.day.slice(8))} ${short(p.day)}` : undefined }));
-export function beatSaid(all: Beat[], beats: number): string {
-  if (all.length < 2) return ''; const k = Math.min(5, all.length >> 1), of = (part: Beat[]) => Math.round(mean(part.map((p) => p.value)) * beats), was = of(all.slice(0, k)), now = of(all.slice(-k)), by = now - was; return by ? `Now ${now} W at ${beats} beats a minute, ${Math.abs(by)} ${by > 0 ? 'more' : 'fewer'} than at the start.` : `${now} W at ${beats} beats a minute, all the way through.`;
-}
+/** What it is now, and how many more that is than at the start: the last few rides against the first few. Null with too little to say so. */
+export function beatsBy(all: Beat[], beats: number): { now: number; by: number } | null { if (all.length < 2) return null; const k = Math.min(5, all.length >> 1), of = (part: Beat[]) => Math.round(mean(part.map((p) => p.value)) * beats), now = of(all.slice(-k)); return { now, by: now - of(all.slice(0, k)) }; }
+export function beatSaid(all: Beat[], beats: number): string { const is = beatsBy(all, beats); if (!is) return ''; const { now, by } = is; return by ? `Now ${now} W at ${beats} beats a minute, ${Math.abs(by)} ${by > 0 ? 'more' : 'fewer'} than at the start.` : `${now} W at ${beats} beats a minute, all the way through.`; }
+/** The heart rate it's told at: steady riding is at about five sixths of what the heart does at the hour. */
+export const beatsFor = (threshold: number | undefined): number => Math.round((threshold ?? 168) * .83 / 5) * 5;
 export function moreNeeded(had: number): string { const n = ENOUGH - had; return n <= 0 ? '' : had ? `${cap(few(n))} more steady ${n === 1 ? 'ride' : 'rides'} with power and a heart-rate strap, 20 minutes or longer.` : 'Four steady rides of 20 minutes or longer, with power and a heart-rate strap, and this shows how it’s changing.'; }
+/** The longest ride there's a recording of with power, where it's long enough to say. */
+export const longOne = (all: FitBrief[] | undefined): FitBrief | undefined => all?.find((a) => a.minutes >= 140 && a.how === 'power' && a.recorded);
 /** What was left in them after two hours, on one long ride: its best 20 minutes from then on against their best when fresh. */
 export function afterTwoHours(a: Pick<FitActivity, 'sums' | 'day' | 'title'> | null | undefined, best20: number, today: string): { say: string; more: string; share: number | null; when: string } | null {
   const s = a?.sums, late = s?.late20; if (!a || !late) return null; const share = best20 > 0 ? late / best20 : null, d = s.drift;

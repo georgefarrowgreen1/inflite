@@ -1,0 +1,104 @@
+{
+ "at": "/fitness/session/ses_today",
+ "title": "Heavy strength",
+ "says": "Today, 12:30",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/plan",
+  "label": "Your plan"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "more:0",
+     "label": "Move"
+    },
+    {
+     "id": "more:1",
+     "label": "Shorter"
+    },
+    {
+     "id": "more:2",
+     "label": "Easier"
+    },
+    {
+     "id": "more:3",
+     "label": "Another workout"
+    },
+    {
+     "id": "more:4",
+     "label": "Rest today"
+    },
+    {
+     "id": "more:5",
+     "label": "I did this without recording it"
+    },
+    {
+     "id": "more:6",
+     "label": "Ask someone along"
+    },
+    {
+     "id": "more:7",
+     "label": "Change your numbers",
+     "href": "/fitness/numbers"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "facts",
+   "k": "deepFacts",
+   "across": 3,
+   "items": [
+    {
+     "id": "long",
+     "value": "20 min",
+     "label": "altogether",
+     "said": "20 minutes altogether"
+    }
+   ]
+  },
+  {
+   "id": "why",
+   "k": "deepSay",
+   "title": "Why today",
+   "text": "Your hard days are Tuesday and Saturday, and you’ve had an easy one since. Heavy, few, and never to failure."
+  },
+  {
+   "id": "steps",
+   "k": "steps",
+   "groups": [
+    {
+     "rows": [
+      {
+       "name": "Squats",
+       "long": "5 min",
+       "detail": "Three sets of five."
+      },
+      {
+       "name": "Step-ups",
+       "long": "5 min"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "start",
+     "label": "Start",
+     "kind": "go",
+     "href": "/fitness/record?session=ses_today"
+    }
+   ]
+  }
+ ]
+}

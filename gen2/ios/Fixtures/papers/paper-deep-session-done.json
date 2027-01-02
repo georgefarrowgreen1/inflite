@@ -1,0 +1,118 @@
+{
+ "at": "/fitness/session/ses_done",
+ "title": "Easy spin",
+ "says": "Yesterday, 10:00. Done.",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/plan",
+  "label": "Your plan"
+ },
+ "parts": [
+  {
+   "id": "shape",
+   "k": "deep",
+   "mark": "blocks",
+   "name": "Easy spin, in one part",
+   "inks": [],
+   "stops": [
+    {
+     "id": "0",
+     "at": 0,
+     "wide": 0.9985,
+     "ink": 0.03,
+     "values": [
+      0.522,
+      0.522
+     ],
+     "figs": [
+      "150 W"
+     ],
+     "beside": "for 45 minutes",
+     "said": "Steady, 45 minutes at 150 W"
+    }
+   ],
+   "rest": "0",
+   "tall": 290,
+   "axis": [],
+   "big": true,
+   "figs": [
+    {
+     "id": "asks",
+     "label": "What it asks",
+     "ink": 0.03
+    }
+   ],
+   "title": "Easy, all the way",
+   "text": "Your hard days are Tuesday and Saturday, and you’ve had an easy one since.",
+   "scale": {
+    "low": 0,
+    "high": 288,
+    "unit": "watts"
+   }
+  },
+  {
+   "id": "facts",
+   "k": "deepFacts",
+   "across": 3,
+   "items": [
+    {
+     "id": "long",
+     "value": "45 min",
+     "label": "altogether",
+     "said": "45 minutes altogether"
+    },
+    {
+     "id": "load",
+     "value": "27",
+     "label": "load"
+    },
+    {
+     "id": "intensity",
+     "value": "0.60",
+     "label": "intensity"
+    },
+    {
+     "id": "work",
+     "value": "405 kJ",
+     "label": "of work"
+    }
+   ]
+  },
+  {
+   "id": "about",
+   "k": "deepSay",
+   "title": "What it is",
+   "text": "Light, all the way.",
+   "small": true
+  },
+  {
+   "id": "steps",
+   "k": "steps",
+   "groups": [
+    {
+     "rows": [
+      {
+       "name": "Steady",
+       "long": "45 min",
+       "end": "150 W",
+       "detail": "Endurance, 60% of FTP. You could talk in full sentences.",
+       "zone": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "did",
+     "label": "Look at what you did",
+     "kind": "go",
+     "href": "/fitness/activities/itm_loop"
+    }
+   ]
+  }
+ ]
+}

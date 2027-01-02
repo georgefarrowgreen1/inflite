@@ -1,0 +1,304 @@
+{
+ "at": "/fitness/progress/engine",
+ "title": "What you can hold",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "parts": [
+  {
+   "id": "hold",
+   "k": "deep",
+   "mark": "steps",
+   "name": "What you can hold for an hour",
+   "inks": [
+    1
+   ],
+   "stops": [
+    {
+     "id": "2026-01-04",
+     "at": 0,
+     "values": [
+      0.121
+     ],
+     "top": "228 W",
+     "foot": "4 Jan",
+     "figs": [],
+     "title": "228 W, from 4 January",
+     "text": "Set by you.",
+     "said": "228 W from 4 January. Set by you"
+    },
+    {
+     "id": "2026-03-01",
+     "at": 0.105,
+     "values": [
+      0.285
+     ],
+     "top": "236 W",
+     "foot": "1 Mar",
+     "figs": [],
+     "title": "236 W, from 1 March",
+     "text": "Seen in your training. 8 more than before.",
+     "said": "236 W from 1 March. Seen in your training. 8 more than before"
+    },
+    {
+     "id": "2026-06-01",
+     "at": 0.278,
+     "values": [
+      0.408
+     ],
+     "top": "242 W",
+     "foot": "1 Jun",
+     "figs": [],
+     "title": "242 W, from 1 June",
+     "text": "Seen in your training. 6 more than before.",
+     "said": "242 W from 1 June. Seen in your training. 6 more than before"
+    },
+    {
+     "id": "2026-10-04",
+     "at": 0.512,
+     "values": [
+      0.572
+     ],
+     "top": "250 W",
+     "foot": "4 Oct",
+     "figs": [],
+     "said": "250 W from 4 October. Set by you. 8 more than before"
+    }
+   ],
+   "rest": "2026-10-04",
+   "tall": 308,
+   "runs": "before",
+   "lead": {
+    "value": "250 W",
+    "unit": "for an hour",
+    "text": "3.4 W a kilo, at 74 kg"
+   },
+   "axis": [
+    {
+     "at": 0.105,
+     "label": "March"
+    },
+    {
+     "at": 0.278,
+     "label": "June"
+    },
+    {
+     "at": 0.512,
+     "label": "October"
+    }
+   ],
+   "figs": [],
+   "title": "15 watts to go",
+   "text": "Up 22 W since 4 January.",
+   "ahead": {
+    "at": 0.97,
+    "value": 0.879,
+    "label": "265"
+   },
+   "scale": {
+    "low": 222,
+    "high": 271,
+    "unit": "watts"
+   }
+  },
+  {
+   "id": "way",
+   "k": "deepSplit",
+   "items": [
+    {
+     "id": "been",
+     "part": 0.6,
+     "ink": 1,
+     "value": "60%",
+     "label": "of the way there"
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "same",
+     "value": "7 W more",
+     "label": "at 140 beats a minute",
+     "text": "223 W now",
+     "said": "Now 223 W at 140 beats a minute, 7 more than at the start."
+    },
+    {
+     "id": "after",
+     "value": "95%",
+     "label": "kept after two hours",
+     "part": 0.9495798319327731,
+     "said": "226 W for 20 minutes after two hours of riding, 95% of your best when fresh."
+    }
+   ]
+  },
+  {
+   "id": "beats",
+   "k": "line",
+   "title": "Watts at the same heartbeat",
+   "value": "223 W",
+   "points": [
+    212.8,
+    215,
+    217.3,
+    215.3,
+    217.6,
+    219.8,
+    217.8,
+    220.1,
+    222.3,
+    220.4,
+    222.6,
+    224.8,
+    222.9,
+    225.1
+   ],
+   "says": "Watts at 140 beats a minute. Now 223 W at 140 beats a minute, 7 more than at the start.",
+   "ends": [
+    "7 July",
+    "10 December"
+   ]
+  },
+  {
+   "id": "beats:each",
+   "k": "list",
+   "rows": [
+    {
+     "id": "beat:13",
+     "title": "10 December",
+     "end": "225 W"
+    },
+    {
+     "id": "beat:12",
+     "title": "28 November",
+     "end": "223 W"
+    },
+    {
+     "id": "beat:11",
+     "title": "16 November",
+     "end": "225 W"
+    },
+    {
+     "id": "beat:10",
+     "title": "4 November",
+     "end": "223 W"
+    },
+    {
+     "id": "beat:9",
+     "title": "23 October",
+     "end": "220 W"
+    },
+    {
+     "id": "beat:8",
+     "title": "11 October",
+     "end": "222 W"
+    },
+    {
+     "id": "beat:7",
+     "title": "29 September",
+     "end": "220 W"
+    },
+    {
+     "id": "beat:6",
+     "title": "17 September",
+     "end": "218 W"
+    },
+    {
+     "id": "beat:5",
+     "title": "5 September",
+     "end": "220 W"
+    },
+    {
+     "id": "beat:4",
+     "title": "24 August",
+     "end": "218 W"
+    },
+    {
+     "id": "beat:3",
+     "title": "12 August",
+     "end": "215 W"
+    },
+    {
+     "id": "beat:2",
+     "title": "31 July",
+     "end": "217 W"
+    },
+    {
+     "id": "beat:1",
+     "title": "19 July",
+     "end": "215 W"
+    },
+    {
+     "id": "beat:0",
+     "title": "7 July",
+     "end": "213 W"
+    }
+   ],
+   "fold": "Each ride"
+  },
+  {
+   "id": "beats:what",
+   "k": "say",
+   "text": "More watts for the same heartbeat is a stronger engine. Heat, tiredness and hills move it about, so look at the way it’s going and not at one ride.",
+   "quiet": true
+  },
+  {
+   "id": "after",
+   "k": "deepSay",
+   "title": "After two hours",
+   "text": "226 W for 20 minutes after two hours of riding, 95% of your best when fresh. Your heart rate rose 3% against your power by the second half. Under 5% means you’re well trained for long days.",
+   "small": true
+  },
+  {
+   "id": "after:ride",
+   "k": "list",
+   "rows": [
+    {
+     "id": "after:is",
+     "title": "River loop",
+     "detail": "30 November",
+     "glyph": "bike",
+     "href": "/fitness/activities/itm_long"
+    }
+   ]
+  },
+  {
+   "id": "aims",
+   "k": "list",
+   "rows": [
+    {
+     "id": "aim:gol_ftp:row",
+     "title": "265 W by 1 May",
+     "detail": "At this rate, early April: in good time.",
+     "end": "60%",
+     "glyph": "flag",
+     "press": "aim:gol_ftp"
+    },
+    {
+     "id": "aim:add",
+     "title": "Add another goal",
+     "glyph": "plus",
+     "press": "aim:new"
+    }
+   ],
+   "title": "A goal"
+  },
+  {
+   "id": "to",
+   "k": "list",
+   "rows": [
+    {
+     "id": "to:numbers",
+     "title": "Your numbers",
+     "detail": "What it was on any day, your weight and your heart",
+     "glyph": "edit",
+     "href": "/fitness/numbers"
+    }
+   ]
+  }
+ ]
+}

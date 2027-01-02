@@ -1,0 +1,90 @@
+{
+ "at": "/fitness/progress/engine",
+ "title": "What you can hold",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/progress",
+  "label": "Progress"
+ },
+ "parts": [
+  {
+   "id": "hold",
+   "k": "deep",
+   "mark": "steps",
+   "name": "What you can hold for an hour",
+   "inks": [
+    1
+   ],
+   "stops": [
+    {
+     "id": "2026-12-22",
+     "at": 0.47,
+     "values": [
+      0.121
+     ],
+     "top": "210 W",
+     "foot": "22 Dec",
+     "figs": [],
+     "said": "210 W from 22 December. Set by you"
+    }
+   ],
+   "rest": "2026-12-22",
+   "tall": 308,
+   "runs": "before",
+   "lead": {
+    "value": "210 W",
+    "unit": "for an hour"
+   },
+   "axis": [],
+   "figs": [],
+   "title": "210 W, from today",
+   "text": "It’s about what you could hold for an hour, on a day when you’re fresh.",
+   "scale": {
+    "low": 206,
+    "high": 238,
+    "unit": "watts"
+   }
+  },
+  {
+   "id": "beats",
+   "k": "deepSay",
+   "title": "Watts at the same heartbeat",
+   "text": "Three more steady rides with power and a heart-rate strap, 20 minutes or longer.",
+   "small": true
+  },
+  {
+   "id": "after",
+   "k": "deepSay",
+   "title": "After two hours",
+   "text": "A ride of two and a half hours or longer, with power, and how well you hold on is here.",
+   "small": true
+  },
+  {
+   "id": "aims",
+   "k": "list",
+   "rows": [
+    {
+     "id": "aim:add",
+     "title": "Set a goal",
+     "detail": "Say what you’re working towards, and by when, and this says whether you’ll be there in time.",
+     "glyph": "plus",
+     "press": "aim:new"
+    }
+   ],
+   "title": "A goal"
+  },
+  {
+   "id": "to",
+   "k": "list",
+   "rows": [
+    {
+     "id": "to:numbers",
+     "title": "Your numbers",
+     "detail": "What it was on any day, your weight and your heart",
+     "glyph": "edit",
+     "href": "/fitness/numbers"
+    }
+   ]
+  }
+ ]
+}

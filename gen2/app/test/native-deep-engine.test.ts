@@ -1,0 +1,44 @@
+// What they can hold for an hour, as the app draws it from 14 on (../src/native/deep-engine.ts): each time it changed, the goal for it, and what's under that. Written with WRITE=1. Nobody in them is real.
+import assert from 'node:assert/strict'; import { test } from 'node:test'; import type { Goal, NumberEntry } from '@inflite/contract';
+import { TODAY, answers, brief, activity, goal, on } from './fit-answers.ts'; import { fixture, renamed } from './native-fit-made.ts'; import { isPaper } from './native-good.ts'; import { isDeep } from './native-deep-good.ts';
+import { enginePaper, type Held } from '../src/native/deep-engine.ts'; import { lost } from '../src/native/page-bits.ts'; import type { Part, Paper } from '../src/native/paper.ts'; import type { Deep, DeepFacts, DeepSay, DeepSplit } from '../src/native/parts-deep.ts'; import { beatSaid, beatsBy } from '../src/screens/fitness/says.ts';
+const AT = '/fitness/progress/engine', got = answers['fitness.progress'], n = (what: NumberEntry['what'], day: string, value: number, how: NumberEntry['how'] = 'you'): NumberEntry => ({ what, day, value, how });
+const YEAR = [n('ftp', '2026-01-04', 228), n('ftp', '2026-03-01', 236, 'seen'), n('ftp', '2026-06-01', 242, 'seen'), n('ftp', '2026-10-04', 250), n('weight', '2026-12-01', 74)], beats = Array.from({ length: 14 }, (_, i) => ({ day: on((i - 14) * 12), value: 1.52 + i * .006 + (i % 3) * .01 }));
+const sums = { ...activity.sums, late20: 226, drift: 3 }, long = { ...brief, id: 'itm_long', title: 'River loop', day: on(-22), minutes: 171, how: 'power' as const, recorded: true };
+const made = (o: Partial<Held> = {}) => enginePaper({ got: { ...got, numbers: YEAR, efficiency: beats, curve: [{ at: 1200, value: 238, id: 'x', day: on(-22) }] }, feet: false, goals: [goal], ftp: 250, weight: 74, threshold: 168, suggest: null, long: { is: 'here', brief: long, one: { ...activity, id: 'itm_long', title: 'River loop', day: on(-22), sums } as never }, today: TODAY, online: true, busy: false, notes: [], ...o });
+const page = (o: Partial<Held> = {}): Paper => { const p = { at: AT, ...made(o).paper }; isPaper(p); isDeep(p); return p; }, part = <T,>(p: Paper, id: string) => p.parts.find((x) => x.id === id) as unknown as T;
+
+test('each time it changed is somewhere to land, and today’s is where it opens', () => {
+  const d = part<Deep>(page(), 'hold'); assert.equal(d.mark, 'steps'); assert.deepEqual(d.stops.map((s) => s.top), ['228 W', '236 W', '242 W', '250 W']); assert.equal(d.rest, '2026-10-04'); assert.deepEqual(d.lead, { value: '250 W', unit: 'for an hour', text: '3.4 W a kilo, at 74 kg' });
+  assert.equal(d.stops[2]!.title, '242 W, from 1 June'); assert.equal(d.stops[2]!.text, 'Seen in your training. 6 more than before.'); assert.equal(d.stops.at(-1)!.title, undefined); assert.ok(d.stops.every((s, i, all) => !i || s.values[0]! > all[i - 1]!.values[0]!)); assert.ok(d.scale.low < 228 && d.scale.high >= 265);
+});
+test('a goal is ahead of it, with what’s to go, and no goal says only how it’s been', () => {
+  const d = part<Deep>(page(), 'hold'); assert.equal(d.title, '15 watts to go'); assert.equal(d.text, 'Up 22 W since 4 January.'); assert.equal(d.ahead!.label, '265'); assert.ok(d.ahead!.value > d.stops.at(-1)!.values[0]! && d.ahead!.at > d.stops.at(-1)!.at);
+  const none = page({ goals: [] }), b = part<Deep>(none, 'hold'); assert.equal(b.ahead, undefined); assert.equal(b.title, 'Up 22 W since 4 January'); assert.match(JSON.stringify(part(none, 'aims')), /Set a goal/); assert.match(JSON.stringify(part(none, 'aims')), /whether you’ll be there in time/);
+  const split = part<DeepSplit>(page(), 'way'); assert.equal(split.items[0]!.part, .6); assert.equal(split.items[0]!.value, '60%'); const late = part<Deep>(page({ goals: [{ ...goal, value: 240, reached: '2026-06-01', share: 1 }] }), 'hold'); assert.equal(late.title, 'Up 22 W since 4 January');
+  // (a kilo's goal is so many watts at what they weigh, and two are as many as there can be)
+  const two = made({ goals: [goal, { ...goal, id: 'gol_kilo', kind: 'kilo', value: 4 } as Goal] }); assert.deepEqual(two.does['aim:gol_kilo'], { goal: 'gol_kilo' }); assert.equal(two.does['aim:new'], undefined); assert.equal(made().does['aim:new'], 'goal'); assert.match(JSON.stringify(part(page({ online: false, goals: [] }), 'aims')), /needs a connection/);
+});
+test('watts at the same heartbeat, by the web’s own sum, and every ride behind it', () => {
+  const p = page(), by = beatsBy(beats, 140)!, f = part<DeepFacts>(p, 'more').items[0]!; assert.equal(f.value, `${Math.abs(by.by)} W ${by.by > 0 ? 'more' : 'less'}`); assert.equal(f.label, 'at 140 beats a minute'); const l = part<Extract<Part, { k: 'line' }>>(p, 'beats'); assert.equal(l.points.length, 14); assert.ok(l.says.includes(beatSaid(beats, 140))); assert.equal(part<Extract<Part, { k: 'list' }>>(p, 'beats:each').rows.length, 14);
+  assert.match(part<DeepSay>(page({ got: { ...got, numbers: YEAR, efficiency: beats.slice(0, 2) } }), 'beats').text!, /^Two more steady rides/);
+});
+test('after two hours: on the way, lost, none so long yet, and what it was', () => {
+  const p = page(), f = part<DeepFacts>(p, 'more').items[1]!; assert.equal(f.value, '95%'); assert.equal(f.label, 'kept after two hours'); assert.match(part<DeepSay>(p, 'after').text!, /226 W for 20 minutes after two hours/); assert.match(JSON.stringify(part(p, 'after:ride')), /itm_long/);
+  assert.match(part<DeepSay>(page({ long: { is: 'none' } }), 'after').text!, /two and a half hours or longer/); assert.equal(part(page({ long: { is: 'waits' } }), 'after'), undefined); assert.match(JSON.stringify(part(page({ long: { is: 'lost' } }), 'after')), /couldn’t be opened/);
+});
+test('what their training says it is now is offered, and told as it’s pressed', () => {
+  const m = made({ suggest: { what: 'ftp', value: 256, say: 'Your rides say about 256 W.' } as Held['suggest'] }); assert.equal(m.does.use, 'use'); assert.match(JSON.stringify(part({ at: AT, ...m.paper }, 'suggest')), /Use 256 W/); assert.equal(part<DeepSay>({ at: AT, ...m.paper }, 'suggest').title, 'It may be more by now'); assert.equal(part<DeepSay>(page({ suggest: { what: 'ftp', value: 240, say: 'x' } as Held['suggest'] }), 'suggest').title, 'It may be less by now'); assert.equal(made({ suggest: { what: 'max', value: 190, say: 'x' } as Held['suggest'] }).does.use, undefined);
+});
+test('a pace, for somebody who only runs, and nothing said to them of watts', () => {
+  const p = page({ feet: true, ftp: undefined, goals: [], got: { ...got, curve: [], efficiency: [], numbers: [n('run', '2026-03-01', 305), n('run', '2026-10-04', 285)] } }), d = part<Deep>(p, 'hold'); assert.equal(d.lead!.value, '4:45'); assert.equal(d.lead!.unit, 'a km, for an hour'); assert.ok(d.stops[1]!.values[0]! > d.stops[0]!.values[0]!, 'quicker is up'); assert.equal(part(p, 'more'), undefined); assert.equal(part(p, 'after'), undefined); assert.equal(part(p, 'aims'), undefined);
+});
+test('nothing known yet, and the first there is', () => {
+  const none = page({ got: { ...got, numbers: [], efficiency: [], curve: [] }, goals: [], ftp: undefined }); assert.equal(part(none, 'hold'), undefined); assert.equal(part<DeepSay>(none, 'none').title, 'No FTP yet'); assert.equal(part<DeepSay>(none, 'none').acts![0]!.href, '/fitness/numbers'); assert.equal(part<DeepSay>(page({ got: { ...got, numbers: [], efficiency: [], curve: [] }, feet: true, goals: [], ftp: undefined }), 'none').title, 'No pace yet');
+  const one = part<Deep>(page({ got: { ...got, numbers: [n('ftp', TODAY, 210)] }, goals: [], ftp: 210 }), 'hold'); assert.equal(one.stops.length, 1); assert.equal(one.title, '210 W, from today');
+});
+test('the made-up ones the app draws', () => {
+  fixture('deep-engine', renamed(page())); fixture('deep-engine-none', page({ got: { ...got, numbers: [], efficiency: [], curve: [] }, goals: [], ftp: undefined, long: { is: 'none' } })); fixture('deep-engine-first', page({ got: { ...got, numbers: [n('ftp', TODAY, 210)], efficiency: beats.slice(0, 1) }, goals: [], ftp: 210, weight: undefined, long: { is: 'none' } }));
+  fixture('deep-engine-late', { at: AT, ...lost('What you can hold', { code: 'busy', message: 'InFlite took too long to answer.' }, true, { up: { href: '/fitness/progress', label: 'Progress' } }) });
+  fixture('deep-engine-long', page({ suggest: { what: 'ftp', value: 1256, say: 'Your last few rides say that you could hold about 1,256 W for an hour, which is a good deal more than what’s written down.' } as Held['suggest'], goals: [{ ...goal, value: 1400 }, { ...goal, id: 'gol_kilo', kind: 'kilo', value: 14 } as Goal], ftp: 1250, got: { ...got, efficiency: Array.from({ length: 90 }, (_, i) => ({ day: on((i - 90) * 4), value: 7 + i / 90 })), numbers: Array.from({ length: 44 }, (_, i) => n('ftp', on(i * 20 - 900), 900 + i * 8, i % 3 ? 'seen' : 'older')) } }));
+});

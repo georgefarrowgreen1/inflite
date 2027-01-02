@@ -6,18 +6,17 @@ import { Banner, Button, Card, Choice, Detail, Empty, Field, Label, Progress, Re
 import { call, failed, newId, online, refresh, useRoute } from '../../data.ts'; import { useTitle } from '../../router.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx'; import { GoalSheet } from '../../parts/fit/goal-sheet.tsx'; import { goalSaid, held } from '../../parts/fit/goals.ts'; import { useNow } from '../../parts/now.ts'; import { NeedsConnection, Ready } from '../../parts/state.tsx'; import { addDays, cap, longWay } from '../../parts/words.ts';
 import { Part, useDated, useGoing, useSports } from './going.tsx';
-import { ENOUGH, afterTwoHours, beatPoints, beatSaid, drawnAt, ftpPoints, ftpSaid, goalOf, hourName, inForce, moreNeeded, type Got, type Hour } from './says.ts';
+import { ENOUGH, afterTwoHours, beatPoints, beatSaid, beatsFor, drawnAt, ftpPoints, ftpSaid, goalOf, hourName, inForce, longOne, moreNeeded, whichHour, type Got, type Hour } from './says.ts';
 
 const again = () => { void refresh((n) => n.startsWith('fitness.') || n.startsWith('goals.')); };
 export default function Engine() {
-  useTitle('Engine'); const of = useGoing('all', '12m'), { today } = useNow(), fit = useRoute('fitness.get', {}), all = useSports(), feet = all.sports.length > 0 && !all.sports.includes('ride'), g = of.data, what = g && hourOf(g, today);
+  useTitle('Engine'); const of = useGoing('all', '12m'), { today } = useNow(), fit = useRoute('fitness.get', {}), all = useSports(), feet = all.sports.length > 0 && !all.sports.includes('ride'), g = of.data, what = g && whichHour(g.numbers, today);
   return <Detail title="Engine"><Stack><Ready of={of} what="Your engine" lines={6}>{(g) => !what && all.waiting ? <Waiting lines={6} label="Opening your engine" /> : <Held got={g} what={what ?? null} feet={feet} today={today} />}</Ready><Goals goals={fit.data?.goals} today={today} weight={fit.data?.numbers.weight?.value} ftp={fit.data?.numbers.ftp?.value} seen={fit.data?.suggest?.what === 'ftp' ? fit.data.suggest.value : undefined} />
     {/* (somebody who only runs is told nothing of watts) */}
     {g && (g.curve.length > 0 || g.efficiency.length > 0 || what === 'ftp' || !what && !feet && !all.waiting) && <><Beats got={g} threshold={inForce(g.numbers, 'heart', today)?.value} today={today} /><Lasting got={g} today={today} /></>}</Stack></Detail>;
 }
 
 /* ---- FTP, or a pace for someone who doesn't ride ---- */
-const hourOf = (got: Got, today: string): Hour | null => (['ftp', 'run', 'swim'] as const).find((w) => inForce(got.numbers, w, today)) ?? null;
 function Held({ got, what, feet, today }: { got: Got; what: Hour | null; feet: boolean; today: string }) {
   if (!what && feet) return <Empty title="No pace yet" action={<Button href="/fitness/numbers">Your numbers</Button>}>It’s about how fast you could go for an hour, and how hard everything was is worked out from it. Say what yours is.</Empty>;
   if (!what) return <Empty title="No FTP yet" action={<Button href="/fitness/numbers">Your numbers</Button>}>It’s about what you could hold for an hour, and everything here is worked out from it. Say what yours is, or let InFlite see it in your rides.</Empty>;
@@ -43,13 +42,11 @@ function Goals({ goals, today, weight, ftp, seen }: { goals: Goal[] | undefined;
 
 /* ---- how hard the heart works for it ---- */
 function Beats({ got, threshold, today }: { got: Got; threshold?: number; today: string }) {
-  // (steady riding is at about five sixths of what the heart does at the hour)
-  const all = got.efficiency, beats = Math.round((threshold ?? 168) * .83 / 5) * 5, enough = all.length >= ENOUGH, said = enough ? beatSaid(all, beats) : moreNeeded(all.length);
+  const all = got.efficiency, beats = beatsFor(threshold), enough = all.length >= ENOUGH, said = enough ? beatSaid(all, beats) : moreNeeded(all.length);
   return <div><Label>Watts at the same heartbeat</Label><Card><Stack gap={3}><Text>{said}</Text>{enough && <><ReadChart label={`Watts at ${beats} beats a minute`} points={beatPoints(all, beats, today)} summary={said} format={(n) => `${Math.round(n)} W`} least={30} first={all.length - 1} table={{ head: ['Ride', 'Watts'] }} /><Text size={2} tone="mut">More watts for the same heartbeat is a stronger engine. Heat, tiredness and hills move it about, so look at the way it’s going and not at one ride.</Text></>}</Stack></Card></div>;
 }
-const LONG = 140;
 /** On the longest ride there's a recording of. (InFlite keeps this for each ride, and doesn't yet give them all together.) */
 function Lasting({ got, today }: { got: Got; today: string }) {
-  const rides = useDated('fitness.activities', 'long rides', { query: { sport: 'ride', from: addDays(today, -182), sort: 'distance', limit: 10 } }), long = rides.data?.activities.find((a) => a.minutes >= LONG && a.how === 'power' && a.recorded), one = useRoute('fitness.activity', long ? { params: { id: long.id } } : null), fresh = got.curve.find((c) => c.at === 1200)?.value ?? 0;
+  const rides = useDated('fitness.activities', 'long rides', { query: { sport: 'ride', from: addDays(today, -182), sort: 'distance', limit: 10 } }), long = longOne(rides.data?.activities), one = useRoute('fitness.activity', long ? { params: { id: long.id } } : null), fresh = got.curve.find((c) => c.at === 1200)?.value ?? 0;
   return <div><Label>After two hours</Label><Part of={rides} what="Your long rides">{() => { const s = one.data && afterTwoHours(one.data, fresh, today); return !long || one.data && !s ? <Card><Text>A ride of two and a half hours or longer, with power, and how well you hold on is here.</Text></Card> : <Part of={one} what="Your longest ride">{() => s ? <Stack gap={3}><Card><Stack gap={3}><Text>{s.say}</Text>{s.share !== null && <Progress label="Of your best when fresh" value={Math.min(1, s.share)} said={`${Math.round(s.share * 100)}%`} />}{s.more && <Text size={2} tone="mut">{s.more}</Text>}</Stack></Card><Rows><Row wrap title={long.title} detail={s.when.slice(one.data!.title.length + 2)} href={`/fitness/activities/${encodeURIComponent(long.id)}`} /></Rows></Stack> : null}</Part>; }}</Part></div>;
 }

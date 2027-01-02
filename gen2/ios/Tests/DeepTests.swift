@@ -17,9 +17,17 @@ final class DeepTests: XCTestCase {
   private let kit = ["kit-curve", "kit-twin", "kit-ribbon", "kit-usual", "kit-steps", "kit-blocks", "kit-dots", "kit-hills", "kit-bests", "kit-session", "kit-month", "kit-write", "kit-write-none"]
   private let asks = ["one-days", "one-wheel", "one-choice", "one-date", "one-find", "one-hills", "one-words", "one-making"]
   private let trainings = ["deep-training", "deep-training-none", "deep-training-first", "deep-training-late", "deep-training-long"]
+  /// What a session to come, its plan and its sheets are as somebody’s own (deep-session.ts and its like).
+  private let doings = [
+    "deep-session", "deep-session-first", "deep-session-done", "deep-session-strength", "deep-session-none", "deep-session-late", "deep-session-long",
+    "deep-engine", "deep-engine-none", "deep-engine-first", "deep-engine-late", "deep-engine-long",
+    "deep-what-if", "deep-what-if-race", "deep-what-if-first", "deep-what-if-none", "deep-what-if-late", "deep-what-if-long",
+    "deep-plan-new", "deep-plan-new-first", "deep-plan-new-days", "deep-plan-new-none", "deep-plan-new-late", "deep-plan-new-long", "deep-plan-new-clash",
+    "deep-write", "deep-write-first", "deep-write-none", "deep-write-late", "deep-write-long",
+  ]
 
   func testTheyAreAllDrawn() throws {
-    for name in kit + trainings {
+    for name in kit + trainings + doings {
       let one = try paper(name)
       XCTAssertFalse(one.hasMore, name)
       // (one that couldn’t be had is only words and a way to try again)
@@ -198,7 +206,7 @@ final class DeepTests: XCTestCase {
   }
 
   func testAFingerFindsWhatItIsOn() throws {
-    for name in kit + trainings + ["one-hills"] {
+    for name in kit + trainings + doings + ["one-hills"] {
       for part in charts(try paper(name)) {
         for wide in [375.0, 440, 640] {
           let room = LensRoom(part, wide: wide, tall: 300)
@@ -236,7 +244,7 @@ final class DeepTests: XCTestCase {
   }
 
   func testNothingIsDrawnOffItsPicture() throws {
-    for name in kit + trainings {
+    for name in kit + trainings + doings {
       for part in charts(try paper(name)) {
         let room = LensRoom(part, wide: 390, tall: part.tall ?? 300)
         for stop in part.stops {
