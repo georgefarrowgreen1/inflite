@@ -34,4 +34,10 @@ test('what’s asked first is still asked, and a token is made on a sheet and ne
   await told(p, '/settings/access'); const not = await sheet('/settings/access', 'notme'); assert.ok(not.title); await says(p, { t: 'press', at: OVER, id: 'shut' });
   await told(p, '/settings/tools'); const make = await sheet('/settings/tools', 'token'); assert.ok(JSON.stringify(make).includes('"k":"input"')); assert.deepEqual(c.maya.device.errors.splice(0), []);
 });
+test('a switch is kept, and one of a few is', { timeout: 90_000 }, async () => {
+  const turnOf = (x: Paper, id: string) => x.parts.flatMap((q) => q.k === 'set' ? q.rows : []).find((r) => r.turn?.id === id)?.turn, was = turnOf(await told(p, '/settings/fitness'), 'ask')!; assert.ok(was);
+  const now = (at: string, text: string) => p.waitForFunction(([to, its]) => { const x = setTold.filter((q): q is Paper => typeof q !== 'string' && q.at === to).at(-1); return !!x && JSON.stringify(x).includes(its!); }, [at, text] as const, { timeout: 15_000 });
+  await says(p, { t: 'press', at: '/settings/fitness', id: 'ask', value: was.on ? 'off' : 'on' }); await now('/settings/fitness', `"id":"ask","on":${!was.on}`); /* (it's told once for as long as it's the same, so it's left first) */ const rules = await told(p, '/settings/rules'); await told(p, '/settings/fitness'); await now('/settings/fitness', `"id":"ask","on":${!was.on}`);
+  await says(p, { t: 'go', url: '/settings/rules' }); await p.waitForTimeout(600); const rule = rules.parts.flatMap((q) => q.k === 'set' ? q.rows : []).find((r) => r.pick)!.pick!, to = rule.items.find((i) => i.id !== rule.on)!.id; await says(p, { t: 'press', at: '/settings/rules', id: rule.id, value: to }); await now('/settings/rules', `"id":"${rule.id}","on":"${to}"`); assert.deepEqual(c.maya.device.errors.splice(0), []);
+});
 test('an app from before is told the page it always was', { timeout: 60_000 }, async () => { const page = await opens(13); for (const at of ['/settings/spaces', '/settings/access']) { const x = await told(page, at); assert.ok(!x.parts.some((q) => q.k === 'set'), x.parts.map((q) => q.k).join(' ')); } await page.close(); });
