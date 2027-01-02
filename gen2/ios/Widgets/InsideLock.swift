@@ -45,6 +45,9 @@ struct InsideOnLock<Press: View>: View {
 enum InsideWords {
   static func hasBlocks(_ now: RideShown, _ bits: [InsideBit]) -> Bool { !bits.isEmpty && now.isBare != true && (now.state == .on || now.state == .paused) }
 
+  /// Their heart, while they’re riding. Paused there are two buttons, and no room for it beside them.
+  static func beats(_ now: RideShown) -> Int? { now.state == .on ? now.hr : nil }
+
   /// What row one says. Once the last part’s over it’s the session’s own name.
   static func title(_ now: RideShown, _ signs: RideSigns, _ bits: [InsideBit]) -> String {
     switch now.state {
@@ -101,8 +104,9 @@ struct InsideMiddle<Press: View>: View {
       HStack(spacing: Look.space3) {
         number.layoutPriority(1)
         Spacer(minLength: 0)
-        if let hr = now.hr { beats(hr) }
-        buttons
+        if let hr = InsideWords.beats(now) { beats(hr) }
+        // (never cut: it’s the number that gives way, as the largest thing there)
+        HStack(spacing: Look.space3) { buttons }.fixedSize().layoutPriority(2)
       }
       .frame(height: 51)
     case .cut: words(signs.cut)

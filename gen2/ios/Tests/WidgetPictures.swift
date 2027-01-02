@@ -81,6 +81,9 @@ import XCTest
       ("on", shown(.on), bits), ("paused", shown(.paused), bits), ("waits", shown(.paused) { $0.waits = true }, bits), ("nowatts", shown(.on) { $0.watts = nil }, bits),
       ("free", shown(.on) { ($0.part, $0.tone, $0.at, $0.stepEnds) = (nil, nil, nil, nil) }, []), ("cut", shown(.cut), bits),
     ]
+    // (two buttons and a heart rate don’t fit beside the watts: it came out as “1…” and “Fi…”)
+    XCTAssertEqual(InsideWords.beats(shown(.on)), 164)
+    XCTAssertNil(InsideWords.beats(shown(.paused)))
     for (name, its, bits) in states {
       for type in [DynamicTypeSize.large, .xLarge] {
         let card = InsideOnLock(now: its, signs: signs, bits: bits) { _, key in key }.padding(.horizontal, Look.space4).padding(.vertical, Look.space3).frame(width: 364).background(Color(red: 0.055, green: 0.086, blue: 0.22))
