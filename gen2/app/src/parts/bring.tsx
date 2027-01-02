@@ -47,7 +47,7 @@ export function BringSheet({ onClose }: { onClose: () => void }) {
   const f = found, reading = busy === 'opening' || (!!file && connected && !f && !error);
   return <Sheet of="" title="Bring in a file" onClose={onClose} footer={f ? <Button kind="go" inputRef={adds} disabled={!!busy || !connected} onClick={() => { void save(); }}>{busy === 'saving' ? 'Adding' : `Add ${many(f.kind, f.found)}`}</Button> : undefined}><Stack>
     {!file && !busy && <Text>Save your calendar or contacts from where they are now, and choose the file here. You’ll see what’s in it before anything’s added.</Text>}
-    <div ref={first}><FileButton onPick={(x) => { void pick(x); }} accept=".ics,.ical,.vcf,.vcard,text/calendar,text/vcard,text/x-vcard" glyph="file" kind={file || busy ? undefined : 'go'} wide disabled={!!busy}>{file ? 'Choose another file' : 'Choose a file'}</FileButton></div>
+    <div ref={first} data-shape="d"><FileButton onPick={(x) => { void pick(x); }} accept=".ics,.ical,.vcf,.vcard,text/calendar,text/vcard,text/x-vcard" glyph="file" kind={file || busy ? undefined : 'go'} wide disabled={!!busy}>{file ? 'Choose another file' : 'Choose a file'}</FileButton></div>
     {file && <Text size={2} tone="mut">{file.name}</Text>}
     <NeedsConnection>Bringing in a file needs a connection.</NeedsConnection>
     {error && <><Text tone="bad" live>{error.say}</Text>{error.again && <Button onClick={() => { pressed.current = 'choose'; retry(again + 1); }}>Try again</Button>}</>}

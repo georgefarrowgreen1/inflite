@@ -1,0 +1,3 @@
+tests/e2e/native-chat-deep.test.ts
+tests/e2e/library.test.ts
+tests/e2e/native-library-kept.test.ts
