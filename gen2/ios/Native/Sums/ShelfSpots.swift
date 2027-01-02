@@ -108,6 +108,25 @@ enum ShelfSpots {
     return all[min(all.count - 1, max(0, at + (on ? 1 : -1)))]
   }
 
+  // MARK: A strip
+
+  /// How wide each part of it is, with 4 between them: by how much of it each is, and never too little to be seen.
+  static func parts(_ all: [Double], wide: Double) -> [Double] {
+    let whole = max(0.001, all.reduce(0) { $0 + max(0, $1) }), room = wide - 4 * Double(all.count - 1)
+    return all.map { max(3, room * max(0, $0) / whole) }
+  }
+  /// Which of them is under a finger.
+  static func part(_ x: Double, parts all: [Double], wide: Double) -> Int? {
+    guard !all.isEmpty, x.isFinite else { return nil }
+    var end = 2.0
+    for (n, its) in parts(all, wide: wide).enumerated() {
+      end += its
+      if x < end { return n }
+      end += 4
+    }
+    return all.count - 1
+  }
+
   // MARK: The faces
 
   typealias Faces = (first: Double, rest: Double, gap: Double)

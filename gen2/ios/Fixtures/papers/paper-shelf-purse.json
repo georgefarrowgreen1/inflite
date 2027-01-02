@@ -1,0 +1,2038 @@
+{
+ "at": "/library",
+ "title": "Library",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "all",
+   "k": "shelfAll",
+   "label": "All",
+   "says": "All, Ben needs an answer",
+   "got": {
+    "title": "Ben needs an answer",
+    "text": "Are you still on for Saturday’s ride?",
+    "then": "You’re free, and it’s dry until two.",
+    "lit": true,
+    "acts": [
+     {
+      "id": "ask:yes:t_ride",
+      "label": "I’m in",
+      "kind": "go"
+     },
+     {
+      "id": "ask:no:t_ride",
+      "label": "Can’t make it"
+     }
+    ],
+    "money": {
+     "value": "£412",
+     "unit": "left"
+    },
+    "files": {
+     "end": "The lake, yesterday"
+    },
+    "top": [
+     {
+      "id": "jobs",
+      "title": "House jobs",
+      "href": "/note/jobs"
+     },
+     {
+      "id": "lease",
+      "title": "Lease",
+      "href": "/file/lease"
+     },
+     {
+      "id": "keys",
+      "title": "Spare keys",
+      "href": "/note/keys",
+      "sealed": true
+     }
+    ],
+    "lines": [
+     {
+      "to": "notes",
+      "title": "Kitchen, second go",
+      "text": "Notes, 20 December"
+     },
+     {
+      "to": "lists",
+      "title": "Shopping",
+      "text": "Lists",
+      "value": "6",
+      "unit": "left"
+     },
+     {
+      "to": "trips",
+      "title": "Whitby",
+      "text": "Trips",
+      "value": "17",
+      "unit": "days"
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "every",
+     "title": "Everything",
+     "href": "/library?kind=all"
+    },
+    {
+     "id": "routes",
+     "title": "Routes",
+     "href": "/fitness/routes"
+    },
+    {
+     "id": "bin",
+     "title": "Bin",
+     "href": "/bin"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "mail",
+   "k": "shelfMail",
+   "label": "Mail",
+   "says": "Mail, 3 new, Ben needs an answer",
+   "got": {
+    "faces": [
+     {
+      "id": "post:t_ride",
+      "face": {
+       "id": "ben@example.com",
+       "name": "Ben Nolan"
+      },
+      "name": "Ben",
+      "time": "40 min ago",
+      "title": "Ben needs an answer",
+      "says": "Are you still on for Saturday’s ride? The long way by the lake, and home for lunch.",
+      "then": "You’re free, and it’s dry until two.",
+      "asks": true,
+      "href": "/mail/t_ride",
+      "acts": [
+       {
+        "id": "ask:yes:t_ride",
+        "label": "I’m in",
+        "kind": "go"
+       },
+       {
+        "id": "ask:no:t_ride",
+        "label": "Can’t make it"
+       }
+      ]
+     },
+     {
+      "id": "post:t_hall",
+      "face": {
+       "id": "ada@example.com",
+       "name": "Ada Lind"
+      },
+      "name": "Ada",
+      "time": "08:12",
+      "title": "Ada has written",
+      "says": "The paint for the hall is here, and it’s the pale one.",
+      "href": "/mail/t_hall",
+      "acts": [
+       {
+        "id": "open:t_hall",
+        "label": "Open it",
+        "href": "/mail/t_hall"
+       }
+      ]
+     },
+     {
+      "id": "post:t_keys",
+      "face": {
+       "id": "jo@example.com",
+       "name": "Jo Reyes"
+      },
+      "name": "Jo",
+      "time": "Yesterday",
+      "title": "Jo has written",
+      "says": "Your spare keys are with me until the weekend.",
+      "href": "/mail/t_keys",
+      "acts": [
+       {
+        "id": "open:t_keys",
+        "label": "Open it",
+        "href": "/mail/t_keys"
+       }
+      ]
+     }
+    ],
+    "unread": 3,
+    "rows": [
+     {
+      "id": "post:t_visit",
+      "face": {
+       "id": "visits@example.com",
+       "name": "Hollin Plumbing"
+      },
+      "name": "Hollin Plumbing",
+      "says": "Your visit on Monday",
+      "time": "Yesterday",
+      "href": "/mail/t_visit",
+      "acts": [
+       {
+        "id": "archive:t_visit",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       {
+        "id": "bin:t_visit",
+        "label": "Bin",
+        "glyph": "bin",
+        "kind": "danger"
+       }
+      ]
+     },
+     {
+      "id": "post:t_photos",
+      "face": {
+       "id": "jo@example.com",
+       "name": "Jo Reyes"
+      },
+      "name": "Jo Reyes",
+      "says": "Photos from Keswick",
+      "time": "18 December",
+      "href": "/mail/t_photos",
+      "acts": [
+       {
+        "id": "archive:t_photos",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       {
+        "id": "bin:t_photos",
+        "label": "Bin",
+        "glyph": "bin",
+        "kind": "danger"
+       }
+      ]
+     },
+     {
+      "id": "post:t_kitchen",
+      "face": {
+       "id": "ada@example.com",
+       "name": "Ada Lind"
+      },
+      "name": "Ada Lind",
+      "says": "The kitchen drawings",
+      "time": "16 December",
+      "href": "/mail/t_kitchen",
+      "acts": [
+       {
+        "id": "archive:t_kitchen",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       {
+        "id": "bin:t_kitchen",
+        "label": "Bin",
+        "glyph": "bin",
+        "kind": "danger"
+       }
+      ]
+     },
+     {
+      "id": "post:t_lights",
+      "face": {
+       "id": "ben@example.com",
+       "name": "Ben Nolan"
+      },
+      "name": "Ben Nolan",
+      "says": "Lights for the way home",
+      "time": "14 December",
+      "href": "/mail/t_lights",
+      "acts": [
+       {
+        "id": "archive:t_lights",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       {
+        "id": "bin:t_lights",
+        "label": "Bin",
+        "glyph": "bin",
+        "kind": "danger"
+       }
+      ]
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "updates",
+     "title": "Updates",
+     "text": "9 unread",
+     "href": "/mail/box/updates"
+    },
+    {
+     "id": "mail",
+     "title": "All your mail",
+     "href": "/mail"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:email",
+      "label": "Email",
+      "glyph": "mail",
+      "href": "/mail/new"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "money",
+   "k": "shelfMoney",
+   "label": "Money",
+   "says": "Money, £412 about £40 a day after bills",
+   "got": {
+    "value": "£412",
+    "says": "about £40 a day after bills",
+    "about": "£412 about £40 a day after bills",
+    "days": [
+     {
+      "label": "30 November",
+      "value": "£1,480 left",
+      "part": 1
+     },
+     {
+      "label": "1 December, £1,100 left",
+      "value": "Hollin Lettings £380",
+      "part": 0.743
+     },
+     {
+      "label": "2 December, £1,079 left",
+      "value": "Market £22",
+      "part": 0.729
+     },
+     {
+      "label": "3 December, £1,072 left",
+      "value": "Bakery £6",
+      "part": 0.724
+     },
+     {
+      "label": "4 December, £1,049 left",
+      "value": "Water £23",
+      "part": 0.709
+     },
+     {
+      "label": "5 December, £989 left",
+      "value": "Market £31",
+      "part": 0.668
+     },
+     {
+      "label": "6 December, £789 left",
+      "value": "Northside Cycles £190",
+      "part": 0.533
+     },
+     {
+      "label": "7 December",
+      "value": "£789 left",
+      "part": 0.533
+     },
+     {
+      "label": "8 December, £764 left",
+      "value": "Market £25",
+      "part": 0.516
+     },
+     {
+      "label": "9 December, £759 left",
+      "value": "Bakery £5",
+      "part": 0.513
+     },
+     {
+      "label": "10 December, £705 left",
+      "value": "Hardware shop £54",
+      "part": 0.476
+     },
+     {
+      "label": "11 December, £693 left",
+      "value": "Greengrocer £12",
+      "part": 0.468
+     },
+     {
+      "label": "12 December, £659 left",
+      "value": "Market £34",
+      "part": 0.445
+     },
+     {
+      "label": "13 December",
+      "value": "£659 left",
+      "part": 0.445
+     },
+     {
+      "label": "14 December, £652 left",
+      "value": "Bakery £7",
+      "part": 0.441
+     },
+     {
+      "label": "15 December, £623 left",
+      "value": "Market £29",
+      "part": 0.421
+     },
+     {
+      "label": "16 December",
+      "value": "£623 left",
+      "part": 0.421
+     },
+     {
+      "label": "17 December, £612 left",
+      "value": "Greengrocer £12",
+      "part": 0.413
+     },
+     {
+      "label": "18 December, £561 left",
+      "value": "Market £51",
+      "part": 0.379
+     },
+     {
+      "label": "19 December, £535 left",
+      "value": "Hardware shop £26",
+      "part": 0.361
+     },
+     {
+      "label": "20 December, £449 left",
+      "value": "Electricity £80",
+      "part": 0.303
+     },
+     {
+      "label": "21 December, £412 left",
+      "value": "Market £37",
+      "part": 0.278
+     },
+     {
+      "label": "22 December",
+      "value": "£412 left",
+      "part": 0.278
+     }
+    ],
+    "long": 31,
+    "last": 0.245,
+    "bills": [
+     {
+      "id": "bill:visit",
+      "title": "Hollin Plumbing",
+      "when": "Sunday",
+      "amount": "£18",
+      "href": "/item/visit",
+      "at": 0.9
+     },
+     {
+      "id": "bill:gym",
+      "title": "Gym",
+      "when": "29 December",
+      "amount": "£32",
+      "href": "/item/gym",
+      "at": 0.967
+     }
+    ],
+    "spent": [
+     {
+      "id": "bills",
+      "label": "Bills",
+      "value": "£512",
+      "part": 0.479,
+      "ink": 0.04
+     },
+     {
+      "id": "food",
+      "label": "Food",
+      "value": "£286",
+      "part": 0.268,
+      "ink": 0.33
+     },
+     {
+      "id": "bikes",
+      "label": "Bikes",
+      "value": "£190",
+      "part": 0.178,
+      "ink": 0.18
+     },
+     {
+      "id": "home",
+      "label": "Home",
+      "value": "£80",
+      "part": 0.075,
+      "ink": 0.46
+     }
+    ],
+    "more": {
+     "dates": [
+      "30 November",
+      "1 December",
+      "2 December",
+      "3 December",
+      "4 December",
+      "5 December",
+      "6 December",
+      "7 December",
+      "8 December",
+      "9 December",
+      "10 December",
+      "11 December",
+      "12 December",
+      "13 December",
+      "14 December",
+      "15 December",
+      "16 December",
+      "17 December",
+      "18 December",
+      "19 December",
+      "20 December",
+      "21 December",
+      "22 December"
+     ],
+     "sorts": [
+      {
+       "id": "bills",
+       "ink": 0.04,
+       "value": "£512",
+       "says": "on bills, about the same as usual",
+       "about": "£512 on bills, about the same as usual",
+       "days": [
+        0,
+        0.696,
+        0.696,
+        0.696,
+        0.738,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.791,
+        0.938,
+        0.938
+       ],
+       "at": [
+        "£0 by 30 November",
+        "£380 by 1 December",
+        "£380 by 2 December",
+        "£380 by 3 December",
+        "£403 by 4 December",
+        "£432 by 5 December",
+        "£432 by 6 December",
+        "£432 by 7 December",
+        "£432 by 8 December",
+        "£432 by 9 December",
+        "£432 by 10 December",
+        "£432 by 11 December",
+        "£432 by 12 December",
+        "£432 by 13 December",
+        "£432 by 14 December",
+        "£432 by 15 December",
+        "£432 by 16 December",
+        "£432 by 17 December",
+        "£432 by 18 December",
+        "£432 by 19 December",
+        "£512 by 20 December",
+        "£512 by 21 December"
+       ],
+       "was": [
+        0.042,
+        0.083,
+        0.125,
+        0.167,
+        0.209,
+        0.25,
+        0.292,
+        0.334,
+        0.375,
+        0.417,
+        0.459,
+        0.5,
+        0.542,
+        0.584,
+        0.626,
+        0.667,
+        0.709,
+        0.751,
+        0.792,
+        0.834,
+        0.876,
+        0.918,
+        0.927,
+        0.936,
+        0.945,
+        0.954,
+        0.963,
+        0.973,
+        0.982,
+        0.991,
+        1
+       ],
+       "wasName": "November",
+       "rows": [
+        {
+         "id": "itm_paid3",
+         "title": "Electricity",
+         "when": "20 December",
+         "amount": "£80"
+        },
+        {
+         "id": "itm_paid2",
+         "title": "Broadband",
+         "when": "5 December",
+         "amount": "£29"
+        },
+        {
+         "id": "itm_paid1",
+         "title": "Water",
+         "when": "4 December",
+         "amount": "£23"
+        },
+        {
+         "id": "itm_paid0",
+         "title": "Hollin Lettings",
+         "when": "1 December",
+         "amount": "£380"
+        }
+       ],
+       "note": "Some are sorted from their names. Tap one to change it."
+      },
+      {
+       "id": "food",
+       "ink": 0.33,
+       "value": "£286",
+       "says": "on food, £24 less than usual",
+       "about": "£286 on food, £24 less than usual",
+       "days": [
+        0,
+        0,
+        0.051,
+        0.066,
+        0.066,
+        0.14,
+        0.163,
+        0.163,
+        0.221,
+        0.234,
+        0.234,
+        0.263,
+        0.342,
+        0.342,
+        0.359,
+        0.426,
+        0.426,
+        0.455,
+        0.575,
+        0.575,
+        0.589,
+        0.676
+       ],
+       "at": [
+        "£0 by 30 November",
+        "£0 by 1 December",
+        "£22 by 2 December",
+        "£28 by 3 December",
+        "£28 by 4 December",
+        "£59 by 5 December",
+        "£69 by 6 December",
+        "£69 by 7 December",
+        "£94 by 8 December",
+        "£99 by 9 December",
+        "£99 by 10 December",
+        "£111 by 11 December",
+        "£145 by 12 December",
+        "£145 by 13 December",
+        "£152 by 14 December",
+        "£180 by 15 December",
+        "£180 by 16 December",
+        "£192 by 17 December",
+        "£243 by 18 December",
+        "£243 by 19 December",
+        "£249 by 20 December",
+        "£286 by 21 December"
+       ],
+       "was": [
+        0.033,
+        0.067,
+        0.1,
+        0.133,
+        0.167,
+        0.2,
+        0.233,
+        0.267,
+        0.3,
+        0.333,
+        0.366,
+        0.4,
+        0.433,
+        0.466,
+        0.5,
+        0.533,
+        0.566,
+        0.6,
+        0.633,
+        0.666,
+        0.7,
+        0.733,
+        0.763,
+        0.792,
+        0.822,
+        0.852,
+        0.881,
+        0.911,
+        0.941,
+        0.97,
+        1
+       ],
+       "wasName": "November",
+       "rows": [
+        {
+         "id": "itm_paid17",
+         "title": "Market",
+         "when": "Yesterday",
+         "amount": "£37"
+        },
+        {
+         "id": "itm_paid16",
+         "title": "Bakery",
+         "when": "20 December",
+         "amount": "£6"
+        },
+        {
+         "id": "itm_paid15",
+         "title": "Market",
+         "when": "18 December",
+         "amount": "£51"
+        },
+        {
+         "id": "itm_paid14",
+         "title": "Greengrocer",
+         "when": "17 December",
+         "amount": "£12"
+        },
+        {
+         "id": "itm_paid13",
+         "title": "Market",
+         "when": "15 December",
+         "amount": "£29"
+        },
+        {
+         "id": "itm_paid12",
+         "title": "Bakery",
+         "when": "14 December",
+         "amount": "£7"
+        }
+       ],
+       "more": {
+        "title": "All 14",
+        "href": "/money/spent/food"
+       },
+       "note": "Some are sorted from their names. Tap one to change it."
+      },
+      {
+       "id": "bikes",
+       "ink": 0.18,
+       "value": "£190",
+       "says": "on bikes",
+       "about": "£190 on bikes",
+       "days": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       "at": [
+        "£0 by 30 November",
+        "£0 by 1 December",
+        "£0 by 2 December",
+        "£0 by 3 December",
+        "£0 by 4 December",
+        "£0 by 5 December",
+        "£190 by 6 December",
+        "£190 by 7 December",
+        "£190 by 8 December",
+        "£190 by 9 December",
+        "£190 by 10 December",
+        "£190 by 11 December",
+        "£190 by 12 December",
+        "£190 by 13 December",
+        "£190 by 14 December",
+        "£190 by 15 December",
+        "£190 by 16 December",
+        "£190 by 17 December",
+        "£190 by 18 December",
+        "£190 by 19 December",
+        "£190 by 20 December",
+        "£190 by 21 December"
+       ],
+       "was": [
+        0.007,
+        0.014,
+        0.022,
+        0.029,
+        0.036,
+        0.043,
+        0.05,
+        0.057,
+        0.065,
+        0.072,
+        0.079,
+        0.086,
+        0.093,
+        0.1,
+        0.108,
+        0.115,
+        0.122,
+        0.129,
+        0.136,
+        0.144,
+        0.151,
+        0.158,
+        0.158,
+        0.158,
+        0.158,
+        0.158,
+        0.158,
+        0.158,
+        0.158,
+        0.158,
+        0.158
+       ],
+       "wasName": "November",
+       "rows": [
+        {
+         "id": "itm_paid18",
+         "title": "Northside Cycles",
+         "when": "6 December",
+         "amount": "£190"
+        }
+       ]
+      },
+      {
+       "id": "home",
+       "ink": 0.46,
+       "value": "£80",
+       "says": "on your home",
+       "about": "£80 on your home",
+       "days": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.596,
+        0.596,
+        0.596,
+        0.596,
+        0.596,
+        0.596,
+        0.596,
+        0.596,
+        0.596,
+        0.879,
+        0.879,
+        0.879
+       ],
+       "at": [
+        "£0 by 30 November",
+        "£0 by 1 December",
+        "£0 by 2 December",
+        "£0 by 3 December",
+        "£0 by 4 December",
+        "£0 by 5 December",
+        "£0 by 6 December",
+        "£0 by 7 December",
+        "£0 by 8 December",
+        "£0 by 9 December",
+        "£54 by 10 December",
+        "£54 by 11 December",
+        "£54 by 12 December",
+        "£54 by 13 December",
+        "£54 by 14 December",
+        "£54 by 15 December",
+        "£54 by 16 December",
+        "£54 by 17 December",
+        "£54 by 18 December",
+        "£80 by 19 December",
+        "£80 by 20 December",
+        "£80 by 21 December"
+       ],
+       "was": [
+        0.032,
+        0.064,
+        0.096,
+        0.128,
+        0.16,
+        0.192,
+        0.224,
+        0.256,
+        0.288,
+        0.32,
+        0.352,
+        0.384,
+        0.416,
+        0.448,
+        0.48,
+        0.512,
+        0.543,
+        0.575,
+        0.607,
+        0.639,
+        0.671,
+        0.703,
+        0.736,
+        0.769,
+        0.802,
+        0.835,
+        0.868,
+        0.901,
+        0.934,
+        0.967,
+        1
+       ],
+       "wasName": "November",
+       "rows": [
+        {
+         "id": "itm_paid20",
+         "title": "Hardware shop",
+         "when": "19 December",
+         "amount": "£26"
+        },
+        {
+         "id": "itm_paid19",
+         "title": "Hardware shop",
+         "when": "10 December",
+         "amount": "£54"
+        }
+       ]
+      }
+     ],
+     "try": {
+      "act": "Try a cost",
+      "days": [
+       "Today",
+       "Tomorrow",
+       "Thursday",
+       "Friday",
+       "Saturday",
+       "Sunday",
+       "Monday",
+       "29 December",
+       "30 December"
+      ],
+      "from": 13,
+      "costs": [
+       {
+        "cost": "£5",
+        "day": "£40",
+        "says": "a day, if you spend £5",
+        "is": "easy",
+        "end": 0.241,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£10",
+        "day": "£39",
+        "says": "a day, if you spend £10",
+        "is": "easy",
+        "end": 0.238,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£15",
+        "day": "£39",
+        "says": "a day, if you spend £15",
+        "is": "easy",
+        "end": 0.234,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£20",
+        "day": "£38",
+        "says": "a day, if you spend £20",
+        "is": "easy",
+        "end": 0.231,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£25",
+        "day": "£37",
+        "says": "a day, if you spend £25",
+        "is": "easy",
+        "end": 0.228,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£30",
+        "day": "£37",
+        "says": "a day, if you spend £30",
+        "is": "easy",
+        "end": 0.224,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£40",
+        "day": "£36",
+        "says": "a day, if you spend £40",
+        "is": "easy",
+        "end": 0.218,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£50",
+        "day": "£35",
+        "says": "a day, if you spend £50",
+        "is": "easy",
+        "end": 0.211,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£60",
+        "day": "£34",
+        "says": "a day, if you spend £60",
+        "is": "easy",
+        "end": 0.204,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£70",
+        "day": "£32",
+        "says": "a day, if you spend £70",
+        "is": "easy",
+        "end": 0.197,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£80",
+        "day": "£31",
+        "says": "a day, if you spend £80",
+        "is": "easy",
+        "end": 0.191,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£90",
+        "day": "£30",
+        "says": "a day, if you spend £90",
+        "is": "easy",
+        "end": 0.184,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£100",
+        "day": "£29",
+        "says": "a day, if you spend £100",
+        "is": "easy",
+        "end": 0.177,
+        "title": "Comfortable. £28 a day is usual."
+       },
+       {
+        "cost": "£120",
+        "day": "£27",
+        "says": "a day, if you spend £120",
+        "is": "just",
+        "end": 0.164,
+        "title": "Just about. £28 a day is usual.",
+        "wait": true
+       },
+       {
+        "cost": "£140",
+        "day": "£25",
+        "says": "a day, if you spend £140",
+        "is": "just",
+        "end": 0.15,
+        "title": "Just about. £28 a day is usual."
+       },
+       {
+        "cost": "£160",
+        "day": "£22",
+        "says": "a day, if you spend £160",
+        "is": "tight",
+        "end": 0.136,
+        "title": "That’s tight. £28 a day is usual."
+       },
+       {
+        "cost": "£180",
+        "day": "£20",
+        "says": "a day, if you spend £180",
+        "is": "tight",
+        "end": 0.123,
+        "title": "That’s tight. £28 a day is usual."
+       },
+       {
+        "cost": "£200",
+        "day": "£18",
+        "says": "a day, if you spend £200",
+        "is": "tight",
+        "end": 0.109,
+        "title": "That’s tight. £28 a day is usual."
+       },
+       {
+        "cost": "£250",
+        "day": "£12",
+        "says": "a day, if you spend £250",
+        "is": "tight",
+        "end": 0.076,
+        "title": "That’s tight. £28 a day is usual."
+       },
+       {
+        "cost": "£300",
+        "day": "£7",
+        "says": "a day, if you spend £300",
+        "is": "tight",
+        "end": 0.042,
+        "title": "That’s tight. £28 a day is usual."
+       },
+       {
+        "cost": "£350",
+        "day": "£1",
+        "says": "a day, if you spend £350",
+        "is": "tight",
+        "end": 0.008,
+        "title": "That’s tight. £28 a day is usual."
+       },
+       {
+        "cost": "£400",
+        "day": "£0",
+        "says": "a day, if you spend £400",
+        "is": "over",
+        "end": -0.026,
+        "title": "That’s £38 more than there is after bills."
+       },
+       {
+        "cost": "£500",
+        "day": "£0",
+        "says": "a day, if you spend £500",
+        "is": "over",
+        "end": -0.093,
+        "title": "That’s £138 more than there is after bills."
+       }
+      ],
+      "wait": "Wait until payday on the 31st and it’s easy.",
+      "or": "Payday’s the 31st.",
+      "acts": [
+       {
+        "id": "try:remind",
+        "label": "Remind me then",
+        "kind": "go"
+       },
+       {
+        "id": "try:no",
+        "label": "Never mind"
+       }
+      ]
+     },
+     "year": {
+      "value": "£1,750",
+      "says": "kept this year so far",
+      "about": "£1,750 kept this year so far",
+      "now": 11,
+      "row": {
+       "title": "The year",
+       "text": "£1,750 kept so far"
+      },
+      "back": "Back to December",
+      "months": [
+       {
+        "id": "2026-01",
+        "short": "J",
+        "part": 0.651,
+        "title": "January",
+        "text": "£205 kept"
+       },
+       {
+        "id": "2026-02",
+        "short": "F",
+        "part": 0.571,
+        "title": "February",
+        "text": "£180 kept"
+       },
+       {
+        "id": "2026-03",
+        "short": "M",
+        "part": 0.175,
+        "title": "March",
+        "text": "£55 kept"
+       },
+       {
+        "id": "2026-04",
+        "short": "A",
+        "part": 0.762,
+        "title": "April",
+        "text": "£240 kept"
+       },
+       {
+        "id": "2026-05",
+        "short": "M",
+        "part": 1,
+        "title": "May",
+        "text": "£315 kept"
+       },
+       {
+        "id": "2026-06",
+        "short": "J",
+        "part": 0.381,
+        "title": "June",
+        "text": "£120 kept"
+       },
+       {
+        "id": "2026-07",
+        "short": "J",
+        "part": -0.317,
+        "title": "July",
+        "text": "£100 more out than in"
+       },
+       {
+        "id": "2026-08",
+        "short": "A",
+        "part": 0.127,
+        "title": "August",
+        "text": "£40 kept"
+       },
+       {
+        "id": "2026-09",
+        "short": "S",
+        "part": 0.841,
+        "title": "September",
+        "text": "£265 kept"
+       },
+       {
+        "id": "2026-10",
+        "short": "O",
+        "part": 0.603,
+        "title": "October",
+        "text": "£190 kept"
+       },
+       {
+        "id": "2026-11",
+        "short": "N",
+        "part": 0.762,
+        "title": "November",
+        "text": "£240 kept"
+       },
+       {
+        "id": "2026-12",
+        "short": "D",
+        "part": 1,
+        "title": "December, not over yet",
+        "text": "£412 left so far",
+        "going": true
+       }
+      ],
+      "ahead": [
+       {
+        "id": "ahead:bikes",
+        "title": "Bike insurance",
+        "says": "14 March, once a year",
+        "amount": "£340",
+        "href": "/item/bikes"
+       },
+       {
+        "id": "ahead:sweep",
+        "title": "Chimney sweep",
+        "says": "4 May",
+        "amount": "£65",
+        "href": "/item/sweep"
+       },
+       {
+        "id": "up:gym",
+        "title": "Gym",
+        "says": "Up £3 since October",
+        "amount": "£32",
+        "href": "/item/gym"
+       }
+      ],
+      "by": {
+       "text": "Put £115 by from each of the next three paydays and Bike insurance would be covered.",
+       "acts": [
+        {
+         "id": "by:do",
+         "label": "Do that",
+         "kind": "go"
+        },
+        {
+         "id": "by:no",
+         "label": "Not now"
+        }
+       ]
+      }
+     },
+     "rows": [
+      {
+       "id": "coming",
+       "title": "Coming up",
+       "text": "Bike insurance, 14 March",
+       "amount": "£340",
+       "href": "/item/bikes"
+      },
+      {
+       "id": "payday",
+       "title": "Payday",
+       "text": "31 December, from Alder Dental",
+       "act": {
+        "id": "payday",
+        "label": "Payday"
+       }
+      }
+     ]
+    }
+   },
+   "doors": [
+    {
+     "id": "money",
+     "title": "All of Money",
+     "href": "/money"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:bill",
+      "label": "Bill",
+      "glyph": "money"
+     },
+     {
+      "id": "add:payment",
+      "label": "Payment",
+      "glyph": "plus"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "files",
+   "k": "shelfFiles",
+   "label": "Files",
+   "says": "Files, The lake, yesterday",
+   "got": {
+    "items": [
+     {
+      "id": "lake",
+      "title": "The lake",
+      "when": "Yesterday",
+      "is": "Photo, 2.1 MB",
+      "glyph": "picture",
+      "pic": "made:lake",
+      "sort": "picture",
+      "href": "/file/lake"
+     },
+     {
+      "id": "above",
+      "title": "Above Keswick",
+      "when": "18 December",
+      "is": "Photo, 3.4 MB",
+      "glyph": "picture",
+      "pic": "made:above",
+      "sort": "picture",
+      "href": "/file/above"
+     },
+     {
+      "id": "tickets",
+      "title": "Whitby tickets",
+      "when": "16 December",
+      "is": "PDF, 240 KB",
+      "glyph": "file",
+      "sort": "paper",
+      "href": "/file/tickets"
+     }
+    ],
+    "ends": [
+     {
+      "id": "boiler",
+      "title": "Boiler guarantee",
+      "says": "Runs out 14 March, in Papers",
+      "href": "/file/boiler"
+     },
+     {
+      "id": "passport",
+      "title": "Passport",
+      "says": "Runs out 2 June",
+      "href": "/file/passport"
+     }
+    ],
+    "folders": [
+     {
+      "id": "papers",
+      "title": "Papers",
+      "says": "9 things",
+      "href": "/library/folder/papers",
+      "two": [
+       {
+        "is": "PDF"
+       },
+       {
+        "is": "PDF"
+       }
+      ]
+     }
+    ],
+    "space": {
+     "value": "112 files",
+     "says": "620 MB of your 1 GB",
+     "sorts": [
+      {
+       "id": "papers",
+       "label": "Papers",
+       "value": "210 MB",
+       "part": 0.339,
+       "ink": 0.33
+      },
+      {
+       "id": "photos",
+       "label": "Photos",
+       "value": "260 MB",
+       "part": 0.419,
+       "ink": 0.58
+      },
+      {
+       "id": "other",
+       "label": "Other",
+       "value": "150 MB",
+       "part": 0.242
+      }
+     ]
+    }
+   },
+   "doors": [
+    {
+     "id": "files",
+     "title": "All your files",
+     "href": "/library?kind=file"
+    },
+    {
+     "id": "storage",
+     "title": "Storage",
+     "href": "/settings/storage"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     }
+    ]
+   }
+  },
+  {
+   "id": "notes",
+   "k": "shelfNotes",
+   "label": "Notes",
+   "says": "Notes, Kitchen, second go",
+   "got": {
+    "items": [
+     {
+      "id": "kitchen",
+      "when": "20 December",
+      "href": "/note/kitchen",
+      "title": "Kitchen, second go",
+      "words": "Move the sink under the window, and ask about the worktop. Pale oak or nothing. Sockets: two by the kettle and one on the island. Ask about the wall by the door, and whether the floor can go in before the units do. Tiles are here in March, so the wall has to be done by then or they sit in the hall."
+     },
+     {
+      "id": "fit",
+      "when": "18 December",
+      "href": "/note/fit",
+      "title": "Bike fit",
+      "words": "Saddle up four, bars down"
+     },
+     {
+      "id": "jo",
+      "when": "14 December",
+      "href": "/note/jo",
+      "title": "Things to ask Jo",
+      "words": "Who’s driving, what to bring"
+     },
+     {
+      "id": "shut",
+      "when": "9 December",
+      "href": "/note/shut",
+      "title": "Sealed note",
+      "sealed": true,
+      "shut": true
+     },
+     {
+      "id": "paint",
+      "when": "3 December",
+      "href": "/note/paint",
+      "title": "Paint",
+      "words": "The hall is the pale one"
+     },
+     {
+      "id": "garden",
+      "when": "29 November",
+      "href": "/note/garden",
+      "title": "Garden, spring",
+      "words": "Beans by the wall"
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "notes",
+     "title": "All your notes",
+     "href": "/library?kind=note"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lists",
+   "k": "shelfLists",
+   "label": "Lists",
+   "says": "Lists, Shopping, 6 left",
+   "got": {
+    "now": 0,
+    "lists": [
+     {
+      "id": "shopping",
+      "title": "Shopping",
+      "href": "/list/shopping",
+      "done": 8,
+      "of": 14,
+      "says": "8 of 14 done",
+      "left": "6 left",
+      "items": [
+       {
+        "id": "tick:shopping:0",
+        "text": "Coffee",
+        "on": false
+       },
+       {
+        "id": "tick:shopping:1",
+        "text": "Bananas",
+        "on": false
+       },
+       {
+        "id": "tick:shopping:2",
+        "text": "Inner tubes",
+        "on": true
+       },
+       {
+        "id": "tick:shopping:3",
+        "text": "Oats",
+        "on": false
+       },
+       {
+        "id": "tick:shopping:4",
+        "text": "Washing powder",
+        "on": false
+       },
+       {
+        "id": "tick:shopping:5",
+        "text": "Lentils",
+        "on": false
+       },
+       {
+        "id": "tick:shopping:6",
+        "text": "Bin bags",
+        "on": false
+       }
+      ]
+     },
+     {
+      "id": "packing",
+      "title": "Whitby packing",
+      "href": "/list/packing",
+      "done": 3,
+      "of": 12,
+      "says": "3 of 12 done",
+      "left": "9 left",
+      "items": [
+       {
+        "id": "tick:packing:0",
+        "text": "Waterproofs",
+        "on": false
+       },
+       {
+        "id": "tick:packing:1",
+        "text": "Lights",
+        "on": false
+       },
+       {
+        "id": "tick:packing:2",
+        "text": "Gloves",
+        "on": false
+       },
+       {
+        "id": "tick:packing:3",
+        "text": "Charger",
+        "on": false
+       },
+       {
+        "id": "tick:packing:4",
+        "text": "Walking boots",
+        "on": false
+       },
+       {
+        "id": "tick:packing:5",
+        "text": "Books",
+        "on": false
+       },
+       {
+        "id": "tick:packing:6",
+        "text": "Towels",
+        "on": false
+       },
+       {
+        "id": "tick:packing:7",
+        "text": "Bird guide",
+        "on": false
+       },
+       {
+        "id": "tick:packing:8",
+        "text": "Tickets",
+        "on": false
+       }
+      ]
+     },
+     {
+      "id": "house",
+      "title": "House",
+      "href": "/list/house",
+      "done": 4,
+      "of": 5,
+      "says": "4 of 5 done",
+      "left": "1 left",
+      "items": [
+       {
+        "id": "tick:house:0",
+        "text": "Bleed the radiators",
+        "on": false
+       }
+      ]
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "lists",
+     "title": "All your lists",
+     "href": "/library?kind=list"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "trips",
+   "k": "shelfTrips",
+   "label": "Trips",
+   "says": "Trips, 17 days to Whitby",
+   "got": {
+    "value": "17",
+    "unit": "days to Whitby",
+    "text": "8 to 10 January. Shared with Ada",
+    "name": "Whitby",
+    "href": "/trip/whitby",
+    "stops": [
+     {
+      "id": "one",
+      "title": "Leeds to York",
+      "text": "10:12, arrives 10:36",
+      "day": "Friday 8 January",
+      "side": 0,
+      "gap": 48
+     },
+     {
+      "id": "two",
+      "title": "York to Whitby",
+      "text": "10:49, arrives 12:55",
+      "side": 0.5,
+      "gap": 48
+     },
+     {
+      "id": "stay",
+      "title": "Harbour cottage",
+      "text": "15:00, until Sunday 10 January",
+      "side": 1,
+      "gap": 96
+     },
+     {
+      "id": "dinner",
+      "title": "Dinner with Ada",
+      "text": "19:00",
+      "day": "Saturday 9 January",
+      "side": 1,
+      "gap": 80
+     },
+     {
+      "id": "stay-out",
+      "title": "Leave Harbour cottage",
+      "text": "10:00",
+      "day": "Sunday 10 January",
+      "side": 1,
+      "gap": 49
+     },
+     {
+      "id": "home",
+      "title": "Whitby to Leeds",
+      "text": "14:20, arrives 17:02",
+      "side": 1,
+      "gap": 44
+     }
+    ],
+    "end": 0,
+    "pack": {
+     "done": 3,
+     "of": 12,
+     "says": "3 of 12 packed",
+     "href": "/trip/whitby"
+    },
+    "rows": [
+     {
+      "id": "keswick",
+      "title": "Keswick",
+      "text": "13 February",
+      "href": "/trip/keswick"
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "trips",
+     "title": "All your trips",
+     "href": "/library?kind=trip"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  }
+ ]
+}
