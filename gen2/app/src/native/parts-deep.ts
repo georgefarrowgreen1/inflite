@@ -14,7 +14,7 @@ export interface DeepFig { id: string; label: string; ink?: DeepInk; /** no dot:
 export interface DeepStop {
   id: string; /** 0 to 1 across. (`bars` and `twin` are set out evenly, and it's only which comes first) */ at: number;
   /** 0 to 1 up. `bars`: how much each part is. `twin`, `curve` and `hills`: it, then what it's against. `ribbon`: low, high, middle. `blocks`: how high it begins, and ends. `steps` and `dots`: one. null: not known */ values: (number | null)[];
-  /** `blocks` only: how wide, 0 to 1, and its colour */ wide?: number; ink?: DeepInk; /** `blocks` only: a line inside it, evenly along, 0 to 1 up the picture: their heart */ line?: number[];
+  /** `blocks` only: how wide, 0 to 1, and its colour */ wide?: number; /** (and a `curve` whose every stop has one is drawn in them: how steep a road is) */ ink?: DeepInk; /** `blocks` only: a line inside it, evenly along, 0 to 1 up the picture: their heart */ line?: number[];
   /** over the lens: the figure, or its name */ top?: string; /** under it, where the axis is */ foot?: string;
   /** one for each of the chart's `figs`, in their order; '' where it isn't known */ figs: string[]; /** what's beside the first, small: “3 min left” */ beside?: string;
   /** said in place of the page's own while it's the one that's picked */ title?: string; text?: string;

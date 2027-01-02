@@ -10,7 +10,7 @@ import { chooseGarage, useHere, type HereGarage } from './here.ts';
 const FRAMES = ['Road', 'Aero', 'Climbing', 'Time trial', 'Gravel', 'Aurora', 'Endurance'], POSITIONS = { hoods: 'On the hoods', tops: 'On the tops', drops: 'On the drops' }, plain = (v: unknown) => JSON.stringify(v ?? null);
 const looksOf = (g: Setup | null) => { if (!g) return ''; const { kit, style } = g; return plain([kit.filter((_, i) => i !== 3), style]); };
 /** What can be told apart in words. The colours can't be, so it's only said that they differ. */
-function factsOf(g: Setup | null, other: Setup | null): [string, string][] {
+export function factsOf(g: Setup | null, other: Setup | null): [string, string][] {
   if (!g) return [['Garage', 'As it was to begin with']]; const all: [string, string, string][] = [
     ['Bike', FRAMES[g.kit[3] ?? 0] ?? 'Road', FRAMES[other?.kit[3] ?? -1] ?? ''], ['Weight', `${g.bike} kg`, other ? `${other.bike} kg` : ''], ['Position', POSITIONS[g.position], other ? POSITIONS[other.position] : ''],
     ['Tyres', g.psi ? `${g.psi} psi` : 'As suits the road', other ? other.psi ? `${other.psi} psi` : 'As suits the road' : ''],

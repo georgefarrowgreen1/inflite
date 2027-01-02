@@ -128,4 +128,5 @@ export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ defa
   '/settings/spaces/:id': () => load.quietly(() => import('./spaces-page.tsx').then((m) => ({ default: m.Space }))),
   '/settings/people/:id': () => load.quietly(() => import('./owner-page.tsx').then((m) => ({ default: m.Person }))),
   '/fitness/sources': () => load.quietly(() => import('./sources-page.tsx')),
+  '/astra/mac': () => load.quietly(() => import('./mac.tsx')),
 };

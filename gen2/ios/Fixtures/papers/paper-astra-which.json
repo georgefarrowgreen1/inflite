@@ -1,0 +1,46 @@
+{
+ "at": "/astra",
+ "title": "Your garage",
+ "look": "plain",
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "parts": [
+  {
+   "id": "which",
+   "k": "ask1",
+   "step": 0,
+   "of": 0,
+   "title": "Which garage do you want to keep?",
+   "text": "It was changed on two devices. The one you choose is kept everywhere.",
+   "answer": {
+    "is": "choice",
+    "on": [
+     "here"
+    ],
+    "items": [
+     {
+      "id": "here",
+      "title": "The one on this iPhone",
+      "text": "Changed today at 08:10. Bike: aero. Tyres: 80 psi"
+     },
+     {
+      "id": "theirs",
+      "title": "The one on your other device",
+      "text": "Changed yesterday at 19:42. Bike: climbing. Tyres: as suits the road"
+     }
+    ]
+   },
+   "next": {
+    "id": "keep",
+    "label": "Keep this one",
+    "kind": "go"
+   },
+   "skip": {
+    "id": "later",
+    "label": "Later"
+   }
+  }
+ ]
+}

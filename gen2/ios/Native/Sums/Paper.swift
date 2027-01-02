@@ -966,6 +966,7 @@ enum NativePaths {
     "/settings/changes", "/settings/export", "/settings/delete", "/settings/tools", "/settings/shortcuts", "/settings/access", "/settings/access/:id", "/settings/access/:id/sees", "/settings/assistants",
     "/settings/assistants/everyone", "/settings/connections/:id", "/settings/iphone", "/settings/iphone/ask", "/settings/fitness", "/settings/mail", "/settings/mail/addresses", "/settings/mail/senders", "/settings/mail/who",
     "/settings/running", "/settings/people", "/settings/people/first", "/settings/:id", "/settings/spaces/:id", "/settings/people/:id", "/fitness/sources",
+    "/astra/mac",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"

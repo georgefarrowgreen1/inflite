@@ -1,0 +1,65 @@
+{
+ "at": "/astra/mac",
+ "title": "Astra for Mac",
+ "look": "plain",
+ "up": {
+  "href": "/astra",
+  "label": "Astra"
+ },
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "Astra for Mac",
+   "text": "Astra in an app of its own, for a Mac you ride beside."
+  },
+  {
+   "id": "adds",
+   "k": "list",
+   "rows": [
+    {
+     "id": "adds:trainer",
+     "title": "Your trainer, with no Chrome",
+     "detail": "It talks to trainers, power meters and heart straps itself.",
+     "glyph": "bike"
+    },
+    {
+     "id": "adds:fan",
+     "title": "A fan that follows you",
+     "detail": "It blows harder as you ride faster.",
+     "glyph": "weather"
+    },
+    {
+     "id": "adds:displays",
+     "title": "Several displays",
+     "detail": "The road on one, and your numbers on another.",
+     "glyph": "gauge"
+    }
+   ]
+  },
+  {
+   "id": "how",
+   "k": "deepSay",
+   "title": "Open this page on your Mac",
+   "small": true,
+   "text": "It’s a download for a Mac, not for an iPhone. Send yourself the link, open it there, and it says what to do next. Version 12.12.1, for macOS 14 or later."
+  },
+  {
+   "id": "older",
+   "k": "say",
+   "text": "It still uses the older InFlite. Rides come here by themselves; friends riding here don’t show there.",
+   "quiet": true
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "send",
+     "label": "Send the link to your Mac",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

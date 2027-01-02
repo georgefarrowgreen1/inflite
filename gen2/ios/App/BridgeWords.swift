@@ -94,6 +94,8 @@ enum PageAsk: Equatable {
   case trainerForget(UUID)
   case trainerAim(TrainerAim)
   case tv(Bool)
+  /// What’s over a ride in Astra, or that nothing is.
+  case astraGlass(RideOver?)
   /// the week’s training for the widgets, or none; and what was pressed on a notification that only the page can do
   case widgetsKeep(account: String, TrainingGiven?)
   /// what the iPhone’s own search can find, in place of what it had
@@ -230,6 +232,10 @@ enum PageAsk: Equatable {
       default: throw BridgeCode.wrong
       }
     case "tv": return .tv(try yes(m, "on"))
+    case "astra.glass":
+      if m["glass"] is NSNull { return .astraGlass(nil) }
+      guard let given = m["glass"], let over = RideOverSums.read(given) else { throw BridgeCode.wrong }
+      return .astraGlass(over)
     case "widgets.keep":
       let account = try text(m, "account", id)
       if m["training"] is NSNull { return .widgetsKeep(account: account, nil) }
@@ -428,6 +434,8 @@ struct HelloAnswer: Codable, Equatable {
     var inside: Bool?
     /// Money, Mail and Chats can each be locked with Face ID. Left out in an app from before.
     var locks: Bool?
+    /// What’s over a ride in Astra is drawn here (`astra.glass`). Left out in an app from before.
+    var glass: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String

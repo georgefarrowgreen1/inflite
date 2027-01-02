@@ -9,7 +9,7 @@ struct AstraPage: View {
   var body: some View {
     // (while it’s being set up, it’s a page like the others)
     if paper.at == "/astra/ride" {
-      if paper.look == .full { AstraRide(paper: paper) } else { PaperPage(paper) }
+      if paper.look == .full { AstraRide(paper: paper) } else if paper.parts.contains(where: { if case .model = $0.what { true } else { false } }) { GaragePage(paper) } else { PaperPage(paper) }
     } else {
       ZStack {
         AstraWorld()

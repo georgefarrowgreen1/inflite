@@ -10,6 +10,7 @@ struct NativeScreen: View {
   @ObservedObject private var web: Web
   private let native: Native
   private let locks = Locks.shared
+  private let ride = RideGlassState.shared
   private var stage: Stage { Stage.shared }
   /// The app’s own pages have been shown since anyone signed in, so they’re kept ready.
   @State private var began = false
@@ -41,6 +42,8 @@ struct NativeScreen: View {
     return FrameSums.shows(now)
   }
   private var covers: Bool { shows == .pages }
+  /// The world in a ride is what’s seen. What opens over it is still one of the app’s own sheets.
+  private var isRideSeen: Bool { isWeb && native.path == FrameSums.world && cover == .none }
   private var wayIn: Paper? { shows == .wayIn ? native.wayIn : nil }
   /// (they’re in, and still where they signed in: most often only for the moment before Today’s there)
   private var isStep: Bool { native.whose != nil && FrameSums.isStep(native.path) }
@@ -77,7 +80,7 @@ struct NativeScreen: View {
   private var window: some View {
     shown
       // (a sheet, or what’s over the whole screen: pictures and maps)
-      .modifier(WholeOver(native: native, covers: covers))
+      .modifier(WholeOver(native: native, covers: covers || isRideSeen))
       .environment(native)
       .environment(Stage.shared)
       .onChange(of: isUnder, initial: true) { _, now in web.clear(now) }
@@ -129,6 +132,10 @@ struct NativeScreen: View {
     ZStack {
       if isUnder { Backdrop(scene: native.papers["/"]?.scene ?? native.lakeIn, look: native.whose == nil && native.lakeIn != nil ? .full : .plain, rests: shows != .web) }
       WebScreen(web: web, isCovered: !isWeb, isClear: isUnder)
+      // (the world’s the web page’s, and what’s over it is the app’s own. Once this isn’t there the page shows the engine’s)
+      if let over = ride.over, RideOverSums.shows(over, isWeb: isWeb, path: native.path, world: FrameSums.world, isCovered: cover != .none) {
+        RideGlass(over: over) { id, value in native.press(ride: id, value: value) }.transition(.opacity)
+      }
       // (with all of it covered none of them’s there at all: hidden, its menu could still be found by whatever reads for somebody)
       if began || covers, cover != .all {
         OwnPages(native: native, shows: covers)

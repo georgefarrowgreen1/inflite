@@ -1,0 +1,62 @@
+{
+ "at": "/astra",
+ "title": "Astra",
+ "look": "plain",
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "Ride somewhere else today",
+   "text": "A world to ride through on your indoor trainer. It feels the hills, runs your workouts, and saves each ride to Fitness."
+  },
+  {
+   "id": "weight",
+   "k": "input",
+   "label": "Your weight, kg",
+   "kind": "text",
+   "keys": "decimal",
+   "value": "12",
+   "error": "This is in kilos, from 25 to 250."
+  },
+  {
+   "id": "height",
+   "k": "input",
+   "label": "Your height, cm",
+   "kind": "text",
+   "keys": "decimal",
+   "value": ""
+  },
+  {
+   "id": "why",
+   "k": "say",
+   "text": "They set how fast you climb. Only you see them.",
+   "quiet": true
+  },
+  {
+   "id": "how",
+   "k": "deepSay",
+   "title": "Have your trainer on, and near",
+   "small": true,
+   "text": "No trainer? Look round first. It rides by itself, and saves nothing."
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "look",
+     "label": "Look round first"
+    },
+    {
+     "id": "ride",
+     "label": "Ride",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

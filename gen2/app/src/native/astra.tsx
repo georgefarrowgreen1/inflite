@@ -21,7 +21,9 @@ import { STARTERS, TOURS, nameOf, passed, rideOn, soonOf, useRiding, whereOf } f
 import { laps, type PhoneSide } from '../screens/astra/phone-say.ts';
 import { ONLY_HERE, useWaiting, waitsSaid } from '../screens/astra/waits.ts';
 import { TRACE, WORLD, asHeard, frontPaper, hearing, ridePaper, wayAsked, wayId, type Door, type Front, type HeardOf, type Kit } from './astra-paper.ts';
-import { whole } from './here.ts';
+import { useGap, type Gap } from './astra-first.tsx';
+import { RidePage } from './ride-page.tsx';
+import { deep14, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import type { Row } from './paper.ts';
 import { tried, usePaper, useShellSaid } from './wires.tsx';
@@ -94,12 +96,16 @@ function useKit(shows: boolean): { kit: Kit | null; does: Does } {
 /* ---- the front page ---- */
 const Front: Maker = ({ at, query, shows, say }) => {
   const here = useHere(), home = useRoute('astra.home', {}, { fresh: 60e3 }), next = useRoute('astra.next', {}, { keep: false, every: 60e3 }), fit = useRoute('fitness.get', {}, { fresh: 60e3 }), riding = useRiding(), last = useRoute('fitness.activities', { query: { sport: 'ride', limit: 40 } }, { fresh: 60e3 }), waiting = useWaiting(here?.paused), shell = useShellSaid(at);
+  const isNew = deep14(), [later, leave] = useState(false), [look, seek] = useState(0);
   const { now, zone, today } = useNow(), off = !online.value, [ready, know] = useState<boolean | null>(null), [moved, tell] = useState<string | null>(null), [late, soon] = useState(false), [saving, save] = useState(false), taken = useRef<{ id: string; key: string } | null>(null), { kit, does } = useKit(shows); useWorld();
-  useEffect(() => { let on = true; void filesHere().then((x) => { if (on) know(x); }, () => {}); return () => { on = false; }; }, [off]); useEffect(() => { const t = setTimeout(() => soon(true), 900); return () => clearTimeout(t); }, []);
+  useEffect(() => { let on = true; void filesHere().then((x) => { if (on) know(x); }, () => {}); return () => { on = false; }; }, [off, look]); useEffect(() => { const t = setTimeout(() => soon(true), 900); return () => clearTimeout(t); }, []);
   useEffect(() => { if (shows && here?.moved && !moved) { tell(here.moved); void seenMoved().catch(() => {}); } }, [here?.moved, shows]);
   // (what they're asked before a first ride, a garage that's two, and a device that can't are the web's own pages)
-  const none = Object.keys(query).length > 0 || !me.value || !files || !canDraw() || !!here && (here.fresh && !here.paused || !!here.asks || off && ready === false && !here.paused), hold = !here || !here.paused && !late && !off && (next.waiting || fit.waiting) || off && ready === null;
-  usePaper(say, none ? null : hold ? undefined : frontPaper(made()), does); return null;
+  // (an app that has a page for each of those has it from astra-first.tsx)
+  const none = !isNew && (Object.keys(query).length > 0 || !me.value || !files || !canDraw() || !!here && (here.fresh && !here.paused || !!here.asks || off && ready === false && !here.paused)), hold = !here || !here.paused && !late && !off && (next.waiting || fit.waiting) || off && ready === null;
+  const gap: Gap = !isNew ? null : !files ? 'copy' : !canDraw() ? 'cannot' : here?.paused ? null : here?.asks && !later ? 'which' : off && ready === false ? 'away' : here?.fresh ? 'first' : null, front = none || hold ? null : frontPaper(made());
+  const its = useGap(here || gap === 'copy' ? gap : null, { here, shell, rest: front?.parts.filter((p) => ['coming', 'year', 'rides'].includes(p.id)) ?? [], again: () => seek(look + 1), later: () => leave(true) });
+  usePaper(say, none ? null : its.paper ?? (hold || gap ? undefined : front), its.paper ? its.does : does); return null;
 
   function made(): Front {
     const events = home.data?.events, account = me.value?.account, name = (s: { course: string } | { route: string | null; name: string }) => 'course' in s ? nameOf(s.course) : nameOf(s.route, s.name);
@@ -130,5 +136,5 @@ const Front: Maker = ({ at, query, shows, say }) => {
   }
 };
 
-const Astra: Maker = (p) => p.at === '/astra/ride' ? <Riding say={p.say} /> : <Front {...p} />;
+const Astra: Maker = (p) => p.at === '/astra/ride' ? deep14() && !(tv.value.on && going.value) ? <RidePage {...p} /> : <Riding say={p.say} /> : <Front {...p} />;
 export default Astra;

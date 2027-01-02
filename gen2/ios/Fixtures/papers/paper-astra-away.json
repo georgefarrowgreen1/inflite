@@ -1,0 +1,28 @@
+{
+ "at": "/astra",
+ "title": "Astra",
+ "look": "plain",
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "Astra isn’t on this device yet",
+   "text": "Open it once with a connection, and it’ll work without one after that."
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "again",
+     "label": "Try again",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

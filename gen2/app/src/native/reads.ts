@@ -6,6 +6,7 @@ import { Glyph, glyphNames } from '@inflite/ui';
 import type { Does } from './made.ts';
 import type { Paper } from './paper.ts';
 import { ENGINE, STUDIO } from './engine.ts';
+import { innerPage, rootOf, taken } from './ride-studio.ts';
 import { closeOver, coverOver } from './locks-over.tsx';
 import { inked, read as readAll, type Eyes, type Read } from './reader.ts';
 import { deep14, whole } from './here.ts';
@@ -56,16 +57,16 @@ export function reading(to: Reads): { now: () => void; soon: () => void; stop: (
   /** What they'd have been typing in: it's the app's own keyboard that's wanted, so this page lets go of it. */
   const focusOf = (root: Element, r: Read): string | undefined => { const on = typing; if (!on || !root.contains(on)) return undefined; const all = [...root.querySelectorAll(FIELD)].filter((x) => x.getClientRects().length), n = all.indexOf(on), ids: string[] = []; const go = (ps: Read['parts']) => { for (const p of ps) { if (p.k === 'input' || p.k === 'people') ids.push(p.id); if ('parts' in p) go(p.parts ?? []); } }; go(r.parts); return ids.length === all.length ? ids[n] : undefined; };
   function look(): void {
-    clearTimeout(due); due = undefined; was = performance.now(); const top = [...document.querySelectorAll<HTMLElement>(OPEN)].at(-1), studio = top?.matches(STUDIO) ? top : null, over = studio ? undefined : top, menu = over ? null : [...document.querySelectorAll<HTMLElement>(MENU)].find((x) => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+    clearTimeout(due); due = undefined; was = performance.now(); const top = [...document.querySelectorAll<HTMLElement>(OPEN)].at(-1), studio = top?.matches(STUDIO) ? top : null, /* (and five seconds beside a friend, and a wait to watch one, which the app's own page says: ride-page.tsx) */ over = studio || taken.peek() && top?.matches('.as-friend-countdown, .al-theatre') ? undefined : top, menu = over ? null : [...document.querySelectorAll<HTMLElement>(MENU)].find((x) => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
     const close = () => { closeOver(over!); }, under = over && coverOver(over);
     const own = over && !under && deep14() ? wholeOver(over) : null; if (under) to.over(under.paper, { ...under.does, close }); else if (own) to.over(own.paper, { ...own.does, close }); else if (over) { if (!over.matches(`.i-sheet, ${ENGINE}`)) to.over(false, {}); else { const r = read(over, eyes); if (r.lost.length) to.over(false, {}); else if (!r.waiting || r.parts.length) to.over(added(paperOf(r, { focus: focusOf(over, r) }), over), { ...r.does, ...overDoes(over), close }); } }
     else if (menu) { const r = read(menu, eyes); to.over({ ...paperOf(r, { menu: true }), title: menu.getAttribute('aria-label') ?? '' }, { ...r.does, close: () => { document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } }); } else to.over(null, {});
-    if (!to.wanted()) return drawElsewhere(false); const pane = document.querySelector<HTMLElement>('#pane'), root = document.querySelector<HTMLElement>(`${STUDIO}[open]`) ?? (pane?.getClientRects().length ? pane : document.querySelector<HTMLElement>('#main')), path = location.pathname; if (path !== at) { at = path; since = was; } if (!root) return;
+    if (!to.wanted()) return drawElsewhere(false); const pane = document.querySelector<HTMLElement>('#pane'), setting = document.querySelector<HTMLElement>(`${STUDIO}[open]`), root = setting ? rootOf(setting) as HTMLElement : (pane?.getClientRects().length ? pane : document.querySelector<HTMLElement>('#main')), path = location.pathname; if (path !== at) { at = path; since = was; } if (!root) return;
     /* (one that's open to anybody is said as it is with nobody in) */ const its = wayHere(root); if (its) { drawElsewhere(false); if (its.paper.parts.length > 1 || !its.paper.waiting || was - since >= 350) to.page(its.paper, its.does); else soon(120); return; }
     const r = read(root, eyes); /* (the app draws the maps on a page that's its own) */ drawElsewhere(!r.lost.length); if (r.lost.length) return to.page(null, {}); const none = !r.parts.length;
     // (a page that's on its way has a moment to come before it's said to be waiting, and one that has nothing on it at all isn't one to draw)
     if (none && !r.waiting && !r.title) { if (was - since > 1500) to.page(whole() ? { title: '', look: 'plain', waiting: true, parts: [] } : null, {}); else soon(300); return; } if (none && r.waiting && was - since < 350) { soon(120); return; }
-    to.page(paperOf(r, over ? {} : { focus: focusOf(root, r) }), r.does);
+    const p = paperOf(r, over ? {} : { focus: focusOf(root, r) }); to.page(setting && deep14() ? innerPage(p, path === '/astra/garage') : p, r.does);
   }
   function soon(ms = 0): void { if (due) return; due = setTimeout(look, Math.max(ms, 40, 110 - (performance.now() - was))); }
   const any = () => soon(), typed = (e: Event) => { if ((e.target as Element).matches?.(FIELD)) typing = e.target as Element; soon(); }, left = () => { typing = null; };

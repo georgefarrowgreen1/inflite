@@ -126,8 +126,8 @@ struct OwnPages: View {
   private func isSky(_ path: String) -> Bool { path.hasPrefix("/weather") && native.papers[path]?.isOverSky == true }
   /// Ask has a line at its foot in the menu’s place, which goes up with the keyboard and never away.
   private func hasLine(_ path: String) -> Bool { path == "/ask" && native.papers[path]?.mind?.hasLine == true }
-  /// Not over a conversation, whose own box is at the foot.
-  private var hasMenu: Bool { (!typing || hasLine(front)) && !front.hasPrefix("/astra") && (!NativePaths.isChat(front) || isShut(front)) && !isOut(front) && !isAlone(front) }
+  /// Not over a conversation, whose own box is at the foot, nor in Astra, but for a ride that’s only being set up.
+  private var hasMenu: Bool { (!typing || hasLine(front)) && (!front.hasPrefix("/astra") || paper?.setsUpRide == true) && (!NativePaths.isChat(front) || isShut(front)) && !isOut(front) && !isAlone(front) }
   /// One workout, planning a route, the rain and the first time in have the whole screen, with what there is to press at their own foot.
   private func isAlone(_ path: String) -> Bool { isWorkout(path) || isPlanner(path) || isRain(path) || path == "/welcome" }
   /// Astra’s garage, events, times and the big screen are as dark as her valley is, where they’re drawn by the app.

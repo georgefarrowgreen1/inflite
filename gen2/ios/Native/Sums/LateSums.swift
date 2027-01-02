@@ -147,6 +147,7 @@ enum LateSums {
     "/settings/iphone": "This iPhone", "/settings/iphone/ask": "Try Ask out", "/settings/fitness": "Fitness", "/settings/mail": "Mail", "/settings/mail/addresses": "Addresses", "/settings/mail/senders": "Senders you’ve sorted",
     "/settings/mail/who": "Who can use Mail", "/settings/running": "How InFlite is running", "/settings/people": "People", "/settings/people/first": "The older InFlite", "/settings/recovery": "Ways back in", "/settings/storage": "Storage",
     "/settings/look": "Look", "/settings/lock": "Lock with Face ID", "/settings/jobs": "Jobs", "/settings/likes": "How I like things", "/fitness/sources": "Where it comes from",
+    "/astra/mac": "Astra for Mac",
   ]
 }
 

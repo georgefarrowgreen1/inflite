@@ -4,6 +4,8 @@ import type { ScreenProps } from '../../router.ts';
 
 /** The first generation makes it and says which is newest (fitness/ui.js there, and .tools/astra-mac/release.json). */
 const MAC = { version: '12.12.1', at: 'https://github.com/georgefarrowgreen1/georgefarrowgreen/releases/download/astra-mac-v12.12.1/Astra-12.12.1-universal.dmg' };
+/** Which it is now, for the iPhone app's own page of it (native/mac.tsx). */
+export const MAC_NOW = MAC.version;
 export default function Mac(_: ScreenProps) {
   return <Stack gap={6}><Title title="Astra for Mac" back={{ label: 'Astra', href: '/astra' }} />
     <Text tone="mut">Astra in an app of its own, for a Mac you ride beside.</Text>

@@ -1,0 +1,28 @@
+{
+ "at": "/astra/ride",
+ "title": "Astra",
+ "look": "plain",
+ "up": {
+  "href": "/astra",
+  "label": "Astra"
+ },
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "Getting Astra ready",
+   "text": "3.1 of 7.8 MB",
+   "going": 0.4
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "leave",
+     "label": "Cancel"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,159 @@
+{
+ "at": "/astra/ride",
+ "title": "The long way round from Keswick by Fell Hundred, Hollin Plumbing and back over the tops",
+ "look": "plain",
+ "up": {
+  "href": "/astra",
+  "label": "Astra"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More for this ride",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "like",
+     "label": "Put it in your favourites",
+     "glyph": "heart"
+    },
+    {
+     "id": "open:route",
+     "label": "How the route’s ridden",
+     "glyph": "route"
+    },
+    {
+     "id": "open:with",
+     "label": "Who you ride with",
+     "glyph": "people"
+    },
+    {
+     "id": "open:tours",
+     "label": "Challenges and tours",
+     "glyph": "flag"
+    },
+    {
+     "id": "open:own",
+     "label": "Your own roads",
+     "glyph": "trip"
+    },
+    {
+     "id": "open:preview",
+     "label": "Look along the road",
+     "glyph": "video"
+    },
+    {
+     "id": "open:watch",
+     "label": "Watch who’s riding",
+     "glyph": "eye"
+    },
+    {
+     "id": "open:devices",
+     "label": "Trainer and sensors",
+     "glyph": "gauge"
+    },
+    {
+     "id": "open:display",
+     "label": "Weather, sound and display",
+     "glyph": "weather"
+    },
+    {
+     "id": "open:garage",
+     "label": "Garage",
+     "glyph": "bike"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "The long way round from Keswick by Fell Hundred, Hollin Plumbing and back over the tops",
+   "text": "162 km, 2,410 m"
+  },
+  {
+   "id": "note",
+   "k": "note",
+   "text": "Couldn’t join your trainer. Turn it on, then try again."
+  },
+  {
+   "id": "road:acts",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "route",
+     "label": "Choose another road",
+     "glyph": "route"
+    }
+   ]
+  },
+  {
+   "id": "with",
+   "k": "joined",
+   "items": [
+    {
+     "id": "kit:trainer",
+     "title": "Trainer",
+     "end": "Joined, 182 W",
+     "on": true,
+     "press": "kit:trainer",
+     "said": "Trainer, The long way round from Keswick by Fell Hundred, Hollin Plumbing and back over the tops, Joined, 182 W"
+    },
+    {
+     "id": "kit:heart",
+     "title": "Heart strap",
+     "end": "Joined, 72 bpm",
+     "on": true,
+     "press": "kit:heart",
+     "said": "Heart strap, The long way round from Keswick by Fell Hundred, Hollin Plumbing and back over the tops, Joined, 72 bpm"
+    },
+    {
+     "id": "bike",
+     "title": "Your bike",
+     "end": "The long way round from Keswick by Fell Hundred, Hollin Plumbing and back over the tops",
+     "press": "open:garage",
+     "said": "Your bike, The long way round from Keswick by Fell Hundred, Hollin Plumbing and back over the tops"
+    },
+    {
+     "id": "feel",
+     "title": "How it should feel",
+     "end": "Real hills",
+     "press": "feel",
+     "said": "How it should feel, real hills"
+    },
+    {
+     "id": "session",
+     "title": "Session",
+     "end": "No session",
+     "press": "session",
+     "said": "Session, No session"
+    },
+    {
+     "id": "with",
+     "title": "Ride with",
+     "end": "The long way round from Keswick by Fell Hundred, Hollin Plumbing and back over the tops",
+     "press": "open:with",
+     "said": "Ride with, The long way round from Keswick by Fell Hundred, Hollin Plumbing and back over the tops"
+    }
+   ]
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "ride",
+     "label": "Ride",
+     "kind": "go"
+    },
+    {
+     "id": "tv",
+     "label": "Show it on your TV",
+     "glyph": "video",
+     "small": true
+    }
+   ]
+  }
+ ]
+}

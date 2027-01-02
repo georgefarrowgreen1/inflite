@@ -1,0 +1,29 @@
+{
+ "at": "/astra",
+ "title": "Astra",
+ "look": "plain",
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "This device can’t draw Astra",
+   "text": "Its graphics are too old. Everything else here still works."
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "phone",
+     "label": "Use it as your second screen",
+     "kind": "go",
+     "href": "/astra/phone"
+    }
+   ]
+  }
+ ]
+}
