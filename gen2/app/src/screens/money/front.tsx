@@ -4,7 +4,7 @@ import { Adds, Banner, Beside, Button, Card, DueRows, Earns, Glance, Glances, In
 import { kept, me, useRoute } from '../../data.ts'; import { isOpen } from '../../parts/item.tsx'; import { lightOf } from '../../parts/lake.ts'; import { useNow } from '../../parts/now.ts'; import { whyNot } from '../../parts/rights.ts'; import { useSpaces } from '../../parts/where.tsx';
 import { addDays, cap, count, dateName, dayAt, dayShort, daysFrom, money, monthName } from '../../parts/words.ts';
 import { pathOf } from './add.tsx'; import { earning, growing, hasItCome, pounds, project, rateSaid, roughly, startOf, yearly } from './earn.ts'; import { leftSaid, manySaid } from './held.ts'; import { endOf, useWorth } from './invest.tsx'; import { AccountForm } from './accounts.tsx';
-import { ageSaid, costAll, currenciesOf, dueNow, isCash, monthsOf, signed, sumsSaid, totals, under, type Answer, type Cash, type Sum } from './sums.ts'; import type { Open } from './sheets.tsx';
+import { ageSaid, costAll, currenciesOf, dueNow, isCash, monthsOf, signed, sumsSaid, totals, under, type Answer, type Cash, type Sum } from './sums.ts'; import type { Open } from './sheets.tsx'; import { LeftCard } from './spent.tsx';
 
 export const SHOWN = 6; const main = (all: Sum[]) => all[0]?.currency ?? 'GBP';
 
@@ -12,7 +12,7 @@ export const SHOWN = 6; const main = (all: Sum[]) => all[0]?.currency ?? 'GBP';
 export function Front({ m, open, acts, between, coming, statement }: { m: Answer; open: (o: Open) => void; acts: (i: Cash) => ComponentChildren; between: ComponentChildren; coming: ComponentChildren; statement: boolean }) {
   const accounts = m.kept.filter(isCash).filter((i) => i.data.kind === 'account'), w = useWorth(m);
   return <Beside side={<><Have accounts={accounts} w={w} open={open} /><Few m={m} accounts={accounts} /><Rest m={m} accounts={accounts} w={w} open={open} statement={statement} /></>}>
-    <Whole accounts={accounts} w={w} /><Asked accounts={accounts} /><ComingUp m={m} open={open} acts={acts} />{between}<Month m={m} open={open} />{coming}</Beside>;
+    <Whole accounts={accounts} w={w} /><LeftCard /><Asked accounts={accounts} /><ComingUp m={m} open={open} acts={acts} />{between}<Month m={m} open={open} />{coming}</Beside>;
 }
 type W = ReturnType<typeof useWorth>;
 

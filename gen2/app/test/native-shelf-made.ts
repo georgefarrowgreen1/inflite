@@ -1,8 +1,9 @@
-// The eleven made-up papers of the app's Library, by name: Ada, Ben and Jo, and what's kept, on Tuesday 22 December 2026 at 9:41. As the approved pictures have them. Each comes out of what makes a real
+// The made-up papers of the app's Library, by name: Ada, Ben and Jo, and what's kept, on Tuesday 22 December 2026 at 9:41. As the approved pictures have them. Each comes out of what makes a real
 // one (../src/native/shelf-paper.ts), from made-up answers: `madeIn` is those, for whichever test wants them a little different.
 import { sayFirst } from '../src/native/library-paper.ts'; import type { Paper, Part } from '../src/native/paper.ts'; import type { ShelfParts } from '../src/native/parts-shelf.ts';
 import type { Row as Letter } from '../src/parts/mail.ts'; import type { Part as Booked, Trip } from '../src/parts/trip.ts';
 import { monthOf, shelfPaper, type Known, type ListIn, type MailIn, type MoneyIn, type MonthIn, type ShelfIn, type Thing } from '../src/native/shelf-paper.ts';
+import { COSTS, MADE, TRIED } from '../../packages/purse/test/made.ts'; import type { Purse, Tried } from '../src/parts/purse.ts'; import { withPurse, type Bill, type PurseOf } from '../src/native/purse-paper.ts'; import type { KeptFile, Room } from '../src/native/space-sums.ts';
 
 export const NOW = Date.parse('2026-12-22T09:41:00Z'), TODAY = '2026-12-22', ZONE = 'Europe/London';
 const dec = (n: number, time = '12:00') => `2026-12-${String(n).padStart(2, '0')}T${time}:00.000Z`, on = (n: number) => dec(n).slice(0, 10);
@@ -20,6 +21,22 @@ const LEFT = [1480, 1475, 1419, 1396, 1390, 1200, 1180, 1165, 1160, 1089, 1060, 
 export const month = (o: Partial<MonthIn> = {}): MonthIn => ({ today: TODAY, long: 31, currency: 'GBP', in: 148000, out: 106800, bills: [{ id: 'bill:visit', day: on(27), amount: -1800 }, { id: 'bill:gym', day: on(29), amount: -3200 }], days: LEFT.map((v, i) => i ? { on: on(i + 1), in: 0, out: (LEFT[i - 1]! - v) * 100, most: { title: SHOPS[i - 1]!, amount: (LEFT[i - 1]! - v) * 100 } } : { on: on(1), in: 148000, out: 0 }), sorts: [{ name: 'Bills', out: 51200 }, { name: 'Groceries', out: 28600 }, { name: 'Shopping', out: 19000 }], ...o });
 export const purse = (o: Partial<MoneyIn> = {}, m: Partial<MonthIn> = {}): MoneyIn => ({ value: '£412', over: false, long: 31, days: [], bills: [{ id: 'bill:visit', title: 'Hollin Plumbing', when: 'Sunday', amount: '£18', href: '/item/visit' }, { id: 'bill:gym', title: 'Gym', when: '29 December', amount: '£32', href: '/item/gym' }], month: monthOf(month(m)), ...o });
 const DUE = purse({ bills: [{ id: 'bill:visit', title: 'Hollin Plumbing', when: 'Tomorrow', amount: '£18', href: '/item/visit' }, { id: 'bill:gym', title: 'Gym', when: '29 December', amount: '£32', href: '/item/gym' }], soon: { title: 'Hollin Plumbing', when: 'tomorrow' }, pay: 'Mark paid' }, { bills: [{ id: 'bill:visit', day: on(23), amount: -1800 }, { id: 'bill:gym', day: on(29), amount: -3200 }] });
+
+/* ---- and with its sums, from one pay to the next: for an app that can go into them ---- */
+/** Trying a cost by the plan's own words (4.7), and where packages/purse/test/made.ts has the answer it's that. Till the sums are built there are none to try one with. */
+export const COST: NonNullable<PurseOf['cost']> = {
+  costsFor: (p) => p.rate ? COSTS.filter((n) => n <= Math.max(5000, p.rate!.free * 1.5)) : [],
+  tried(p, cost): Tried | null {
+    if (!p.rate) return null; const { free, days, sure } = p.rate, had = p === MADE.EXAMPLE ? TRIED.find((t) => t.cost === cost) : undefined; if (had) return had; const day = Math.max(0, Math.round((free - cost) / days)), d = Math.round(day / 100), u = Math.round((p.usual ?? 0) / 100), is = cost > free ? 'over' : !sure || p.usual === null ? 'plain' : d >= u ? 'easy' : d >= .85 * u ? 'just' : 'tight';
+    return { cost, day, is, wait: (is === 'just' || is === 'tight' || is === 'over') && !!p.payday && (148000 - 56200 - cost) / 29 >= p.usual! - 50 };
+  },
+};
+/** Each bill there is in Money, as it's kept. */
+export const BILLS: Bill[] = [['visit', 'Hollin Plumbing', 1800, on(27)], ['gym', 'Gym', 3200, on(29)], ['roof', 'Hollin Roofing', 57000, on(22)], ['bikes', 'Bike insurance', 34000, '2027-03-14'], ['sweep', 'Chimney sweep', 6500, '2027-05-04']].map(([id, title, amount, due]) => ({ id: `itm_${id}`, title: String(title), data: { amount: -Number(amount), currency: 'GBP', due: String(due) } }));
+const billsFor = (p: Purse): Bill[] => BILLS.filter((b) => b.id !== 'itm_roof' && p.span.name !== 'January' || [...p.due, ...p.ahead].some((d) => d.id === b.id));
+export const pursed = (p: Purse, today = TODAY, o: Partial<PurseOf> = {}): MoneyIn | null => withPurse(p.in || p.out ? purse() : null, { purse: p, today, bills: billsFor(p), guest: false, online: true, cost: COST, ...o });
+/** January, with what's left a day, so that it can be gone into in every way from there. */
+export const YEARLY: Purse = { ...MADE.JANUARY, rate: { day: 3600, days: 17, free: 61200, sure: true } };
 
 /* ---- what's kept ---- */
 export const doc = (id: string, kind: string, title: string, at: string, o: Partial<Thing> = {}): Thing => ({ id, type: 'document', kind, title, space: 'me', updated: at, ...o });
@@ -40,14 +57,20 @@ const going = (t: Trip, detail?: string) => ({ x: { id: t.id, type: 'trip' as co
 export const WHITBY = going(trip('whitby', 'Whitby', { allDay: '2027-01-08', allDayUntil: '2027-01-10' }, BOOKED), 'Shared with Ada'), KESWICK = going(trip('keswick', 'Keswick', { allDay: '2027-02-13' }), '13 February');
 const TOP = [doc('jobs', 'note', 'House jobs', dec(2)), doc('lease', 'file', 'Lease', dec(2)), doc('keys', 'note', 'Spare keys', dec(2), { sealed: true })];
 
+/** Every file on the device: 112 of them, which come to 620 MB with the Bin and what some were before. */
+const MB = 1_000_000, many = (n: number, size: number, title: string, mime: string): KeptFile[] => Array.from({ length: n }, (_, i) => ({ id: `${title.split(' ')[0]!.toLowerCase()}${i}`, title: `${title} ${i + 1}`, mime, size, own: true }));
+export const FILES: KeptFile[] = [...many(70, 3 * MB, 'Paper', PDF), ...many(26, 10 * MB, 'Photo', 'image/jpeg'), ...many(12, 2.5 * MB, 'Ride', 'application/gpx+xml'), ...[LAKE, ABOVE, TICKETS].map((x): KeptFile => ({ id: x.id, title: x.title!, mime: x.id === 'tickets' ? PDF : 'image/jpeg', size: LOOKS.get(x.id)!.size, own: true })), { id: 'boiler', title: 'Boiler guarantee', mime: PDF, size: 410_000, expires: '2027-03-14', folder: 'papers', own: true }, { id: 'passport', title: 'Passport', mime: PDF, size: 300_000, expires: on(23), folder: 'papers', own: false }, { id: 'rail', title: 'Railcard', mime: PDF, size: 90_000, expires: on(3), own: false }], ROOM: Room = { used: 620 * MB, limit: 1000 * MB, count: 112 };
+/** What's kept with those sums: every file there is, and the room they take. */
+export const spaced = (o: { files?: KeptFile[]; room?: Room } = {}): ShelfIn['files'] => ({ is: { items: [LAKE, ABOVE, TICKETS, PAPERS], looks: LOOKS, inside: new Map([['papers', INSIDE]]), all: { files: o.files ?? FILES, folders: new Map([['papers', 'Papers']]) }, room: o.room ?? ROOM } });
 /** Everything of theirs, all of it known, but for whatever's said to be otherwise. */
 export const madeIn = (o: Partial<ShelfIn> = {}): ShelfIn => ({
   guest: false, mail: true, notes: [], now: [], now_: NOW, today: TODAY, zone: ZONE, pinned: TOP, opened: new Map([['keys', { title: 'Spare keys' }]]), post: { is: post() }, purse: { is: purse() }, files: { is: { items: [LAKE, ABOVE, TICKETS, PAPERS], looks: LOOKS, inside: new Map([['papers', INSIDE]]) } }, jots: { is: { items: NOTES, words: WORDS } },
   lists: { is: { items: LISTS, held: HELD, may: () => true } }, trips: { is: { items: [WHITBY, KESWICK], packs: new Map([['whitby', PACK]]) } }, ...o });
 export const shelfOf = (o: Partial<ShelfIn> = {}): Paper => ({ at: '/library', ...shelfPaper(madeIn(o)) });
 
-/* ---- the twelve ---- */
+/* ---- all of them ---- */
 const NOTHING: Known<never> = { none: 'empty' }, DONE = list('shopping', 'Shopping', 21, SHOP.map((c) => ({ ...c, done: true }))), sheets = (items: Thing[]): ShelfIn['files'] => ({ is: { items, looks: LOOKS, inside: new Map() } }), OFFLINE: Part[] = [{ id: 'offline', k: 'say', text: 'You’re offline. This is what InFlite knew last.', quiet: true }];
+const with2 = (p: Purse, today = TODAY): Paper => shelfOf({ today, now_: Date.parse(`${today}T09:41:00Z`), post: { is: TWO }, purse: { is: pursed(p, today)! }, files: spaced() });
 export const madeShelf = (): Record<string, Paper> => {
   // (it's the ninth of January on this one's Trips, and nowhere else: a page that's made has one day all over)
   const later = shelfOf({ post: { is: QUIET }, today: '2027-01-09', now_: Date.parse(jan(9, '09:41')), trips: { is: { items: [WHITBY], packs: new Map([['whitby', PACK]]) } } }), away = shelfOf({ post: { is: QUIET } }), line = (p: Paper) => (p.parts[0] as Extract<ShelfParts, { k: 'shelfAll' }>).got!.lines; away.parts[6] = later.parts[6]!; line(away)[line(away).findIndex((x) => x.to === 'trips')] = line(later).find((x) => x.to === 'trips')!;
@@ -64,5 +87,7 @@ export const madeShelf = (): Record<string, Paper> => {
     'shelf-half': shelfOf({ post: null, jots: null, lists: null, trips: { none: 'lost' }, files: { is: { items: [LAKE, ABOVE, TICKETS, PAPERS, doc('boiler', 'file', 'Boiler guarantee', '2026-11-02T12:00:00.000Z', { detail: 'Expires in March' })], looks: new Map(), inside: new Map() } }, notes: OFFLINE }),
     'shelf-plain': shelfOf({ post: { is: TWO }, purse: { is: purse({}, { sorts: [{ name: 'Groceries', out: 28600 }] }) } }),
     'shelf-few': shelfOf({ files: sheets([LAKE]), trips: { is: { items: [going(trip('aviemore', 'Aviemore'))], packs: new Map() } }, now: sayFirst({ room: { text: '4.8 GB of 5 GB', bin: true }, stopped: null, coming: null, uploads: [{ id: 1, name: 'Whitby map', said: '40% up', again: false }], online: true }) }),
+    // (and the seven for an app that can go into Money's sums)
+    'shelf-purse': with2(MADE.EXAMPLE), 'shelf-purse-plain': with2(MADE.PLAIN), 'shelf-purse-behind': with2(MADE.BEHIND), 'shelf-purse-waits': with2(MADE.WAITS, '2026-12-31'), 'shelf-purse-over': with2(MADE.OVER), 'shelf-purse-year': with2(YEARLY, '2027-01-12'), 'shelf-purse-loose': with2(MADE.LOOSE),
   };
 };
