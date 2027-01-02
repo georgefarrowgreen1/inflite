@@ -43,13 +43,16 @@ ios/
     Shelf.swift                 A  small files in the App Group
     AppLink.swift               A  which addresses open in InFlite
     Here.swift                  A  signing this iPhone in and out
+    LockRule.swift              A  what’s locked with Face ID, which paths are whose, and when they’re shut again (pure, tested)
     Look.swift                  A  colours and spaces, written by tools/ios-look.mjs
     NoticeKind.swift            B  which buttons a notification has (pure, tested)
     NoticeShow.swift            B  whether a chat’s notice says who it’s from (pure, tested)
+    NoticeHush.swift            B  what a notice says instead, while what it’s about is locked (pure, tested)
     TrainingGiven.swift         B  the week’s training, as the page gives it (pure, tested)
   App/                          the app only
     InFliteApp.swift            A  the app, its delegate, links and wake-ups
     WebScreen.swift             A  the web view
+    Locks.swift                 A  Money, Mail and Chats behind Face ID: what’s open now, and asking for a face
     WebRules.swift              A  where each navigation goes (pure, tested)
     Bridge.swift                A  hears the page and answers it
     BridgeWords.swift           A  the messages (pure, tested)
@@ -294,18 +297,23 @@ export interface Hello {
     /** they can talk to it, and it’s turned into words on the phone */ hears?: boolean;
     /** no, or left out, in an app that doesn’t: `native.keep`, `notices.read`, `notices.show` and `watch.keep` */ keeps?: boolean; reads?: boolean; shows?: boolean; watch?: boolean;
     /** a file that’s asked for is chosen in the app, from where they pressed. Left out before iOS 18.4 */ picks?: boolean;
-           /** Ask’s pages have a line at the foot to say more in, and figures in their words that can be held to see where they’re from (Native/NATIVE.md) */ talk?: boolean; held?: boolean };
+           /** Ask’s pages have a line at the foot to say more in, and figures in their words that can be held to see where they’re from (Native/NATIVE.md) */ talk?: boolean; held?: boolean;
+    /** Money, Mail and Chats can be locked with Face ID here: `locks.set` */ locks?: boolean };
   /** whose pass is held, and until when; never the pass */
   pass: { account: string; id: string; expires: string } | null;
   health: 'on' | 'off'; notices: NoticeState;
   /** shared things not sent yet */ waiting: number; /** those InFlite wouldn’t take, left out when there are none */ refused?: number;
   /** there’s a widget of their training on the phone, so it wants the week. Left out when there isn’t */ training?: true;
+  /** what’s locked here, and what’s shut now. Left out in an app that can’t, and with nobody signed in */ locks?: LocksNow;
 }
+/** `n`: which turn this is, one more each time any of it changes. `again`: when what’s on shuts itself. `how`: what the phone asks for */
+export interface LocksNow { n: number; on: Area[]; shut: Area[]; again: 'now' | 'minute' | 'quarter' | 'closed'; how: 'face' | 'touch' | 'code' }
+export type Area = 'money' | 'mail' | 'chats';
 /** Something shared as words or a link, for the page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
 export interface NoticePlace { endpoint: string; keys: { p256dh: string; auth: string } }
 export interface Asks {
-  'hello': [{ account: string | null }, Hello];
+  'hello': [{ account: string | null; /** this page knows what to do when something’s locked */ locks?: 1 }, Hello];
   'token.set': [{ account: string; id: string; token: string; expires: string }, Hello];
   'out': [{}, null];
   'health.ask': [{}, null];
@@ -338,6 +346,9 @@ export interface Asks {
   'ride.rows': [{ id: string; from: number }, { rows: string; next: number; whole: boolean; marks?: Mark[]; sha256?: string }];
   'ride.done': [{ id: string }, null];
   'ride.sensors': [{ how: 'find' | 'near' | 'use' | 'forget'; id?: string }, { sensors: RideSensor[]; bluetooth?: 'on' | 'off' | 'ask' | 'blocked'; looking?: boolean }];
+  'locks.known': [{ n: number }, null];
+  'locks.open': [{ area: Area }, Hello];
+  'locks.set': [{ area: Area; on: boolean } | { again: LocksNow['again'] }, Hello];
 }
 export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
 export interface RideNow {
@@ -399,6 +410,9 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `finds.keep` | `{ account, finds: [{ path, kind, title, says? }] }`: what the iPhone’s own search can find (`app/src/native/finds.ts`), in place of all it had. `account` as above. `kind` is `note`, `list`, `plan`, `trip`, `route` or `person`; `path` one of InFlite’s own pages; 1,500 at most. **Names only: nothing sealed, nothing of money or mail, and never what’s written in a thing.** Only when `can.finds` says so, a few seconds after the page opens or is come back to, every ten minutes at most, and again once something has been removed |
 | `watch.keep` | Only when `can.watch` says so. `{ account, plans }`: the next seven days’ sessions for Apple’s Workout app on their Watch, in place of all InFlite had put there; none is fine. `account` as above. 15 at most, rides and runs only. Each part has `secs` or `metres`, or neither to go on until they say, and `watts` or `speed` or neither; its name, at most 100 characters, says them too. No repeat in a repeat. `blocked`: they’ve told iOS not to |
 | `watch.off` | They’ve turned it off, so all of them go. Said again, nothing. So they do when they sign out, or somebody else signs in |
+| `locks.known` | The page has heard of turn `n`, and nothing it says from here on has anything in it that was shut then. Until it’s said so, the app draws nothing it says (Locked with Face ID, in section 7). An `n` from before, or one that hasn’t been, changes nothing |
+| `locks.open` | The phone asks for their face, a finger or the passcode. `stopped` when they thought better of it, and `failed` when it wasn’t them: nothing’s opened. The answer is a new `hello` |
+| `locks.set` | One lock on or off, or when what’s on shuts again: one of the two. Turning one on or off asks for their face first, and `stopped` or `failed` leaves it as it was. `off` with no passcode on the phone, as for opening |
 | `acts.take` | `{ acts: [{ id, is: 'read' \| 'yes' \| 'no', of, at }] }`: what was pressed on a notification that only the page can do. `of` is the chat, or the account that asked. They stay until `acts.done` |
 | `acts.done` | `{ ids }`, one to twenty: done, or no longer there to do |
 
@@ -433,6 +447,7 @@ export type FromApp =
   | { t: 'wrote'; id: string; text: string }   // all it’s written so far, eight times a second at most
   | { t: 'asked'; text: string; on: string }   // they held the orb and said this, on the page at `on`
   | { t: 'heat'; level: 0 | 1 | 2 | 3; low: boolean };  // how warm the phone is, as iOS has it, and whether it’s saving power
+  | { t: 'locks'; locks: LocksNow };  // something was opened, shut, or turned on or off
 ```
 
 What the pages it draws itself say and hear (`native.…`, `make.pick`, `trainer`, `tv`, and `press`, `back`, `trainer` and `tv` the other way) is in `Native/NATIVE.md`, section 1, with `native.keep`, `pace` and `heat`. The rules here hold for those too.
@@ -573,6 +588,19 @@ Whenever it can’t answer, Ask does what it does without one. Nothing in InFlit
 - **Woken early.** As a page under `/ask` opens, and as the orb’s touched, the model’s fetched with the last run’s instructions and look-ups, so it’s quickest when those stay the same from one question to the next. Before there’s been one, `mind.ready` says what most will be told and given.
 - **One conversation.** With `talk` the app keeps the session after it answers (`held`). The next question goes on in it (`on`) where the page says `more`, it’s the same conversation, and it’s told and given exactly the same: what’s been looked up needn’t be read again. The page is the one that says whether it still holds: the same day, nothing changed, nothing about their body in it, and room left (`going-on.ts`). If the app hasn’t got it any more, or it turns out too long, it begins afresh with `text`, which says what was said. Only one is kept, for ten minutes at most, and it goes with the page and on signing out.
 
+### Locked with Face ID
+
+Money, Mail and Chats, each with its own switch in Settings, and off until somebody turns it on. It’s this iPhone’s, and nothing of it goes to InFlite. There are two doors, and each holds by itself:
+
+- **The page** takes what’s shut out of everything it reads, for every page at once (`app/src/native/locks.ts`, by the one hook in `packages/client/src/sift.ts`): a bill isn’t in Today, a letter isn’t in search, a chat isn’t in People. What’s on disk, what’s waiting to be sent and what arrives are left whole, so an email half written is there when it’s opened again.
+- **The app** (`App/Locks.swift`) draws nothing of a path that’s shut but `LockFace`, and nothing at all that the page says until it has said `locks.known` for the last turn in which something shut: a paper made a moment before may have it in. Those that come sooner are let go of with null, and not refused, or the page would show itself instead. Until then there’s the lake over the web view.
+
+In doubt, it’s shut: the keychain can’t be read, the page hasn’t said. What’s kept is `LockSet` in the keychain (`Vault`, `lock`), and it goes when they sign out or somebody else signs in. Everything that’s on is shut as the app starts. What’s opened stays open while they’re in the app, and for as long after as they’ve said (`LockRule.away`). Which paths are whose is in `LockArea.of` and in `areasOf`, both tested on `Fixtures/lock-paths.json`.
+
+A page from before this (its `hello` has no `locks`) can’t be believed, so with anything on, the whole app is under one cover that opens all three. With any of it open, or a sheet over a page, a shield goes over everything as they leave (`LockShield`, in `Native/Frame/LockFace.swift`), which is what the app switcher has its picture of. It isn’t put up for the phone’s own question, but for going home from that it is.
+
+`-IFLocks money,chats` in a Debug build has those on and shut with nothing kept, `-IFFace yes`, `no`, `cancel` or `code` (there’s no passcode) is what comes of asking, and `-IFAgain now` is when they shut again. What only a phone can show: the app switcher’s picture with Money open, straight after Face ID, and on swiping home while it’s asking; a passkey after the shield’s been up; five wrong faces; Control Centre pulled down.
+
 ### Talking to it
 
 `Hearing.swift`: they hold the orb, talk and let go. `can.hears` says whether this phone can.
@@ -599,8 +627,9 @@ Web notifications don’t work in an app’s web view, so without this the app w
 - The app asks iOS for permission and an address, and makes a P-256 key and a 16-byte secret of its own.
 - The page calls `push.on` with `{ endpoint: "https://api.push.apple.com/3/device/<token>", keys, device: "iPhone, InFlite app" }` (`api.sandbox.push.apple.com` for a Debug build). It ends with the session, as any device’s does.
 - For those two hosts the live service signs with the owner’s Apple key instead of its own, and sends `{ "aps": { "alert": { "title": "InFlite", "body": "Something new for you" }, "sound": "default", "mutable-content": 1 }, "box": "<base64url>" }`. `box` is what a browser would have been sent, locked the same way (RFC 8291, `aes128gcm`).
-- `InFliteNotices` opens the box: `{ title, body?, url?, tag?, chat?, place? }`. If it can’t, the general words stay. A to-do that’s due and when to leave come through a Focus (`timeSensitive`).
+- `InFliteNotices` opens the box: `{ title, body?, url?, tag?, chat?, place?, k? }`, `k` being which sort it is. If it can’t, the general words stay. A to-do that’s due and when to leave come through a Focus (`timeSensitive`).
 - **Who it’s from.** With `notices.show` as `none`, a chat’s says “InFlite” and that there’s something new, as the web’s does (`NoticeShow`). The choice is in the keychain with the notices’ keys, so it outlasts the pass and goes at sign-out.
+- **While it’s locked** (`NoticeHush`): with Money, Mail or Chats behind Face ID, open or not, one about it says “InFlite” and that there’s something new there, with no buttons, and the morning’s says only that the day is ready while Money is. Pressing it still opens the right page, at its cover. `k` says what it’s about; one without it, from an older service, says only that there’s something new. What’s said of their account is never hushed.
 - **What’s over goes** as the app comes to the front and is left: a to-do that’s been done, and what’s been said of a plan that’s gone, moved or past (`NoticesRead`). Anything the day can’t be sure of stays.
 - **Buttons.** `InFliteNotices` says which a notification has, from its `url` and `tag` (`NoticeKind`), so Apple isn’t told what it’s about. What changes something needs the phone unlocked.
 
@@ -632,7 +661,7 @@ enum Settings {
 }
 
 // Kit/Vault.swift
-enum VaultName: String, CaseIterable { case pass, health, notices, show }
+enum VaultName: String, CaseIterable { case pass, health, notices, show, lock }
 protocol Vault {
   func read(_ name: VaultName) -> Data?
   @discardableResult func write(_ name: VaultName, _ data: Data) -> Bool
