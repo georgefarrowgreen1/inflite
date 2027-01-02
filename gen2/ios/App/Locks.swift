@@ -262,7 +262,8 @@ enum PretendLocks {
   #if DEBUG
     static let isOn = UserDefaults.standard.string(forKey: "IFLocks") != nil
     static func vault() -> Vault? {
-      guard let said = UserDefaults.standard.string(forKey: "IFLocks") else { return nil }
+      // (a build that isn’t signed has no keychain to read, and what can’t be read is taken for locked: made-up pages have none to ask)
+      guard let said = UserDefaults.standard.string(forKey: "IFLocks") else { return Pretend.isOn || UserDefaults.standard.string(forKey: "IFGallery") != nil ? MemoryVault() : nil }
       let its = MemoryVault(), on = Set(said.split(separator: ",").compactMap { LockArea(rawValue: String($0)) })
       let set = LockSet(account: Pretend.account, on: on, again: UserDefaults.standard.string(forKey: "IFAgain").flatMap(LockAgain.init(rawValue:)) ?? .minute)
       if let data = try? JSONEncoder().encode(set) { its.write(.lock, data) }
