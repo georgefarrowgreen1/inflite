@@ -92,7 +92,7 @@ const Coming = ({ all }: { all: Putting[] }) => !all.length ? null : <div><Label
 function ReplaceSheet({ item, onClose }: { item: AFile; onClose: () => void }) {
   const shared = item.space !== 'me';
   return <Sheet of="" title={`Replace “${item.title}”`} onClose={onClose} footer={<FileButton kind="go" disabled={!online.value} onPick={([f]) => { if (f) { onClose(); void replace(item, f); } }}>Choose the new one</FileButton>}>
-    <Stack gap={3}><Text>{`It keeps this one’s name and its place${shared ? ', and everyone who sees this one sees it instead' : ''}.`}</Text><Text tone="mut">The one that’s here now waits under Earlier versions, so you can put it back.</Text><NeedsConnection>Replacing a file needs a connection.</NeedsConnection></Stack></Sheet>;
+    <Stack gap={3}><div data-shape="d"><Text>{`It keeps this one’s name and its place${shared ? ', and everyone who sees this one sees it instead' : ''}.`}</Text></div><Text tone="mut">The one that’s here now waits under Earlier versions, so you can put it back.</Text><NeedsConnection>Replacing a file needs a connection.</NeedsConnection></Stack></Sheet>;
 }
 const versionsOf = (id: string): Promise<Versions | null> => call('file.versions', { params: { id } }).catch(() => null);
 /** Puts it up and says how that went, wherever they are by then. */
