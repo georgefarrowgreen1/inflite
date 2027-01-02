@@ -97,10 +97,14 @@ struct PicZoom: UIViewRepresentable {
         near?(now)
       }
     }
+    private var notes: [String] = []
+    private func note(_ its: String, _ view: PicScroll) { if !notes.contains(its) { notes.append(its) }; view.pic.accessibilityIdentifier = notes.joined(separator: "; ") }
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool { if let view = gesture.view as? PicScroll { note("BEGINS " + (view.pic.gestureRecognizers ?? []).map { "\(type(of: $0)):\($0.state.rawValue)" }.joined(separator: ","), view) }; return true }
     /// Apple’s reading of a picture listens for a finger on it as well, and would have it all to itself.
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { other.view !== gesture.view }
     /// (a word or a number that’s pressed is that, and not the picture)
     @objc func once(_ tap: UITapGestureRecognizer) {
+      if let view = tap.view as? PicScroll { let at = tap.location(in: view.pic); note("ONCE held \((tap as? OnePress)?.wasHeld == true) item \(view.held?.hasInteractiveItem(at: at) == true) text \(view.held?.hasText(at: at) == true) chosen \(view.held?.hasActiveTextSelection == true)", view) }
       guard let tapped, let view = tap.view as? PicScroll, (tap as? OnePress)?.wasHeld != true else { return }
       let at = tap.location(in: view.pic)
       if view.held?.hasInteractiveItem(at: at) == true || view.held?.hasActiveTextSelection == true { return }

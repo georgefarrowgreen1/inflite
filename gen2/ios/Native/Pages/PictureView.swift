@@ -107,6 +107,7 @@ struct PictureView: View {
     .background { KeyWays(back: { close() }) }
     .accessibilityElement(children: .contain)
     .accessibilityAddTraits(.isModal)
+    .accessibilityIdentifier("SEEN bare \(isBare) hears \(hears) pulled \(Int(pulled.height)) \(Int(pulled.width)) open \(Int(open * 100))")
     .accessibilityAction(.escape) { close() }
     .onAppear {
       StatusWords.shared.use(white: true, by: "whole")
