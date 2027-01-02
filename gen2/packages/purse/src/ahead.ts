@@ -27,9 +27,9 @@ const upTo = (amount: number, parts: number) => { const each = amount / parts, s
 /** What's being put by for one bill: the reminders there are, and what they come to. */
 export interface Putting { b: Bill; /** the day of it they're for */ on: string; each: number; tasks: PurseIn['tasks']; paid: boolean }
 /** Every bill there are reminders of ours for. All of them count, ticked or not, so that what's put by each time never changes. */
-export function puttingBy(bills: Bill[], tasks: PurseIn['tasks']): Putting[] {
+export function puttingBy(bills: Bill[], tasks: PurseIn['tasks'], currency: string): Putting[] {
   const ours = tasks.filter((t) => t.title === LOOK && t.due); return ours.length ? bills.flatMap((b): Putting[] => {
-    const all = ours.filter((t) => t.links.includes(b.x.id)).sort((x, y) => x.due! < y.due! ? -1 : x.due! > y.due! ? 1 : x.id < y.id ? -1 : 1), last = all.at(-1)?.due?.slice(0, 10), d = b.x.data; if (!last || !b.next || d.amount > 0 || !(b.waits || b.paidOn)) return []; let on = b.waits ?? d.due ?? b.paidOn!;
+    const all = ours.filter((t) => t.links.includes(b.x.id)).sort((x, y) => x.due! < y.due! ? -1 : x.due! > y.due! ? 1 : x.id < y.id ? -1 : 1), last = all.at(-1)?.due?.slice(0, 10), d = b.x.data; if (!last || !b.next || d.amount > 0 || d.currency !== currency || !(b.waits || b.paidOn)) return []; let on = b.waits ?? d.due ?? b.paidOn!;
     // (once it's paid it has moved on, and they were for the day before)
     if (b.waits && d.repeat) for (const x of daysBefore(d.repeat, b.waits, shortOf(b.x))) { if (x < last) break; on = x; } const since = str(num(on) - 400), its = all.filter((t) => t.due!.slice(0, 10) > since && t.due!.slice(0, 10) <= on); return its.length ? [{ b, on, each: upTo(b.next, its.length), tasks: its, paid: !b.waits || on < b.waits }] : [];
   }).sort((x, y) => x.on < y.on || (x.on === y.on && x.b.x.id < y.b.x.id) ? -1 : 1) : [];

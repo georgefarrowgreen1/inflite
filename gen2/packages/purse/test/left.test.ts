@@ -1,6 +1,6 @@
 // What's still to go, and what that leaves a day: never more than there is, and nothing where it can't be known.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { tried } from '../src/index.ts'; import { add, balance, bill, monthly, paid, pays, steady, sum, ME } from './life.ts'; import type { Cash } from '../src/types.ts';
+import { tried } from '../src/index.ts'; import { add, balance, bill, monthly, paid, pays, steady, sum, yearly, ME } from './life.ts'; import type { Cash } from '../src/types.ts';
 
 /** £1,480 on 30 November, and food to yesterday. On 22 December: out 8000, so 140000 is left, and nine days to go. */
 const base = (o: { until?: string; each?: number } = {}) => [...pays('2026-08-28', '2026-12-01'), ...steady('2026-09-01', o.until ?? '2026-12-21', o.each ?? 1000), ...(o.until ? [] : [paid('2026-12-21', 'Bakery', -1)])], at = '2026-12-22', day = (x: Cash, due: string) => ({ ...x, data: { ...x.data, due } }) as Cash;
@@ -15,6 +15,11 @@ test('ticking a bill paid never leaves more to spend: £46 a day before it’s t
   const once = bill('Hollin Plumbing', '2026-12-24', -90000), d = sum(at, [...all, once]), e = sum(at, [...all, { ...once, updated: '2026-12-22T10:00:00Z', data: { ...once.data, paid: '2026-12-22T10:00:00Z' } }]); assert.deepEqual([d.rate!.day, e.rate!.day, e.due[0]!.is], [4578, 4578, 'ticked']);
   // and one left from before they were paid, ticked now
   const late = bill('Hollin Plumbing', '2026-11-27', -20000), f = sum(at, [...all, late]), g = sum(at, [...all, { ...late, updated: '2026-12-22T10:00:00Z', data: { ...late.data, paid: '2026-12-22T10:00:00Z' } }]); assert.deepEqual([f.due[0]!.is, g.due[0]!.is, f.rate!.day === g.rate!.day], ['late', 'ticked', true]);
+});
+test('one that isn’t due till after payday, and was paid today, has still to leave', () => {
+  const b = bill('Hollin Plumbing', '2027-01-20', -20000), at2 = '2026-12-22T10:00:00Z', had = sum(at, [...base(), b]), p = sum(at, [...base(), { ...b, updated: at2, data: { ...b.data, paid: at2 } }]); assert.deepEqual([had.due, p.due.map((d) => [d.on, d.amount, d.is]), had.rate!.free - p.rate!.free], [[], [['2026-12-22', 20000, 'ticked']], 20000]); assert.deepEqual(sum(at, [...base(), { ...b, updated: at2, data: { ...b.data, paid: at2 } }, paid('2026-12-20', 'Hollin Plumbing', -20000)]).due, []);
+  // and one that was written down late is still to pay, and so is it once it's been ticked
+  const late = bill('Hollin Plumbing', '2026-12-04', -20000, { created: '2026-12-21T09:00:00Z', updated: '2026-12-21T09:00:00Z', data: yearly }), a = sum(at, [...base(), late]), c = sum(at, [...base(), { ...late, updated: at2, data: { ...late.data, due: '2027-12-04' } }]); assert.deepEqual([a.due[0]!.is, c.due[0]!.is, a.rate!.day === c.rate!.day], ['late', 'ticked', true]);
 });
 test('a subscription that should have gone since it was last seen is taken off, until five days have been seen past it', () => {
   const sub = (d: string) => bill('Harbour Films', d, -1200, { data: { ...monthly, kind: 'subscription' } }); const all = base({ until: '2026-12-18' }); assert.deepEqual(due([...all, sub('2026-12-19')], '2026-12-21'), [['Harbour Films', '2026-12-19', 1200, 'taken']]); assert.deepEqual(due([...all, sub('2026-12-15')], '2026-12-21'), [['Harbour Films', '2026-12-15', 1200, 'taken']]); assert.deepEqual(due([...base(), sub('2026-12-15')]), []);
