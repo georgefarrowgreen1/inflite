@@ -48,13 +48,14 @@ struct TuneSet: View {
     Text(says).font(.footnote).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
   }
 
-  private func lead(_ row: TuneRow) -> CGFloat { row.tile == nil ? 0 : row.isDot ? 13 : Room.lead }
+  private func lead(_ row: TuneRow) -> CGFloat { row.isDot ? 13 : row.tile == nil || isFlat ? 0 : Room.lead }
 }
 
 /// One of them: where it goes is pressed anywhere on it, and its small button by itself.
 private struct TuneRowView: View {
   let row: TuneRow
   @Environment(Native.self) private var native
+  @Environment(\.setsAreFlat) private var isFlat
   @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
@@ -81,7 +82,8 @@ private struct TuneRowView: View {
 
   private var words: some View {
     HStack(spacing: RowView.gap) {
-      if let tile = row.tile {
+      // (on the ground there are only words. A dot says which part of a picture it is, so that stays)
+      if let tile = row.tile, row.isDot || !isFlat {
         if row.isDot { Circle().fill(tile.hue.flat).frame(width: 13, height: 13).accessibilityHidden(true) } else { TuneTile(tile: tile) }
       }
       titles.frame(maxWidth: .infinity, alignment: .leading)

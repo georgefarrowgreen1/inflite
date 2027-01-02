@@ -150,6 +150,15 @@ saved. The page has the whole screen: no menu and no bar, and it’s left by its
 
 `SINCE14` in `paper.ts` has the paths with a maker only for it. An older app is given what it always was: the maker isn’t asked, and the page is read. A path that had a maker before 14 (`/fitness/heart`, `/fitness/plan`) stays out of it, and its maker asks `deep14()` itself.
 
+### Settings’ pages
+
+Every `/settings/…` path is one of its own with 14, and all of them are drawn by `Pages/SettledPage.swift`: a name, plain rows on the ground with hairlines between them, and quiet lines. Nothing’s on a card, and nothing has a tile, a figure or a picture. They’re made of `settled()` in `app/src/native/settled-bits.ts`, and each says for itself what needs a connection.
+
+- **A row that’s on or off** has `turn` (a `Flag`) and not a `pick` of two: all of it turns it, and it shows so at once. If nothing says it was kept, it goes back. A row never both turns and opens.
+- **Whose page it is** is said with `settledAs(Page, may)`. Somebody it isn’t for is told “That setting isn’t here”, and so is anybody at an address there’s no page for (`/settings/:id`).
+- **Whatever’s typed, chosen or can’t be undone is on the web’s own sheet**, which says with `of` what it’s locked with, or `of=""` for nothing. A paper of Settings never has a token, a secret, an invitation’s link or a recovery key on it: each is shown once, in a sheet, by a `CopyBox` that’s `secret`.
+- Ways back in (`/settings/recovery`) says what’s out of the usual over the rest of it: a key that’s locked, that isn’t made, that may not have been kept, or that’s from before, and anybody being let in (`amissParts`). An app from before 14 is given the web’s page then, as it was.
+
 ### The way in
 
 Signing in shows at whatever address somebody was going to, so it isn’t one of the paths. While it’s there and `can.native` is 2, the page says a paper at
