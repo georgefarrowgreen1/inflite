@@ -1,0 +1,262 @@
+{
+ "at": "/fitness/races/rac_fell",
+ "title": "Against the plan",
+ "says": "Fell Hundred",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/races/rac_fell",
+  "label": "Fell Hundred"
+ },
+ "parts": [
+  {
+   "id": "against",
+   "k": "deep",
+   "mark": "curve",
+   "name": "Seconds behind the plan, along the course",
+   "inks": [
+    0.33
+   ],
+   "stops": [
+    {
+     "id": "0",
+     "at": 0.1,
+     "values": [
+      0.109
+     ],
+     "foot": "4 km",
+     "figs": [
+      "8:00",
+      "236 W"
+     ],
+     "title": "On the plan",
+     "text": "At 4 km. 8:00 was planned, at 240 W.",
+     "said": "On the plan. At 4 km. 8:00 was planned, at 240 W. You took 8:00, at 236 W"
+    },
+    {
+     "id": "1",
+     "at": 0.2,
+     "values": [
+      0.221
+     ],
+     "foot": "8 km",
+     "figs": [
+      "16:06",
+      "235 W"
+     ],
+     "title": "6 seconds behind",
+     "text": "At 8 km. 16:00 was planned, at 240 W.",
+     "said": "6 seconds behind. At 8 km. 16:00 was planned, at 240 W. You took 16:06, at 235 W"
+    },
+    {
+     "id": "2",
+     "at": 0.3,
+     "values": [
+      0.37
+     ],
+     "foot": "12 km",
+     "figs": [
+      "24:14",
+      "234 W"
+     ],
+     "title": "14 seconds behind",
+     "text": "At 12 km. 24:00 was planned, at 240 W.",
+     "said": "14 seconds behind. At 12 km. 24:00 was planned, at 240 W. You took 24:14, at 234 W"
+    },
+    {
+     "id": "3",
+     "at": 0.4,
+     "values": [
+      0.686
+     ],
+     "foot": "16 km",
+     "figs": [
+      "32:31",
+      "233 W"
+     ],
+     "title": "31 seconds behind",
+     "text": "At 16 km. 32:00 was planned, at 240 W.",
+     "said": "31 seconds behind. At 16 km. 32:00 was planned, at 240 W. You took 32:31, at 233 W"
+    },
+    {
+     "id": "4",
+     "at": 0.5,
+     "values": [
+      0.891
+     ],
+     "foot": "20 km",
+     "figs": [
+      "40:42",
+      "232 W"
+     ],
+     "title": "42 seconds behind",
+     "text": "At 20 km. 40:00 was planned, at 240 W.",
+     "said": "42 seconds behind. At 20 km. 40:00 was planned, at 240 W. You took 40:42, at 232 W"
+    },
+    {
+     "id": "5",
+     "at": 0.6,
+     "values": [
+      0.853
+     ],
+     "foot": "24 km",
+     "figs": [
+      "48:40",
+      "231 W"
+     ],
+     "title": "40 seconds behind",
+     "text": "At 24 km. 48:00 was planned, at 240 W.",
+     "said": "40 seconds behind. At 24 km. 48:00 was planned, at 240 W. You took 48:40, at 231 W"
+    },
+    {
+     "id": "6",
+     "at": 0.7,
+     "values": [
+      0.649
+     ],
+     "foot": "28 km",
+     "figs": [
+      "56:29",
+      "230 W"
+     ],
+     "title": "29 seconds behind",
+     "text": "At 28 km. 56:00 was planned, at 240 W.",
+     "said": "29 seconds behind. At 28 km. 56:00 was planned, at 240 W. You took 56:29, at 230 W"
+    },
+    {
+     "id": "7",
+     "at": 0.8,
+     "values": [
+      0.444
+     ],
+     "foot": "32 km",
+     "figs": [
+      "1:04:18",
+      "229 W"
+     ],
+     "title": "18 seconds behind",
+     "text": "At 32 km. 1:04:00 was planned, at 240 W.",
+     "said": "18 seconds behind. At 32 km. 1:04:00 was planned, at 240 W. You took 1:04:18, at 229 W"
+    },
+    {
+     "id": "8",
+     "at": 0.9,
+     "values": [
+      0.481
+     ],
+     "foot": "36 km",
+     "figs": [
+      "1:12:20",
+      "228 W"
+     ],
+     "title": "20 seconds behind",
+     "text": "At 36 km. 1:12:00 was planned, at 240 W.",
+     "said": "20 seconds behind. At 36 km. 1:12:00 was planned, at 240 W. You took 1:12:20, at 228 W"
+    },
+    {
+     "id": "9",
+     "at": 1,
+     "values": [
+      0.574
+     ],
+     "foot": "40 km",
+     "figs": [
+      "1:20:25",
+      "227 W"
+     ],
+     "said": "25 seconds behind. At 40 km. 1:20:00 was planned, at 240 W. You took 1:20:25, at 227 W"
+    }
+   ],
+   "rest": "9",
+   "axis": [
+    {
+     "at": 0.25,
+     "label": "10 km"
+    },
+    {
+     "at": 0.5,
+     "label": "20 km"
+    },
+    {
+     "at": 0.75,
+     "label": "30 km"
+    }
+   ],
+   "band": {
+    "low": 0.103,
+    "high": 0.115,
+    "label": "The plan"
+   },
+   "figs": [
+    {
+     "id": "time",
+     "label": "You",
+     "ink": 0.33
+    },
+    {
+     "id": "watts",
+     "label": "Power"
+    }
+   ],
+   "title": "25 seconds behind the plan",
+   "text": "You lost most between 12 and 16 km: 17 seconds. You gained most between 24 and 28 km: 11 seconds.",
+   "scale": {
+    "low": -6,
+    "high": 48,
+    "unit": "seconds behind"
+   }
+  },
+  {
+   "id": "times",
+   "k": "deepFacts",
+   "items": [
+    {
+     "id": "plan",
+     "value": "1:20:00",
+     "label": "was the plan"
+    },
+    {
+     "id": "power",
+     "value": "1:20:10",
+     "label": "for the power you rode"
+    }
+   ]
+  },
+  {
+   "id": "why",
+   "k": "deepSay",
+   "title": "What made the difference",
+   "small": true,
+   "text": "With the power you rode, InFlite makes it 1:20:10. The other 15 seconds went to the wind, the road and your line."
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "result",
+     "title": "Change how it went",
+     "press": "result"
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "k": "list",
+   "rows": [
+    {
+     "id": "cue:0",
+     "title": "0 to 20 km",
+     "detail": "near enough flat, 29 km/h, out of it at 41:22",
+     "end": "245 W"
+    },
+    {
+     "id": "cue:1",
+     "title": "20 to 40 km",
+     "detail": "near enough flat, 31 km/h, out of it at 1:20:00",
+     "end": "235 W"
+    }
+   ],
+   "fold": "The plan you had"
+  }
+ ]
+}
