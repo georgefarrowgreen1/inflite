@@ -1,0 +1,361 @@
+{
+ "at": "/~over",
+ "title": "The weather along it",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "way",
+   "k": "nearWay",
+   "heights": [
+    0.02,
+    0.076,
+    0.126,
+    0.162,
+    0.181,
+    0.171,
+    0.148,
+    0.117,
+    0.09,
+    0.075,
+    0.088,
+    0.127,
+    0.19,
+    0.273,
+    0.366,
+    0.46,
+    0.569,
+    0.629,
+    0.664,
+    0.676,
+    0.669,
+    0.65,
+    0.63,
+    0.617,
+    0.626,
+    0.656,
+    0.706,
+    0.771,
+    0.842,
+    0.929,
+    0.976,
+    1,
+    0.996,
+    0.966,
+    0.915,
+    0.826,
+    0.759,
+    0.701,
+    0.66,
+    0.639,
+    0.639,
+    0.66,
+    0.682,
+    0.698,
+    0.7,
+    0.681,
+    0.637,
+    0.57,
+    0.455,
+    0.359,
+    0.268,
+    0.191,
+    0.135,
+    0.104,
+    0.1,
+    0.119,
+    0.146,
+    0.173,
+    0.19,
+    0.19,
+    0.159,
+    0.115,
+    0.059,
+    0
+   ],
+   "far": "26 km",
+   "starts": [
+    {
+     "time": "08:00",
+     "back": "back by 09:52",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "08:15",
+     "back": "back by 10:07",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "08:30",
+     "back": "back by 10:22",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "08:45",
+     "back": "back by 10:37",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "09:00",
+     "back": "back by 10:52",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "09:15",
+     "back": "back by 11:07",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "09:30",
+     "back": "back by 11:22",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "09:45",
+     "back": "back by 11:37",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "10:00",
+     "back": "back by 11:52",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "10:15",
+     "back": "back by 12:07",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "10:30",
+     "back": "back by 12:22",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "10:45",
+     "back": "back by 12:37",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "11:00",
+     "back": "back by 12:52",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "11:15",
+     "back": "back by 13:07",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "11:30",
+     "back": "back by 13:22",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "11:45",
+     "back": "back by 13:37",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "12:00",
+     "back": "back by 13:52",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "12:15",
+     "back": "back by 14:07",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "12:30",
+     "back": "back by 14:22",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "12:45",
+     "back": "back by 14:37",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "13:00",
+     "back": "back by 14:52",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "13:15",
+     "back": "back by 15:07",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "13:30",
+     "back": "back by 15:22",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "13:45",
+     "back": "back by 15:37",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "14:00",
+     "back": "back by 15:52",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "14:15",
+     "back": "back by 16:07",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "14:30",
+     "back": "back by 16:22",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "14:45",
+     "back": "back by 16:37",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "15:00",
+     "back": "back by 16:52",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "15:15",
+     "back": "back by 17:07",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "15:30",
+     "back": "back by 17:22",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    },
+    {
+     "time": "15:45",
+     "back": "back by 17:37",
+     "title": "No forecast for all of it",
+     "spans": [],
+     "stops": [],
+     "sums": []
+    }
+   ],
+   "rest": 10,
+   "look": "way:at"
+  },
+  {
+   "id": "pick:Day",
+   "k": "pick",
+   "label": "Day",
+   "on": "2026-12-28",
+   "items": [
+    {
+     "id": "2026-12-28",
+     "label": "Monday"
+    },
+    {
+     "id": "2026-12-29",
+     "label": "Tuesday"
+    }
+   ]
+  },
+  {
+   "id": "say",
+   "k": "say",
+   "text": "Open-Meteo",
+   "quiet": true
+  }
+ ]
+}

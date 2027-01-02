@@ -1,0 +1,91 @@
+{
+ "at": "/~over",
+ "title": "New event",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "type:What is it?",
+   "k": "input",
+   "kind": "text",
+   "label": "What is it?",
+   "value": ""
+  },
+  {
+   "id": "add:day",
+   "k": "nearAdd",
+   "day": "Monday 28 December",
+   "title": "New",
+   "there": [
+    {
+     "id": "evt_a",
+     "title": "Hollin Plumbing",
+     "time": "10:00 to 11:00",
+     "from": 10,
+     "to": 11
+    },
+    {
+     "id": "evt_b",
+     "title": "Call Jo Reyes",
+     "time": "15:30",
+     "from": 15.5,
+     "to": 16
+    }
+   ],
+   "from": 10.5,
+   "to": 11.5,
+   "press": {
+    "from": "type:Starts",
+    "to": "type:Ends"
+   }
+  },
+  {
+   "id": "choose:When",
+   "k": "choose",
+   "label": "When",
+   "on": "time",
+   "items": [
+    {
+     "id": "time",
+     "label": "At a time"
+    },
+    {
+     "id": "day",
+     "label": "All day"
+    }
+   ]
+  },
+  {
+   "id": "type:Day",
+   "k": "input",
+   "kind": "date",
+   "label": "Day",
+   "value": "2026-12-28"
+  },
+  {
+   "id": "type:Starts",
+   "k": "input",
+   "kind": "time",
+   "label": "Starts",
+   "value": "10:30"
+  },
+  {
+   "id": "type:Ends",
+   "k": "input",
+   "kind": "time",
+   "label": "Ends",
+   "value": "11:30"
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Add",
+     "label": "Add",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

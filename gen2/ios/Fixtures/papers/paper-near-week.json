@@ -1,0 +1,132 @@
+{
+ "at": "/~over",
+ "title": "This week",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "turn",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "was",
+     "label": "November"
+    },
+    {
+     "id": "next",
+     "label": "January 2027"
+    }
+   ]
+  },
+  {
+   "id": "days",
+   "k": "nearMonth",
+   "heads": [
+    "M",
+    "T",
+    "W",
+    "T",
+    "F",
+    "S",
+    "S"
+   ],
+   "weeks": [
+    [
+     {
+      "id": "2026-12-21",
+      "n": "21",
+      "said": "Monday 21 December. Nothing on",
+      "many": 0
+     },
+     {
+      "id": "2026-12-22",
+      "n": "22",
+      "said": "Tuesday 22 December. Lunch with Ben Nolan, River loop and 2 more",
+      "many": 3
+     },
+     {
+      "id": "2026-12-23",
+      "n": "23",
+      "said": "Yesterday. Lunch with Ben Nolan, River loop and 2 more",
+      "many": 3
+     },
+     {
+      "id": "2026-12-24",
+      "n": "24",
+      "said": "Today. Nothing on",
+      "many": 0,
+      "today": true
+     },
+     {
+      "id": "2026-12-25",
+      "n": "25",
+      "said": "Tomorrow. Lunch with Ben Nolan, River loop and 2 more",
+      "many": 3
+     },
+     {
+      "id": "2026-12-26",
+      "n": "26",
+      "said": "Saturday 26 December. Lunch with Ben Nolan, River loop and 2 more",
+      "many": 3,
+      "on": true
+     },
+     {
+      "id": "2026-12-27",
+      "n": "27",
+      "said": "Sunday 27 December. Nothing on",
+      "many": 0
+     }
+    ]
+   ]
+  },
+  {
+   "id": "list",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:2026-12-21",
+     "title": "Monday 21 December",
+     "detail": "Nothing on",
+     "href": "/day/2026-12-21"
+    },
+    {
+     "id": "row:2026-12-22",
+     "title": "Tuesday 22 December",
+     "detail": "Lunch with Ben Nolan, River loop and 2 more",
+     "href": "/day/2026-12-22"
+    },
+    {
+     "id": "row:2026-12-23",
+     "title": "Yesterday",
+     "detail": "Lunch with Ben Nolan, River loop and 2 more",
+     "href": "/day/2026-12-23"
+    },
+    {
+     "id": "row:2026-12-24",
+     "title": "Today",
+     "detail": "Nothing on",
+     "href": "/day/2026-12-24"
+    },
+    {
+     "id": "row:2026-12-25",
+     "title": "Tomorrow",
+     "detail": "Lunch with Ben Nolan, River loop and 2 more",
+     "href": "/day/2026-12-25"
+    },
+    {
+     "id": "row:2026-12-26",
+     "title": "Saturday 26 December",
+     "detail": "Lunch with Ben Nolan, River loop and 2 more",
+     "href": "/day/2026-12-26",
+     "chosen": true
+    },
+    {
+     "id": "row:2026-12-27",
+     "title": "Sunday 27 December",
+     "detail": "Nothing on",
+     "href": "/day/2026-12-27"
+    }
+   ]
+  }
+ ]
+}

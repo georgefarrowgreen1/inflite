@@ -68,6 +68,7 @@ private struct PartOfRest: View {
     case .deep(let p): DeepMoreView(part: p, id: part.id)
     // (signing in, and what’s open to anybody, on a page of theirs)
     case .way(let p): WayMoreView(part: p)
+    case .near(let p): NearMoreView(part: p, id: part.id)
     case .mind(let p): VStack(alignment: .leading, spacing: 20) { ForEach(p.blocks) { MindBlockView(block: $0) } }.padding(.horizontal, -Room.side)
     default: ReadPartView(part: part)
     }

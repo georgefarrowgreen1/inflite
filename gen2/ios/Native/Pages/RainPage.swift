@@ -158,7 +158,7 @@ private struct RainPlay: View {
     .buttonStyle(Pressing())
     .disabled(waits)
     .sensoryFeedback(.impact(weight: .light), trigger: clock.isPlaying)
-    .accessibilityLabel(waits ? "Getting the rain" : clock.isPlaying ? "Pause" : "Play the next few hours")
+    .accessibilityLabel(waits ? "Getting the map" : clock.isPlaying ? "Pause" : "Play the next few hours")
   }
 }
 

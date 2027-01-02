@@ -1,0 +1,63 @@
+{
+ "at": "/ask/plan/pln_a",
+ "title": "Ask",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "Done. Three things changed.",
+   "text": "Change “Long ride”: 09:00 to 11:22 on Saturday 26 December. Change “Lunch at Ben’s”: 13:00 to 14:30 on Saturday 26 December. Ben’s message is a draft until you send it."
+  },
+  {
+   "id": "did",
+   "k": "list",
+   "rows": [
+    {
+     "id": "did:pln_a:s1",
+     "title": "Change “Long ride”: 09:00 to 11:22 on Saturday 26 December.",
+     "detail": "Tomorrow",
+     "glyph": "check"
+    },
+    {
+     "id": "did:pln_a:s2",
+     "title": "Change “Lunch at Ben’s”: 13:00 to 14:30 on Saturday 26 December.",
+     "detail": "Tomorrow",
+     "glyph": "check"
+    },
+    {
+     "id": "did:pln_a:s3",
+     "title": "A message to Ben",
+     "glyph": "check"
+    }
+   ]
+  },
+  {
+   "id": "back",
+   "k": "say",
+   "text": "You can go back to Claude.",
+   "quiet": true
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "undo:pln_a",
+     "label": "Undo all",
+     "glyph": "undo"
+    },
+    {
+     "id": "go",
+     "label": "Open it",
+     "kind": "go",
+     "href": "/item/act_ride"
+    }
+   ]
+  }
+ ]
+}

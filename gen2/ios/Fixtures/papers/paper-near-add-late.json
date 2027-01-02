@@ -1,0 +1,77 @@
+{
+ "at": "/~over",
+ "title": "New event",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "type:What is it?",
+   "k": "input",
+   "kind": "text",
+   "label": "What is it?",
+   "value": "Lunch with Ada Lind"
+  },
+  {
+   "id": "add:day",
+   "k": "nearAdd",
+   "day": "Monday 28 December",
+   "title": "Lunch with Ada Lind",
+   "there": [],
+   "from": 13,
+   "to": 14.5,
+   "press": {
+    "from": "type:Starts",
+    "to": "type:Ends"
+   },
+   "wait": true
+  },
+  {
+   "id": "choose:When",
+   "k": "choose",
+   "label": "When",
+   "on": "time",
+   "items": [
+    {
+     "id": "time",
+     "label": "At a time"
+    },
+    {
+     "id": "day",
+     "label": "All day"
+    }
+   ]
+  },
+  {
+   "id": "type:Day",
+   "k": "input",
+   "kind": "date",
+   "label": "Day",
+   "value": "2026-12-28"
+  },
+  {
+   "id": "type:Starts",
+   "k": "input",
+   "kind": "time",
+   "label": "Starts",
+   "value": "13:00"
+  },
+  {
+   "id": "type:Ends",
+   "k": "input",
+   "kind": "time",
+   "label": "Ends",
+   "value": "14:30"
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Add",
+     "label": "Add",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

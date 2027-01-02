@@ -2,7 +2,7 @@
 import type { Act, Face } from './paper.ts';
 
 /** A quarter of an hour. `high`: how much falls, 0 to 1. `how`: dry, light, steady or heavy, 0 to 3. `pic`: the app's name for the picture of the rain then, laid over all of `box`. */
-export interface RainStep { time: string; says: string; high: number; how: 0 | 1 | 2 | 3; snow?: true; /** under the bar */ mark?: string; pic?: string }
+export interface RainStep { time: string; says: string; high: number; how: 0 | 1 | 2 | 3; snow?: true; /** under the bar */ mark?: string; pic?: string; /** (14) another layer's own colour: `rrggbb` */ ink?: string }
 export interface RainBox { north: number; south: number; west: number; east: number }
 export interface RainArea { id: string; level: 'yellow' | 'amber' | 'red'; /** lat, lon, lat, lon */ ring: number[] }
 /** Something at the top of about a chat. One with `acts` is a menu. */

@@ -33,16 +33,16 @@ export function MemoryPage() {
     {open && <FactSheet key={open.id} of={open} onClose={() => edit(null)} onForget={() => { void drop(open); }} />}
     {sure && <Sheet title="Forget everything?" onClose={() => ask(false)} footer={<><Button kind="bad" onClick={() => { ask(false); void forgetAll().then(() => say('Everything’s been forgotten')); }}>Forget everything</Button><Button onClick={() => ask(false)}>Keep it</Button></>}><Text>{`${cap(count(m.rows.length, 'thing'))} you’ve told Ask will go from this device. This can’t be undone.`}</Text></Sheet>}</Stack>;
 }
-function FactSheet({ of: f, onClose, onForget }: { of: Fact; onClose: () => void; onForget: () => void }) {
+export function FactSheet({ of: f, onClose, onForget }: { of: Fact; onClose: () => void; onForget: () => void }) {
   const [text, write] = useState(f.text), save = () => { onClose(); if (text.trim() !== f.text) void correct(f.id, text).then((m) => say(m.state === 'open' ? 'Put right' : m.why ?? 'That couldn’t be saved.')); };
   return <Sheet title="Put this right" onClose={onClose} footer={<><Button kind="go" disabled={!text.trim()} onClick={save}>Save</Button><Button onClick={onForget}>Forget it</Button></>}><Field label="What Ask remembers" rows={3} value={text} maxLength={LONGEST} onInput={write} /></Sheet>;
 }
 
 /* ---- the model ---- */
-const NAMES: Record<Tier, string> = { compact: 'Small', standard: 'Medium', plus: 'Large' };
-const SAYS: Record<Tier, string> = { compact: 'The quickest, and the least able. It suits an older phone.', standard: 'Better sentences. It suits a recent phone or any laptop.', plus: 'The best of the three. It needs this device’s graphics chip, which it has.' };
+export const NAMES: Record<Tier, string> = { compact: 'Small', standard: 'Medium', plus: 'Large' };
+export const SAYS: Record<Tier, string> = { compact: 'The quickest, and the least able. It suits an older phone.', standard: 'Better sentences. It suits a recent phone or any laptop.', plus: 'The best of the three. It needs this device’s graphics chip, which it has.' };
 export function DevicePage() { useEffect(() => { void look(true); }, []); return apple.value ? <Apple of={apple.value} /> : <Downloaded />; }
-const APPLE = { ready: 'It’s already on this iPhone, so there’s nothing to download.', off: 'It comes with Apple Intelligence, which is off. Turn that on in Settings on this iPhone, then come back.', getting: 'This iPhone is still fetching it. Ask uses it as soon as it’s here.' };
+export const APPLE = { ready: 'It’s already on this iPhone, so there’s nothing to download.', off: 'It comes with Apple Intelligence, which is off. Turn that on in Settings on this iPhone, then come back.', getting: 'This iPhone is still fetching it. Ask uses it as soon as it’s here.' };
 /** In the iPhone app, on a phone that can have it: it's used in place of any that's downloaded, so none's offered. */
 function Apple({ of: a }: { of: NonNullable<typeof apple.value> }) {
   const e = engine.value, old = e && 'sizes' in e ? e.sizes.filter((s) => s.here) : [];

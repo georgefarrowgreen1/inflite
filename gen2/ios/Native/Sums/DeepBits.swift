@@ -28,7 +28,13 @@ enum SheetShape: String, Decodable, CaseIterable { case ask = "q", choose = "c",
 
 extension Paper {
   /// One of the rebuilt pages, which has its title beside Back from the start and its picture straight under.
-  var isDeep: Bool { parts.contains { if case .deep(let its) = $0.what { its.isOfDeep } else { false } } }
+  var isDeep: Bool { parts.contains { part in
+    switch part.what {
+    case .deep(let its): return its.isOfDeep
+    case .near: return true
+    default: return false
+    }
+  } }
   /// A question, which is the whole of its page.
   var ask: (id: String, its: AskOnePart)? {
     for part in parts { if case .deep(.ask(let its)) = part.what { return (part.id, its) } }

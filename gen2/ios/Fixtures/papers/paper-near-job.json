@@ -1,0 +1,72 @@
+{
+ "at": "/ask/job/a",
+ "title": "A job",
+ "look": "plain",
+ "up": {
+  "href": "/settings/jobs",
+  "label": "Jobs"
+ },
+ "parts": [
+  {
+   "id": "heed:0",
+   "k": "note",
+   "text": "Claude has been able to read Mail, so this could have come from an email.",
+   "bad": true
+  },
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "Plan my week",
+   "text": "A job for Claude"
+  },
+  {
+   "id": "what",
+   "k": "input",
+   "kind": "long",
+   "label": "What to do. Claude wrote this",
+   "value": "Look at the week ahead. Find room for two rides and a run, and leave them for me to keep or not.",
+   "most": 1000
+  },
+  {
+   "id": "its",
+   "k": "list",
+   "rows": [
+    {
+     "id": "when",
+     "title": "When",
+     "detail": "Every Sunday, 18:00",
+     "glyph": "clock",
+     "press": "when"
+    },
+    {
+     "id": "sees",
+     "title": "It can see",
+     "detail": "What Claude can see now, and no more: your day and your notes. Only your own things",
+     "glyph": "eye",
+     "href": "/settings/access/app_1"
+    }
+   ]
+  },
+  {
+   "id": "nothing",
+   "k": "say",
+   "text": "It changes nothing by itself. What it finds is left for you, to keep or not.",
+   "quiet": true
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "no",
+     "label": "Don’t"
+    },
+    {
+     "id": "yes:go",
+     "label": "Add it",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

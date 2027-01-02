@@ -1,0 +1,29 @@
+{
+ "at": "/weather",
+ "title": "Official warning",
+ "look": "plain",
+ "up": {
+  "href": "/weather",
+  "label": "Weather"
+ },
+ "parts": [
+  {
+   "id": "stand:gone",
+   "k": "deepSay",
+   "title": "That warning is over",
+   "text": "It’s no longer in force. What is in force now is with the weather."
+  },
+  {
+   "id": "try",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "weather",
+     "label": "See the weather",
+     "kind": "go",
+     "href": "/weather"
+    }
+   ]
+  }
+ ]
+}

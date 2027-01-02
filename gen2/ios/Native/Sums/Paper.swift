@@ -658,7 +658,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case ride(OutPart)
     case plan(PlanMore), done(DoneMore), kit(KitMore), planner(PlannerMore)
     case letter(LetterMore), invest(InvestMore), kept(KeptMore), late(LateMore)
-    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore), shelf(ShelfMore), deep(DeepMore), whole(WholeMore)
+    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore), shelf(ShelfMore), deep(DeepMore), whole(WholeMore), near(NearMore)
     case mind(MindPart)
     // (14: signing in, and what’s open to anybody. Sums/WayBits.swift)
     case way(WayMore)
@@ -766,6 +766,7 @@ struct Part: Decodable, Equatable, Identifiable {
       if let p = try DeepMore.read(kind, from: decoder) { return .deep(p) }
       if let p = try WholeMore.read(kind, from: decoder) { return .whole(p) }
       if let p = try WayMore.read(kind, from: decoder) { return .way(p) }
+      if let p = try NearMore.read(kind, from: decoder) { return .near(p) }
       return .other
     }
   }
@@ -783,7 +784,7 @@ private struct PartRead: Decodable {
   struct Whole: Error {}
   /// What a page would mislead without: its words and its warnings, what’s been typed, set or said on it, who it goes to, and what’s the whole of its page.
   // (not a `field`, whose own button goes with it, nor a `choose`, which is mostly how a page is looked at)
-  static let needed: Set<String> = WholeMore.needed.union(["say", "note", "write", "input", "people", "pick", "slide", "talk", "mind", "ride", "planner", "ask1", "rows"])
+  static let needed: Set<String> = WholeMore.needed.union(["say", "note", "write", "input", "people", "pick", "slide", "talk", "mind", "ride", "planner", "ask1", "rows", "nearWarn"])
   private enum Keys: String, CodingKey { case id, k }
 
   init(from decoder: Decoder) throws {
@@ -945,6 +946,7 @@ enum NativePaths {
     "/astra/garage", "/astra/events", "/astra/event/:id", "/astra/times", "/astra/phone", "/settings/jobs", "/settings/jobs/:id", "/settings/likes", "/ask/checked/:id", "/settings/connections", "/settings/recovery", "/settings/storage", "/settings/look", "/settings/lock",
     "/fitness/progress/training",
     "/fitness/progress/power", "/fitness/progress/engine", "/fitness/progress/explore", "/fitness/progress/heart", "/fitness/progress/year/:id", "/fitness/activities/:id/review", "/fitness/you", "/fitness/ride",
+    "/weather/day/:id", "/ask/plan/:id", "/ask/earlier", "/ask/memory", "/ask/device", "/ask/job/new", "/ask/job/:id", "/ask/left/:id", "/ask/like/:id", "/ask/more/:id", "/ask/:id",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"

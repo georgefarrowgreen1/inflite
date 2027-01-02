@@ -1,0 +1,185 @@
+{
+ "at": "/ask",
+ "title": "Waiting for you",
+ "look": "plain",
+ "acts": [
+  {
+   "id": "change",
+   "label": "Change it",
+   "glyph": "edit"
+  },
+  {
+   "id": "new",
+   "label": "New conversation",
+   "glyph": "plus"
+  }
+ ],
+ "parts": [
+  {
+   "id": "asked",
+   "k": "say",
+   "text": "Move my long ride to before lunch"
+  },
+  {
+   "id": "said",
+   "k": "deepSay",
+   "title": "Here’s how it would go.",
+   "small": true
+  },
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "Ride before lunch, and not in the rain"
+  },
+  {
+   "id": "yes",
+   "k": "nearYes",
+   "items": [
+    {
+     "id": "s1",
+     "on": true,
+     "title": "Long ride",
+     "lines": [
+      "Saturday 26 December",
+      "09:00 to 11:22"
+     ],
+     "under": "Now 12:00 to 14:22",
+     "was": [
+      0.333,
+      0.531
+     ],
+     "will": [
+      0.083,
+      0.281
+     ]
+    },
+    {
+     "id": "s2",
+     "on": true,
+     "title": "Lunch at Ben’s",
+     "lines": [
+      "Saturday 26 December",
+      "13:00 to 14:30"
+     ],
+     "under": "Now 12:30 to 14:00",
+     "was": [
+      0.375,
+      0.5
+     ],
+     "will": [
+      0.417,
+      0.542
+     ]
+    },
+    {
+     "id": "s3",
+     "on": true,
+     "title": "A message to Ben",
+     "lines": [
+      "Is 13:00 all right for lunch? I’ll ride first."
+     ],
+     "under": "It isn’t sent until you send it.",
+     "glyph": "mail"
+    }
+   ],
+   "day": {
+    "title": "Tomorrow",
+    "ticks": [
+     {
+      "at": 0,
+      "label": "08:00"
+     },
+     {
+      "at": 0.25,
+      "label": "11:00"
+     },
+     {
+      "at": 0.5,
+      "label": "14:00"
+     },
+     {
+      "at": 0.75,
+      "label": "17:00"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1:will",
+      "from": 0.083,
+      "to": 0.281,
+      "title": "Long ride",
+      "time": "09:00 to 11:22",
+      "as": "will"
+     },
+     {
+      "id": "s1:was",
+      "from": 0.333,
+      "to": 0.531,
+      "title": "Long ride",
+      "time": "12:00 to 14:22",
+      "as": "was"
+     },
+     {
+      "id": "s2:was",
+      "from": 0.375,
+      "to": 0.5,
+      "title": "Lunch at Ben’s",
+      "time": "12:30 to 14:00",
+      "as": "was"
+     },
+     {
+      "id": "s2:will",
+      "from": 0.417,
+      "to": 0.542,
+      "title": "Lunch at Ben’s",
+      "time": "13:00 to 14:30",
+      "as": "will"
+     },
+     {
+      "id": "m:tea",
+      "from": 0.75,
+      "to": 0.813,
+      "title": "Tea with Ada Lind",
+      "time": "17:00 to 17:45",
+      "as": "there"
+     }
+    ],
+    "says": "Long ride, 09:00 to 11:22. Long ride, no longer 12:00 to 14:22. Lunch at Ben’s, no longer 12:30 to 14:00. Lunch at Ben’s, 13:00 to 14:30. Tea with Ada Lind, 17:00 to 17:45"
+   }
+  },
+  {
+   "id": "waiting",
+   "k": "list",
+   "rows": [
+    {
+     "id": "front:t0",
+     "title": "Remind you to ring Hollin Plumbing",
+     "detail": "Waiting for you",
+     "glyph": "check",
+     "press": "front:t0"
+    }
+   ]
+  },
+  {
+   "id": "ask",
+   "k": "field",
+   "hint": "Ask something else",
+   "send": "Ask"
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "no",
+     "label": "Don’t"
+    },
+    {
+     "id": "yes:go",
+     "label": "Do all 3",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

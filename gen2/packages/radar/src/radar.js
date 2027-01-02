@@ -137,6 +137,12 @@ async function hourlyGrid(g, key, url, vars) {
 // 13 points about 220 km across, about 18 km apart: the lie of the land shows in it, close in)
 const modelAir = (g) => hourlyGrid(g, `radaraq:${g.id}`, "https://air-quality-api.open-meteo.com/v1/air-quality", [["european_aqi", "aq"]]);
 const modelFine = (g) => hourlyGrid(g, `radarfine:${g.id}`, MODEL, [["temperature_2m", "temp"]]);
+// One of the map's other layers about a place, for whoever draws it over a map of their own (InFlite's iPhone app): its
+// grid, its hours and its colours, as the map here has them. kind: temp, wind, gust, aq or uv
+export async function layerOf(kind, lat, lon) {
+  const g = grid(lat, lon, 11, 3.5, 6), f = await (kind === "aq" ? modelAir(g) : modelField(g));
+  return { g, times: f.times, series: f[kind], dir: f.dir, stops: kind === "temp" ? TEMP_STOPS : kind === "aq" ? AQ_STOPS : kind === "uv" ? UV_STOPS : WIND_STOPS, alpha: kind === "wind" || kind === "gust" ? 175 : 150 };
+}
 // (edges: faded out towards the box's edges, the models' hours' wider grid: rainmap.js fadeEdges)
 const canvasFor = (g, rates, snow, edges = false) => {
   const c = document.createElement("canvas"); c.width = PX; c.height = PX;

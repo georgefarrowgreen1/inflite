@@ -1,5 +1,5 @@
 // Ask, for the app to draw. The web's own Ask understands what's asked and answers it (screens/ask/talk.ts), and this makes a page of the answer
-// (./ask-parts.ts), with Apple's model choosing among its parts where there is one. Anything Ask would do is approved on the web's own page.
+// (./ask-parts.ts), with Apple's model choosing among its parts where there is one. Anything Ask would do is approved on the web's own page, or from 14 on one of the app's (./ask-talk.tsx).
 import { effect, signal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { answer, load, me, newId, state, useRoute } from '../data.ts';
@@ -13,10 +13,11 @@ import { ownLines, type Own } from '../screens/ask/own.ts';
 import { reads } from '../screens/ask/reads.ts';
 import type { Intent } from '../screens/ask/read.ts';
 import { again, ask, lookBack, past, startAfresh, stop, talk, type Turn } from '../screens/ask/talk.ts';
-import { VIEWS, askPaper, askedOf, checked, hasMore, heardHere, leaves, meantBy, menuOf, nightMenu, nightOf, openers, ruled, sceneThen, warnedOf, type Made, type Menu, type More, type Picked, type Seen } from './ask-parts.ts';
-import { glassy, mind11, useScene, whole as newest } from './here.ts';
+import { VIEWS, askPaper, askedOf, checked, hasMore, heardHere, knotted, leaves, undecided, meantBy, menuOf, nightMenu, nightOf, openers, ruled, sceneThen, warnedOf, type Made, type Menu, type More, type Picked, type Seen } from './ask-parts.ts';
+import { Knot } from './ask-talk.tsx';
+import { deep14, glassy, mind11, useScene, whole as newest } from './here.ts';
 import { AREAS, shutting } from './locks.ts';
-import type { Does, Maker } from './made.ts';
+import type { Does, Maker, MakerProps } from './made.ts';
 import { asksHow } from './offered.ts';
 import type { Scene, View } from './paper.ts';
 import { Not, tried, usePaper, useShellSaid } from './wires.tsx';
@@ -61,20 +62,25 @@ async function make(t: Turn): Promise<void> {
   making.delete(a); if (talk.peek().turns.some((x) => x.id === t.id && x.answer === a)) made.value = { ...made.peek(), [t.id]: out };
 }
 
-const Asked: Maker = ({ at, query, say }) => {
-  const { id, turns } = talk.value, last = turns.at(-1), shell = useShellSaid(at), waits = useRoute('plans.list', {}), whole = 'whole' in query, [first, have] = useState<readonly Own[]>(), was = past.value, mine = useMemo(() => { const { now, zone } = nowHere(); return tries(hourAt(now, zone)); }, [id]);
-  useEffect(() => { void lookBack(); void look(); }, []);
+/** What it's showing of the conversation: a plan that waits for a yes, which they've gone back to, or the last thing said. */
+const Asked: Maker = (p) => {
+  const { id, turns } = talk.value, [front, bring] = useState(''), last = turns.at(-1), its = deep14() && me.value ? undecided(turns).find((t) => t.id === front) ?? (knotted(last) ? last : undefined) : undefined; useEffect(() => bring(''), [id, last?.id]);
   // (said to the orb, on any page)
   useEffect(() => { const s = spoken.value; if (!s) return; spoken.value = null; void send(s.text); }, [spoken.value]);
+  return its ? <Knot key={its.id} {...p} of={its} last={its === last} others={undecided(turns).filter((t) => t !== its)} bring={bring} send={send} /> : <Plainly {...p} bring={bring} />;
+};
+const Plainly = ({ at, query, say, bring }: MakerProps & { bring: (turn: string) => void }) => {
+  const { id, turns } = talk.value, last = turns.at(-1), shell = useShellSaid(at), waits = useRoute('plans.list', {}), whole = 'whole' in query && !deep14(), [first, have] = useState<readonly Own[]>(), was = past.value, mine = useMemo(() => { const { now, zone } = nowHere(); return tries(hourAt(now, zone)); }, [id]);
+  useEffect(() => { void lookBack(); void look(); }, []);
   // (what's theirs goes first, and isn't waited for long: buttons that change under a finger are worse than ones that are anybody's)
   useEffect(() => {
     if (turns.length || !me.value) return; let on = true; have(undefined); const put = (x: readonly Own[]) => { if (on) { on = false; have(x); } }, plain = () => put(mine.slice(0, 4).map((line) => ({ line, as: line }))), t = setTimeout(plain, 1500);
     void (async () => { const r = reads(), own = await ownLines(r, await helpers()).catch((): Own[] => []); put(await openers(r, own, mine)); })().catch(plain); return () => { on = false; clearTimeout(t); };
   }, [id, !turns.length, me.value?.account]);
-  useEffect(() => { if (last?.busy) { if (last.id in made.peek()) { const { [last.id]: _, ...rest } = made.peek(); made.value = rest; } } else if (last?.answer && !(last.id in made.peek()) && !leaves(turns)) void make(last); }, [last?.id, last?.busy, last?.answer]);
+  useEffect(() => { if (last?.busy) { if (last.id in made.peek()) { const { [last.id]: _, ...rest } = made.peek(); made.value = rest; } } else if (last?.answer && !(last.id in made.peek()) && !(deep14() ? knotted(last) : leaves(turns))) void make(last); }, [last?.id, last?.busy, last?.answer]);
   // (a page about another time has that time's weather, and any other has what it's doing now. Hidden from Today, it's hidden here)
-  const here = useScene('reeds'), hid = !!me.value?.day?.off.includes('weather'), valley = (view: View, seen?: Seen): Scene | undefined => hid ? undefined : seen && sceneThen(seen, view, nowHere().now) || here && { ...here, view }, page = whole || !me.value ? null : askPaper({ turns, named: (t) => named.get(t), made: last && made.value[last.id], openers: first, plans: (waits.data?.plans ?? []).filter((p) => p.state === 'proposed'), past: Array.isArray(was) && was.length > 0, shell, valley, glass: glassy(), whole: newest() });
-  const does: Does = { ask: (v) => { if (v) void send(v); }, stop, new: startAfresh, again: () => { if (last) void again(last.id); }, ...Object.fromEntries(AREAS.map((a) => [`lock:${a}`, () => tried(async () => { if (await openLock(a) && last) void again(last.id); })])), ...Object.fromEntries(Object.entries(page?.asks ?? {}).map(([k, as]) => [k, () => { void send(as); }])) };
+  const here = useScene('reeds'), hid = !!me.value?.day?.off.includes('weather'), valley = (view: View, seen?: Seen): Scene | undefined => hid ? undefined : seen && sceneThen(seen, view, nowHere().now) || here && { ...here, view }, page = whole || !me.value ? null : askPaper({ turns, named: (t) => named.get(t), made: last && made.value[last.id], openers: first, plans: (waits.data?.plans ?? []).filter((p) => p.state === 'proposed'), past: Array.isArray(was) && was.length > 0, shell, valley, glass: glassy(), whole: newest(), deep: deep14() });
+  const does: Does = { ...Object.fromEntries(undecided(turns).map((t) => [`front:${t.id}`, () => bring(t.id)])), ask: (v) => { if (v) void send(v); }, stop, new: startAfresh, again: () => { if (last) void again(last.id); }, ...Object.fromEntries(AREAS.map((a) => [`lock:${a}`, () => tried(async () => { if (await openLock(a) && last) void again(last.id); })])), ...Object.fromEntries(Object.entries(page?.asks ?? {}).map(([k, as]) => [k, () => { void send(as); }])) };
   usePaper(say, page?.paper ?? null, does); return null;
 };
 

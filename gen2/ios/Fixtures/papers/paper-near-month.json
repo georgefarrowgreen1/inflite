@@ -1,0 +1,270 @@
+{
+ "at": "/~over",
+ "title": "Pick a day",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "turn",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "was",
+     "label": "November"
+    },
+    {
+     "id": "next",
+     "label": "January 2027"
+    }
+   ]
+  },
+  {
+   "id": "days",
+   "k": "nearMonth",
+   "heads": [
+    "M",
+    "T",
+    "W",
+    "T",
+    "F",
+    "S",
+    "S"
+   ],
+   "weeks": [
+    [
+     {
+      "id": "0:0",
+      "n": "30",
+      "said": "Monday 30 November, nothing planned",
+      "many": 0,
+      "out": true
+     },
+     {
+      "id": "0:1",
+      "n": "1",
+      "said": "Tuesday 1 December, 1 thing",
+      "many": 1
+     },
+     {
+      "id": "0:2",
+      "n": "2",
+      "said": "Wednesday 2 December, 2 things",
+      "many": 2
+     },
+     {
+      "id": "0:3",
+      "n": "3",
+      "said": "Thursday 3 December, 3 things",
+      "many": 3
+     },
+     {
+      "id": "0:4",
+      "n": "4",
+      "said": "Friday 4 December, 4 things",
+      "many": 3
+     },
+     {
+      "id": "0:5",
+      "n": "5",
+      "said": "Saturday 5 December, nothing planned",
+      "many": 0
+     },
+     {
+      "id": "0:6",
+      "n": "6",
+      "said": "Sunday 6 December, 1 thing",
+      "many": 1
+     }
+    ],
+    [
+     {
+      "id": "1:0",
+      "n": "7",
+      "said": "Monday 7 December, 2 things",
+      "many": 2
+     },
+     {
+      "id": "1:1",
+      "n": "8",
+      "said": "Tuesday 8 December, 3 things",
+      "many": 3
+     },
+     {
+      "id": "1:2",
+      "n": "9",
+      "said": "Wednesday 9 December, 4 things",
+      "many": 3
+     },
+     {
+      "id": "1:3",
+      "n": "10",
+      "said": "Thursday 10 December, nothing planned",
+      "many": 0
+     },
+     {
+      "id": "1:4",
+      "n": "11",
+      "said": "Friday 11 December, 1 thing",
+      "many": 1
+     },
+     {
+      "id": "1:5",
+      "n": "12",
+      "said": "Saturday 12 December, 2 things",
+      "many": 2
+     },
+     {
+      "id": "1:6",
+      "n": "13",
+      "said": "Sunday 13 December, 3 things",
+      "many": 3
+     }
+    ],
+    [
+     {
+      "id": "2:0",
+      "n": "14",
+      "said": "Monday 14 December, 4 things",
+      "many": 3
+     },
+     {
+      "id": "2:1",
+      "n": "15",
+      "said": "Tuesday 15 December, nothing planned",
+      "many": 0
+     },
+     {
+      "id": "2:2",
+      "n": "16",
+      "said": "Wednesday 16 December, 1 thing",
+      "many": 1
+     },
+     {
+      "id": "2:3",
+      "n": "17",
+      "said": "Thursday 17 December, 2 things",
+      "many": 2
+     },
+     {
+      "id": "2:4",
+      "n": "18",
+      "said": "Friday 18 December, 3 things",
+      "many": 3
+     },
+     {
+      "id": "2:5",
+      "n": "19",
+      "said": "Saturday 19 December, 4 things",
+      "many": 3
+     },
+     {
+      "id": "2:6",
+      "n": "20",
+      "said": "Sunday 20 December, nothing planned",
+      "many": 0
+     }
+    ],
+    [
+     {
+      "id": "3:0",
+      "n": "21",
+      "said": "Monday 21 December, 1 thing",
+      "many": 1
+     },
+     {
+      "id": "3:1",
+      "n": "22",
+      "said": "Tuesday 22 December, 2 things",
+      "many": 2
+     },
+     {
+      "id": "3:2",
+      "n": "23",
+      "said": "Yesterday, Wednesday 23 December, 3 things",
+      "many": 3
+     },
+     {
+      "id": "3:3",
+      "n": "24",
+      "said": "Today, Thursday 24 December, 4 things",
+      "many": 3,
+      "today": true
+     },
+     {
+      "id": "3:4",
+      "n": "25",
+      "said": "Tomorrow, Friday 25 December, nothing planned",
+      "many": 0
+     },
+     {
+      "id": "3:5",
+      "n": "26",
+      "said": "Saturday 26 December, 1 thing",
+      "many": 1,
+      "on": true
+     },
+     {
+      "id": "3:6",
+      "n": "27",
+      "said": "Sunday 27 December, 2 things",
+      "many": 2
+     }
+    ],
+    [
+     {
+      "id": "4:0",
+      "n": "28",
+      "said": "Monday 28 December, 3 things",
+      "many": 3
+     },
+     {
+      "id": "4:1",
+      "n": "29",
+      "said": "Tuesday 29 December, 4 things",
+      "many": 3
+     },
+     {
+      "id": "4:2",
+      "n": "30",
+      "said": "Wednesday 30 December, nothing planned",
+      "many": 0
+     },
+     {
+      "id": "4:3",
+      "n": "31",
+      "said": "Thursday 31 December, 1 thing",
+      "many": 1
+     },
+     {
+      "id": "4:4",
+      "n": "1",
+      "said": "Friday 1 January, 2 things",
+      "many": 2,
+      "out": true
+     },
+     {
+      "id": "4:5",
+      "n": "2",
+      "said": "Saturday 2 January, 3 things",
+      "many": 3,
+      "out": true
+     },
+     {
+      "id": "4:6",
+      "n": "3",
+      "said": "Sunday 3 January, 4 things",
+      "many": 3,
+      "out": true
+     }
+    ]
+   ]
+  },
+  {
+   "id": "date",
+   "k": "input",
+   "kind": "date",
+   "label": "Or a date",
+   "value": ""
+  }
+ ]
+}

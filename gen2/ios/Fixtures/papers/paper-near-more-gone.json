@@ -1,0 +1,29 @@
+{
+ "at": "/ask/more/a",
+ "title": "Ask",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "parts": [
+  {
+   "id": "stand:gone",
+   "k": "deepSay",
+   "title": "Nothing’s asking",
+   "text": "An assistant’s question can be answered for ten minutes. If yours still needs something, ask it to try again."
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "today",
+     "label": "Open Today",
+     "kind": "go",
+     "href": "/"
+    }
+   ]
+  }
+ ]
+}

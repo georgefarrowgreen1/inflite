@@ -1,0 +1,94 @@
+{
+ "at": "/~over",
+ "title": "What Today shows",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "say",
+   "k": "say",
+   "text": "What has no time of its own comes in this order.",
+   "quiet": true
+  },
+  {
+   "id": "order:0",
+   "k": "nearOrder",
+   "press": "order:0",
+   "items": [
+    {
+     "id": "weather",
+     "title": "Weather",
+     "detail": "The day’s forecast, for home",
+     "turn": {
+      "id": "turn:weather",
+      "on": true
+     }
+    },
+    {
+     "id": "whole",
+     "title": "All-day events",
+     "detail": "Always there"
+    },
+    {
+     "id": "birthdays",
+     "title": "Birthdays",
+     "turn": {
+      "id": "turn:birthdays",
+      "on": true
+     }
+    },
+    {
+     "id": "trips",
+     "title": "Trips",
+     "detail": "The days you’re away. What’s booked shows at its own time whatever you choose.",
+     "turn": {
+      "id": "turn:trips",
+      "on": true
+     }
+    },
+    {
+     "id": "training",
+     "title": "Training",
+     "detail": "What’s planned, and what you’ve done",
+     "turn": {
+      "id": "turn:training",
+      "on": true
+     }
+    },
+    {
+     "id": "money",
+     "title": "Money",
+     "detail": "Renewals, and what’s coming in or paid. A bill that’s due or late shows whatever you choose.",
+     "turn": {
+      "id": "turn:money",
+      "on": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "list:birds",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:birds",
+     "title": "Pigeons",
+     "turn": {
+      "id": "turn:pigeons",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "back",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:back",
+     "label": "Put it back as it was"
+    }
+   ]
+  }
+ ],
+ "shape": "f"
+}

@@ -17,6 +17,7 @@ import { at, back, go, heed } from '../router.ts';
 import { behindOf } from './behind.ts';
 import { coverOf, sheetOf } from './cover.ts';
 import { daily, deep14, glassy, locksHere, mind11, rides, fits7, rest8, shelf13, whole } from './here.ts';
+import { insteadOf } from './instead.ts';
 import { KEEPS, keeping } from './keep.ts';
 import { isShutAt, shutting, turned } from './locks.ts';
 import type { Does, Maker, SendPic } from './made.ts';
@@ -137,6 +138,8 @@ const sayIn = (paper: Paper | null) => { const json = paper ? JSON.stringify(pap
 const backStays = (path: string): boolean => { const s = entry(); return !!s?.n && plain(s.from ?? '') === path; };
 function All() {
   const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && !veiled.value && used, clear = worn.value && used, stays = backStays(path);
+  // (another page by another name is gone to at once. What's to be added is asked for over it)
+  useLayoutEffect(() => { const to = on && deep14() ? insteadOf(path) : null; if (!to) return; const title = new URL(url, location.origin).searchParams.get('title'); go(to.href, { replace: true }); if (to.add !== undefined) void load.quietly(() => import('./add-menu.tsx')).then((m) => m.addOne(to.add!, title), () => { /* Today's own + has it */ }); }, [path, on]);
   const steps = used && deep14(), step = steps ? wayStep.value?.paper : undefined, seen = steps && mustSee.value, way = glassy() && used ? step ?? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy() && !seen) sayIn(way); if (way && !step) wayIn.peek()?.does.told?.(); }, [way]);
   useEffect(() => { if (!steps) return; const its = ways = readingWay(); return () => { its.stop(); ways = undefined; }; }, [steps]); /* (and it's the app's again from the next thing that's said) */ useEffect(() => { if (seen) quietly(ask('native.none', { path: TOUCH })); else if (steps) { inSaid = undefined; sayIn(way); } }, [seen]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)

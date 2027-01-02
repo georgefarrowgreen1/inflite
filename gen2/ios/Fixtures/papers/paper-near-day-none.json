@@ -1,0 +1,1062 @@
+{
+ "at": "/weather/day/2027-01-02",
+ "title": "Saturday 2 January",
+ "says": "York",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 9.67,
+   "cloud": 0.7,
+   "rain": 0,
+   "snow": 0,
+   "see": 20,
+   "wind": 18.3,
+   "temp": 5.5
+  },
+  "month": 11.77,
+  "up": 8.37,
+  "down": 15.77,
+  "moon": 0.54,
+  "hours": [
+   {
+    "at": 9,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18.3,
+    "temp": 5.5
+   },
+   {
+    "at": 10,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18.5,
+    "temp": 6
+   },
+   {
+    "at": 11,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18.8,
+    "temp": 6.4
+   },
+   {
+    "at": 12,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19,
+    "temp": 6.7
+   },
+   {
+    "at": 13,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19.3,
+    "temp": 6.9
+   },
+   {
+    "at": 14,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19.5,
+    "temp": 7
+   },
+   {
+    "at": 15,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19.8,
+    "temp": 6.9
+   },
+   {
+    "at": 16,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 20,
+    "temp": 6.7
+   },
+   {
+    "at": 17,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 20.3,
+    "temp": 6.4
+   },
+   {
+    "at": 18,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 20.5,
+    "temp": 6
+   },
+   {
+    "at": 19,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 20.8,
+    "temp": 5.5
+   },
+   {
+    "at": 20,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21,
+    "temp": 5
+   },
+   {
+    "at": 21,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.3,
+    "temp": 4.5
+   },
+   {
+    "at": 22,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.5,
+    "temp": 4
+   },
+   {
+    "at": 23,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.8,
+    "temp": 3.6
+   },
+   {
+    "at": 24,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16,
+    "temp": 3.4
+   },
+   {
+    "at": 25,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.3,
+    "temp": 3.2
+   },
+   {
+    "at": 26,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.5,
+    "temp": 3.1
+   },
+   {
+    "at": 27,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.8,
+    "temp": 3
+   },
+   {
+    "at": 28,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17,
+    "temp": 3
+   },
+   {
+    "at": 29,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17.3,
+    "temp": 3.1
+   },
+   {
+    "at": 30,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17.5,
+    "temp": 3.4
+   },
+   {
+    "at": 31,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17.8,
+    "temp": 3.8
+   },
+   {
+    "at": 32,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18,
+    "temp": 4.4
+   },
+   {
+    "at": 33,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18.3,
+    "temp": 5.4
+   },
+   {
+    "at": 34,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18.5,
+    "temp": 6.6
+   },
+   {
+    "at": 35,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18.8,
+    "temp": 7.8
+   },
+   {
+    "at": 36,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19,
+    "temp": 8.6
+   },
+   {
+    "at": 37,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19.3,
+    "temp": 9.1
+   },
+   {
+    "at": 38,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19.5,
+    "temp": 8.9
+   },
+   {
+    "at": 39,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19.8,
+    "temp": 8.3
+   },
+   {
+    "at": 40,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 20,
+    "temp": 7.4
+   },
+   {
+    "at": 41,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 20.3,
+    "temp": 6.9
+   },
+   {
+    "at": 42,
+    "cloud": 0.7,
+    "rain": 0.2,
+    "snow": 0,
+    "see": 20,
+    "wind": 20.5,
+    "temp": 6.4
+   },
+   {
+    "at": 43,
+    "cloud": 0.7,
+    "rain": 0.3,
+    "snow": 0,
+    "see": 20,
+    "wind": 20.8,
+    "temp": 6.1
+   },
+   {
+    "at": 44,
+    "cloud": 0.7,
+    "rain": 0.4,
+    "snow": 0,
+    "see": 20,
+    "wind": 21,
+    "temp": 5.9
+   },
+   {
+    "at": 45,
+    "cloud": 0.7,
+    "rain": 0.5,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.3,
+    "temp": 5.8
+   },
+   {
+    "at": 46,
+    "cloud": 0.7,
+    "rain": 0.4,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.5,
+    "temp": 5.6
+   },
+   {
+    "at": 47,
+    "cloud": 0.7,
+    "rain": 0.2,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.8,
+    "temp": 5.5
+   },
+   {
+    "at": 48,
+    "cloud": 0.7,
+    "rain": 0.3,
+    "snow": 0,
+    "see": 20,
+    "wind": 16,
+    "temp": 3.3
+   },
+   {
+    "at": 49,
+    "cloud": 0.7,
+    "rain": 0.3,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.3,
+    "temp": 3.1
+   },
+   {
+    "at": 50,
+    "cloud": 0.7,
+    "rain": 0.3,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.5,
+    "temp": 3
+   },
+   {
+    "at": 51,
+    "cloud": 0.7,
+    "rain": 0.3,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.8,
+    "temp": 3.1
+   },
+   {
+    "at": 52,
+    "cloud": 0.7,
+    "rain": 0.3,
+    "snow": 0,
+    "see": 20,
+    "wind": 30,
+    "temp": 3.3
+   },
+   {
+    "at": 53,
+    "cloud": 0.7,
+    "rain": 0.3,
+    "snow": 0,
+    "see": 20,
+    "wind": 35.4,
+    "temp": 3.6
+   },
+   {
+    "at": 54,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 40.6,
+    "temp": 4
+   },
+   {
+    "at": 55,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 45.3,
+    "temp": 4.5
+   },
+   {
+    "at": 56,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 49.3,
+    "temp": 5
+   },
+   {
+    "at": 57,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 52.5,
+    "temp": 5.5
+   },
+   {
+    "at": 58,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 54.7,
+    "temp": 6
+   },
+   {
+    "at": 59,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 55.9,
+    "temp": 6.4
+   },
+   {
+    "at": 60,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 55.9,
+    "temp": 6.7
+   },
+   {
+    "at": 61,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 54.7,
+    "temp": 6.9
+   },
+   {
+    "at": 62,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 52.5,
+    "temp": 7
+   },
+   {
+    "at": 63,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 49.3,
+    "temp": 6.9
+   },
+   {
+    "at": 64,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 45.3,
+    "temp": 6.7
+   },
+   {
+    "at": 65,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 40.6,
+    "temp": 6.4
+   },
+   {
+    "at": 66,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 35.4,
+    "temp": 6
+   },
+   {
+    "at": 67,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 30,
+    "temp": 5.5
+   },
+   {
+    "at": 68,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21,
+    "temp": 5
+   },
+   {
+    "at": 69,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.3,
+    "temp": 4.5
+   },
+   {
+    "at": 70,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.5,
+    "temp": 4
+   },
+   {
+    "at": 71,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.8,
+    "temp": 3.6
+   },
+   {
+    "at": 72,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16,
+    "temp": 3.3
+   },
+   {
+    "at": 73,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.3,
+    "temp": 3.1
+   },
+   {
+    "at": 74,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.5,
+    "temp": 3
+   },
+   {
+    "at": 75,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.8,
+    "temp": 3.1
+   },
+   {
+    "at": 76,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17,
+    "temp": 3.3
+   },
+   {
+    "at": 77,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17.3,
+    "temp": 3.6
+   },
+   {
+    "at": 78,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17.5,
+    "temp": 4
+   },
+   {
+    "at": 79,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17.8,
+    "temp": 4.5
+   },
+   {
+    "at": 80,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18,
+    "temp": 5
+   },
+   {
+    "at": 85,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 22,
+    "temp": 7
+   },
+   {
+    "at": 109,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 22,
+    "temp": 7
+   },
+   {
+    "at": 133,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 22,
+    "temp": 7
+   },
+   {
+    "at": 157,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 22,
+    "temp": 7
+   },
+   {
+    "at": 181,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 22,
+    "temp": 7
+   },
+   {
+    "at": 192,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16,
+    "temp": 3.3
+   },
+   {
+    "at": 193,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.3,
+    "temp": 3.1
+   },
+   {
+    "at": 194,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.5,
+    "temp": 3
+   },
+   {
+    "at": 195,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 16.8,
+    "temp": 3.1
+   },
+   {
+    "at": 196,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17,
+    "temp": 3.3
+   },
+   {
+    "at": 197,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17.3,
+    "temp": 3.6
+   },
+   {
+    "at": 198,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17.5,
+    "temp": 4
+   },
+   {
+    "at": 199,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 17.8,
+    "temp": 4.5
+   },
+   {
+    "at": 200,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18,
+    "temp": 5
+   },
+   {
+    "at": 201,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18.3,
+    "temp": 5.5
+   },
+   {
+    "at": 202,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18.5,
+    "temp": 6
+   },
+   {
+    "at": 203,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 18.8,
+    "temp": 6.4
+   },
+   {
+    "at": 204,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19,
+    "temp": 6.7
+   },
+   {
+    "at": 205,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19.3,
+    "temp": 6.9
+   },
+   {
+    "at": 206,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19.5,
+    "temp": 7
+   },
+   {
+    "at": 207,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 19.8,
+    "temp": 6.9
+   },
+   {
+    "at": 208,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 20,
+    "temp": 6.7
+   },
+   {
+    "at": 209,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 20.3,
+    "temp": 6.4
+   },
+   {
+    "at": 210,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 20.5,
+    "temp": 6
+   },
+   {
+    "at": 211,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 20.8,
+    "temp": 5.5
+   },
+   {
+    "at": 212,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21,
+    "temp": 5
+   },
+   {
+    "at": 213,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.3,
+    "temp": 4.5
+   },
+   {
+    "at": 214,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.5,
+    "temp": 4
+   },
+   {
+    "at": 215,
+    "cloud": 0.7,
+    "rain": 0,
+    "snow": 0,
+    "see": 20,
+    "wind": 21.8,
+    "temp": 3.6
+   },
+   {
+    "at": 229,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 22,
+    "temp": 7
+   },
+   {
+    "at": 253,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 22,
+    "temp": 7
+   },
+   {
+    "at": 277,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 22,
+    "temp": 7
+   },
+   {
+    "at": 301,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 22,
+    "temp": 7
+   },
+   {
+    "at": 325,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 22,
+    "temp": 7
+   }
+  ]
+ },
+ "up": {
+  "href": "/weather",
+  "label": "Weather"
+ },
+ "parts": [
+  {
+   "id": "day",
+   "k": "nearDay",
+   "turn": {
+    "label": "Saturday",
+    "text": "York",
+    "before": {
+     "id": "before",
+     "label": "1 January"
+    },
+    "after": {
+     "id": "after",
+     "label": "3 January"
+    }
+   },
+   "high": "7°",
+   "low": "2°",
+   "title": "Dry all day",
+   "text": "High 7°. Not sure yet. 1 of the 5 models has rain, and they put the high between 7° and 9°.",
+   "stops": [],
+   "lake": 192,
+   "rest": 0,
+   "none": "The hours of this day aren’t on this phone yet.",
+   "again": {
+    "id": "again",
+    "label": "Try again"
+   },
+   "facts": [
+    {
+     "id": "wind",
+     "label": "Wind",
+     "value": "22 km/h",
+     "text": "mostly from the west, gusts of 34 km/h"
+    },
+    {
+     "id": "rain",
+     "label": "Rain",
+     "value": "None",
+     "text": "20% chance"
+    },
+    {
+     "id": "uv",
+     "label": "UV",
+     "value": "Up to 1",
+     "text": "low"
+    },
+    {
+     "id": "sunny",
+     "label": "Sunshine",
+     "value": "3 h 15 min"
+    }
+   ],
+   "sun": {
+    "up": 8.366666666666667,
+    "down": 15.766666666666667,
+    "upSays": "08:22",
+    "downSays": "15:46",
+    "text": "7 h 24 min of daylight"
+   }
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "rows": [
+    {
+     "id": "moon",
+     "title": "Moon",
+     "glyph": "moon",
+     "end": "Waning crescent",
+     "detail": "27% lit"
+    },
+    {
+     "id": "whose",
+     "title": "Where the weather comes from",
+     "press": "whose"
+    }
+   ]
+  }
+ ]
+}

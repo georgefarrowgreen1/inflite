@@ -1,0 +1,99 @@
+{
+ "at": "/ask/memory",
+ "title": "What Ask remembers",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "clear",
+     "label": "Forget everything",
+     "glyph": "bin",
+     "kind": "danger",
+     "sure": {
+      "title": "Forget everything?",
+      "detail": "3 things you’ve told Ask will go from this phone. This can’t be undone.",
+      "label": "Forget everything"
+     }
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "all",
+   "k": "list",
+   "rows": [
+    {
+     "id": "f1",
+     "title": "My sister is Ada",
+     "glyph": "heart",
+     "press": "open:f1",
+     "left": {
+      "id": "drop:f1",
+      "label": "Forget",
+      "glyph": "bin",
+      "kind": "danger"
+     }
+    },
+    {
+     "id": "f2",
+     "title": "I ride on Sundays",
+     "glyph": "heart",
+     "press": "open:f2",
+     "left": {
+      "id": "drop:f2",
+      "label": "Forget",
+      "glyph": "bin",
+      "kind": "danger"
+     }
+    },
+    {
+     "id": "f3",
+     "title": "The bins go out on a Tuesday night, and the green one only every other week from March to November",
+     "glyph": "heart",
+     "press": "open:f3",
+     "left": {
+      "id": "drop:f3",
+      "label": "Forget",
+      "glyph": "bin",
+      "kind": "danger"
+     }
+    }
+   ]
+  },
+  {
+   "id": "text",
+   "k": "input",
+   "kind": "text",
+   "label": "Something to remember",
+   "value": "",
+   "most": 200
+  },
+  {
+   "id": "about",
+   "k": "say",
+   "text": "Only this phone has these, locked with your account key.",
+   "quiet": true
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "add",
+     "label": "Remember it",
+     "kind": "go",
+     "off": true
+    }
+   ]
+  }
+ ]
+}

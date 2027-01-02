@@ -1,0 +1,124 @@
+{
+ "at": "/~over",
+ "title": "Arrange this page",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "order:0",
+   "k": "nearOrder",
+   "press": "order:0",
+   "items": [
+    {
+     "id": "tips",
+     "title": "Worth knowing",
+     "turn": {
+      "id": "turn:tips",
+      "on": true
+     }
+    },
+    {
+     "id": "changed",
+     "title": "What’s changed",
+     "turn": {
+      "id": "turn:changed",
+      "on": true
+     }
+    },
+    {
+     "id": "map",
+     "title": "Rain map",
+     "turn": {
+      "id": "turn:map",
+      "on": false
+     },
+     "still": true
+    },
+    {
+     "id": "strip",
+     "title": "The next day at a glance",
+     "turn": {
+      "id": "turn:strip",
+      "on": true
+     }
+    },
+    {
+     "id": "panels",
+     "title": "Solar panels",
+     "turn": {
+      "id": "turn:panels",
+      "on": true
+     }
+    },
+    {
+     "id": "good",
+     "title": "Good times to be outside",
+     "turn": {
+      "id": "turn:good",
+      "on": true
+     }
+    },
+    {
+     "id": "hours",
+     "title": "The next two days",
+     "turn": {
+      "id": "turn:hours",
+      "on": true
+     }
+    },
+    {
+     "id": "days",
+     "title": "The days ahead",
+     "turn": {
+      "id": "turn:days",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "h",
+   "k": "head",
+   "text": "Beside those on a computer, after them on a phone"
+  },
+  {
+   "id": "order:1",
+   "k": "nearOrder",
+   "press": "order:1",
+   "items": [
+    {
+     "id": "usual",
+     "title": "This time of year",
+     "turn": {
+      "id": "turn:usual",
+      "on": true
+     }
+    },
+    {
+     "id": "detail",
+     "title": "Today in detail",
+     "turn": {
+      "id": "turn:detail",
+      "on": true
+     }
+    },
+    {
+     "id": "sure",
+     "title": "How sure this is",
+     "turn": {
+      "id": "turn:sure",
+      "on": true
+     }
+    },
+    {
+     "id": "record",
+     "title": "How close it’s been",
+     "turn": {
+      "id": "turn:record",
+      "on": true
+     }
+    }
+   ]
+  }
+ ],
+ "shape": "f"
+}

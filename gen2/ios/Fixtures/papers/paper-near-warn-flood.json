@@ -1,0 +1,570 @@
+{
+ "at": "/weather",
+ "title": "Flood alert: River Ouse at Naburn Lock and riverside paths",
+ "says": "Yellow",
+ "look": "plain",
+ "up": {
+  "href": "/weather",
+  "label": "Weather"
+ },
+ "parts": [
+  {
+   "id": "warning",
+   "k": "nearWarn",
+   "level": "yellow",
+   "tag": "Yellow",
+   "day": "Today",
+   "when": "In force until it’s lifted",
+   "map": {
+    "areas": [
+     {
+      "id": "w-amber:0:2026-12-25T05:00:00.000Z",
+      "level": "yellow",
+      "ring": [
+       54.05,
+       -0.016,
+       54.103,
+       0.028,
+       54.158,
+       0.056,
+       54.215,
+       0.062,
+       54.269,
+       0.044,
+       54.319,
+       0,
+       54.362,
+       -0.066,
+       54.397,
+       -0.151,
+       54.424,
+       -0.248,
+       54.442,
+       -0.35,
+       54.455,
+       -0.451,
+       54.465,
+       -0.544,
+       54.475,
+       -0.626,
+       54.49,
+       -0.696,
+       54.51,
+       -0.754,
+       54.538,
+       -0.804,
+       54.574,
+       -0.851,
+       54.616,
+       -0.898,
+       54.662,
+       -0.95,
+       54.708,
+       -1.011,
+       54.75,
+       -1.083,
+       54.784,
+       -1.164,
+       54.807,
+       -1.253,
+       54.817,
+       -1.347,
+       54.813,
+       -1.441,
+       54.797,
+       -1.532,
+       54.77,
+       -1.616,
+       54.735,
+       -1.692,
+       54.697,
+       -1.76,
+       54.658,
+       -1.821,
+       54.621,
+       -1.88,
+       54.587,
+       -1.938,
+       54.558,
+       -1.999,
+       54.533,
+       -2.065,
+       54.509,
+       -2.137,
+       54.486,
+       -2.214,
+       54.46,
+       -2.292,
+       54.429,
+       -2.367,
+       54.393,
+       -2.434,
+       54.35,
+       -2.486,
+       54.303,
+       -2.521,
+       54.251,
+       -2.536,
+       54.199,
+       -2.529,
+       54.146,
+       -2.504,
+       54.096,
+       -2.464,
+       54.05,
+       -2.416,
+       54.008,
+       -2.366,
+       53.968,
+       -2.321,
+       53.931,
+       -2.285,
+       53.893,
+       -2.263,
+       53.852,
+       -2.255,
+       53.807,
+       -2.259,
+       53.757,
+       -2.27,
+       53.701,
+       -2.283,
+       53.64,
+       -2.292,
+       53.578,
+       -2.289,
+       53.518,
+       -2.27,
+       53.462,
+       -2.232,
+       53.415,
+       -2.173,
+       53.379,
+       -2.096,
+       53.357,
+       -2.004,
+       53.348,
+       -1.903,
+       53.351,
+       -1.797,
+       53.365,
+       -1.692,
+       53.384,
+       -1.592,
+       53.407,
+       -1.5,
+       53.428,
+       -1.415,
+       53.444,
+       -1.337,
+       53.454,
+       -1.263,
+       53.457,
+       -1.19,
+       53.454,
+       -1.115,
+       53.446,
+       -1.035,
+       53.438,
+       -0.95,
+       53.432,
+       -0.861,
+       53.432,
+       -0.769,
+       53.439,
+       -0.68,
+       53.456,
+       -0.596,
+       53.483,
+       -0.521,
+       53.519,
+       -0.459,
+       53.562,
+       -0.411,
+       53.609,
+       -0.375,
+       53.658,
+       -0.35,
+       53.706,
+       -0.332,
+       53.752,
+       -0.314,
+       53.795,
+       -0.294,
+       53.836,
+       -0.266,
+       53.875,
+       -0.229,
+       53.915,
+       -0.182,
+       53.956,
+       -0.127,
+       54.001,
+       -0.07,
+       54.05,
+       -0.016
+      ]
+     }
+    ],
+    "lat": 53.96,
+    "lon": -1.08,
+    "place": "York",
+    "href": "/weather/map"
+   },
+   "bar": {
+    "from": 0.052,
+    "to": 0.844,
+    "ticks": [
+     {
+      "at": 0,
+      "label": "Fri"
+     },
+     {
+      "at": 0.25,
+      "label": "Sat"
+     },
+     {
+      "at": 0.5,
+      "label": "Sun"
+     },
+     {
+      "at": 0.75,
+      "label": "Mon"
+     }
+    ],
+    "stops": [
+     {
+      "at": 0.099,
+      "says": "Fri 09:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.109,
+      "says": "Fri 10:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.12,
+      "says": "Fri 11:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.13,
+      "says": "Fri 12:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.141,
+      "says": "Fri 13:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.151,
+      "says": "Fri 14:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.161,
+      "says": "Fri 15:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.172,
+      "says": "Fri 16:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.182,
+      "says": "Fri 17:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.193,
+      "says": "Fri 18:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.203,
+      "says": "Fri 19:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.214,
+      "says": "Fri 20:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.224,
+      "says": "Fri 21:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.234,
+      "says": "Fri 22:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.245,
+      "says": "Fri 23:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.255,
+      "says": "Sat 00:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.266,
+      "says": "Sat 01:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.276,
+      "says": "Sat 02:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.286,
+      "says": "Sat 03:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.297,
+      "says": "Sat 04:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.307,
+      "says": "Sat 05:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.318,
+      "says": "Sat 06:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.328,
+      "says": "Sat 07:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.339,
+      "says": "Sat 08:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.349,
+      "says": "Sat 09:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.359,
+      "says": "Sat 10:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.37,
+      "says": "Sat 11:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.38,
+      "says": "Sat 12:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.391,
+      "says": "Sat 13:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.401,
+      "says": "Sat 14:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.411,
+      "says": "Sat 15:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.422,
+      "says": "Sat 16:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.432,
+      "says": "Sat 17:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.443,
+      "says": "Sat 18:00, 0.2 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.453,
+      "says": "Sat 19:00, 0.3 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.464,
+      "says": "Sat 20:00, 0.4 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.474,
+      "says": "Sat 21:00, the most, 0.5 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.484,
+      "says": "Sat 22:00, 0.4 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.495,
+      "says": "Sat 23:00, 0.2 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.505,
+      "says": "Sun 00:00, 0.3 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.516,
+      "says": "Sun 01:00, 0.3 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.526,
+      "says": "Sun 02:00, 0.3 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.536,
+      "says": "Sun 03:00, 0.3 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.547,
+      "says": "Sun 04:00, 0.3 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.557,
+      "says": "Sun 05:00, 0.3 mm, 70% chance of rain"
+     },
+     {
+      "at": 0.568,
+      "says": "Sun 06:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.578,
+      "says": "Sun 07:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.589,
+      "says": "Sun 08:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.599,
+      "says": "Sun 09:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.609,
+      "says": "Sun 10:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.62,
+      "says": "Sun 11:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.63,
+      "says": "Sun 12:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.641,
+      "says": "Sun 13:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.651,
+      "says": "Sun 14:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.661,
+      "says": "Sun 15:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.672,
+      "says": "Sun 16:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.682,
+      "says": "Sun 17:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.693,
+      "says": "Sun 18:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.703,
+      "says": "Sun 19:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.714,
+      "says": "Sun 20:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.724,
+      "says": "Sun 21:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.734,
+      "says": "Sun 22:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.745,
+      "says": "Sun 23:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.755,
+      "says": "Mon 00:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.766,
+      "says": "Mon 01:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.776,
+      "says": "Mon 02:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.786,
+      "says": "Mon 03:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.797,
+      "says": "Mon 04:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.807,
+      "says": "Mon 05:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.818,
+      "says": "Mon 06:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.828,
+      "says": "Mon 07:00, dry, 10% chance of rain"
+     },
+     {
+      "at": 0.839,
+      "says": "Mon 08:00, dry, 10% chance of rain"
+     }
+    ],
+    "rest": 36
+   },
+   "title": "River levels are rising on the Ouse",
+   "by": "From Environment Agency",
+   "text": [
+    "Flooding of riverside paths is possible from this afternoon.",
+    "Be prepared, and keep away from the water. We are checking the forecast and will say more by 09:00 tomorrow."
+   ]
+  },
+  {
+   "id": "its",
+   "k": "list",
+   "rows": [
+    {
+     "id": "where",
+     "title": "Where",
+     "detail": "Riverside paths between York and Naburn",
+     "glyph": "pin"
+    },
+    {
+     "id": "means",
+     "title": "Yellow warning",
+     "detail": "Yellow means be aware: some people will be affected, so check before you travel.",
+     "glyph": "alert"
+    },
+    {
+     "id": "theirs",
+     "title": "Open it at Environment Agency",
+     "href": "https://www.metoffice.gov.uk/"
+    }
+   ]
+  },
+  {
+   "id": "see",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "day",
+     "label": "See today",
+     "kind": "go",
+     "href": "/weather/day/2026-12-25"
+    }
+   ]
+  }
+ ]
+}

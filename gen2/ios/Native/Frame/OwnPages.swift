@@ -123,7 +123,7 @@ struct OwnPages: View {
   private func isFull(_ path: String) -> Bool { !isShut(path) && look(path) == .full }
   /// It’s locked, and covered whatever’s on it.
   private func isShut(_ path: String) -> Bool { Locks.shared.isShut(path) }
-  private func isSky(_ path: String) -> Bool { path == "/weather" && native.papers[path]?.isSky == true }
+  private func isSky(_ path: String) -> Bool { path.hasPrefix("/weather") && native.papers[path]?.isOverSky == true }
   /// Ask has a line at its foot in the menu’s place, which goes up with the keyboard and never away.
   private func hasLine(_ path: String) -> Bool { path == "/ask" && native.papers[path]?.mind?.hasLine == true }
   /// Not over a conversation, whose own box is at the foot.
@@ -792,7 +792,7 @@ private struct TopBar: View {
       SoftEdge(edge: .top, height: top + PageTop.tall + 26)
         .opacity(isChat ? 1 : min(1, veil * 1.6))
         .animation(.easeOut(duration: 0.18), value: veil)
-        .environment(\.overSky, isSky)
+        .environment(\.overSky, paper?.isOverSky == true)
         .allowsHitTesting(false)
     }
   }

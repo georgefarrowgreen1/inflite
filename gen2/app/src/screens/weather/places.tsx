@@ -2,16 +2,17 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Item } from '@inflite/contract';
 import { Banner, Button, Field, Glyph, Label, Line, RoundButton, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
-import { did, items, me, state, stirred, useItem, useRoute } from '../../data.ts';
+import { did, failed, items, me, refresh, state, stirred, useItem, useRoute } from '../../data.ts';
 import type { Spot as Place } from '../../left/spots.ts';
 import { go } from '../../router.ts';
 import { allowedIn } from '../../parts/allowed.ts';
 import { inApp } from '../../parts/in-app.ts';
 import { PlacePick } from '../../parts/pick.tsx';
-import { found as foundAt, near, spotFrom, spotHref, toKm, warmth, whereIs, type Fcast, type Spot, type Units } from '../../parts/sky.ts';
-import { dropPlace, here, setHere } from '../../parts/weather/device.ts';
+import { found as foundAt, near, really, spotFrom, spotHref, toKm, warmth, whereIs, type Fcast, type Spot, type Units } from '../../parts/sky.ts';
+import { dropPlace, here, keepPlace, makeHome, setHere } from '../../parts/weather/device.ts';
 import { useSpaces } from '../../parts/where.tsx';
 import { LOCALE } from '../../parts/words.ts';
+import { changeYou } from '../../parts/you.tsx';
 import { units } from './units.tsx';
 
 export interface Kept { id?: string; label: string; lat: number; lon: number; home?: boolean; mine?: boolean; /** it's kept on this device, as nobody's signed in */ here?: boolean; now?: { temp: number; label: string; high: number; low: number; sky?: Fcast['now']['sky'] } | null }
@@ -35,6 +36,17 @@ export function Places({ all, here, onOpen }: { all: Kept[]; here?: { lat: numbe
 const LOST: Record<number, () => string> = { 1: () => inApp() ? `InFlite can’t see where you are. Allow it in ${allowedIn()}, or find the place by name.` : 'This browser isn’t allowed to say where you are. Allow it in the browser’s settings, or find the place by name.', 3: () => 'Finding where you are took too long. Try again, or find the place by name.' };
 /** What a spot found by where someone is is called, until they've given it a name. */
 export const HERE = 'Where you are';
+/** And one that's only the middle of a map. */
+export const ONMAP = 'On the map';
+export const isUnnamed = (label: string | undefined): boolean => label === HERE || label === ONMAP;
+/** Keeping where a forecast is for as one of their places, and making it home: the web's menu and the app's both do it. What's kept is where it really is, not where its address rounds it to. */
+export function keeping(f: Fcast | undefined): { keep: (label: string) => void; settle: (label: string) => Promise<void> } {
+  const out = state.value === 'out', place = (label: string) => ({ name: label, ...really(f!) }), again = () => refresh((n) => n.startsWith('weather.')), now = (label: string) => `${label === 'Home' ? 'This' : label} is home now`;
+  return {
+    keep: (label) => { if (!f) return; if (out) { const s = place(label); if (keepPlace(s)) say(`${label} is kept on this device`, () => dropPlace(s)); else say('There’s no room for another here. Take one off, or sign in to keep more.'); return; } did(`${label} is one of your places`, items.make({ type: 'place', title: label, data: { ...really(f), saved: true } })); },
+    settle: async (label) => { if (!f) return; if (out) { const had = here.peek().home; makeHome(place(label)); say(now(label), () => makeHome(had)); return; } const was = me.peek()?.home ?? null; try { await changeYou({ home: { label, ...really(f) } }); again(); say(now(label), () => { void changeYou({ home: was }).then(again).catch((e: unknown) => say(failed(e).message)); }); } catch (e) { say(failed(e).message); } },
+  };
+}
 /** Asks this device where it is, only when it's pressed, and asks for the weather with no more of it than a forecast needs. */
 function WhereIAm({ onFound }: { onFound: (to: string) => void }) {
   const [busy, set] = useState(false), [wrong, fail] = useState('');

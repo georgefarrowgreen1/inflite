@@ -1,0 +1,13 @@
+// A day picked from a month or a week (../src/native/near-month.ts). All of it's made up. WRITE=1 writes the app's own examples.
+import assert from 'node:assert/strict'; import { test } from 'node:test';
+import { inMonth, inWeek, type Cell } from '../src/native/near-month.ts'; import type { Paper, Part } from '../src/native/paper.ts'; import { daySaid, weeksOf } from '../src/parts/days.ts'; import { addDays, dayName } from '../src/parts/words.ts'; import { goodNear, kept } from './native-near-good.ts';
+const TODAY = '2026-12-24', month = weeksOf('2026-12-01').map((w, i) => w.map((d, j): Cell => { const n = (i * 7 + j) % 5; return { id: `${i}:${j}`, n: String(Number(d.slice(8))), said: daySaid(d, n, TODAY), many: Math.min(3, n), ...(d === TODAY ? { today: true as const } : {}), ...(d === '2026-12-26' ? { on: true as const } : {}), ...(d.slice(0, 7) !== '2026-12' ? { out: true as const } : {}) }; }));
+const grid = (p: Omit<Paper, 'at'>) => p.parts.find((x) => x.k === 'nearMonth') as Extract<Part, { k: 'nearMonth' }>, turn: Part = { id: 'turn', k: 'acts', acts: [{ id: 'was', label: 'November' }, { id: 'next', label: 'January 2027' }] };
+test('a month is a grid of days, in place of a picture of one', () => {
+  const s = inMonth({ title: 'Pick a day', look: 'plain', shape: 'f', parts: [turn, { id: 'drawn', k: 'drawn', w: 10, h: 10, says: 'December', shapes: [], words: [] }, { id: 'date', k: 'input', kind: 'date', label: 'Or a date', value: '' }] } as Omit<Paper, 'at'>, month);
+  assert.deepEqual(s.parts.map((p) => p.k), ['acts', 'nearMonth', 'input']); assert.equal(grid(s).weeks.flat().filter((d) => d.on).length, 1); assert.equal(grid(s).weeks.flat().filter((d) => d.today).length, 1); kept('near-month', goodNear({ at: '/~over', ...s })); assert.equal(inMonth(s, []), s);
+});
+test('a week has its days over what’s on each', () => {
+  const rows = Array.from({ length: 7 }, (_, i) => { const d = addDays('2026-12-21', i); return { id: `row:${d}`, title: dayName(d, TODAY), detail: i % 3 ? 'Lunch with Ben Nolan, River loop and 2 more' : 'Nothing on', href: `/day/${d}`, ...(i === 5 ? { chosen: true } : {}) }; }), from = { title: 'This week', look: 'plain', shape: 'f', parts: [turn, { id: 'list', k: 'list', rows }] } as Omit<Paper, 'at'>, counts = rows.map((r, i) => ({ day: r.href.slice(5), n: i % 3 ? 4 : 0 }));
+  const s = inWeek(from, counts, TODAY); assert.deepEqual(s.parts.map((p) => p.k), ['acts', 'nearMonth', 'list']); const w = grid(s).weeks[0]!; assert.equal(w[1]!.many, 3); assert.equal(w[3]!.today, true); assert.equal(w[5]!.on, true); assert.match(w[1]!.said, /Ben Nolan/); kept('near-week', goodNear({ at: '/~over', ...s })); assert.equal(inWeek(from, [], TODAY), from);
+});

@@ -1,0 +1,34 @@
+{
+ "at": "/item/itm_1",
+ "title": "Today",
+ "look": "plain",
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "parts": [
+  {
+   "id": "stand:gone",
+   "k": "deepSay",
+   "title": "This isn’t here any more",
+   "text": "It may have been removed, or it isn’t shared with you now."
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "bin",
+     "label": "Look in the Bin",
+     "href": "/bin"
+    },
+    {
+     "id": "today",
+     "label": "Open Today",
+     "kind": "go",
+     "href": "/"
+    }
+   ]
+  }
+ ]
+}

@@ -12,7 +12,7 @@ export function shapeOf(sheet: Sheet): Shape | undefined {
   // (one with a part of its own, as adding something has, is laid out by that)
   if (!parts.length || parts.some((p) => p.k === 'adding')) return undefined; if (of('going').length) return 'd';
   if (only('acts')) return acts.length && acts.length <= 3 && !acts.some((a) => a.acts) ? 'q' : undefined;
-  const look = fields.find((f) => f.kind === 'search'); if (look && rows.length) return 'i';
+  const look = fields.find((f) => f.kind === 'search'); /* (one that's only for finding is so before anything's found, and when nothing is: it isn't laid out anew under what's being typed) */ if (look && (rows.length || fields.length === 1 && !of('pick').length && !of('slide').length && !of('people').length && !of('write').length && !of('choose').length)) return 'i';
   const sets = fields.length + of('pick').length + of('slide').length + of('people').length + of('write').length; if (sets) return fields.length === sets && fields.every((f) => WHEN.includes(f.kind)) && only('input', 'acts', 'list') ? 'w' : 'f';
   // (rows alone: one's chosen of them, or it's who can see it, where each has a face or says it's only them)
   if (!rows.length || !only('list', 'acts') || rows.some((r) => r.turn || r.tick || r.acts?.length)) return undefined; const some = rows.some((r) => r.chosen !== undefined);

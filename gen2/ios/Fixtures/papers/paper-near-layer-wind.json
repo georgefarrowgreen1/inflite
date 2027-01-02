@@ -1,0 +1,188 @@
+{
+ "at": "/weather/map",
+ "title": "20 km/h",
+ "says": "Wind from the west. In the middle of the map.",
+ "look": "plain",
+ "up": {
+  "href": "/weather/map",
+  "label": "Rain map"
+ },
+ "acts": [
+  {
+   "id": "again",
+   "label": "Look again",
+   "glyph": "repeat"
+  },
+  {
+   "id": "made",
+   "label": "Where the map comes from",
+   "glyph": "note"
+  }
+ ],
+ "parts": [
+  {
+   "id": "layer",
+   "k": "choose",
+   "label": "What the map shows",
+   "on": "wind",
+   "items": [
+    {
+     "id": "rain",
+     "label": "Rain"
+    },
+    {
+     "id": "temp",
+     "label": "Temperature"
+    },
+    {
+     "id": "wind",
+     "label": "Wind"
+    },
+    {
+     "id": "gust",
+     "label": "Gusts"
+    },
+    {
+     "id": "aq",
+     "label": "Air"
+    },
+    {
+     "id": "uv",
+     "label": "UV"
+    }
+   ]
+  },
+  {
+   "id": "rain",
+   "k": "rain",
+   "place": "Whitby",
+   "lat": 54.486,
+   "lon": -0.613,
+   "box": {
+    "north": 56,
+    "south": 53,
+    "west": -3,
+    "east": 1
+   },
+   "steps": [
+    {
+     "time": "Now",
+     "says": "20 km/h, wind from the west",
+     "high": 0.56,
+     "how": 1,
+     "pic": "rain:0:0",
+     "ink": "8f99a3",
+     "mark": "Now"
+    },
+    {
+     "time": "10:00",
+     "says": "21 km/h, wind from the west",
+     "high": 0.58,
+     "how": 1,
+     "pic": "rain:0:1",
+     "ink": "939da7"
+    },
+    {
+     "time": "11:00",
+     "says": "22 km/h, wind from the west",
+     "high": 0.6,
+     "how": 1,
+     "pic": "rain:0:2",
+     "ink": "96a0aa"
+    },
+    {
+     "time": "12:00",
+     "says": "23 km/h, wind from the west",
+     "high": 0.63,
+     "how": 1,
+     "pic": "rain:0:3",
+     "ink": "99a3ad"
+    },
+    {
+     "time": "13:00",
+     "says": "24 km/h, wind from the west",
+     "high": 0.65,
+     "how": 1,
+     "pic": "rain:0:4",
+     "ink": "9da7b1",
+     "mark": "13:00"
+    },
+    {
+     "time": "14:00",
+     "says": "25 km/h, wind from the west",
+     "high": 0.67,
+     "how": 1,
+     "pic": "rain:0:5",
+     "ink": "a0aab4"
+    },
+    {
+     "time": "15:00",
+     "says": "26 km/h, wind from the west",
+     "high": 0.69,
+     "how": 1,
+     "pic": "rain:0:6",
+     "ink": "a3adb7"
+    },
+    {
+     "time": "16:00",
+     "says": "27 km/h, wind from the west",
+     "high": 0.71,
+     "how": 1,
+     "pic": "rain:0:7",
+     "ink": "a7b1bb"
+    },
+    {
+     "time": "17:00",
+     "says": "28 km/h, wind from the west",
+     "high": 0.74,
+     "how": 1,
+     "pic": "rain:0:8",
+     "ink": "aab4be",
+     "mark": "17:00"
+    },
+    {
+     "time": "18:00",
+     "says": "29 km/h, wind from the west",
+     "high": 0.76,
+     "how": 1,
+     "pic": "rain:0:9",
+     "ink": "adb7c1"
+    },
+    {
+     "time": "19:00",
+     "says": "30 km/h, wind from the west",
+     "high": 0.78,
+     "how": 1,
+     "pic": "rain:0:10",
+     "ink": "b1bbc5"
+    },
+    {
+     "time": "20:00",
+     "says": "31 km/h, wind from the west",
+     "high": 0.8,
+     "how": 1,
+     "pic": "rain:0:11",
+     "ink": "b4bec8"
+    },
+    {
+     "time": "21:00",
+     "says": "32 km/h, wind from the west",
+     "high": 0.82,
+     "how": 1,
+     "pic": "rain:0:12",
+     "ink": "b7c1cb",
+     "mark": "21:00"
+    }
+   ],
+   "others": [
+    {
+     "id": "plc_york",
+     "name": "York",
+     "lat": 53.96,
+     "lon": -1.08,
+     "href": "/weather/map?place=plc_york"
+    }
+   ]
+  }
+ ]
+}

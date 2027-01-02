@@ -1,0 +1,3636 @@
+{
+ "at": "/~over",
+ "title": "The weather along it",
+ "look": "plain",
+ "shape": "f",
+ "parts": [
+  {
+   "id": "way",
+   "k": "nearWay",
+   "heights": [
+    0.02,
+    0.076,
+    0.126,
+    0.162,
+    0.181,
+    0.171,
+    0.148,
+    0.117,
+    0.09,
+    0.075,
+    0.088,
+    0.127,
+    0.19,
+    0.273,
+    0.366,
+    0.46,
+    0.569,
+    0.629,
+    0.664,
+    0.676,
+    0.669,
+    0.65,
+    0.63,
+    0.617,
+    0.626,
+    0.656,
+    0.706,
+    0.771,
+    0.842,
+    0.929,
+    0.976,
+    1,
+    0.996,
+    0.966,
+    0.915,
+    0.826,
+    0.759,
+    0.701,
+    0.66,
+    0.639,
+    0.639,
+    0.66,
+    0.682,
+    0.698,
+    0.7,
+    0.681,
+    0.637,
+    0.57,
+    0.455,
+    0.359,
+    0.268,
+    0.191,
+    0.135,
+    0.104,
+    0.1,
+    0.119,
+    0.146,
+    0.173,
+    0.19,
+    0.19,
+    0.159,
+    0.115,
+    0.059,
+    0
+   ],
+   "far": "26 km",
+   "starts": [
+    {
+     "time": "08:00",
+     "back": "back by 09:52",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 4° to 5°. Behind you for 7.1 km.",
+     "bad": "Sunrise is at 08:25: take lights to begin with.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "08:00, 0 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "08:09, 2.2 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "08:18, 4.4 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "08:28, 6.6 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "08:37, 8.7 km, 4°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "08:46, 11 km, 4°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "08:56, 13 km, 4°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "09:05, 15 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "09:14, 17 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "09:24, 20 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "09:33, 22 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "09:42, 24 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "09:52, 26 km, 5°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "08:15",
+     "back": "back by 10:07",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 4° to 5°. Behind you for 7.1 km.",
+     "bad": "Sunrise is at 08:25: take lights to begin with.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "08:15, 0 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "08:24, 2.2 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "08:33, 4.4 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "08:43, 6.6 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "08:52, 8.7 km, 4°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "09:01, 11 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "09:11, 13 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "09:20, 15 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "09:29, 17 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "09:39, 20 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "09:48, 22 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "09:57, 24 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "10:07, 26 km, 5°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "08:30",
+     "back": "back by 10:22",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 4° to 5°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "08:30, 0 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "08:39, 2.2 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "08:48, 4.4 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "08:58, 6.6 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "09:07, 8.7 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "09:16, 11 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "09:26, 13 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "09:35, 15 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "09:44, 17 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "09:54, 20 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "10:03, 22 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "10:12, 24 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "10:22, 26 km, 5°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "08:45",
+     "back": "back by 10:37",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 4° to 5°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "08:45, 0 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "08:54, 2.2 km, 4°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "09:03, 4.4 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "09:13, 6.6 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "09:22, 8.7 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "09:31, 11 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "09:41, 13 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "09:50, 15 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "09:59, 17 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "10:09, 20 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "10:18, 22 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "10:27, 24 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "10:37, 26 km, 5°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "09:00",
+     "back": "back by 10:52",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 5°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "09:00, 0 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "09:09, 2.2 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "09:18, 4.4 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "09:28, 6.6 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "09:37, 8.7 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "09:46, 11 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "09:56, 13 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "10:05, 15 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "10:14, 17 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "10:24, 20 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "10:33, 22 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "10:42, 24 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "10:52, 26 km, 5°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "09:15",
+     "back": "back by 11:07",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 5° to 6°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "09:15, 0 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "09:24, 2.2 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "09:33, 4.4 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "09:43, 6.6 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "09:52, 8.7 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "10:01, 11 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "10:11, 13 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "10:20, 15 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "10:29, 17 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "10:39, 20 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "10:48, 22 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "10:57, 24 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "11:07, 26 km, 6°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "09:30",
+     "back": "back by 11:22",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 5° to 6°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "09:30, 0 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "09:39, 2.2 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "09:48, 4.4 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "09:58, 6.6 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "10:07, 8.7 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "10:16, 11 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "10:26, 13 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "10:35, 15 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "10:44, 17 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "10:54, 20 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "11:03, 22 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "11:12, 24 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "11:22, 26 km, 6°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "09:45",
+     "back": "back by 11:37",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 5° to 6°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "09:45, 0 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "09:54, 2.2 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "10:03, 4.4 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "10:13, 6.6 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "10:22, 8.7 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "10:31, 11 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "10:41, 13 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "10:50, 15 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "10:59, 17 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "11:09, 20 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "11:18, 22 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "11:27, 24 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "11:37, 26 km, 6°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "10:00",
+     "back": "back by 11:52",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 5° to 6°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "10:00, 0 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "10:09, 2.2 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "10:18, 4.4 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "10:28, 6.6 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "10:37, 8.7 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "10:46, 11 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "10:56, 13 km, 5°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "11:05, 15 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "11:14, 17 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "11:24, 20 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "11:33, 22 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "11:42, 24 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "11:52, 26 km, 6°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "10:15",
+     "back": "back by 12:07",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 5° to 6°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "10:15, 0 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "10:24, 2.2 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "10:33, 4.4 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "10:43, 6.6 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "10:52, 8.7 km, 5°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "11:01, 11 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "11:11, 13 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "11:20, 15 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "11:29, 17 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "11:39, 20 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "11:48, 22 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "11:57, 24 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "12:07, 26 km, 6°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "10:30",
+     "back": "back by 12:22",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 5° to 6°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "10:30, 0 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "10:39, 2.2 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "10:48, 4.4 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "10:58, 6.6 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "11:07, 8.7 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "11:16, 11 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "11:26, 13 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "11:35, 15 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "11:44, 17 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "11:54, 20 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "12:03, 22 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "12:12, 24 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "12:22, 26 km, 6°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "10:45",
+     "back": "back by 12:37",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 5° to 6°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "10:45, 0 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "10:54, 2.2 km, 5°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "11:03, 4.4 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "11:13, 6.6 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "11:22, 8.7 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "11:31, 11 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "11:41, 13 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "11:50, 15 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "11:59, 17 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "12:09, 20 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "12:18, 22 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "12:27, 24 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "12:37, 26 km, 6°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "11:00",
+     "back": "back by 12:52",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 6°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "11:00, 0 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "11:09, 2.2 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "11:18, 4.4 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "11:28, 6.6 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "11:37, 8.7 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "11:46, 11 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "11:56, 13 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "12:05, 15 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "12:14, 17 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "12:24, 20 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "12:33, 22 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "12:42, 24 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "12:52, 26 km, 6°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "11:15",
+     "back": "back by 13:07",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 6° to 7°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "11:15, 0 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "11:24, 2.2 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "11:33, 4.4 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "11:43, 6.6 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "11:52, 8.7 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "12:01, 11 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "12:11, 13 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "12:20, 15 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "12:29, 17 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "12:39, 20 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "12:48, 22 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "12:57, 24 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "13:07, 26 km, 7°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "11:30",
+     "back": "back by 13:22",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 6° to 7°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "11:30, 0 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "11:39, 2.2 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "11:48, 4.4 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "11:58, 6.6 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "12:07, 8.7 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "12:16, 11 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "12:26, 13 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "12:35, 15 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "12:44, 17 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "12:54, 20 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "13:03, 22 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "13:12, 24 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "13:22, 26 km, 7°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "11:45",
+     "back": "back by 13:37",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 6° to 7°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "11:45, 0 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "11:54, 2.2 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "12:03, 4.4 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "12:13, 6.6 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "12:22, 8.7 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "12:31, 11 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "12:41, 13 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "12:50, 15 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "12:59, 17 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "13:09, 20 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "13:18, 22 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "13:27, 24 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "13:37, 26 km, 7°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "12:00",
+     "back": "back by 13:52",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 6° to 7°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "12:00, 0 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "12:09, 2.2 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "12:18, 4.4 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "12:28, 6.6 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "12:37, 8.7 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "12:46, 11 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "12:56, 13 km, 6°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "13:05, 15 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "13:14, 17 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "13:24, 20 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "13:33, 22 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "13:42, 24 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "13:52, 26 km, 7°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "12:15",
+     "back": "back by 14:07",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 6° to 8°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "12:15, 0 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "12:24, 2.2 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "12:33, 4.4 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "12:43, 6.6 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "12:52, 8.7 km, 6°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "13:01, 11 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "13:11, 13 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "13:20, 15 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "13:29, 17 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "13:39, 20 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "13:48, 22 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "13:57, 24 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "14:07, 26 km, 8°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "12:30",
+     "back": "back by 14:22",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 6° to 8°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "12:30, 0 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "12:39, 2.2 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "12:48, 4.4 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "12:58, 6.6 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "13:07, 8.7 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "13:16, 11 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "13:26, 13 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "13:35, 15 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "13:44, 17 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "13:54, 20 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "14:03, 22 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "14:12, 24 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "14:22, 26 km, 8°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "12:45",
+     "back": "back by 14:37",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 6° to 8°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "12:45, 0 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "12:54, 2.2 km, 6°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "13:03, 4.4 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "13:13, 6.6 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "13:22, 8.7 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "13:31, 11 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "13:41, 13 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "13:50, 15 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "13:59, 17 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "14:09, 20 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "14:18, 22 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "14:27, 24 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "14:37, 26 km, 8°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "13:00",
+     "back": "back by 14:52",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 7° to 8°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "13:00, 0 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "13:09, 2.2 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "13:18, 4.4 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "13:28, 6.6 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "13:37, 8.7 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "13:46, 11 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "13:56, 13 km, 7°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "14:05, 15 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "14:14, 17 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "14:24, 20 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "14:33, 22 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "14:42, 24 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "14:52, 26 km, 8°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "13:15",
+     "back": "back by 15:07",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 7° to 8°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "13:15, 0 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "13:24, 2.2 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "13:33, 4.4 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "13:43, 6.6 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "13:52, 8.7 km, 7°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "14:01, 11 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "14:11, 13 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "14:20, 15 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "14:29, 17 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "14:39, 20 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "14:48, 22 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "14:57, 24 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "15:07, 26 km, 8°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "13:30",
+     "back": "back by 15:22",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 7° to 8°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "13:30, 0 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "13:39, 2.2 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "13:48, 4.4 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "13:58, 6.6 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "14:07, 8.7 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "14:16, 11 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "14:26, 13 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "14:35, 15 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "14:44, 17 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "14:54, 20 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "15:03, 22 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "15:12, 24 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "15:22, 26 km, 8°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "13:45",
+     "back": "back by 15:37",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 7° to 8°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "13:45, 0 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "13:54, 2.2 km, 7°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "14:03, 4.4 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "14:13, 6.6 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "14:22, 8.7 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "14:31, 11 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "14:41, 13 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "14:50, 15 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "14:59, 17 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "15:09, 20 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "15:18, 22 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "15:27, 24 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "15:37, 26 km, 8°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "14:00",
+     "back": "back by 15:52",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 8°. Behind you for 7.1 km.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "14:00, 0 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "14:09, 2.2 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "14:18, 4.4 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "14:28, 6.6 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "14:37, 8.7 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "14:46, 11 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "14:56, 13 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "15:05, 15 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "15:14, 17 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "15:24, 20 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "15:33, 22 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "15:42, 24 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "15:52, 26 km, 8°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "14:15",
+     "back": "back by 16:07",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 8° to 9°. Behind you for 7.1 km.",
+     "bad": "Sunset is at 15:52. You’d be back at 16:07: take lights.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "14:15, 0 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "14:24, 2.2 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "14:33, 4.4 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "14:43, 6.6 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "14:52, 8.7 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "15:01, 11 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "15:11, 13 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "15:20, 15 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "15:29, 17 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "15:39, 20 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "15:48, 22 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "15:57, 24 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "16:07, 26 km, 9°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "14:30",
+     "back": "back by 16:22",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 8° to 9°. Behind you for 7.1 km.",
+     "bad": "Sunset is at 15:52. You’d be back at 16:22: take lights.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "14:30, 0 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "14:39, 2.2 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "14:48, 4.4 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "14:58, 6.6 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "15:07, 8.7 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "15:16, 11 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "15:26, 13 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "15:35, 15 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "15:44, 17 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "15:54, 20 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "16:03, 22 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "16:12, 24 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "16:22, 26 km, 9°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "14:45",
+     "back": "back by 16:37",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 8° to 9°. Behind you for 7.1 km.",
+     "bad": "Sunset is at 15:52. You’d be back at 16:37: take lights.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "14:45, 0 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "14:54, 2.2 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "15:03, 4.4 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "15:13, 6.6 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "15:22, 8.7 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "15:31, 11 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "15:41, 13 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "15:50, 15 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "15:59, 17 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "16:09, 20 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "16:18, 22 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "16:27, 24 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "16:37, 26 km, 9°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "15:00",
+     "back": "back by 16:52",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 8° to 9°. Behind you for 7.1 km.",
+     "bad": "Sunset is at 15:52. You’d be back at 16:52: take lights.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "15:00, 0 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "15:09, 2.2 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "15:18, 4.4 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "15:28, 6.6 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "15:37, 8.7 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "15:46, 11 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "15:56, 13 km, 8°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "16:05, 15 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "16:14, 17 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "16:24, 20 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "16:33, 22 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "16:42, 24 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "16:52, 26 km, 9°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "15:15",
+     "back": "back by 17:07",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 8° to 9°. Behind you for 7.1 km.",
+     "bad": "Sunset is at 15:52. You’d be back at 17:07: take lights.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "15:15, 0 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "15:24, 2.2 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "15:33, 4.4 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "15:43, 6.6 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "15:52, 8.7 km, 8°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "16:01, 11 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "16:11, 13 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "16:20, 15 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "16:29, 17 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "16:39, 20 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "16:48, 22 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "16:57, 24 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "17:07, 26 km, 9°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "15:30",
+     "back": "back by 17:22",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 8° to 9°. Behind you for 7.1 km.",
+     "bad": "Sunset is at 15:52. You’d be back at 17:22: take lights.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "15:30, 0 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "15:39, 2.2 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "15:48, 4.4 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "15:58, 6.6 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "16:07, 8.7 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "16:16, 11 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "16:26, 13 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "16:35, 15 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "16:44, 17 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "16:54, 20 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "17:03, 22 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "17:12, 24 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "17:22, 26 km, 9°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    },
+    {
+     "time": "15:45",
+     "back": "back by 17:37",
+     "title": "A headwind of 24 km/h for 7.1 km, from 13 km in",
+     "text": "Dry, 8° to 9°. Behind you for 7.1 km.",
+     "bad": "Sunset is at 15:52. You’d be back at 17:37: take lights.",
+     "wind": "24 km/h",
+     "to": 90,
+     "spans": [
+      {
+       "to": 0.269,
+       "as": "behind"
+      },
+      {
+       "to": 0.5,
+       "as": "across"
+      },
+      {
+       "to": 0.769,
+       "as": "against"
+      },
+      {
+       "to": 1,
+       "as": "across"
+      }
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "says": "15:45, 0 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.083,
+       "says": "15:54, 2.2 km, 8°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.167,
+       "says": "16:03, 4.4 km, 9°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.25,
+       "says": "16:13, 6.6 km, 9°",
+       "under": "Wind behind you"
+      },
+      {
+       "at": 0.333,
+       "says": "16:22, 8.7 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.417,
+       "says": "16:31, 11 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.5,
+       "says": "16:41, 13 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.583,
+       "says": "16:50, 15 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.667,
+       "says": "16:59, 17 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.75,
+       "says": "17:09, 20 km, 9°",
+       "under": "Wind against you"
+      },
+      {
+       "at": 0.833,
+       "says": "17:18, 22 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 0.917,
+       "says": "17:27, 24 km, 9°",
+       "under": "Wind across you"
+      },
+      {
+       "at": 1,
+       "says": "17:37, 26 km, 9°",
+       "under": "Wind across you"
+      }
+     ],
+     "sums": [
+      {
+       "as": "against",
+       "value": "7.1 km",
+       "label": "Against"
+      },
+      {
+       "as": "across",
+       "value": "12 km",
+       "label": "Across"
+      },
+      {
+       "as": "behind",
+       "value": "7.1 km",
+       "label": "Behind"
+      }
+     ]
+    }
+   ],
+   "rest": 10,
+   "look": "way:at",
+   "press": "way:go",
+   "word": "Plan a ride for"
+  },
+  {
+   "id": "pick:Day",
+   "k": "pick",
+   "label": "Day",
+   "on": "2026-12-28",
+   "items": [
+    {
+     "id": "2026-12-28",
+     "label": "Monday"
+    },
+    {
+     "id": "2026-12-29",
+     "label": "Tuesday"
+    }
+   ]
+  },
+  {
+   "id": "say",
+   "k": "say",
+   "text": "Open-Meteo",
+   "quiet": true
+  }
+ ]
+}

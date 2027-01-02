@@ -1,0 +1,75 @@
+{
+ "at": "/ask/more/a",
+ "title": "Let it see more",
+ "look": "plain",
+ "up": {
+  "href": "/settings/access",
+  "label": "What can get in"
+ },
+ "parts": [
+  {
+   "id": "top",
+   "k": "deepSay",
+   "title": "Let Claude see what you share?",
+   "text": "It asked for this just now."
+  },
+  {
+   "id": "spaces",
+   "k": "list",
+   "title": "Choose what",
+   "rows": [
+    {
+     "id": "spc_home",
+     "title": "Home",
+     "detail": "With Ada and Ben",
+     "glyph": "people",
+     "tick": {
+      "id": "space:spc_home",
+      "on": true
+     }
+    },
+    {
+     "id": "spc_club",
+     "title": "Sunday club",
+     "detail": "With 11 people",
+     "glyph": "people",
+     "tick": {
+      "id": "space:spc_club",
+      "on": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "after",
+   "k": "say",
+   "text": "After an hour it’s off again by itself.",
+   "quiet": true
+  },
+  {
+   "id": "till",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "end",
+     "label": "Until I end it"
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "no",
+     "label": "Not now"
+    },
+    {
+     "id": "yes:go",
+     "label": "For an hour",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

@@ -30,6 +30,8 @@ struct RainBit: Codable, Equatable {
     var mark: String?
     /// The picture of the rain then, over all of the box.
     var pic: String?
+    /// Another layer’s own colour, as `rrggbb`.
+    var ink: String?
   }
   struct Box: Codable, Equatable {
     var north: Double

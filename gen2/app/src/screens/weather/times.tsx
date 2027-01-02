@@ -39,7 +39,7 @@ export function putIn(g: Good, f: Fcast, place: string, now: number): void { con
 function OneTime({ g, f, place, now, day, choose, onClose }: { g: Good; f: Fcast; place: string; now: number; day: string; choose?: () => void; onClose: () => void }) {
   const who = me.value, away = !who?.home || !near(who.home, f), here = place === HERE;
   const put = () => { putIn(g, f, place, now); onClose(); };
-  return <Sheet title={g.name} onClose={onClose} footer={who && <Button kind="go" glyph="plus" onClick={put}>Put it in my day</Button>}><Stack><Text strong>{`${whenOf(g, f.zone, now)}${!away ? '' : here ? ', where you are' : `, in ${place}`}`}</Text><Text>{`${g.how ? `${HOW[g.how]}. ` : ''}${g.say}`}</Text>
+  return <Sheet title={g.name} onClose={onClose} footer={who && <Button kind="go" glyph="plus" onClick={put}>Put it in my day</Button>}><Stack><span hidden data-shape="f" /><Text strong>{`${whenOf(g, f.zone, now)}${!away ? '' : here ? ', where you are' : `, in ${place}`}`}</Text><Text>{`${g.how ? `${HOW[g.how]}. ` : ''}${g.say}`}</Text>
     <Text size={2} tone="mut">{`It looks for ${lower(g.looks)}.`}</Text><Rows><Row title="See the whole day" detail={dayName(dayAt(f.zone, g.from), dayAt(f.zone, now))} href={day} end={<Glyph name="next" />} />{choose && <Row title="Choose what to look for" onOpen={choose} end={<Glyph name="next" />} />}</Rows></Stack></Sheet>;
 }
 /** "today", "tomorrow", "on Wednesday" */

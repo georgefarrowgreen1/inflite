@@ -1,0 +1,74 @@
+{
+ "at": "/weather/map",
+ "title": "Air",
+ "says": "On its way",
+ "look": "plain",
+ "up": {
+  "href": "/weather/map",
+  "label": "Rain map"
+ },
+ "acts": [
+  {
+   "id": "again",
+   "label": "Look again",
+   "glyph": "repeat"
+  },
+  {
+   "id": "made",
+   "label": "Where the map comes from",
+   "glyph": "note"
+  }
+ ],
+ "parts": [
+  {
+   "id": "layer",
+   "k": "choose",
+   "label": "What the map shows",
+   "on": "aq",
+   "items": [
+    {
+     "id": "rain",
+     "label": "Rain"
+    },
+    {
+     "id": "temp",
+     "label": "Temperature"
+    },
+    {
+     "id": "wind",
+     "label": "Wind"
+    },
+    {
+     "id": "gust",
+     "label": "Gusts"
+    },
+    {
+     "id": "aq",
+     "label": "Air"
+    },
+    {
+     "id": "uv",
+     "label": "UV"
+    }
+   ]
+  },
+  {
+   "id": "rain",
+   "k": "rain",
+   "place": "Whitby",
+   "lat": 54.486,
+   "lon": -0.613,
+   "steps": [],
+   "wait": true,
+   "others": [
+    {
+     "id": "plc_york",
+     "name": "York",
+     "lat": 53.96,
+     "lon": -1.08,
+     "href": "/weather/map?place=plc_york"
+    }
+   ]
+  }
+ ]
+}
