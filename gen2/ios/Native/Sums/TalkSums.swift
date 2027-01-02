@@ -72,7 +72,8 @@ enum TalkChange: Equatable {
     // (somebody who begins to type, or stops, hasn’t said anything)
     let was = was.filter { !$0.isTyping }, now = now.filter { !$0.isTyping }
     guard let last = now.last else { return .none }
-    if was.last?.id != last.id { return .foot(mine: last.me) }
+    // (and nor has anybody where the last one’s gone, hidden here or from somewhere else, and what’s last now was there already)
+    if was.last?.id != last.id, !was.contains(where: { $0.id == last.id }) { return .foot(mine: last.me) }
     return was.first?.id != now.first?.id && now.count > was.count ? .top : .none
   }
 }

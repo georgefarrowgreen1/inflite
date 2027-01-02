@@ -90,7 +90,7 @@ struct TalkSaidView: View, Equatable {
       .overlay(alignment: .leading) { if pulled > 0, still { answering } }
       .background { lit }
       .contentShape(Rectangle())
-      .modifier(Pulled(isOn: canAnswer, moved: { pull($0) }, ended: { letGo($0) }))
+      .modifier(Pulled(isThere: hold != nil, isOn: canAnswer, moved: { pull($0) }, ended: { letGo($0) }))
       .sensoryFeedback(.impact(weight: .light), trigger: isFar) { _, now in now }
     }
     .padding(.top, row.first ? 9 : 3)
@@ -124,7 +124,7 @@ struct TalkSaidView: View, Equatable {
 
   private var what: some View {
     TalkWhat(row: row, hold: hold, isHeld: isHeld)
-      .modifier(CanHold(isOn: canHold) { TalkHolds.shared.hold(said, on: native.path) })
+      .modifier(CanHold(isThere: hold != nil, isOn: canHold) { TalkHolds.shared.hold(said, on: native.path) })
       // (only the one that’s held says where it is, as it would be a lot for each of them to at every step of a scroll)
       .background { if isHeld { Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { TalkHolds.shared.at($0, of: said.id) } } }
       .opacity(isAway ? 0 : 1)
@@ -183,21 +183,24 @@ struct TalkSaidView: View, Equatable {
   }
 }
 
+// (what can be done with a message changes as it’s sent. With and without one of these are two views to SwiftUI, and going from the one to the other shuts a picture that’s open: so in a chat where one can be held each is always there, and `isOn` is whether it does anything)
 /// Held for a moment, by the phone’s own way of holding: until it has been, the thread scrolls.
 private struct CanHold: ViewModifier {
+  let isThere: Bool
   let isOn: Bool
   let began: () -> Void
 
   func body(content: Content) -> some View {
-    if isOn { content.contentShape(Rectangle()).gesture(DayHold(began: { _ in began() }, moved: { _ in }, ended: { _ in })) } else { content }
+    if isThere { content.contentShape(Rectangle()).gesture(DayHold(isOn: isOn, began: { _ in began() }, moved: { _ in }, ended: { _ in })) } else { content }
   }
 }
 private struct Pulled: ViewModifier {
+  let isThere: Bool
   let isOn: Bool
   let moved: (CGFloat) -> Void
   let ended: (CGFloat) -> Void
 
-  func body(content: Content) -> some View { if isOn { content.gesture(SidePull(right: true, left: false, moved: moved, ended: ended)) } else { content } }
+  func body(content: Content) -> some View { if isThere { content.gesture(SidePull(right: isOn, left: false, moved: moved, ended: ended)) } else { content } }
 }
 
 /// Three dots, one after another, for somebody who’s writing.

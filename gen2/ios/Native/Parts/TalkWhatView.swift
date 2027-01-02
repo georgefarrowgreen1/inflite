@@ -271,7 +271,8 @@ struct TalkHands: ViewModifier {
   }
 
   func body(content: Content) -> some View {
-    if let said, let hold, let can = said.can {
+    if let said, let hold {
+      let can = said.can ?? []
       content
         .accessibilityFocused($reads)
         .accessibilityActions {

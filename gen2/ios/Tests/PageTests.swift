@@ -596,6 +596,10 @@ final class PageTests: XCTestCase {
     XCTAssertEqual(TalkChange.of(was, [said("a")] + was), .top)
     XCTAssertEqual(TalkChange.of(was, [said("c")]), .none, "one taken away")
     XCTAssertEqual(TalkChange.of(was, []), .none)
+    XCTAssertEqual(TalkChange.of(was, [said("b")]), .none, "the newest taken away")
+    XCTAssertEqual(TalkChange.of([said("b", me: true), said("c")], [said("b", me: true)]), .none)
+    XCTAssertEqual(TalkChange.of(was, [said("b"), said("d")]), .foot(mine: false), "and another come since")
+    XCTAssertEqual(TalkChange.of([], was), .foot(mine: false))
   }
 
   func testComingBackLaterIsAnother() {

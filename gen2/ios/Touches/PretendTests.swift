@@ -130,6 +130,28 @@ import XCTest
     sees("Heard press bad")
   }
 
+  // MARK: - A chat
+
+  /// More can be done with a message once it’s been sent, and that’s no reason for a picture they’re looking at to shut.
+  func testAPictureThatsOpenStaysOpenAsItsSent() {
+    opens(isNew: true)
+    sees("Today, pretending", within: Self.long)
+    app.buttons["Library"].tap()
+    press("Ben Nolan")
+    sees("Sending", within: Self.long)
+    let its = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Picture'")).firstMatch
+    // (it can’t be pressed before the picture’s come)
+    XCTAssertTrue(its.wait(for: \.isEnabled, toEqual: true, timeout: 30), "the picture never came, but \(isThere)")
+    its.tap()
+    let shut = app.buttons["Close"]
+    XCTAssertTrue(shut.waitForExistence(timeout: 30), "it didn’t open, but \(isThere)")
+    // (it’s sent two and a half seconds after it’s pressed)
+    RunLoop.current.run(until: Date().addingTimeInterval(8))
+    XCTAssertTrue(shut.exists, "it shut by itself as it was sent: \(isThere)")
+    shut.tap()
+    sees("Picture, 10:02, Sent")
+  }
+
   // MARK: - Choosing a file
 
   /// WebKit’s own menu came up in the corner of the screen, wherever they’d pressed.
