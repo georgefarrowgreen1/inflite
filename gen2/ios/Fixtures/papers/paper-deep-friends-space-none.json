@@ -1,0 +1,75 @@
+{
+ "at": "/fitness/friends/spc_lot",
+ "title": "Fell Hundred",
+ "says": "You, Ben and Ada",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/friends",
+  "label": "Friends"
+ },
+ "acts": [
+  {
+   "id": "space",
+   "label": "Open Fell Hundred",
+   "glyph": "people",
+   "href": "/space/spc_lot"
+  }
+ ],
+ "parts": [
+  {
+   "id": "month",
+   "k": "say",
+   "text": "Nobody’s in December’s table yet.",
+   "quiet": true
+  },
+  {
+   "id": "soon",
+   "k": "say",
+   "text": "Nothing in the next two weeks. Put a ride in its calendar, and everyone here will see it.",
+   "quiet": true
+  },
+  {
+   "id": "nobody",
+   "k": "none",
+   "glyph": "share",
+   "title": "Nobody has shared an outing yet",
+   "text": "What you share is only seen by the people in Fell Hundred. They see how far, how long and how high, and never where you set off from."
+  },
+  {
+   "id": "first",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "share",
+     "label": "Share one of yours",
+     "glyph": "share",
+     "kind": "go"
+    }
+   ]
+  },
+  {
+   "id": "yours",
+   "k": "list",
+   "rows": [
+    {
+     "id": "on",
+     "title": "Put me in this month’s table",
+     "detail": "Everyone in Fell Hundred sees how far you’ve been, for how long, and how high.",
+     "turn": {
+      "id": "on",
+      "on": false
+     }
+    },
+    {
+     "id": "every",
+     "title": "Share each new one here",
+     "detail": "They see the distance, time and climb. Never where you started, or your heart rate.",
+     "turn": {
+      "id": "every",
+      "on": false
+     }
+    }
+   ]
+  }
+ ]
+}
