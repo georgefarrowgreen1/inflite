@@ -1,0 +1,5 @@
+tests/e2e/native-chat.test.ts
+tests/e2e/native-locks.test.ts
+tests/e2e/native-never.test.ts
+tests/e2e/native-odd.test.ts tests/e2e/native-onward.test.ts
+tests/e2e/native-chat-all.test.ts tests/e2e/native-unread.test.ts
