@@ -47,6 +47,7 @@ struct LensChart: View {
           if isInside, let fig = part.figs.first { LensInside(fig: fig, value: stop?.figs.first ?? "", beside: stop?.beside) }
         }
         .padding(.horizontal, -Room.side)
+      if let turn = part.turn { LensTurn(turn: turn).padding(.top, 8).padding(.horizontal, FitsRoom.side - 6) }
       if !isInside, !part.figs.isEmpty, let stop {
         LensFigs(part: part, stop: stop, only: $only).padding(.top, 14)
       }
@@ -397,6 +398,32 @@ private struct LensWords: View {
       FitsSay(title: title, text: text).id(title).transition(.opacity)
     }
     .animation(still ? nil : .easeOut(duration: 0.16), value: title)
+  }
+}
+
+/// Which week it’s about, on glass, and the one before and after: “Week of 11 January”.
+private struct LensTurn: View {
+  let turn: DeepPart.Turn
+  @Environment(Native.self) private var native
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  var body: some View {
+    HStack(spacing: 0) {
+      way(turn.before, "back", "Before")
+      Text(turn.label).font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.main).multilineTextAlignment(.center).contentTransition(still ? .identity : .numericText()).padding(.vertical, 6)
+      way(turn.after, "next", "After")
+    }
+    .glass(23)
+    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    .animation(still ? nil : Animation.small, value: turn.label)
+    .sensoryFeedback(.selection, trigger: turn.label)
+    .accessibilityElement(children: .contain)
+  }
+  private func way(_ act: Act?, _ glyph: String, _ name: String) -> some View {
+    Button { if let act { native.press(act) } } label: { Glyph(glyph, size: 13).foregroundStyle(Ink.main).opacity(act == nil || act?.off == true ? 0.3 : 1).frame(width: 46, height: 46).contentShape(Rectangle()) }
+      .buttonStyle(Pressing())
+      .disabled(act == nil || act?.off == true)
+      .accessibilityLabel(act?.label ?? name)
   }
 }
 

@@ -240,6 +240,35 @@
      "said": "Third. 238 watts, heart 167"
     }
    ]
+  },
+  {
+   "id": "felt",
+   "k": "choose",
+   "label": "How it felt",
+   "title": "How did it feel?",
+   "on": "",
+   "items": [
+    {
+     "id": "2",
+     "label": "Very easy"
+    },
+    {
+     "id": "4",
+     "label": "Easy"
+    },
+    {
+     "id": "6",
+     "label": "Right"
+    },
+    {
+     "id": "8",
+     "label": "Hard"
+    },
+    {
+     "id": "10",
+     "label": "Very hard"
+    }
+   ]
   }
  ],
  "says": "Today, 1 h 8"

@@ -67,7 +67,7 @@ struct LatePage: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    .overlay(alignment: .top) { if !isFull, let name { LateName(name: name).offset(y: -PageTop.tall) } }
+    .overlay(alignment: .top) { if !isFull, let name { LateName(name: name, isBeside: LateSums.isBeside(path)).offset(y: -PageTop.tall) } }
     .animation(.easeOut(duration: still ? 0.12 : 0.3), value: words)
     .task(id: Waits(tries: stage.tries, isHere: phase != .background)) { await waits() }
     .onChange(of: why) { _, now in if shows, now != .waits, now != .slow { FrameCounts.late(now, at: path) } }
@@ -101,8 +101,13 @@ struct LatePage: View {
 /// What the page is called, where the page’s own title would be, as it has none yet.
 private struct LateName: View {
   let name: String
+  let isBeside: Bool
 
   var body: some View {
+    // (16, Back itself and the gap after it, as PageTop has them)
+    if isBeside { DeepTitle(title: name, says: nil).padding(.leading, 72).padding(.trailing, 16).frame(height: PageTop.tall).dynamicTypeSize(...DynamicTypeSize.xxLarge) } else { middle }
+  }
+  private var middle: some View {
     Text(name)
       .font(.body.weight(.semibold))
       .lineLimit(1)

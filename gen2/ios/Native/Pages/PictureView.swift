@@ -9,7 +9,7 @@ struct WholeOver: ViewModifier {
   let covers: Bool
   /// It stays under a sheet that’s opened from it.
   @State private var held: Paper?
-  private var isSheet: Bool { covers && native.over != nil && native.over?.wholeScreen == nil }
+  private var isOther: Bool { covers && native.over?.wholeScreen == nil }
 
   func body(content: Content) -> some View {
     content
@@ -20,9 +20,7 @@ struct WholeOver: ViewModifier {
             .transition(.opacity)
         }
       }
-      .sheet(isPresented: Binding(get: { isSheet }, set: { if !$0, isSheet { native.shut() } })) {
-        if let over = native.over, over.wholeScreen == nil { OverSheet(paper: over).environment(native).environment(Stage.shared) }
-      }
+      .modifier(AskedOver(native: native, isOn: isOther))
       .onChange(of: native.over, initial: true) { _, now in
         if let now, now.wholeScreen != nil { held = now } else if now == nil { held = nil }
       }

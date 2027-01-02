@@ -319,7 +319,7 @@ import WidgetKit
     let pass = Keychain().pass
     return HelloAnswer(
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
-      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 13, trainer: true, pace: true, finds: Finds.can, mind: Mind.size, hears: await Hearing.known(),
+      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: NativePaths.says, trainer: true, pace: true, finds: Finds.can, mind: Mind.size, hears: await Hearing.known(),
         keeps: KeptPages.can, reads: NoticesRead.can, shows: NoticeShow.can, watch: WatchPlans.can, picks: Chooser.can ? true : nil, talk: FootLine.isOn && Mind.size != nil ? true : nil, held: HeldFigure.isOn && FootLine.isOn && Mind.size != nil ? true : nil,
         marks: TalkHold.isOn ? true : nil,
         inside: InsideRide.isOn ? true : nil, locks: Locks.isOn ? true : nil),

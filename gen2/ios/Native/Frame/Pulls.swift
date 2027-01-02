@@ -148,6 +148,8 @@ struct DayHold: UIGestureRecognizerRepresentable {
   var isOn = true
   /// What’s under the finger may be a button, which has the touch to itself otherwise. Whoever asks for this sees to it that letting go doesn’t press it as well.
   var overButtons = false
+  /// Where the finger is on the whole screen, told before each of the others, for what’s carried down as well as across.
+  var point: ((CGPoint) -> Void)?
   let began: (CGFloat) -> Void
   let moved: (CGFloat) -> Void
   /// Whether it was let go, and not taken away.
@@ -173,10 +175,51 @@ struct DayHold: UIGestureRecognizerRepresentable {
   }
 
   func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
-    let x = recognizer.location(in: nil).x
+    let at = recognizer.location(in: nil), x = at.x
+    if let point, recognizer.state == .began || recognizer.state == .changed { point(at) }
     switch recognizer.state {
     case .began: began(x)
     case .changed: moved(x)
+    case .ended: ended(true)
+    case .cancelled, .failed: ended(false)
+    default: break
+    }
+  }
+}
+
+/// A finger that takes hold of something, whichever way it’s pulled. Whoever asks says whether it does, from where it went down and which way it set off; where it doesn’t, the page scrolls.
+struct HandPull: UIGestureRecognizerRepresentable {
+  let begins: (_ from: CGPoint, _ isAcross: Bool) -> Bool
+  /// Where it is, and how far it’s gone.
+  let moved: (_ at: CGPoint, _ by: CGSize) -> Void
+  /// Whether it was let go, and not taken away.
+  let ended: (Bool) -> Void
+
+  @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    var begins: (CGPoint, Bool) -> Bool = { _, _ in false }
+
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+      guard let pan = gesture as? UIPanGestureRecognizer else { return false }
+      let v = pan.velocity(in: nil), at = pan.location(in: nil), by = pan.translation(in: nil)
+      return begins(CGPoint(x: at.x - by.x, y: at.y - by.y), abs(v.x) > abs(v.y))
+    }
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other is UIPanGestureRecognizer && other.view is UIScrollView }
+  }
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+    let pan = UIPanGestureRecognizer()
+    pan.maximumNumberOfTouches = 1
+    context.coordinator.begins = begins
+    pan.delegate = context.coordinator
+    return pan
+  }
+  func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) { context.coordinator.begins = begins }
+
+  func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    let at = recognizer.location(in: nil), by = recognizer.translation(in: nil)
+    switch recognizer.state {
+    case .began, .changed: moved(at, CGSize(width: by.x, height: by.y))
     case .ended: ended(true)
     case .cancelled, .failed: ended(false)
     default: break

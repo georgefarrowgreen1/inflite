@@ -1,0 +1,468 @@
+{
+ "at": "/fitness/plan",
+ "title": "December",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "as",
+   "k": "choose",
+   "label": "Show",
+   "on": "month",
+   "items": [
+    {
+     "id": "week",
+     "label": "Week"
+    },
+    {
+     "id": "month",
+     "label": "Month"
+    }
+   ]
+  },
+  {
+   "id": "month",
+   "k": "deepMonth",
+   "on": "2026-12-24",
+   "weeks": [
+    {
+     "id": "2026-11-30",
+     "label": "30 November",
+     "end": "6 h 40",
+     "days": [
+      {
+       "day": "2026-11-30",
+       "n": 30,
+       "name": "Monday 30 November",
+       "said": "Monday 30 November. Nothing",
+       "past": true,
+       "out": true
+      },
+      {
+       "day": "2026-12-01",
+       "n": 1,
+       "name": "Tuesday 1 December",
+       "said": "Tuesday 1 December. Three by twelve, done",
+       "part": 0.55,
+       "ink": 0.84,
+       "done": true,
+       "past": true
+      },
+      {
+       "day": "2026-12-02",
+       "n": 2,
+       "name": "Wednesday 2 December",
+       "said": "Wednesday 2 December. Nothing",
+       "past": true
+      },
+      {
+       "day": "2026-12-03",
+       "n": 3,
+       "name": "Thursday 3 December",
+       "said": "Thursday 3 December. Easy hour, done",
+       "part": 0.4,
+       "ink": 0.03,
+       "done": true,
+       "past": true
+      },
+      {
+       "day": "2026-12-04",
+       "n": 4,
+       "name": "Friday 4 December",
+       "said": "Friday 4 December. Nothing",
+       "past": true
+      },
+      {
+       "day": "2026-12-05",
+       "n": 5,
+       "name": "Saturday 5 December",
+       "said": "Saturday 5 December. River loop, done",
+       "part": 1,
+       "ink": 0.33,
+       "done": true,
+       "past": true
+      },
+      {
+       "day": "2026-12-06",
+       "n": 6,
+       "name": "Sunday 6 December",
+       "said": "Sunday 6 December. Nothing",
+       "past": true
+      }
+     ]
+    },
+    {
+     "id": "2026-12-07",
+     "label": "7 December",
+     "end": "6 h 40",
+     "days": [
+      {
+       "day": "2026-12-07",
+       "n": 7,
+       "name": "Monday 7 December",
+       "said": "Monday 7 December. Nothing",
+       "past": true
+      },
+      {
+       "day": "2026-12-08",
+       "n": 8,
+       "name": "Tuesday 8 December",
+       "said": "Tuesday 8 December. Three by twelve, done",
+       "part": 0.55,
+       "ink": 0.84,
+       "done": true,
+       "past": true
+      },
+      {
+       "day": "2026-12-09",
+       "n": 9,
+       "name": "Wednesday 9 December",
+       "said": "Wednesday 9 December. Nothing",
+       "past": true
+      },
+      {
+       "day": "2026-12-10",
+       "n": 10,
+       "name": "Thursday 10 December",
+       "said": "Thursday 10 December. Easy hour, done",
+       "part": 0.4,
+       "ink": 0.03,
+       "done": true,
+       "past": true
+      },
+      {
+       "day": "2026-12-11",
+       "n": 11,
+       "name": "Friday 11 December",
+       "said": "Friday 11 December. Nothing",
+       "past": true
+      },
+      {
+       "day": "2026-12-12",
+       "n": 12,
+       "name": "Saturday 12 December",
+       "said": "Saturday 12 December. River loop, done",
+       "part": 1,
+       "ink": 0.33,
+       "done": true,
+       "past": true
+      },
+      {
+       "day": "2026-12-13",
+       "n": 13,
+       "name": "Sunday 13 December",
+       "said": "Sunday 13 December. Nothing",
+       "past": true
+      }
+     ]
+    },
+    {
+     "id": "2026-12-14",
+     "label": "14 December",
+     "end": "6 h 40",
+     "days": [
+      {
+       "day": "2026-12-14",
+       "n": 14,
+       "name": "Monday 14 December",
+       "said": "Monday 14 December. Nothing",
+       "past": true
+      },
+      {
+       "day": "2026-12-15",
+       "n": 15,
+       "name": "Tuesday 15 December",
+       "said": "Tuesday 15 December. Three by twelve, done",
+       "part": 0.55,
+       "ink": 0.84,
+       "done": true,
+       "past": true
+      },
+      {
+       "day": "2026-12-16",
+       "n": 16,
+       "name": "Wednesday 16 December",
+       "said": "Wednesday 16 December. Nothing",
+       "past": true
+      },
+      {
+       "day": "2026-12-17",
+       "n": 17,
+       "name": "Thursday 17 December",
+       "said": "Thursday 17 December. Easy hour, done",
+       "part": 0.4,
+       "ink": 0.03,
+       "done": true,
+       "past": true
+      },
+      {
+       "day": "2026-12-18",
+       "n": 18,
+       "name": "Friday 18 December",
+       "said": "Friday 18 December. Nothing",
+       "past": true
+      },
+      {
+       "day": "2026-12-19",
+       "n": 19,
+       "name": "Saturday 19 December",
+       "said": "Saturday 19 December. River loop, done",
+       "part": 1,
+       "ink": 0.33,
+       "done": true,
+       "past": true
+      },
+      {
+       "day": "2026-12-20",
+       "n": 20,
+       "name": "Sunday 20 December",
+       "said": "Sunday 20 December. Nothing",
+       "past": true
+      }
+     ]
+    },
+    {
+     "id": "2026-12-21",
+     "label": "21 December",
+     "end": "4 h 10",
+     "days": [
+      {
+       "day": "2026-12-21",
+       "n": 21,
+       "name": "Monday 21 December",
+       "said": "Monday 21 December. Nothing",
+       "past": true
+      },
+      {
+       "day": "2026-12-22",
+       "n": 22,
+       "name": "Tuesday 22 December",
+       "said": "Tuesday 22 December. Three by twelve, done",
+       "part": 0.55,
+       "ink": 0.84,
+       "done": true,
+       "past": true
+      },
+      {
+       "day": "2026-12-23",
+       "n": 23,
+       "name": "Wednesday 23 December",
+       "said": "Wednesday 23 December. Nothing",
+       "past": true
+      },
+      {
+       "day": "2026-12-24",
+       "n": 24,
+       "name": "Thursday 24 December",
+       "said": "Thursday 24 December. Easy hour",
+       "part": 0.4,
+       "ink": 0.03,
+       "today": true,
+       "carry": "ses_2026-12-24",
+       "meets": {
+        "2027-01-04": "You’re in Whitby all week",
+        "2027-01-05": "You’re in Whitby all week",
+        "2027-01-06": "You’re in Whitby all week",
+        "2027-01-07": "You’re in Whitby all week",
+        "2027-01-08": "You’re in Whitby all week",
+        "2027-01-09": "You’re in Whitby all week",
+        "2027-01-10": "You’re in Whitby all week",
+        "2026-12-26": "The day after would be hard as well"
+       }
+      },
+      {
+       "day": "2026-12-25",
+       "n": 25,
+       "name": "Friday 25 December",
+       "said": "Friday 25 December. Nothing"
+      },
+      {
+       "day": "2026-12-26",
+       "n": 26,
+       "name": "Saturday 26 December",
+       "said": "Saturday 26 December. River loop",
+       "part": 1,
+       "ink": 0.33,
+       "carry": "ses_2026-12-26",
+       "meets": {
+        "2027-01-04": "You’re in Whitby all week",
+        "2027-01-05": "You’re in Whitby all week",
+        "2027-01-06": "You’re in Whitby all week",
+        "2027-01-07": "You’re in Whitby all week",
+        "2027-01-08": "You’re in Whitby all week",
+        "2027-01-09": "You’re in Whitby all week",
+        "2027-01-10": "You’re in Whitby all week"
+       }
+      },
+      {
+       "day": "2026-12-27",
+       "n": 27,
+       "name": "Sunday 27 December",
+       "said": "Sunday 27 December. Nothing"
+      }
+     ]
+    },
+    {
+     "id": "2026-12-28",
+     "label": "28 December",
+     "end": "6 h 40",
+     "days": [
+      {
+       "day": "2026-12-28",
+       "n": 28,
+       "name": "Monday 28 December",
+       "said": "Monday 28 December. Nothing"
+      },
+      {
+       "day": "2026-12-29",
+       "n": 29,
+       "name": "Tuesday 29 December",
+       "said": "Tuesday 29 December. Three by twelve",
+       "part": 0.55,
+       "ink": 0.84,
+       "carry": "ses_2026-12-29",
+       "meets": {
+        "2027-01-04": "You’re in Whitby all week",
+        "2027-01-05": "You’re in Whitby all week",
+        "2027-01-06": "You’re in Whitby all week",
+        "2027-01-07": "You’re in Whitby all week",
+        "2027-01-08": "You’re in Whitby all week",
+        "2027-01-09": "You’re in Whitby all week",
+        "2027-01-10": "You’re in Whitby all week"
+       }
+      },
+      {
+       "day": "2026-12-30",
+       "n": 30,
+       "name": "Wednesday 30 December",
+       "said": "Wednesday 30 December. Nothing"
+      },
+      {
+       "day": "2026-12-31",
+       "n": 31,
+       "name": "Thursday 31 December",
+       "said": "Thursday 31 December. Easy hour",
+       "part": 0.4,
+       "ink": 0.03,
+       "carry": "ses_2026-12-31",
+       "meets": {
+        "2027-01-04": "You’re in Whitby all week",
+        "2027-01-05": "You’re in Whitby all week",
+        "2027-01-06": "You’re in Whitby all week",
+        "2027-01-07": "You’re in Whitby all week",
+        "2027-01-08": "You’re in Whitby all week",
+        "2027-01-09": "You’re in Whitby all week",
+        "2027-01-10": "You’re in Whitby all week",
+        "2026-12-26": "The day after would be hard as well"
+       }
+      },
+      {
+       "day": "2027-01-01",
+       "n": 1,
+       "name": "Friday 1 January",
+       "said": "Friday 1 January. Nothing",
+       "out": true
+      },
+      {
+       "day": "2027-01-02",
+       "n": 2,
+       "name": "Saturday 2 January",
+       "said": "Saturday 2 January. River loop",
+       "part": 1,
+       "ink": 0.33,
+       "out": true,
+       "carry": "ses_2027-01-02",
+       "meets": {
+        "2027-01-04": "You’re in Whitby all week",
+        "2027-01-05": "You’re in Whitby all week",
+        "2027-01-06": "You’re in Whitby all week",
+        "2027-01-07": "You’re in Whitby all week",
+        "2027-01-08": "You’re in Whitby all week",
+        "2027-01-09": "You’re in Whitby all week",
+        "2027-01-10": "You’re in Whitby all week"
+       }
+      },
+      {
+       "day": "2027-01-03",
+       "n": 3,
+       "name": "Sunday 3 January",
+       "said": "Sunday 3 January. Nothing",
+       "out": true
+      }
+     ]
+    },
+    {
+     "id": "2027-01-04",
+     "label": "4 January",
+     "days": [
+      {
+       "day": "2027-01-04",
+       "n": 4,
+       "name": "Monday 4 January",
+       "said": "Monday 4 January. Away",
+       "out": true
+      },
+      {
+       "day": "2027-01-05",
+       "n": 5,
+       "name": "Tuesday 5 January",
+       "said": "Tuesday 5 January. Away",
+       "out": true
+      },
+      {
+       "day": "2027-01-06",
+       "n": 6,
+       "name": "Wednesday 6 January",
+       "said": "Wednesday 6 January. Away",
+       "out": true
+      },
+      {
+       "day": "2027-01-07",
+       "n": 7,
+       "name": "Thursday 7 January",
+       "said": "Thursday 7 January. Away",
+       "out": true
+      },
+      {
+       "day": "2027-01-08",
+       "n": 8,
+       "name": "Friday 8 January",
+       "said": "Friday 8 January. Away",
+       "out": true
+      },
+      {
+       "day": "2027-01-09",
+       "n": 9,
+       "name": "Saturday 9 January",
+       "said": "Saturday 9 January. Away",
+       "out": true
+      },
+      {
+       "day": "2027-01-10",
+       "n": 10,
+       "name": "Sunday 10 January",
+       "said": "Sunday 10 January. Away",
+       "out": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "day",
+   "k": "list",
+   "rows": [
+    {
+     "id": "d",
+     "title": "Easy hour",
+     "detail": "Thursday 24 December, 1 h",
+     "href": "/fitness/session/ses_2026-12-24"
+    }
+   ]
+  }
+ ],
+ "says": "Fell Hundred, in 14 weeks"
+}

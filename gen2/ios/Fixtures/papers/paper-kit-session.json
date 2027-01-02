@@ -1,0 +1,258 @@
+{
+ "at": "/fitness/session/ses_fours",
+ "title": "Four by four",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "shape",
+   "k": "deep",
+   "mark": "blocks",
+   "name": "Four by four, in nine parts",
+   "inks": [],
+   "rest": "1",
+   "tall": 290,
+   "axis": [],
+   "big": true,
+   "figs": [
+    {
+     "id": "hard",
+     "label": "Each effort",
+     "ink": 0.84
+    }
+   ],
+   "title": "Short and hard",
+   "text": "It lifts the most you can take in, which your plan’s been leaving for now.",
+   "scale": {
+    "low": 0,
+    "high": 340,
+    "unit": "watts"
+   },
+   "stops": [
+    {
+     "id": "0",
+     "at": 0,
+     "wide": 0.299,
+     "ink": 0.03,
+     "values": [
+      0.3,
+      0.5
+     ],
+     "figs": [
+      "120 to 180 W"
+     ],
+     "beside": "15 min",
+     "title": "Warm up",
+     "text": "15 minutes.",
+     "said": "Warm up. 15 minutes at 120 to 180 W"
+    },
+    {
+     "id": "1",
+     "at": 0.3,
+     "wide": 0.079,
+     "ink": 0.84,
+     "values": [
+      0.88,
+      0.88
+     ],
+     "figs": [
+      "290 to 302 W"
+     ],
+     "beside": "4 min",
+     "said": "First. 4 minutes at 290 to 302 W"
+    },
+    {
+     "id": "2",
+     "at": 0.38,
+     "wide": 0.059,
+     "ink": 0.03,
+     "values": [
+      0.35,
+      0.35
+     ],
+     "figs": [
+      "130 W"
+     ],
+     "beside": "3 min",
+     "title": "Easy",
+     "text": "3 minutes.",
+     "said": "Easy. 3 minutes at 130 W"
+    },
+    {
+     "id": "3",
+     "at": 0.44,
+     "wide": 0.079,
+     "ink": 0.84,
+     "values": [
+      0.88,
+      0.88
+     ],
+     "figs": [
+      "290 to 302 W"
+     ],
+     "beside": "4 min",
+     "title": "Second",
+     "text": "4 minutes.",
+     "said": "Second. 4 minutes at 290 to 302 W"
+    },
+    {
+     "id": "4",
+     "at": 0.52,
+     "wide": 0.059,
+     "ink": 0.03,
+     "values": [
+      0.35,
+      0.35
+     ],
+     "figs": [
+      "130 W"
+     ],
+     "beside": "3 min",
+     "title": "Easy again",
+     "text": "3 minutes.",
+     "said": "Easy again. 3 minutes at 130 W"
+    },
+    {
+     "id": "5",
+     "at": 0.58,
+     "wide": 0.079,
+     "ink": 0.84,
+     "values": [
+      0.88,
+      0.88
+     ],
+     "figs": [
+      "290 to 302 W"
+     ],
+     "beside": "4 min",
+     "title": "Third",
+     "text": "4 minutes.",
+     "said": "Third. 4 minutes at 290 to 302 W"
+    },
+    {
+     "id": "6",
+     "at": 0.66,
+     "wide": 0.059,
+     "ink": 0.03,
+     "values": [
+      0.35,
+      0.35
+     ],
+     "figs": [
+      "130 W"
+     ],
+     "beside": "3 min",
+     "title": "Easy once more",
+     "text": "3 minutes.",
+     "said": "Easy once more. 3 minutes at 130 W"
+    },
+    {
+     "id": "7",
+     "at": 0.72,
+     "wide": 0.079,
+     "ink": 0.84,
+     "values": [
+      0.88,
+      0.88
+     ],
+     "figs": [
+      "290 to 302 W"
+     ],
+     "beside": "4 min",
+     "title": "Fourth",
+     "text": "4 minutes.",
+     "said": "Fourth. 4 minutes at 290 to 302 W"
+    },
+    {
+     "id": "8",
+     "at": 0.8,
+     "wide": 0.199,
+     "ink": 0.03,
+     "values": [
+      0.45,
+      0.25
+     ],
+     "figs": [
+      "100 to 150 W"
+     ],
+     "beside": "10 min",
+     "title": "Cool down",
+     "text": "10 minutes.",
+     "said": "Cool down. 10 minutes at 100 to 150 W"
+    }
+   ]
+  },
+  {
+   "id": "facts",
+   "k": "deepFacts",
+   "across": 3,
+   "items": [
+    {
+     "id": "long",
+     "value": "50 min",
+     "label": "altogether"
+    },
+    {
+     "id": "hard",
+     "value": "16 min",
+     "label": "of it hard",
+     "ink": 0.84
+    },
+    {
+     "id": "load",
+     "value": "68",
+     "label": "load"
+    }
+   ]
+  },
+  {
+   "id": "best",
+   "k": "list",
+   "rows": [
+    {
+     "id": "best",
+     "title": "Best at 17:30",
+     "detail": "Dry, 9°, and light until 19:10",
+     "href": "/weather"
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "send",
+     "label": "Send to a device",
+     "glyph": "send"
+    },
+    {
+     "id": "start",
+     "label": "Start",
+     "kind": "go"
+    }
+   ]
+  }
+ ],
+ "says": "Thursday 24 December",
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "move",
+     "label": "Move it"
+    },
+    {
+     "id": "swap",
+     "label": "Another instead"
+    }
+   ]
+  }
+ ]
+}

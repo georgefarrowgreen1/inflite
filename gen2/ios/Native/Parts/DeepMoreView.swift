@@ -14,6 +14,8 @@ struct DeepMoreView: View {
     case .days(let p): DeepDaysView(part: p, id: id)
     case .bests(let p): DeepBestsView(part: p)
     case .table(let p): DeepTableView(part: p)
+    case .month(let p): DeepMonthView(part: p, id: id)
+    case .write(let p): DeepWriteView(part: p, id: id)
     // (each is the whole of its page, which draws it: AskOnePage and ListPage)
     case .ask(let p): AskOneView(part: p, id: id)
     case .rows(let p): LongRows(part: p, id: id)

@@ -1,0 +1,246 @@
+{
+ "at": "/fitness/workouts/new",
+ "title": "A new workout",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "steps",
+   "k": "deepWrite",
+   "says": "Nothing yet",
+   "none": "Nothing in it yet. Add the first step.",
+   "lengths": [
+    {
+     "mins": 1,
+     "label": "1 min"
+    },
+    {
+     "mins": 2,
+     "label": "2 min"
+    },
+    {
+     "mins": 3,
+     "label": "3 min"
+    },
+    {
+     "mins": 4,
+     "label": "4 min"
+    },
+    {
+     "mins": 5,
+     "label": "5 min"
+    },
+    {
+     "mins": 6,
+     "label": "6 min"
+    },
+    {
+     "mins": 8,
+     "label": "8 min"
+    },
+    {
+     "mins": 10,
+     "label": "10 min"
+    },
+    {
+     "mins": 12,
+     "label": "12 min"
+    },
+    {
+     "mins": 15,
+     "label": "15 min"
+    },
+    {
+     "mins": 20,
+     "label": "20 min"
+    },
+    {
+     "mins": 25,
+     "label": "25 min"
+    },
+    {
+     "mins": 30,
+     "label": "30 min"
+    },
+    {
+     "mins": 40,
+     "label": "40 min"
+    },
+    {
+     "mins": 50,
+     "label": "50 min"
+    },
+    {
+     "mins": 60,
+     "label": "1 h"
+    }
+   ],
+   "fars": [
+    {
+     "mins": 1.6,
+     "label": "400 m"
+    },
+    {
+     "mins": 3.2,
+     "label": "800 m"
+    },
+    {
+     "mins": 4,
+     "label": "1 km"
+    },
+    {
+     "mins": 6,
+     "label": "1.5 km"
+    },
+    {
+     "mins": 8,
+     "label": "2 km"
+    },
+    {
+     "mins": 12,
+     "label": "3 km"
+    },
+    {
+     "mins": 20,
+     "label": "5 km"
+    }
+   ],
+   "levels": [
+    {
+     "high": 0.12,
+     "ink": 0.03,
+     "label": "50%",
+     "text": "123 W"
+    },
+    {
+     "high": 0.163,
+     "ink": 0.03,
+     "label": "55%",
+     "text": "135 W"
+    },
+    {
+     "high": 0.206,
+     "ink": 0.03,
+     "label": "60%",
+     "text": "147 W"
+    },
+    {
+     "high": 0.249,
+     "ink": 0.03,
+     "label": "65%",
+     "text": "159 W"
+    },
+    {
+     "high": 0.292,
+     "ink": 0.03,
+     "label": "70%",
+     "text": "172 W"
+    },
+    {
+     "high": 0.335,
+     "ink": 0.03,
+     "label": "75%",
+     "text": "184 W"
+    },
+    {
+     "high": 0.378,
+     "ink": 0.33,
+     "label": "80%",
+     "text": "196 W"
+    },
+    {
+     "high": 0.421,
+     "ink": 0.33,
+     "label": "85%",
+     "text": "208 W"
+    },
+    {
+     "high": 0.464,
+     "ink": 0.33,
+     "label": "90%",
+     "text": "221 W"
+    },
+    {
+     "high": 0.507,
+     "ink": 0.84,
+     "label": "95%",
+     "text": "233 W"
+    },
+    {
+     "high": 0.55,
+     "ink": 0.84,
+     "label": "100%",
+     "text": "245 W"
+    },
+    {
+     "high": 0.593,
+     "ink": 0.84,
+     "label": "105%",
+     "text": "257 W"
+    },
+    {
+     "high": 0.636,
+     "ink": 1,
+     "label": "110%",
+     "text": "270 W"
+    },
+    {
+     "high": 0.679,
+     "ink": 1,
+     "label": "115%",
+     "text": "282 W"
+    },
+    {
+     "high": 0.722,
+     "ink": 1,
+     "label": "120%",
+     "text": "294 W"
+    },
+    {
+     "high": 0.765,
+     "ink": 1,
+     "label": "125%",
+     "text": "306 W"
+    },
+    {
+     "high": 0.808,
+     "ink": 1,
+     "label": "130%",
+     "text": "319 W"
+    },
+    {
+     "high": 0.851,
+     "ink": 1,
+     "label": "135%",
+     "text": "331 W"
+    },
+    {
+     "high": 0.894,
+     "ink": 1,
+     "label": "140%",
+     "text": "343 W"
+    },
+    {
+     "high": 0.937,
+     "ink": 1,
+     "label": "145%",
+     "text": "355 W"
+    },
+    {
+     "high": 0.98,
+     "ink": 1,
+     "label": "150%",
+     "text": "368 W"
+    }
+   ],
+   "items": [],
+   "add": {
+    "id": "add",
+    "label": "Add a step"
+   }
+  }
+ ]
+}
