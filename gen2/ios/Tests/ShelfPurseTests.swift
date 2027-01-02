@@ -67,6 +67,33 @@ final class ShelfPurseTests: XCTestCase {
     XCTAssertEqual(ShelfShowing.year.kept(from: was, in: now), .year)
     for its in [ShelfShowing.sort("food"), .trying(step: 2, day: nil), .year] { XCTAssertEqual(its.kept(from: was, in: nil), .month) }
   }
+  /// One colour goes as the next comes, and both are there for a moment: what’s slid along by itself has to go on being so once the first has gone, or a finger along the days turns the page.
+  func testAPictureThatGoesLeavesTheNextOnesPlaceAlone() {
+    var all = FitsKept()
+    let food = UUID(), bikes = UUID(), box = CGRect(x: 0, y: 200, width: 375, height: 192), at = CGPoint(x: 300, y: 300)
+    all.put(box, by: food)
+    XCTAssertTrue(all.has(at))
+    all.put(box, by: bikes)
+    all.goes(food)
+    XCTAssertTrue(all.has(at), "the one that’s there now isn’t its own any more")
+    XCTAssertFalse(all.has(CGPoint(x: 300, y: 500)))
+    all.put(box.offsetBy(dx: 0, dy: 150), by: bikes)
+    XCTAssertFalse(all.has(CGPoint(x: 300, y: 210)), "it’s where it was")
+    all.goes(bikes)
+    XCTAssertFalse(all.has(at))
+  }
+  /// There’s a new paper while the line’s under a finger: how far it’s been pulled is counted from the same cost, wherever that is among them now.
+  func testANewPaperUnderAPullCountsFromTheSameCost() throws {
+    let was = try XCTUnwrap(try money("shelf-purse").more)
+    var now = was
+    now.try?.costs.removeFirst(3)
+    now.try?.days.removeFirst()
+    XCTAssertEqual(ShelfPull(step: 13, day: 4).kept(from: was, in: now), ShelfPull(step: 10, day: 3))
+    XCTAssertEqual(ShelfPull(step: 13, day: 0, isAcross: true).kept(from: was, in: now), ShelfPull(step: 10, day: nil, isAcross: true))
+    XCTAssertEqual(ShelfPull(step: nil, day: nil).kept(from: was, in: now), ShelfPull(step: nil, day: nil), "from nothing, it’s still from nothing")
+    XCTAssertEqual(ShelfPull(step: 1, day: nil).kept(from: was, in: now).step, nil, "that one’s gone")
+    XCTAssertEqual(ShelfPull(step: 13, day: 4).kept(from: was, in: nil), ShelfPull(step: nil, day: nil))
+  }
   func testTwoFingersTurnItOverEitherWay() {
     XCTAssertFalse([0.86, 1, 1.17, .nan].contains(where: ShelfPinchSums.turns))
     XCTAssertTrue([0.84, 1.19].allSatisfy(ShelfPinchSums.turns))
@@ -203,6 +230,24 @@ final class ShelfPurseTests: XCTestCase {
       XCTAssertLessThanOrEqual(now, year.months.indices.filter { $0 != year.now }.map { sums.bar($0).tall }.max() ?? 0, name)
       XCTAssertEqual(year.months[year.now].going, true)
     }
+  }
+
+  // MARK: A colour
+
+  /// Both of its lines are all in the picture, whatever a page says: as many days as the month, the last time, or this one, whichever’s most.
+  func testAColoursLinesAreNeverPastThePicture() throws {
+    var sort = try XCTUnwrap(try money("shelf-purse").more?.sorts?.first)
+    XCTAssertEqual(sort.long(in: 31), 31)
+    XCTAssertEqual(sort.long(in: 28), 31, "the last time was longer")
+    sort.was = nil
+    XCTAssertEqual(sort.long(in: 28), 28)
+    XCTAssertEqual(sort.long(in: 10), sort.days.count)
+  }
+  /// There’s always room over them for the longest thing a finger can find, or what’s under moves as it’s slid.
+  func testAColourKeepsRoomForTheLongestOfItsDays() throws {
+    let sort = try XCTUnwrap(try money("shelf-purse").more?.sorts?.first)
+    XCTAssertEqual(sort.longest.count, 3)
+    XCTAssertEqual(sort.longest.first?.count, sort.at.map(\.count).max())
   }
 
   // MARK: The strip

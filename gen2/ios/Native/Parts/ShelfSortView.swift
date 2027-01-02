@@ -40,6 +40,7 @@ struct ShelfSortLine: View {
     ZStack(alignment: .topLeading) {
       // (as much room as the longest takes, so that nothing under it moves with a finger)
       Text(sort.says).font(.system(size: size, weight: .semibold)).opacity(held == nil ? 1 : 0).accessibilityHidden(held != nil)
+      ForEach(Array(sort.longest.enumerated()), id: \.offset) { Text($1).font(.system(size: size, weight: .semibold)).monospacedDigit() }.hidden().accessibilityHidden(true)
       if let held, sort.at.indices.contains(held) { Text(sort.at[held]).font(.system(size: size, weight: .semibold)).monospacedDigit() }
     }
     .foregroundStyle(Ink.soft)
@@ -49,7 +50,7 @@ struct ShelfSortLine: View {
   }
 
   private var picture: some View {
-    let tall = FitsSums.tall(ShelfSpots.large, room: hand?.tall ?? 700, isLow: high == .compact), whole = max(long, sort.was?.count ?? 0)
+    let tall = FitsSums.tall(ShelfSpots.large, room: hand?.tall ?? 700, isLow: high == .compact), whole = sort.long(in: long)
     return GeometryReader { room in
       laid(line(sort.days, whole, Double(room.size.width), tall), sort.was.map { line($0, whole, Double(room.size.width), tall) }, wide: Double(room.size.width), tall: tall)
     }

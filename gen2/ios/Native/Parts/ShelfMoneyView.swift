@@ -34,7 +34,6 @@ struct ShelfMoneyView: View {
     }
     // (they’ve turned to another: it’s the month again when they come back. What’s opened from here isn’t that, and closes into the row it opened from)
     .onChange(of: hand?.open) { _, now in if now != ShelfId.money.rawValue { leaves() } }
-    .onDisappear { if hand?.isPinched == true { hand?.isPinched = false } }
     #if DEBUG
       .onAppear { shows() }
     #endif
@@ -71,6 +70,8 @@ struct ShelfMoneyView: View {
         turns += 1
         turnsOver()
       })
+    // (locked, or gone, with two fingers still on it: nobody would say that they’ve been lifted, and the page would never scroll again)
+    .onDisappear { if hand?.isPinched == true { hand?.isPinched = false } }
   }
 
   @ViewBuilder private func figure(_ got: ShelfMoney, _ its: ShelfShowing) -> some View {
@@ -280,7 +281,7 @@ private struct ShelfMonth: View {
       words(tried)
       if money.hasLine { picture(tried) }
       if let tried {
-        ShelfStepper(tried: tried) { on in steps(tried, on) }.padding(.top, 3).transition(.inPlace)
+        ShelfStepper(tried: tried, hasDays: money.hasLine) { on in steps(tried, on) }.padding(.top, 3).transition(.inPlace)
       }
     }
     .sensoryFeedback(.selection, trigger: held) { _, _ in isHeld }
@@ -288,7 +289,10 @@ private struct ShelfMonth: View {
     .sensoryFeedback(.selection, trigger: showing) { _, _ in pull != nil || isHeld }
     .task(id: rest) { if await rest.isOver, !isHeld { goBack() } }
     .onChange(of: shows) { _, now in if !now { held = nil } }
-    .onChange(of: money) { _, _ in held = nil }
+    .onChange(of: money) { was, now in
+      held = nil
+      if let its = pull { pull = its.kept(from: was.more, in: now.more) }
+    }
     .onAppear { if FitsHand.isHeldForItsPicture, money.hasLine, tried == nil { held = .day(min(5, money.days.count - 1)) } }
   }
 
@@ -449,13 +453,6 @@ private struct ShelfMonth: View {
     }
     goesOn(.trying(step: step, day: now.isAcross ? ShelfTrySums.day(x, sums, count: its.days.count) : now.day))
   }
-}
-
-/// Where a pull began: what was tried already, if anything was, and the day it was on.
-private struct ShelfPull: Equatable {
-  var step: Int?
-  var day: Int?
-  var isAcross = false
 }
 
 /// What went out, and when that was.

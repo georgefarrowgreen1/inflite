@@ -41,3 +41,17 @@ enum ShelfPinchSums {
   static let apart = 1.18, together = 0.85
   static func turns(_ size: Double) -> Bool { size.isFinite && (size > apart || size < together) }
 }
+
+/// Where a pull of the dotted line began: what was tried already, if anything was, and the day it was on.
+struct ShelfPull: Equatable {
+  var step: Int?
+  var day: Int?
+  /// They’ve gone to a side as well, and so chosen a day.
+  var isAcross = false
+
+  /// There’s a new paper under the finger: it’s counted from the same cost and day, wherever those are now. From nothing where they’re gone.
+  func kept(from was: ShelfPurse?, in now: ShelfPurse?) -> ShelfPull {
+    guard let step, case .trying(let to, let on) = ShelfShowing.trying(step: step, day: day).kept(from: was, in: now) else { return ShelfPull(step: nil, day: nil, isAcross: isAcross) }
+    return ShelfPull(step: to, day: on, isAcross: isAcross)
+  }
+}

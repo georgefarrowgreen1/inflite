@@ -321,7 +321,8 @@ struct ShelfStrip: View {
             }
           }
         }
-        VStack(alignment: .leading, spacing: 12) { ForEach(all) { name($0) } }
+        // (it’s this one where nothing fits, so in the largest words a long name takes two lines)
+        VStack(alignment: .leading, spacing: 12) { ForEach(all) { name($0, isAlone: true) } }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -349,18 +350,18 @@ struct ShelfStrip: View {
     .allowsHitTesting(pressed != nil)
   }
 
-  @ViewBuilder private func name(_ one: Part) -> some View {
+  @ViewBuilder private func name(_ one: Part, isAlone: Bool = false) -> some View {
     if let pressed {
-      Button { pressed(one.id) } label: { words(one).frame(minHeight: Look.tap, alignment: .topLeading).contentShape(Rectangle()) }
+      Button { pressed(one.id) } label: { words(one, isAlone: isAlone).frame(minHeight: Look.tap, alignment: .topLeading).contentShape(Rectangle()) }
         .buttonStyle(Pressing(small: 0.96))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(one.spoken)
         .accessibilityAddTraits(chosen == one.id ? [.isButton, .isSelected] : .isButton)
     } else {
-      words(one).accessibilityElement(children: .ignore).accessibilityLabel(one.spoken)
+      words(one, isAlone: isAlone).accessibilityElement(children: .ignore).accessibilityLabel(one.spoken)
     }
   }
-  private func words(_ one: Part) -> some View {
+  private func words(_ one: Part, isAlone: Bool) -> some View {
     VStack(alignment: .leading, spacing: 1) {
       Text(one.value).font(.body.weight(.bold)).tracking(-0.3).monospacedDigit().foregroundStyle(Ink.main)
       HStack(spacing: 6) {
@@ -368,8 +369,9 @@ struct ShelfStrip: View {
         Text(one.label).font(.system(size: small)).foregroundStyle(Ink.soft)
       }
     }
-    .lineLimit(1)
-    .fixedSize()
+    .lineLimit(isAlone ? 3 : 1)
+    .multilineTextAlignment(.leading)
+    .fixedSize(horizontal: !isAlone, vertical: true)
   }
 }
 

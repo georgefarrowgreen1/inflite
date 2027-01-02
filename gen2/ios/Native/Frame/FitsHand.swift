@@ -23,7 +23,7 @@ import SwiftUI
   /// The pages whose pictures have drawn themselves in, or never will.
   var drew: Set<String> = []
   /// What’s slid along by itself, on the screen: a side swipe that begins on one is its own (`.fitsKeeps`).
-  @ObservationIgnored var keeps: [String: CGRect] = [:]
+  @ObservationIgnored var keeps = FitsKept()
   /// Two fingers are on a picture that turns over under them: the page holds still until they’re gone.
   var isPinched = false
   /// How far down the open one’s been read, for a pull that only begins at its top. (Not watched: it changes at every step of a scroll)
@@ -50,7 +50,7 @@ import SwiftUI
     if !isStill { isStill = true }
   }
   /// Whether a swipe that begins there is some picture’s own.
-  func isKept(_ at: CGPoint) -> Bool { keeps.values.contains { $0.contains(at) } }
+  func isKept(_ at: CGPoint) -> Bool { keeps.has(at) }
 
   /// `-IFHold 1`: each picture as it is with a finger on it, for its own picture. A Debug build only.
   static var isHeldForItsPicture: Bool {
@@ -63,8 +63,8 @@ import SwiftUI
 }
 
 extension View {
-  /// This is slid along by itself, so a side swipe that begins on it never turns the page. `id`: its own, among everything on all of them.
-  func fitsKeeps(_ id: String) -> some View { modifier(FitsKeeps(id: id)) }
+  /// This is slid along by itself, so a side swipe that begins on it never turns the page. `id`: what it is, for whoever reads this; its place is its own whatever it’s called.
+  func fitsKeeps(_ id: String) -> some View { modifier(FitsKeeps()) }
   /// A picture on that page, which may draw itself in, once: what’s inside reads `fitsDrawn`, which goes from false to true with its movement. Only the page it opens on
   /// does. Any other’s whole at once, and so is this one with Reduce Motion, in Low Power Mode, or when it comes back.
   func fitsDraws(_ id: FitsId) -> some View { modifier(FitsDraws(id: id.rawValue)) }
@@ -79,13 +79,13 @@ struct FitsHolds: ViewModifier {
 }
 
 private struct FitsKeeps: ViewModifier {
-  let id: String
+  @State private var its = UUID()
   @Environment(FitsHand.self) private var hand: FitsHand?
 
   func body(content: Content) -> some View {
     content
-      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hand?.keeps[id] = $0 }
-      .onDisappear { hand?.keeps[id] = nil }
+      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hand?.keeps.put($0, by: its) }
+      .onDisappear { hand?.keeps.goes(its) }
   }
 }
 
