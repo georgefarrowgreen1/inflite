@@ -8,6 +8,11 @@ struct OwnPage: View, Equatable {
   private var isOver: Bool { paper.look == .full }
 
   var body: some View {
+    // (a rebuilt page is laid out by what’s on it, whatever its path is)
+    if paper.ask != nil { AskOnePage(paper) } else if paper.long != nil { ListPage(paper) } else if paper.isDeep { DeepPage(paper) } else { byPath }
+  }
+
+  @ViewBuilder private var byPath: some View {
     switch paper.at {
     case "/": if isOver { TodayPage(paper) } else { PaperPage(paper) }
     case "/week": WeekPage(paper)

@@ -17,7 +17,7 @@ struct OverSheet: View {
   /// Adding something is over the lake; every other sheet’s as tall as what’s in it.
   var body: some View {
     Group {
-      if let own = paper.adding { LetterAddView(its: own.its, others: paper.parts.filter { $0.id != own.id }, begins: paper.focus == own.its.say.id) } else { usual }
+      if let own = paper.adding { LetterAddView(its: own.its, others: paper.parts.filter { $0.id != own.id }, begins: paper.focus == own.its.say.id) } else if let shape = paper.shape, shape != .acts, !isMenu { SheetKit(paper: paper, shape: shape, foot: $foot) } else { usual }
     }
     .background { KeyWays(back: { native.shut() }) }
     .overlay(alignment: .bottom) { if let said = native.said { SaidView(said: said).padding(.bottom, foot + 10) } }

@@ -151,6 +151,17 @@ iOS 18 or later. Behind `if #available(iOS 26, *)`: Liquid Glass (`glassEffect`)
 
 **Quality:** drawn at one and a half times the screen’s own size or more and brought down, never under it; as often as the screen changes (up to 120 a second, `CADisableMinimumFrameDurationOnPhone`) while anything moves, thirty once it’s only the water, and not at all when covered, in the background, or with Low Power Mode or Reduce Motion, which get one still picture. At rest it’s twenty after half a minute, or at once where the phone’s at all warm (`thermalState` fair or more). Serious or worse comes down a step at a time.
 
+### The rebuilt pages
+
+`can.native` 14 is this (`deep14()`; `app/src/native/parts-deep.ts`, `Sums/DeepBits.swift`). The app says it from `NativePaths.says`. What's on the paper lays it out, whatever its path is (`Frame/OwnPage.swift`), so a new page is a maker on the web's side and nothing at all in Swift:
+
+- **One picture and what it means** (`Pages/DeepPage.swift`): any page with one of `deep`, `deepSay`, `deepFacts`, `deepSplit`, `deepDays`, `deepBests`, `deepTable`. Its title's beside Back. `deep` is the picture (`Parts/LensChart.swift`), in one of eight `mark`s. Every stop a finger can land on is in it, each with its figures, its words and what VoiceOver says of it: nothing's asked for while a finger moves. At most 400.
+- **One question** (`ask1`, `Pages/AskOnePage.swift`): a page or so of a form, answered with a finger. What's answered is told by the part's id.
+- **A long list** (`rows`, `Pages/ListPage.swift`): only what's on the screen is made. `next` is told once, ten from the end.
+- **Sheets** (`shape` on a paper at `/~over`, `Frame/SheetKit.swift`): `q` a question, `c` choose one, `f` a form, `w` when, `p` who, `i` find and tick, `d` on its way or done, `a` a menu. `app/src/native/shape.ts` says which from what's in it, and `data-shape` on anything inside a sheet says it outright. Without one, or with one that isn't known, a sheet's laid out as it always was.
+
+`SINCE14` in `paper.ts` has the paths with a maker for it. An older app is given what it always was: the maker draws `Not`, and the page is read.
+
 ## 3. The files, and whose
 
 Everything’s in `ios/Native`. `Sums` is pure (Foundation only), in the tests too. Two files in one target can’t share a name.

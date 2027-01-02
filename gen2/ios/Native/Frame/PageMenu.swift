@@ -553,6 +553,11 @@ struct PageTop: View {
   // (none of these is read before the page: from iOS 27, what’s read first is what’s underneath to VoiceOver’s finger)
   static func has(_ paper: Paper?, back: Bool) -> Bool { back || paper?.acts?.isEmpty == false }
   var body: some View {
+    if let ask = paper?.ask { AskOneTop(ask: ask.its, back: back).padding(.horizontal, 16).frame(height: Self.tall).dynamicTypeSize(...DynamicTypeSize.xxLarge) } else { usual }
+  }
+  private var isDeep: Bool { paper?.isDeep == true }
+
+  private var usual: some View {
     HStack(spacing: 10) {
       if let back {
         Button(action: back.go) { CornerLabel(glyph: "back", words: back.words ?? (mind == nil ? nil : paper?.up?.label)) }
@@ -572,7 +577,7 @@ struct PageTop: View {
           .accessibilityLabel("Back to the start of Ask")
           .accessibilityShowsLargeContentViewer { Label("Back to the start of Ask", systemImage: Glyph.symbol("back")) }
       }
-      Spacer(minLength: 0)
+      if let paper, isDeep { DeepTitle(title: paper.title, says: paper.says) } else { Spacer(minLength: 0) }
       if let mind, mind.state != .ready, mind.hasLine { MindTopEnd(mind: mind, acts: acts) } else {
         if let mind, mind.state != .ready, mind.pill.field != nil {
           Button { MindTalk.shared.types.toggle() } label: { CornerLabel(glyph: "chat") }
@@ -580,7 +585,7 @@ struct PageTop: View {
             .accessibilityLabel("Type to Ask")
             .accessibilityShowsLargeContentViewer { Label("Type to Ask", systemImage: Glyph.symbol("chat")) }
         }
-        ForEach(out) { act in CornerButton(act: act) }
+        ForEach(out) { act in CornerButton(act: act, worded: isDeep) }
         if !away.isEmpty { MoreActs(acts: away) }
       }
     }
@@ -662,5 +667,53 @@ struct SaidView: View {
       try? await Task.sleep(nanoseconds: spoken || switched ? 20_000_000_000 : 5_000_000_000)
       if !Task.isCancelled, native.said == said { native.said = nil }
     }
+  }
+}
+
+/// The name of a page that’s about its picture, beside Back from the start.
+private struct DeepTitle: View {
+  let title: String
+  let says: String?
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(title).font(.title2.weight(.bold)).tracking(-0.4).foregroundStyle(Ink.main).minimumScaleFactor(0.75).contentTransition(still ? .identity : .opacity).accessibilityAddTraits(.isHeader)
+      if let says, !says.isEmpty { Text(says).font(.subheadline).foregroundStyle(Ink.soft).minimumScaleFactor(0.8) }
+    }
+    .lineLimit(1)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
+  }
+}
+
+/// A question’s top: how far along they are, and a way out of all of it.
+private struct AskOneTop: View {
+  let ask: AskOnePart
+  let back: BackWay?
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  private var part: CGFloat { ask.of > 0 ? CGFloat(min(ask.of, max(0, ask.step))) / CGFloat(ask.of) : 0 }
+
+  var body: some View {
+    HStack(spacing: 18) {
+      if ask.of > 1 {
+        GeometryReader { room in
+          ZStack(alignment: .leading) {
+            Capsule().fill(FitsInk.ghost)
+            Capsule().fill(Glow.go).frame(width: max(6, room.size.width * part)).animation(still ? nil : Animation.page, value: part)
+          }
+        }
+        .frame(height: 6)
+        Text("\(ask.step) of \(ask.of)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.soft).fixedSize().accessibilityLabel("Question \(ask.step) of \(ask.of)")
+      } else { Spacer(minLength: 0) }
+      if let back {
+        Button(action: back.go) { CornerLabel(glyph: "close") }
+          .buttonStyle(Pressing())
+          .accessibilityLabel("Close")
+          .accessibilityShowsLargeContentViewer { Label("Close", systemImage: Glyph.symbol("close")) }
+      }
+    }
+    .padding(.leading, FitsRoom.side)
   }
 }

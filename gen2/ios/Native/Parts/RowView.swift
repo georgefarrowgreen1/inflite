@@ -297,13 +297,14 @@ private struct RowRoom: ViewModifier {
   /// After its tick, or before what’s at its end.
   let isAfter: Bool
   let isBefore: Bool
+  @Environment(\.rowIsTall) private var isTall
 
   func body(content: Content) -> some View {
     content
       .padding(.leading, isAfter ? RowView.gap : Room.card)
       .padding(.trailing, isBefore ? 8 : Room.card)
       .padding(.vertical, 9)
-      .frame(maxWidth: .infinity, minHeight: RowView.tall, alignment: .leading)
+      .frame(maxWidth: .infinity, minHeight: isTall ? 78 : RowView.tall, alignment: .leading)
   }
 }
 

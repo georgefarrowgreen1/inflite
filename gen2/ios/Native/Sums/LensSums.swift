@@ -106,9 +106,9 @@ struct LensRoom: Equatable {
     let before = RoomsSums.within(n - (place - 1)) * min(1, place), after = RoomsSums.within(n - place) * min(1, last - place)
     return its.from + its.step * (n + apart * (before + after))
   }
-  /// Where the lens’s middle is.
+  /// Where the lens’s middle is. (Near an edge all of it’s still on the screen, and its dot goes on without it)
   func x(place: Double) -> Double {
-    guard isRow else { return place }
+    guard isRow else { return kept(place) }
     guard count > 1 else { return wide / 2 }
     let its = side(place)
     return its.from + its.step * (place + apart * min(1, place))
@@ -125,8 +125,8 @@ struct LensRoom: Equatable {
     case .steps:
       // (the middle of what it held for)
       let from = x(at: ats[i]), to = i + 1 < count ? x(at: ats[i + 1]) : min(wide - sides.right, from + 46)
-      return kept((from + to) / 2)
-    default: return kept(x(at: ats[i]))
+      return (from + to) / 2
+    default: return x(at: ats[i])
     }
   }
   /// So that all of the lens is on the screen.
@@ -134,7 +134,7 @@ struct LensRoom: Equatable {
 
   /// The place a finger’s at.
   func place(finger x: Double) -> Double {
-    guard isRow else { return kept(x.isFinite ? x : wide / 2) }
+    guard isRow else { return x.isFinite ? min(wide, max(0, x)) : wide / 2 }
     guard count > 1, x.isFinite else { return 0 }
     var low = 0.0, high = Double(count - 1)
     for _ in 0..<24 {
