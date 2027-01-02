@@ -1,0 +1,33 @@
+{
+ "at": "/astra/ride",
+ "title": "Astra",
+ "look": "plain",
+ "up": {
+  "href": "/astra",
+  "label": "Astra"
+ },
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "This is taking a while",
+   "text": "Your connection may be slow. Nothing’s lost if you try again.",
+   "going": true
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "leave",
+     "label": "Go back"
+    },
+    {
+     "id": "again",
+     "label": "Try again",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

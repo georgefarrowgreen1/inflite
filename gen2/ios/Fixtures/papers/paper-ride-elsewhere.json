@@ -1,0 +1,27 @@
+{
+ "at": "/astra/ride",
+ "title": "Astra",
+ "look": "plain",
+ "up": {
+  "href": "/astra",
+  "label": "Astra"
+ },
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "A ride’s open in another tab.",
+   "text": "One at a time, so that nothing’s lost."
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "leave",
+     "label": "Go back"
+    }
+   ]
+  }
+ ]
+}

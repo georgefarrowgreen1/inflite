@@ -279,4 +279,39 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(few.near, few.groups.first?.rows.first?.id)
     XCTAssertNil(try XCTUnwrap(try paper("rows-none").long?.its).near)
   }
+
+  // MARK: Astra
+
+  private let worlds = ["astra-first", "astra-first-wrong", "astra-cannot", "astra-away", "astra-mac", "ride-getting", "ride-late", "ride-elsewhere", "ride-set-up", "ride-set-up-bare", "ride-set-up-long", "ride-paused", "ride-done", "ride-throw"]
+
+  func testAPageOfAstrasBeginsWithItsWorld() throws {
+    for name in worlds {
+      let one = try paper(name)
+      XCTAssertFalse(one.hasMore, name)
+      XCTAssertTrue(one.isDeep, name)
+      XCTAssertTrue(one.hasWorld, name)
+      guard case .deep(.world(let world))? = one.parts.first?.what else { XCTFail("\(name) begins with something else"); continue }
+      XCTAssertFalse(world.title.isEmpty, name)
+    }
+    XCTAssertNotNil(try paper("astra-which").ask)
+    XCTAssertFalse(try paper("deep-training").hasWorld)
+    XCTAssertTrue(NativePaths.isMade("/astra/mac"))
+  }
+
+  func testHowFarItIsIsSaidOrThatNobodyKnows() throws {
+    guard case .deep(.world(let some))? = try paper("ride-getting").parts.first?.what, case .deep(.world(let late))? = try paper("ride-late").parts.first?.what, case .deep(.world(let none))? = try paper("astra-mac").parts.first?.what else { return XCTFail("no world") }
+    XCTAssertEqual(some.going, .some(0.4))
+    XCTAssertEqual(late.going, .unknown)
+    XCTAssertNil(none.going)
+  }
+
+  func testARoadIsTheColourOfItsSlopes() throws {
+    let road = try XCTUnwrap(charts(try paper("ride-set-up")).first)
+    XCTAssertEqual(road.mark, .curve)
+    XCTAssertTrue(road.stops.allSatisfy { $0.ink != nil })
+    XCTAssertGreaterThan(Set(road.stops.map(\.ink)).count, 3)
+    XCTAssertEqual(AstraSums.ink("#8d98a8"), 0x8d98a8)
+    XCTAssertNil(AstraSums.ink("8d98a8"))
+    XCTAssertNil(AstraSums.ink(nil))
+  }
 }

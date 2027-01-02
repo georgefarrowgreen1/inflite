@@ -33,3 +33,8 @@ export function isDeep(p: Paper): void {
     case 'rows': { assert.ok(x.groups.length || x.none); only(x.groups.map((g) => g.id), x.id); only(x.groups.flatMap((g) => g.rows.map((r) => r.id)), 'rows'); for (const g of x.groups) for (const r of g.rows) assert.ok((r.swipe?.length ?? 0) <= 2, r.id); for (const e of x.edge ?? []) assert.ok(x.groups.some((g) => g.id === e.group)); if (x.chips) assert.ok(x.chips.items.some((c) => c.id === x.chips!.on)); break; }
   }
 }
+/** And of Astra's own (../src/native/parts-astra.ts): a page begins with its world, and what's joined is said in full. */
+export function isAstra(p: Paper): void {
+  const w = p.parts.findIndex((x) => x.k === 'world'); assert.ok(w <= 0, 'its world isn’t first');
+  for (const x of p.parts) { if (x.k === 'world') { said(x.title, 'world'); if (x.text !== undefined) said(x.text, 'world'); if (x.going !== undefined && x.going !== true) one(x.going, 'going'); } if (x.k === 'joined') { assert.ok(x.items.length); only(x.items.map((i) => i.id), x.id); for (const i of x.items) { said(i.title, i.id); said(i.end, i.id); said(i.said, i.id); if (i.bike) assert.match(i.bike, /^#[0-9a-f]{6}$/); } } }
+}

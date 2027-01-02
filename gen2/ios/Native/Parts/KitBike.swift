@@ -17,6 +17,9 @@ enum BikeInk {
 struct BikeView: View {
   let ink: Int
   let turned: Double
+  /// Its own colour, where that’s known.
+  var own: Color?
+  private var paint: Color { own ?? BikeInk.frame(ink) }
 
   static let box = CGSize(width: 340, height: 204)
   static let wheel: Double = 61
@@ -28,7 +31,7 @@ struct BikeView: View {
         Ellipse().fill(Color.black.opacity(0.12)).frame(width: 300, height: 10).offset(x: 20, y: 194)
         wheel(72)
         wheel(268)
-        BikeFrame(colour: BikeInk.frame(ink))
+        BikeFrame(colour: paint)
         // (the pedals go round slower than the wheels do)
         BikeCrank().rotationEffect(.radians(turned / 2.6)).frame(width: 90, height: 90).offset(x: 152 - 45, y: 138 - 45)
       }
@@ -41,7 +44,7 @@ struct BikeView: View {
   }
 
   private func wheel(_ x: CGFloat) -> some View {
-    BikeWheel(colour: BikeInk.frame(ink)).rotationEffect(.radians(turned)).frame(width: 130, height: 130).offset(x: x - 65, y: 134 - 65)
+    BikeWheel(colour: paint).rotationEffect(.radians(turned)).frame(width: 130, height: 130).offset(x: x - 65, y: 134 - 65)
   }
 }
 

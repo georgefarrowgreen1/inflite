@@ -6,7 +6,7 @@
 import type { WroteLine } from './lines.ts';
 import type { StudioParts } from './parts-studio.ts'; import type { TrustParts } from './parts-trust.ts'; import type { TuneParts } from './parts-tune.ts'; import type { FrontParts } from './parts-front.ts'; import type { RoomParts } from './parts-rooms.ts'; import type { LetterParts } from './parts-letter.ts'; import type { InvestParts } from './parts-invest.ts'; import type { KeptParts } from './parts-kept.ts'; import type { LateParts } from './parts-late.ts';
 import type { DeepParts, Shape } from './parts-deep.ts'; import type { MindParts } from './parts-mind.ts'; import type { FitsParts } from './parts-fits.ts'; import type { ShelfParts } from './parts-shelf.ts';
-import type { DoneParts } from './parts-done.ts'; import type { KitParts } from './parts-kit.ts'; import type { PlanParts } from './parts-plan.ts'; import type { PlannerParts } from './parts-planner.ts';
+import type { AstraParts } from './parts-astra.ts'; import type { DoneParts } from './parts-done.ts'; import type { KitParts } from './parts-kit.ts'; import type { PlanParts } from './parts-plan.ts'; import type { PlannerParts } from './parts-planner.ts';
 type Spot = [lat: number, lon: number];
 export interface Chart {
   size: 'row' | 'card' | 'fill';
@@ -135,6 +135,7 @@ export type Part = { id: string } & (
   | RoomParts
   // (and only where it’s 11 or more: the page Ask makes to answer something. `mind11()`)
   | DeepParts
+  | AstraParts
   | MindParts
   // (and only where it’s 12 or more: Fitness as seven pages side by side, each with parts of its own inside. `fits12()`)
   | FitsParts
@@ -209,13 +210,15 @@ export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitn
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
   '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
   '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock',
-  '/fitness/progress/training'] as const;
+  '/fitness/progress/training',
+  '/astra/mac'] as const;
 /** Those that came with `can.native` 4. Before that, or where its maker has nothing to say of one as it is, what's on it is read off the web's own. */
 export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
   '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
   '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look', '/settings/lock',
-  '/fitness/progress/training'];
+  '/fitness/progress/training',
+  '/astra/mac'];
 /** And of those, only where the app can lock things (`can.locks`), which is a word of its own and not a number. */
 export const LOCKS: readonly string[] = ['/settings/lock'];
 /** And of those, with 6. */
@@ -226,7 +229,8 @@ export const SINCE7: readonly string[] = ['/fitness/plan', '/fitness/workouts', 
 export const SINCE8: readonly string[] = ['/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
   '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look'];
 /** And with 14: what was read off the web's own until then, and still is for an app from before, whose maker says it has nothing. Each of these is in SINCE4 as well. */
-export const SINCE14: readonly string[] = ['/fitness/progress/training'];
+export const SINCE14: readonly string[] = ['/fitness/progress/training',
+  '/astra/mac'];
 export const isNative = (path: string): boolean => { const p = path.split('/'); return NATIVE.some((n) => { const w = n.split('/'); return w.length === p.length && w.every((x, i) => x === p[i] || x === ':id' && /^[\w.:~-]+$/.test(p[i]!) && !['new', 'ask', 'mail'].includes(p[i]!)); }); };
 /** As much as one paper may be, as JSON. */
 export const MOST = 256 * 1024;

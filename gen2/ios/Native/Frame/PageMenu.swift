@@ -577,7 +577,7 @@ struct PageTop: View {
           .accessibilityLabel("Back to the start of Ask")
           .accessibilityShowsLargeContentViewer { Label("Back to the start of Ask", systemImage: Glyph.symbol("back")) }
       }
-      if let paper, isDeep { DeepTitle(title: paper.title, says: paper.says) } else { Spacer(minLength: 0) }
+      if let paper, isDeep, !paper.hasWorld { DeepTitle(title: paper.title, says: paper.says) } else { Spacer(minLength: 0) }
       if let mind, mind.state != .ready, mind.hasLine { MindTopEnd(mind: mind, acts: acts) } else {
         if let mind, mind.state != .ready, mind.pill.field != nil {
           Button { MindTalk.shared.types.toggle() } label: { CornerLabel(glyph: "chat") }

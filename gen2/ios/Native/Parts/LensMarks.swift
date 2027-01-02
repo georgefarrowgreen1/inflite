@@ -13,6 +13,12 @@ import SwiftUI
     let low: Double = dark ? 0.46 : 0.42
     return colour(FitsScale.mix(ground(dark), full, low + (1 - low) * max(0, lit)))
   }
+  /// A line that changes colour as it goes: every stop has one of its own, as how steep a road is there. Nil: it’s one colour all along.
+  static func along(_ part: DeepPart, _ room: LensRoom, _ scheme: ColorScheme) -> GraphicsContext.Shading? {
+    guard part.mark == .curve, part.stops.count > 1, part.stops.allSatisfy({ $0.ink != nil }), room.wide > 0 else { return nil }
+    let stops = part.stops.map { Gradient.Stop(color: of($0.ink, scheme), location: CGFloat(min(1, max(0, room.x(at: $0.at) / room.wide)))) }
+    return .linearGradient(Gradient(stops: stops), startPoint: .zero, endPoint: CGPoint(x: room.wide, y: 0))
+  }
   /// Last year’s, behind this year’s.
   static func behind(_ scheme: ColorScheme) -> Color { scheme == .dark ? Glow.hex(0x4b4d5a) : Glow.hex(0xcfd1dc) }
   static func page(_ scheme: ColorScheme) -> Color { scheme == .dark ? .black : Room.ground }
@@ -247,6 +253,15 @@ struct LensGround: View, Equatable {
     for piece in pieces where piece.count > 1 {
       guard let first = piece.first, let last = piece.last else { continue }
       let line = mark == .steps ? Path(steps: piece) : Path(bent: piece), top = piece.map(\.y).min() ?? room.top
+      if let along = LensInk.along(drawing.part, room, scheme) {
+        // (the colour goes along it, and it fades down a layer at a time: two gradients can’t be one)
+        context.drawLayer { its in
+          its.fill(line.down(to: room.foot, from: first, last: last), with: along)
+          its.blendMode = .destinationIn
+          its.fill(Path(CGRect(x: 0, y: 0, width: room.wide, height: room.foot)), with: .linearGradient(Gradient(colors: [Color.black.opacity(most), Color.black.opacity(0)]), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: room.foot)))
+        }
+        continue
+      }
       context.fill(line.down(to: room.foot, from: first, last: last), with: .linearGradient(Gradient(colors: [ink.opacity(most), ink.opacity(0)]), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: room.foot)))
     }
   }
@@ -283,6 +298,10 @@ struct LensLines: View, Equatable {
     for n in drawing.lines.indices.reversed() {
       let hard: Double? = inks.indices.contains(n) ? inks[n] : nil
       let isOut = only != nil && only != n, ink = isOut ? FitsInk.ghost : LensInk.of(hard, scheme), wide = n == 0 ? 5.5 : 5.0
+      if n == 0, !isOut, let along = LensInk.along(drawing.part, drawing.room, scheme) {
+        for piece in drawing.lines[n] where piece.count > 1 { context.stroke(Path(bent: piece), with: along, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round)) }
+        continue
+      }
       for piece in drawing.lines[n] {
         if piece.count == 1, let one = piece.first { context.fill(Path(ellipseIn: CGRect(x: one.x - 4, y: one.y - 4, width: 8, height: 8)), with: .color(ink)) } else { stroke(context, Path(bent: piece), ink, wide) }
       }
@@ -382,7 +401,9 @@ struct LensDots: View, Animatable {
       return drawing.lines.indices.compactMap { n in
         guard only == nil || only == n, let y = height(n) else { return nil }
         let hard: Double? = part.inks.indices.contains(n) ? part.inks[n] : nil
-        return One(id: n, x: place, y: y, ink: LensInk.of(hard, scheme), size: n == 0 ? 15 : 12)
+        // (where the line changes colour, what’s on it is the colour it is there)
+        let its: Double? = part.mark == .curve && n == 0 ? stop.ink ?? hard : hard
+        return One(id: n, x: place, y: y, ink: LensInk.of(its, scheme), size: n == 0 ? 15 : 12)
       }
     case .ribbon:
       guard let y = height(2) else { return [] }

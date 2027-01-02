@@ -4,6 +4,7 @@ import Foundation
 /// and every place a finger can land on is here already.
 enum DeepMore: Equatable {
   case chart(DeepPart), say(DeepSayPart), facts(DeepFactsPart), split(DeepSplitPart), days(DeepDaysPart), bests(DeepBestsPart), table(DeepTablePart), ask(AskOnePart), rows(LongPart), month(DeepMonthPart), write(DeepWritePart)
+  case world(WorldPart), joined(JoinedPart)
 
   static func read(_ kind: String, from decoder: Decoder) throws -> DeepMore? {
     switch kind {
@@ -18,6 +19,8 @@ enum DeepMore: Equatable {
     case "rows": return .rows(try LongPart(from: decoder))
     case "deepMonth": return .month(try DeepMonthPart(from: decoder).sound(decoder))
     case "deepWrite": return .write(try DeepWritePart(from: decoder).sound(decoder))
+    case "world": return .world(try WorldPart(from: decoder))
+    case "joined": return .joined(try JoinedPart(from: decoder))
     default: return nil
     }
   }

@@ -1,0 +1,958 @@
+{
+ "at": "/astra/ride",
+ "title": "Great Divide",
+ "look": "plain",
+ "up": {
+  "href": "/astra",
+  "label": "Astra"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More for this ride",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "like",
+     "label": "Put it in your favourites",
+     "glyph": "star"
+    },
+    {
+     "id": "open:route",
+     "label": "How the route’s ridden",
+     "glyph": "route"
+    },
+    {
+     "id": "open:with",
+     "label": "Who you ride with",
+     "glyph": "people"
+    },
+    {
+     "id": "open:tours",
+     "label": "Challenges and tours",
+     "glyph": "flag"
+    },
+    {
+     "id": "open:own",
+     "label": "Your own roads",
+     "glyph": "map"
+    },
+    {
+     "id": "open:preview",
+     "label": "Look along the road",
+     "glyph": "video"
+    },
+    {
+     "id": "open:devices",
+     "label": "Trainer and sensors",
+     "glyph": "gauge"
+    },
+    {
+     "id": "open:display",
+     "label": "Weather, sound and display",
+     "glyph": "weather"
+    },
+    {
+     "id": "open:garage",
+     "label": "Garage",
+     "glyph": "bike"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "world",
+   "k": "world",
+   "title": "Great Divide",
+   "text": "188 km, 7,526 m"
+  },
+  {
+   "id": "road",
+   "k": "deep",
+   "mark": "curve",
+   "name": "The hills of Great Divide",
+   "inks": [
+    0.4
+   ],
+   "stops": [
+    {
+     "id": "at:0",
+     "at": 0,
+     "values": [
+      0.06
+     ],
+     "ink": 1,
+     "top": "29 km at 6.5%",
+     "foot": "0 km",
+     "figs": [],
+     "said": "The start. On a climb of 29 km, 6.5% on average. 9% up here"
+    },
+    {
+     "id": "at:1",
+     "at": 0.015625,
+     "values": [
+      0.168
+     ],
+     "ink": 1,
+     "top": "29 km at 6.5%",
+     "foot": "2.9 km",
+     "figs": [],
+     "said": "2.9 km in. On a climb of 29 km, 6.5% on average. 9% up here"
+    },
+    {
+     "id": "at:2",
+     "at": 0.03125,
+     "values": [
+      0.277
+     ],
+     "ink": 1,
+     "top": "29 km at 6.5%",
+     "foot": "5.9 km",
+     "figs": [],
+     "said": "5.9 km in. On a climb of 29 km, 6.5% on average. 8.9% up here"
+    },
+    {
+     "id": "at:3",
+     "at": 0.046875,
+     "values": [
+      0.383
+     ],
+     "ink": 1,
+     "top": "29 km at 6.5%",
+     "foot": "8.8 km",
+     "figs": [],
+     "said": "8.8 km in. On a climb of 29 km, 6.5% on average. 7.4% up here"
+    },
+    {
+     "id": "at:4",
+     "at": 0.0625,
+     "values": [
+      0.455
+     ],
+     "ink": 1,
+     "top": "29 km at 6.5%",
+     "foot": "12 km",
+     "figs": [],
+     "said": "12 km in. On a climb of 29 km, 6.5% on average. 6.4% up here"
+    },
+    {
+     "id": "at:5",
+     "at": 0.078125,
+     "values": [
+      0.536
+     ],
+     "ink": 1,
+     "top": "29 km at 6.5%",
+     "foot": "15 km",
+     "figs": [],
+     "said": "15 km in. On a climb of 29 km, 6.5% on average. 6.4% up here"
+    },
+    {
+     "id": "at:6",
+     "at": 0.09375,
+     "values": [
+      0.61
+     ],
+     "ink": 0.989,
+     "top": "29 km at 6.5%",
+     "foot": "18 km",
+     "figs": [],
+     "said": "18 km in. On a climb of 29 km, 6.5% on average. 5.9% up here"
+    },
+    {
+     "id": "at:7",
+     "at": 0.109375,
+     "values": [
+      0.678
+     ],
+     "ink": 0.955,
+     "top": "29 km at 6.5%",
+     "foot": "21 km",
+     "figs": [],
+     "said": "21 km in. On a climb of 29 km, 6.5% on average. 5.6% up here"
+    },
+    {
+     "id": "at:8",
+     "at": 0.125,
+     "values": [
+      0.744
+     ],
+     "ink": 0.93,
+     "top": "29 km at 6.5%",
+     "foot": "24 km",
+     "figs": [],
+     "said": "24 km in. On a climb of 29 km, 6.5% on average. 5.3% up here"
+    },
+    {
+     "id": "at:9",
+     "at": 0.140625,
+     "values": [
+      0.805
+     ],
+     "ink": 0.826,
+     "top": "29 km at 6.5%",
+     "foot": "26 km",
+     "figs": [],
+     "said": "26 km in. On a climb of 29 km, 6.5% on average. 4.3% up here"
+    },
+    {
+     "id": "at:10",
+     "at": 0.15625,
+     "values": [
+      0.846
+     ],
+     "ink": 0.356,
+     "top": "29 km at 6.5%",
+     "foot": "29 km",
+     "figs": [],
+     "said": "29 km in. On a climb of 29 km, 6.5% on average. Flat here"
+    },
+    {
+     "id": "at:11",
+     "at": 0.171875,
+     "values": [
+      0.795
+     ],
+     "ink": 0.792,
+     "top": "2.9 km at 12%",
+     "foot": "32 km",
+     "figs": [],
+     "said": "32 km in. On a climb of 2.9 km, 12% on average. 3.9% up here"
+    },
+    {
+     "id": "at:12",
+     "at": 0.1875,
+     "values": [
+      0.94
+     ],
+     "ink": 0.847,
+     "top": "2.9 km at 12%",
+     "foot": "35 km",
+     "figs": [],
+     "said": "35 km in. On a climb of 2.9 km, 12% on average. 4.5% up here"
+    },
+    {
+     "id": "at:13",
+     "at": 0.203125,
+     "values": [
+      0.902
+     ],
+     "ink": 0,
+     "top": "6.6% down",
+     "foot": "38 km",
+     "figs": [],
+     "said": "38 km in. 6.6% down here"
+    },
+    {
+     "id": "at:14",
+     "at": 0.21875,
+     "values": [
+      0.781
+     ],
+     "ink": 0,
+     "top": "9.9% down",
+     "foot": "41 km",
+     "figs": [],
+     "said": "41 km in. 9.9% down here"
+    },
+    {
+     "id": "at:15",
+     "at": 0.234375,
+     "values": [
+      0.665
+     ],
+     "ink": 0,
+     "top": "10% down",
+     "foot": "44 km",
+     "figs": [],
+     "said": "44 km in. 10% down here"
+    },
+    {
+     "id": "at:16",
+     "at": 0.25,
+     "values": [
+      0.533
+     ],
+     "ink": 0,
+     "top": "11% down",
+     "foot": "47 km",
+     "figs": [],
+     "said": "47 km in. 11% down here"
+    },
+    {
+     "id": "at:17",
+     "at": 0.265625,
+     "values": [
+      0.401
+     ],
+     "ink": 0,
+     "top": "11% down",
+     "foot": "50 km",
+     "figs": [],
+     "said": "50 km in. 11% down here"
+    },
+    {
+     "id": "at:18",
+     "at": 0.28125,
+     "values": [
+      0.263
+     ],
+     "ink": 0,
+     "top": "12% down",
+     "foot": "53 km",
+     "figs": [],
+     "said": "53 km in. 12% down here"
+    },
+    {
+     "id": "at:19",
+     "at": 0.296875,
+     "values": [
+      0.124
+     ],
+     "ink": 0,
+     "top": "6.2% down",
+     "foot": "56 km",
+     "figs": [],
+     "said": "56 km in. 6.2% down here"
+    },
+    {
+     "id": "at:20",
+     "at": 0.3125,
+     "values": [
+      0.115
+     ],
+     "ink": 0.801,
+     "top": "24 km at 7.4%",
+     "foot": "59 km",
+     "figs": [],
+     "said": "59 km in. On a climb of 24 km, 7.4% on average. 4% up here"
+    },
+    {
+     "id": "at:21",
+     "at": 0.328125,
+     "values": [
+      0.221
+     ],
+     "ink": 1,
+     "top": "24 km at 7.4%",
+     "foot": "62 km",
+     "figs": [],
+     "said": "62 km in. On a climb of 24 km, 7.4% on average. 8.7% up here"
+    },
+    {
+     "id": "at:22",
+     "at": 0.34375,
+     "values": [
+      0.323
+     ],
+     "ink": 1,
+     "top": "24 km at 7.4%",
+     "foot": "65 km",
+     "figs": [],
+     "said": "65 km in. On a climb of 24 km, 7.4% on average. 8.2% up here"
+    },
+    {
+     "id": "at:23",
+     "at": 0.359375,
+     "values": [
+      0.418
+     ],
+     "ink": 1,
+     "top": "24 km at 7.4%",
+     "foot": "68 km",
+     "figs": [],
+     "said": "68 km in. On a climb of 24 km, 7.4% on average. 8.2% up here"
+    },
+    {
+     "id": "at:24",
+     "at": 0.375,
+     "values": [
+      0.52
+     ],
+     "ink": 1,
+     "top": "24 km at 7.4%",
+     "foot": "71 km",
+     "figs": [],
+     "said": "71 km in. On a climb of 24 km, 7.4% on average. 8.2% up here"
+    },
+    {
+     "id": "at:25",
+     "at": 0.390625,
+     "values": [
+      0.614
+     ],
+     "ink": 1,
+     "top": "24 km at 7.4%",
+     "foot": "74 km",
+     "figs": [],
+     "said": "74 km in. On a climb of 24 km, 7.4% on average. 7.6% up here"
+    },
+    {
+     "id": "at:26",
+     "at": 0.40625,
+     "values": [
+      0.702
+     ],
+     "ink": 0.736,
+     "top": "24 km at 7.4%",
+     "foot": "77 km",
+     "figs": [],
+     "said": "77 km in. On a climb of 24 km, 7.4% on average. 3.4% up here"
+    },
+    {
+     "id": "at:27",
+     "at": 0.421875,
+     "values": [
+      0.694
+     ],
+     "ink": 0.899,
+     "top": "24 km at 7.4%",
+     "foot": "79 km",
+     "figs": [],
+     "said": "79 km in. On a climb of 24 km, 7.4% on average. 5% up here"
+    },
+    {
+     "id": "at:28",
+     "at": 0.4375,
+     "values": [
+      0.822
+     ],
+     "ink": 0.67,
+     "top": "24 km at 7.4%",
+     "foot": "82 km",
+     "figs": [],
+     "said": "82 km in. On a climb of 24 km, 7.4% on average. 2.7% up here"
+    },
+    {
+     "id": "at:29",
+     "at": 0.453125,
+     "values": [
+      0.76
+     ],
+     "ink": 0,
+     "top": "7.6% down",
+     "foot": "85 km",
+     "figs": [],
+     "said": "85 km in. 7.6% down here"
+    },
+    {
+     "id": "at:30",
+     "at": 0.46875,
+     "values": [
+      0.64
+     ],
+     "ink": 0,
+     "top": "9.8% down",
+     "foot": "88 km",
+     "figs": [],
+     "said": "88 km in. 9.8% down here"
+    },
+    {
+     "id": "at:31",
+     "at": 0.484375,
+     "values": [
+      0.525
+     ],
+     "ink": 0,
+     "top": "10% down",
+     "foot": "91 km",
+     "figs": [],
+     "said": "91 km in. 10% down here"
+    },
+    {
+     "id": "at:32",
+     "at": 0.5,
+     "values": [
+      0.396
+     ],
+     "ink": 0,
+     "top": "11% down",
+     "foot": "94 km",
+     "figs": [],
+     "said": "94 km in. 11% down here"
+    },
+    {
+     "id": "at:33",
+     "at": 0.515625,
+     "values": [
+      0.263
+     ],
+     "ink": 0,
+     "top": "11% down",
+     "foot": "97 km",
+     "figs": [],
+     "said": "97 km in. 11% down here"
+    },
+    {
+     "id": "at:34",
+     "at": 0.53125,
+     "values": [
+      0.13
+     ],
+     "ink": 0,
+     "top": "8.5% down",
+     "foot": "100 km",
+     "figs": [],
+     "said": "100 km in. 8.5% down here"
+    },
+    {
+     "id": "at:35",
+     "at": 0.546875,
+     "values": [
+      0.06
+     ],
+     "ink": 0.305,
+     "top": "18 km at 6.1%",
+     "foot": "103 km",
+     "figs": [],
+     "said": "103 km in. On a climb of 18 km, 6.1% on average. 1% down here"
+    },
+    {
+     "id": "at:36",
+     "at": 0.5625,
+     "values": [
+      0.107
+     ],
+     "ink": 0.969,
+     "top": "18 km at 6.1%",
+     "foot": "106 km",
+     "figs": [],
+     "said": "106 km in. On a climb of 18 km, 6.1% on average. 5.7% up here"
+    },
+    {
+     "id": "at:37",
+     "at": 0.578125,
+     "values": [
+      0.196
+     ],
+     "ink": 1,
+     "top": "18 km at 6.1%",
+     "foot": "109 km",
+     "figs": [],
+     "said": "109 km in. On a climb of 18 km, 6.1% on average. 7% up here"
+    },
+    {
+     "id": "at:38",
+     "at": 0.59375,
+     "values": [
+      0.274
+     ],
+     "ink": 1,
+     "top": "18 km at 6.1%",
+     "foot": "112 km",
+     "figs": [],
+     "said": "112 km in. On a climb of 18 km, 6.1% on average. 6.7% up here"
+    },
+    {
+     "id": "at:39",
+     "at": 0.609375,
+     "values": [
+      0.357
+     ],
+     "ink": 1,
+     "top": "18 km at 6.1%",
+     "foot": "115 km",
+     "figs": [],
+     "said": "115 km in. On a climb of 18 km, 6.1% on average. 6.5% up here"
+    },
+    {
+     "id": "at:40",
+     "at": 0.625,
+     "values": [
+      0.431
+     ],
+     "ink": 0.981,
+     "top": "18 km at 6.1%",
+     "foot": "118 km",
+     "figs": [],
+     "said": "118 km in. On a climb of 18 km, 6.1% on average. 5.8% up here"
+    },
+    {
+     "id": "at:41",
+     "at": 0.640625,
+     "values": [
+      0.496
+     ],
+     "ink": 0.556,
+     "top": "18 km at 6.1%",
+     "foot": "121 km",
+     "figs": [],
+     "said": "121 km in. On a climb of 18 km, 6.1% on average. 1.6% up here"
+    },
+    {
+     "id": "at:42",
+     "at": 0.65625,
+     "values": [
+      0.469
+     ],
+     "ink": 0.716,
+     "top": "2.9 km at 8.6%",
+     "foot": "124 km",
+     "figs": [],
+     "said": "124 km in. On a climb of 2.9 km, 8.6% on average. 3.2% up here"
+    },
+    {
+     "id": "at:43",
+     "at": 0.671875,
+     "values": [
+      0.572
+     ],
+     "ink": 0.393,
+     "top": "2.9 km at 8.6%",
+     "foot": "127 km",
+     "figs": [],
+     "said": "127 km in. On a climb of 2.9 km, 8.6% on average. Flat here"
+    },
+    {
+     "id": "at:44",
+     "at": 0.6875,
+     "values": [
+      0.467
+     ],
+     "ink": 0,
+     "top": "8.5% down",
+     "foot": "130 km",
+     "figs": [],
+     "said": "130 km in. 8.5% down here"
+    },
+    {
+     "id": "at:45",
+     "at": 0.703125,
+     "values": [
+      0.369
+     ],
+     "ink": 0,
+     "top": "8.6% down",
+     "foot": "132 km",
+     "figs": [],
+     "said": "132 km in. 8.6% down here"
+    },
+    {
+     "id": "at:46",
+     "at": 0.71875,
+     "values": [
+      0.26
+     ],
+     "ink": 0,
+     "top": "9.4% down",
+     "foot": "135 km",
+     "figs": [],
+     "said": "135 km in. 9.4% down here"
+    },
+    {
+     "id": "at:47",
+     "at": 0.734375,
+     "values": [
+      0.144
+     ],
+     "ink": 0,
+     "top": "8.3% down",
+     "foot": "138 km",
+     "figs": [],
+     "said": "138 km in. 8.3% down here"
+    },
+    {
+     "id": "at:48",
+     "at": 0.75,
+     "values": [
+      0.06
+     ],
+     "ink": 0.203,
+     "top": "26 km at 5.5%",
+     "foot": "141 km",
+     "figs": [],
+     "said": "141 km in. On a climb of 26 km, 5.5% on average. 2% down here"
+    },
+    {
+     "id": "at:49",
+     "at": 0.765625,
+     "values": [
+      0.096
+     ],
+     "ink": 0.954,
+     "top": "26 km at 5.5%",
+     "foot": "144 km",
+     "figs": [],
+     "said": "144 km in. On a climb of 26 km, 5.5% on average. 5.5% up here"
+    },
+    {
+     "id": "at:50",
+     "at": 0.78125,
+     "values": [
+      0.193
+     ],
+     "ink": 1,
+     "top": "26 km at 5.5%",
+     "foot": "147 km",
+     "figs": [],
+     "said": "147 km in. On a climb of 26 km, 5.5% on average. 7.9% up here"
+    },
+    {
+     "id": "at:51",
+     "at": 0.796875,
+     "values": [
+      0.285
+     ],
+     "ink": 1,
+     "top": "26 km at 5.5%",
+     "foot": "150 km",
+     "figs": [],
+     "said": "150 km in. On a climb of 26 km, 5.5% on average. 7.1% up here"
+    },
+    {
+     "id": "at:52",
+     "at": 0.8125,
+     "values": [
+      0.364
+     ],
+     "ink": 1,
+     "top": "26 km at 5.5%",
+     "foot": "153 km",
+     "figs": [],
+     "said": "153 km in. On a climb of 26 km, 5.5% on average. 6.5% up here"
+    },
+    {
+     "id": "at:53",
+     "at": 0.828125,
+     "values": [
+      0.441
+     ],
+     "ink": 1,
+     "top": "26 km at 5.5%",
+     "foot": "156 km",
+     "figs": [],
+     "said": "156 km in. On a climb of 26 km, 5.5% on average. 6.3% up here"
+    },
+    {
+     "id": "at:54",
+     "at": 0.84375,
+     "values": [
+      0.514
+     ],
+     "ink": 0.976,
+     "top": "26 km at 5.5%",
+     "foot": "159 km",
+     "figs": [],
+     "said": "159 km in. On a climb of 26 km, 5.5% on average. 5.8% up here"
+    },
+    {
+     "id": "at:55",
+     "at": 0.859375,
+     "values": [
+      0.58
+     ],
+     "ink": 0.646,
+     "top": "26 km at 5.5%",
+     "foot": "162 km",
+     "figs": [],
+     "said": "162 km in. On a climb of 26 km, 5.5% on average. 2.5% up here"
+    },
+    {
+     "id": "at:56",
+     "at": 0.875,
+     "values": [
+      0.574
+     ],
+     "ink": 0.721,
+     "top": "26 km at 5.5%",
+     "foot": "165 km",
+     "figs": [],
+     "said": "165 km in. On a climb of 26 km, 5.5% on average. 3.2% up here"
+    },
+    {
+     "id": "at:57",
+     "at": 0.890625,
+     "values": [
+      0.657
+     ],
+     "ink": 0.276,
+     "top": "26 km at 5.5%",
+     "foot": "168 km",
+     "figs": [],
+     "said": "168 km in. On a climb of 26 km, 5.5% on average. 1.2% down here"
+    },
+    {
+     "id": "at:58",
+     "at": 0.90625,
+     "values": [
+      0.544
+     ],
+     "ink": 0,
+     "top": "9% down",
+     "foot": "171 km",
+     "figs": [],
+     "said": "171 km in. 9% down here"
+    },
+    {
+     "id": "at:59",
+     "at": 0.921875,
+     "values": [
+      0.441
+     ],
+     "ink": 0,
+     "top": "9% down",
+     "foot": "174 km",
+     "figs": [],
+     "said": "174 km in. 9% down here"
+    },
+    {
+     "id": "at:60",
+     "at": 0.9375,
+     "values": [
+      0.327
+     ],
+     "ink": 0,
+     "top": "9.9% down",
+     "foot": "177 km",
+     "figs": [],
+     "said": "177 km in. 9.9% down here"
+    },
+    {
+     "id": "at:61",
+     "at": 0.953125,
+     "values": [
+      0.203
+     ],
+     "ink": 0,
+     "top": "10% down",
+     "foot": "180 km",
+     "figs": [],
+     "said": "180 km in. 10% down here"
+    },
+    {
+     "id": "at:62",
+     "at": 0.96875,
+     "values": [
+      0.078
+     ],
+     "ink": 0,
+     "top": "6% down",
+     "foot": "183 km",
+     "figs": [],
+     "said": "183 km in. 6% down here"
+    },
+    {
+     "id": "at:63",
+     "at": 0.984375,
+     "values": [
+      0.06
+     ],
+     "ink": 0.322,
+     "top": "0.8% down",
+     "foot": "185 km",
+     "figs": [],
+     "said": "185 km in. 0.8% down here"
+    },
+    {
+     "id": "at:64",
+     "at": 1,
+     "values": [
+      0.06
+     ],
+     "ink": 0.4,
+     "top": "Flat",
+     "foot": "188 km",
+     "figs": [],
+     "said": "188 km in. Flat here"
+    }
+   ],
+   "rest": "at:5",
+   "axis": [],
+   "figs": [],
+   "title": "6 climbs. The hardest is 29 km at 6.5%",
+   "runs": "both",
+   "tall": 190,
+   "scale": {
+    "low": 0,
+    "high": 2157,
+    "unit": "metres up"
+   }
+  },
+  {
+   "id": "road:acts",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "route",
+     "label": "Choose another road",
+     "glyph": "route"
+    }
+   ]
+  },
+  {
+   "id": "with",
+   "k": "joined",
+   "items": [
+    {
+     "id": "kit:trainer",
+     "title": "Trainer",
+     "end": "Not joined",
+     "on": false,
+     "press": "kit:trainer",
+     "said": "Trainer, Hollin 2, Not joined"
+    },
+    {
+     "id": "kit:heart",
+     "title": "Heart strap",
+     "end": "Not joined",
+     "on": false,
+     "press": "kit:heart",
+     "said": "Heart strap, Strap 8, Not joined"
+    },
+    {
+     "id": "bike",
+     "title": "Your bike",
+     "end": "Road",
+     "press": "open:garage",
+     "said": "Your bike, Road",
+     "bike": "#8d98a8"
+    },
+    {
+     "id": "feel",
+     "title": "How it should feel",
+     "end": "Real hills",
+     "press": "feel",
+     "said": "How it should feel, real hills"
+    },
+    {
+     "id": "with",
+     "title": "Ride with",
+     "end": "On my own",
+     "press": "open:with",
+     "said": "Ride with, On my own"
+    }
+   ]
+  },
+  {
+   "id": "look",
+   "k": "say",
+   "text": "With no trainer your watts are made up, and the ride isn’t saved.",
+   "quiet": true
+  },
+  {
+   "id": "weigh",
+   "k": "list",
+   "rows": [
+    {
+     "id": "weigh",
+     "title": "Say what you weigh",
+     "detail": "Until then, how fast you climb is a guess.",
+     "glyph": "person",
+     "href": "/fitness/numbers"
+    }
+   ]
+  },
+  {
+   "id": "foot",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "ride",
+     "label": "Ride",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}
