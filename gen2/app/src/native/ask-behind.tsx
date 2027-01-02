@@ -15,7 +15,7 @@ import type { Maker, MakerProps } from './made.ts';
 import { devicePage, earlierPage, memoryPage, only } from './near-ask.ts';
 import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => { const Of = p.at === '/ask/earlier' ? Earlier : p.at === '/ask/memory' ? Memory : p.at === '/ask/device' ? Device : Talked; return deep14() && me.value && !Object.keys(p.query).length ? <Of key={p.at} {...p} /> : <Not say={p.say} wait={false} />; };
+const Page: Maker = (p) => { const Of = p.at === '/ask/earlier' ? Earlier : p.at === '/ask/memory' ? Memory : p.at === '/ask/device' ? Device : Talked; return deep14() && me.value ? <Of key={p.at} {...p} /> : <Not say={p.say} wait={false} />; };
 export default Page;
 
 function Earlier({ at, say }: MakerProps) {

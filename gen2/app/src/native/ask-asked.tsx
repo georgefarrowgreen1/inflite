@@ -23,7 +23,7 @@ import type { Page as Said } from './page-bits.ts';
 import type { Does } from './made.ts';
 import { Not, sheet, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => { const what = p.at.split('/')[2], Of = what === 'job' ? Reads : what === 'left' ? Left : what === 'like' ? Like : More; return deep14() && me.value && (what === 'job' || !Object.keys(p.query).length) ? <Of key={p.at + (p.query.to ?? '') + (p.query.start ?? '')} {...p} /> : <Not say={p.say} wait={false} />; };
+const Page: Maker = (p) => { const what = p.at.split('/')[2], Of = what === 'job' ? Reads : what === 'left' ? Left : what === 'like' ? Like : More; return deep14() && me.value ? <Of key={p.at + (p.query.to ?? '') + (p.query.start ?? '')} {...p} /> : <Not say={p.say} wait={false} />; };
 export default Page;
 const wrongOf = (e: { message: string } | null | undefined) => e ? { wrong: e.message } : {};
 function Says({ say, page, does }: Pick<MakerProps, 'say'> & { page: Said | undefined; does?: Does }) { usePaper(say, page, does ?? {}); return null; }

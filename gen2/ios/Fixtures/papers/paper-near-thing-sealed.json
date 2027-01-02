@@ -1,0 +1,36 @@
+{
+ "at": "/item/itm_1",
+ "title": "Sealed",
+ "look": "plain",
+ "hero": {
+  "sort": "task",
+  "glyph": "lock"
+ },
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "parts": [
+  {
+   "id": "whose",
+   "k": "say",
+   "text": "Only you can see it",
+   "quiet": true
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "menu:0",
+     "label": "Remove",
+     "glyph": "bin",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

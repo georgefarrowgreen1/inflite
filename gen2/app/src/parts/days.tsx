@@ -101,7 +101,7 @@ const Turn = ({ title, was, next, onTurn }: { title: string; was: string; next: 
 function Week({ day, space, hrefOf, onClose }: Omit<GlanceProps, 'by'>) {
   const { today } = useNow(), [from, set] = useState(mondayOf(day)), r = useDays({ from, to: addDays(from, 7) }, space), n = daysFrom(mondayOf(today), from) / 7;
   return <Sheet of="" title={n === 0 ? 'This week' : n === 1 ? 'Next week' : n === -1 ? 'Last week' : 'A week'} onClose={onClose}><Turn title={weekName(from, today)} was="The week before" next="The week after" onTurn={(by) => set(addDays(from, by * 7))} />
-    <Ready of={r} what="That week" lines={7}>{(d) => <Rows>{d.days.map((x) => <Row key={x.date} wrap title={dayName(x.date, today)} detail={sumUp(x)} href={hrefOf(x.date)} on={x.date === day} />)}</Rows>}</Ready></Sheet>;
+    <Ready of={r} what="That week" lines={7}>{(d) => <><span hidden data-week={d.days.map((x) => `${x.date}:${x.moments.length}`).join(' ')} /><Rows>{d.days.map((x) => <Row key={x.date} wrap title={dayName(x.date, today)} detail={sumUp(x)} href={hrefOf(x.date)} on={x.date === day} />)}</Rows></>}</Ready></Sheet>;
 }
 const HEADS = Array.from({ length: 7 }, (_, i) => { const long = weekdayName(addDays('2026-12-21', i)); return { long, short: long.slice(0, 1) }; });
 function MonthOf({ day, space, hrefOf, onClose }: Omit<GlanceProps, 'by'>) {

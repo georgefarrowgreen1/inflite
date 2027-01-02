@@ -11,6 +11,10 @@ struct NearMoreView: View {
     case .day(let its): NearDayView(part: its)
     case .warn(let its): NearWarnView(part: its)
     case .yes(let its): NearYesView(part: its)
+    case .way(let its): NearWayView(part: its)
+    case .add(let its): NearAddView(part: its)
+    case .order(let its): NearOrderView(part: its)
+    case .month(let its): NearMonthView(part: its, id: id)
     }
   }
 }

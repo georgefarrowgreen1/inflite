@@ -29,5 +29,21 @@ export interface NearYes {
   /** the day it's all in, as it would be: every one of them switched on, and what's there already. What's `was` is only where something's been moved from */
   day?: { title: string; says: string; ticks: { at: number; label: string }[]; blocks: { id: string; from: number; to: number; title: string; time: string; as: 'was' | 'will' | 'there' }[] };
 }
-export type NearParts = Of<'nearDay', NearDay> | Of<'nearWarn', NearWarn> | Of<'nearYes', NearYes>;
-export const NEAR_KINDS: readonly NearParts['k'][] = ['nearDay', 'nearWarn', 'nearYes'];
+/** The weather along a route, for every time there is to leave: what one's moved to is here already. */
+export interface NearWay {
+  /** how high it is, 0 to 1, evenly along it. None: it isn't known, and it's drawn flat */ heights: number[]; /** “46 km” */ far: string;
+  starts: { time: string; /** “back by 12:22” */ back: string; title: string; text?: string; /** what they'd miss, or that it's dark */ bad?: string; /** “24 km/h” and which way it blows to, in degrees from up */ wind?: string; to?: number;
+    /** how it meets them, from the start to the end of it */ spans: { to: number; as: 'against' | 'across' | 'behind' }[]; /** “11:20, 20 km, 6°” and “Wind against you” */ stops: { at: number; says: string; under: string }[]; sums: { as: 'against' | 'across' | 'behind'; value: string; label: string }[] }[];
+  /** the one it opens at, and the ride's own */ rest: number; own?: number; /** what's done with one: “Leave at” is said before its time. None: nothing is, from here */ press?: string; word?: string; busy?: true;
+}
+/** The day something's being put in, with what's on already and the new thing in it, to be moved up and down. Each end is told as `HH:MM`, as its own field would be. */
+export interface NearAdd {
+  /** “Monday 28 December” */ day: string; /** in hours from its midnight: one that ends the next day goes past 24 */ from: number; to: number; title: string; there: { id: string; title: string; time: string; from: number; to: number }[];
+  /** “Nothing else is on then.” Not said when something is: the sheet says what */ free?: string; press: { from: string; to: string }; wait?: true;
+}
+/** Things in the order someone wants them, each with a switch where it can be turned off. One that's put down somewhere else is told as `id:place`, where the place is among those that can be moved. */
+export interface NearOrder { press: string; items: { id: string; title: string; detail?: string; turn?: { id: string; on: boolean; off?: boolean }; /** it's off, so it has no place */ still?: true; act?: Act }[] }
+/** A month to pick a day from, or a week of one. What's pressed is told by the part's own id, with the day's. */
+export interface NearMonth { heads: string[]; weeks: { id: string; /** “26” */ n: string; /** all of it in words */ said: string; /** how much is on it, 0 to 3 */ many: number; today?: true; on?: true; /** it's another month's */ out?: true }[][] }
+export type NearParts = Of<'nearDay', NearDay> | Of<'nearWarn', NearWarn> | Of<'nearYes', NearYes> | Of<'nearWay', NearWay> | Of<'nearAdd', NearAdd> | Of<'nearOrder', NearOrder> | Of<'nearMonth', NearMonth>;
+export const NEAR_KINDS: readonly NearParts['k'][] = ['nearDay', 'nearWarn', 'nearYes', 'nearWay', 'nearAdd', 'nearOrder', 'nearMonth'];

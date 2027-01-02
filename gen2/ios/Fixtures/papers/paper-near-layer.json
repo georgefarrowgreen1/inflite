@@ -1,0 +1,188 @@
+{
+ "at": "/weather/map",
+ "title": "4°",
+ "says": "Temperature. Whitby.",
+ "look": "plain",
+ "up": {
+  "href": "/weather/map",
+  "label": "Rain map"
+ },
+ "acts": [
+  {
+   "id": "again",
+   "label": "Look again",
+   "glyph": "repeat"
+  },
+  {
+   "id": "made",
+   "label": "Where the map comes from",
+   "glyph": "note"
+  }
+ ],
+ "parts": [
+  {
+   "id": "layer",
+   "k": "choose",
+   "label": "What the map shows",
+   "on": "temp",
+   "items": [
+    {
+     "id": "rain",
+     "label": "Rain"
+    },
+    {
+     "id": "temp",
+     "label": "Temperature"
+    },
+    {
+     "id": "wind",
+     "label": "Wind"
+    },
+    {
+     "id": "gust",
+     "label": "Gusts"
+    },
+    {
+     "id": "aq",
+     "label": "Air"
+    },
+    {
+     "id": "uv",
+     "label": "UV"
+    }
+   ]
+  },
+  {
+   "id": "rain",
+   "k": "rain",
+   "place": "Whitby",
+   "lat": 54.486,
+   "lon": -0.613,
+   "box": {
+    "north": 56,
+    "south": 53,
+    "west": -3,
+    "east": 1
+   },
+   "steps": [
+    {
+     "time": "Now",
+     "says": "4°, temperature",
+     "high": 0.12,
+     "how": 1,
+     "pic": "rain:0:0",
+     "ink": "323c46",
+     "mark": "Now"
+    },
+    {
+     "time": "10:00",
+     "says": "5°, temperature",
+     "high": 0.18,
+     "how": 1,
+     "pic": "rain:0:1",
+     "ink": "37414b"
+    },
+    {
+     "time": "11:00",
+     "says": "5°, temperature",
+     "high": 0.23,
+     "how": 1,
+     "pic": "rain:0:2",
+     "ink": "3c4650"
+    },
+    {
+     "time": "12:00",
+     "says": "6°, temperature",
+     "high": 0.29,
+     "how": 1,
+     "pic": "rain:0:3",
+     "ink": "414b55"
+    },
+    {
+     "time": "13:00",
+     "says": "6°, temperature",
+     "high": 0.34,
+     "how": 1,
+     "pic": "rain:0:4",
+     "ink": "46505a",
+     "mark": "13:00"
+    },
+    {
+     "time": "14:00",
+     "says": "7°, temperature",
+     "high": 0.4,
+     "how": 1,
+     "pic": "rain:0:5",
+     "ink": "4b555f"
+    },
+    {
+     "time": "15:00",
+     "says": "7°, temperature",
+     "high": 0.45,
+     "how": 1,
+     "pic": "rain:0:6",
+     "ink": "505a64"
+    },
+    {
+     "time": "16:00",
+     "says": "8°, temperature",
+     "high": 0.51,
+     "how": 1,
+     "pic": "rain:0:7",
+     "ink": "555f69"
+    },
+    {
+     "time": "17:00",
+     "says": "8°, temperature",
+     "high": 0.56,
+     "how": 1,
+     "pic": "rain:0:8",
+     "ink": "5a646e",
+     "mark": "17:00"
+    },
+    {
+     "time": "18:00",
+     "says": "9°, temperature",
+     "high": 0.62,
+     "how": 1,
+     "pic": "rain:0:9",
+     "ink": "5f6973"
+    },
+    {
+     "time": "19:00",
+     "says": "9°, temperature",
+     "high": 0.67,
+     "how": 1,
+     "pic": "rain:0:10",
+     "ink": "646e78"
+    },
+    {
+     "time": "20:00",
+     "says": "10°, temperature",
+     "high": 0.73,
+     "how": 1,
+     "pic": "rain:0:11",
+     "ink": "69737d"
+    },
+    {
+     "time": "21:00",
+     "says": "10°, temperature",
+     "high": 0.78,
+     "how": 1,
+     "pic": "rain:0:12",
+     "ink": "6e7882",
+     "mark": "21:00"
+    }
+   ],
+   "others": [
+    {
+     "id": "plc_york",
+     "name": "York",
+     "lat": 53.96,
+     "lon": -1.08,
+     "href": "/weather/map?place=plc_york"
+    }
+   ]
+  }
+ ]
+}

@@ -150,6 +150,17 @@ saved. The page has the whole screen: no menu and no bar, and it’s left by its
 
 `SINCE14` in `paper.ts` has the paths with a maker only for it. An older app is given what it always was: the maker isn’t asked, and the page is read. A path that had a maker before 14 (`/fitness/heart`, `/fitness/plan`) stays out of it, and its maker asks `deep14()` itself.
 
+#### A day and what’s in it, Weather and Ask
+
+Theirs are the parts whose kinds begin `near` (`app/src/native/parts-near.ts`, `Sums/NearBits.swift`, one file each in `Parts/Near*View.swift`), from 14. What has one is laid out as the rebuilt pages are. All of them are `''` to what’s locked, but for a bill (`money`) and a kept message (`mail` or `chats`).
+
+- **A day’s weather** (`nearDay`, `/weather/day/:day`): a finger along its hours turns the lake behind it (`scene.hours`). **A warning** (`nearWarn`, `/weather?warning=ID`): under its issuer’s name there’s nothing but its issuer’s words.
+- **The weather along a route** (`nearWay`): every time there is to leave is in it, so moving the time asks for nothing. It’s the web’s own sheet (`screens/fitness/routes/weather.tsx`), drawn by `native/way-weather.tsx`.
+- **What waits for a yes** (`nearYes`, `/ask/plan/:id`, and `/ask` itself in the middle of a conversation, `native/near-talk.ts`): each thing with its switch, as it is and as it would be. A yes is the page’s `yes:go`, and it never covers something that isn’t written there.
+- **Put in by hand**: `nearAdd` is the day a new thing goes in, over the rows of the web’s own form, and tells that form’s own fields. `nearOrder` is a list in the order somebody wants. `nearMonth` is a month to pick a day from.
+- **The map’s other layers** (`/weather/map?whole=1`): the `rain` part again, each step with its own `ink`, and a `choose` for which. The pictures are made by `native/layer-frames.ts` from what the web’s map asks for.
+- **A part over a sheet that’s read**: a sheet says `data-near="NAME"` on something inside it, with `keepOwn` in `native/near-over.ts`, or `native/near-adds.ts` knows it by what’s on it. The rest of the sheet is read as any other is, so nothing that can be done in it is lost.
+
 ### The way in
 
 Signing in shows at whatever address somebody was going to, so it isn’t one of the paths. While it’s there and `can.native` is 2, the page says a paper at

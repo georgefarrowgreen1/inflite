@@ -241,17 +241,25 @@ export function linesOf({ acts, asks }: { acts: Act[]; asks: Record<string, stri
 }
 /** What this leaves to the web's own page: a plan that waits for a yes or has been done, with everything that goes with one; a key to open; and an answer from an earlier day. */
 export const leaves = (turns: readonly Turn[]): boolean => { const t = turns.at(-1); return turns.some((x) => x.offer?.state === 'open' || x.offer?.state === 'busy') || !!t && !!(t.offer || t.unlock || t.before || !t.busy && !t.answer && !t.wrong); };
+/** The last thing said has more to it than an answer: a plan, a key to open, an earlier day's, or it stopped before it got one. From 14 each has a page of the app's own (./near-talk.ts). */
+export const knotted = (t: Turn | undefined): boolean => !!t && leaves([t]);
+/** What's still waiting for a yes in this conversation. */
+export const undecided = (turns: readonly Turn[]): Turn[] => turns.filter((t) => t.offer?.state === 'open' || t.offer?.state === 'busy');
+export const waitingIn = (turns: readonly Turn[]): Part[] => turns.length ? [{ id: 'waiting', k: 'list', rows: turns.slice(-8).map((t) => ({ id: `front:${t.id}`, title: cut(t.offer!.title, 120), detail: 'Waiting for you', glyph: 'check', press: `front:${t.id}` })) }] : [];
 const BUSY = { looking: 'Looking', reading: 'Reading, on this device', thinking: 'Thinking, on this device' } as const, SEND = 'Ask';
 export interface State {
   turns: readonly Turn[]; /** what they typed, where it was asked in other words */ named: (turn: string) => string | undefined; /** of the last of them. Null: it couldn't be put together. Undefined: it hasn't been yet */ made?: Made | null;
   /** undefined: still being read */ openers?: readonly Own[]; /** waiting for a yes */ plans: readonly { id: string; title: string }[]; /** there are conversations from before */ past: boolean; /** what the shell says */ shell: Part[]; valley: (view: View, seen?: Seen) => Scene | undefined;
-  /** the app has the glass look (./here.ts), so what could be asked is lines with a glyph each, and there are two buttons at most */ glass?: boolean; /** and it was built from the ground up, so what was asked is over its answer */ whole?: boolean;
+  /** the app has the glass look (./here.ts), so what could be asked is lines with a glyph each, and there are two buttons at most */ glass?: boolean; /** and it was built from the ground up, so what was asked is over its answer */ whole?: boolean; /** and it has a page of its own for a plan (14), so one that's waiting further back is a row here */ deep?: boolean;
 }
 /** What's on the page as it stands, and what pressing each question on it asks. Null: the web's own page shows. */
 /** (something locked on this iPhone has to be opened first, and then it's asked again) */
 const trying = (wrong: string | undefined): Act[] => { const shut = AREAS.find((a) => wrong === `${LOCKED[a]}.`); return [shut ? openAct(shut) : { id: 'again', label: 'Try again' }]; };
-export function askPaper(s: State): { paper: Omit<Paper, 'at'>; asks: Record<string, string> } | null {
-  const t = s.turns.at(-1), look = 'full' as const, on = (view: View, seen?: Seen) => { const scene = s.valley(view, seen); return scene ? { scene } : {}; }, box = (hint: string, busy = false): Part => ({ id: 'ask', k: 'field', hint, send: SEND, ...(busy ? { busy } : {}) }), asks: Record<string, string> = {}; if (leaves(s.turns)) return null;
+/** (one that nothing could be made of is still said) */
+const BARE: Made = { menu: { topic: 'other', offers: [], must: [] }, picked: { parts: [], view: 'reeds' } };
+export function askPaper(given: State): { paper: Omit<Paper, 'at'>; asks: Record<string, string> } | null {
+  const s: State = given.deep && given.made === null ? { ...given, made: BARE } : given;
+  const t = s.turns.at(-1), look = 'full' as const, on = (view: View, seen?: Seen) => { const scene = s.valley(view, seen); return scene ? { scene } : {}; }, box = (hint: string, busy = false): Part => ({ id: 'ask', k: 'field', hint, send: SEND, ...(busy ? { busy } : {}) }), asks: Record<string, string> = {}; if (s.deep ? knotted(t) : leaves(s.turns)) return null;
   if (!t) { const first = (s.openers ?? []).map((x, i): Act => { asks[`open:${i}`] = x.as; return { id: `open:${i}`, label: x.line, ...(s.glass ? { glyph: signOf(x.as) } : {}) }; }); return { asks, paper: { title: 'What do you need?', look, ...on('low'), acts: [...(s.past ? [{ id: 'earlier', label: 'Earlier', glyph: 'clock', href: '/ask/earlier' }] : []), { id: 'memory', label: 'What Ask remembers', glyph: 'lock', href: '/ask/memory' }],
     parts: [...s.shell, ...(s.plans.length ? [{ id: 'plans', k: 'list', rows: s.plans.slice(0, 3).map((p) => ({ id: p.id, title: p.title, detail: 'Waiting for you', glyph: 'check', href: `/ask/plan/${p.id}` })) } satisfies Part] : []), ...(first.length ? [{ id: 'openers', k: 'acts', acts: first } satisfies Part] : []), box('Ask anything')] } }; }
   const asked = s.named(t.id) ?? t.asked, title = cut(cap(asked.trim()), 120), shell = s.shell.filter((p) => p.id !== 'offline'), acts: Act[] = [{ id: 'new', label: 'New conversation', glyph: 'plus' }]; if (t.answer && s.made === null) return null;
@@ -261,7 +269,7 @@ export function askPaper(s: State): { paper: Omit<Paper, 'at'>; asks: Record<str
   const was = s.turns.slice(0, -1).flatMap((x): Row[] => x.answer ? [{ id: `was:${x.id}`, title: cap(s.named(x.id) ?? x.asked), detail: headed(x.asked, x.answer.say).title }] : []), wrong = t.wrong ? [{ id: 'wrong', k: 'list', rows: [{ id: 'wrong', title: t.wrong, glyph: 'alert', tone: 'late', acts: trying(t.wrong) }] } satisfies Part] : [];
   // (what they said is at the side they say things from, over the answer to it)
   const asking: Part[] = s.whole ? [{ id: 'asked', k: 'say', text: title }] : [];
-  return { asks: nxt.asks, paper: { title: name, ...(said.says ? { says: said.says } : {}), look, ...on(picked.view, menu.seen), acts, parts: night ? [...asking, ...madeOf(s.made, {}), box('Ask something else')] : [...asking, ...(menu.warned ? [menu.warned] : []), ...shell, ...wrong, ...madeOf(s.made, { answer: said.part, detail: a.detail, foot: t.foot }).filter((p) => p !== menu.warned), ...(s.glass ? linesOf(nxt) : nxt.acts.length ? [{ id: 'acts', k: 'acts', acts: nxt.acts } satisfies Part] : []), ...(was.length ? [{ id: 'before', k: 'list', rows: was, fold: 'What you asked before' } satisfies Part] : []), box('Ask something else')] } };
+  return { asks: nxt.asks, paper: { title: name, ...(said.says ? { says: said.says } : {}), look, ...on(picked.view, menu.seen), acts, parts: night ? [...asking, ...madeOf(s.made, {}), box('Ask something else')] : [...asking, ...(menu.warned ? [menu.warned] : []), ...shell, ...wrong, ...madeOf(s.made, { answer: said.part, detail: a.detail, foot: t.foot }).filter((p) => p !== menu.warned), ...(s.glass ? linesOf(nxt) : nxt.acts.length ? [{ id: 'acts', k: 'acts', acts: nxt.acts } satisfies Part] : []), ...(s.deep ? waitingIn(undecided(s.turns)) : []), ...(was.length ? [{ id: 'before', k: 'list', rows: was, fold: 'What you asked before' } satisfies Part] : []), box('Ask something else')] } };
 }
 /** Whether the answer has a part of its own, as the page would draw it. */
 export const hasMore = (asked: string, a: Answer): boolean => !!under(headed(asked, wordsOf(a)).rest).part;

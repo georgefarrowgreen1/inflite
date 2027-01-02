@@ -16,9 +16,9 @@ import type { Act, Part, Row, Scene } from './paper.ts';
 export interface Asked {
   item: RouteItem; way: RouteWay | null; pace?: Pace; used: ReturnType<typeof usedFor>; /** their Fitness is here, so it can be recorded here */ ride: boolean; /** why they can't change it */ fixed: string | null; /** the space it's in, when it isn't theirs alone */ space?: string; /** there's somebody to share it with */ share: boolean; pinned: { label: string; glyph?: string }; u: Units; now: number; zone: string; notes: Part[];
   /** the day the weather was looked at for: the best times to leave, or why there are none */ when: { day: string; riding: Riding; best: Look[]; /** the ride that's planned with it, and could be moved */ mine: Item | null; credit: string } | string | null;
-  /** the app has the glass look (./here.ts): its climbs are drawn over the lake, with all that's said of them */ glass?: boolean; scene?: Scene; /** it's the new app: its map's what the page begins with, and its climbs are slid along */ whole?: boolean;
+  /** the app has the glass look (./here.ts): its climbs are drawn over the lake, with all that's said of them */ glass?: boolean; scene?: Scene; /** it's the new app: its map's what the page begins with, and its climbs are slid along */ whole?: boolean; /** and it has every time there is to leave as a sheet of its own (./way-weather.tsx) */ along?: boolean;
 }
-export type Press = { leave: string } | { move: string } | 'send' | 'plan' | 'change' | 'other' | 'copy' | 'share' | 'map' | 'pin' | 'rename' | 'remove';
+export type Press = { leave: string } | { move: string } | 'send' | 'plan' | 'change' | 'other' | 'copy' | 'share' | 'map' | 'pin' | 'rename' | 'remove' | 'along';
 /** As much of a line as is sent, in letters, and how many heights: the paper has a size it may be, and a phone's no wider. */
 const LINE = 120_000, HEIGHTS = 200;
 export function routePaper(a: Asked): { paper: Page; does: Record<string, Press> } {
@@ -29,12 +29,12 @@ export function routePaper(a: Asked): { paper: Page; does: Record<string, Press>
   if (!way) return { does, paper: { ...head, ...(said ? { says: said } : {}), look: 'plain', parts: [...a.notes, { id: 'noline', k: 'say', text: 'Only how long it is was kept, not where it goes, so there’s no line to draw.' }, ...(item.data.distance && item.data.distance >= 1000 && item.data.distance <= 300_000 ? acts('as-long', [{ id: 'as-long', label: 'Plan one as long', kind: 'go', glyph: 'route', href: `/fitness/routes/new?km=${Math.round(item.data.distance / 1000)}` }]) : []), ...used, ...more, ...shared, ...fixed] } };
 
   const land = landOf(way), n = way.heights ? Math.min(HEIGHTS, way.heights.length) : 0, w = a.when, ground = [groundSaid(way), roadsSaid(way), madeSaid(way.made)].filter(Boolean).join(' '), through = throughSaid(way);
-  const when: Part[] = !w ? [] : typeof w === 'string' ? quietly('when', w) : ((): Part[] => {
+  const any: Part[] = a.along ? list('weather', [{ id: 'weather', title: 'The weather along it', detail: 'The wind, the rain and every time to leave', glyph: 'wind', press: press('along', '').id }]) : [], when: Part[] = [...(!w ? [] : typeof w === 'string' ? quietly('when', w) : ((): Part[] => {
     const { riding: r, best, mine } = w, day = w.day === here ? '' : `${dayShort(w.day, here)} at `; return [...list('when', best.map((b, i): Row => {
       const c = clashOf(r, b), light = lightSaid(r, b), starts = new Date(b.start).toISOString(), its = mine && Date.parse(mine.starts!) === b.start, id = `leave:${b.time}`; if (!its) does[id] = mine ? { move: starts } : { leave: starts };
       return { id: `best:${b.time}`, title: cap(bestSaid(r, b, a.u)), detail: [c ? `You have ${c.title} at ${timeAt(r.along.zone, c.at)}.` : `${cap(backSaid(r, b))}.`, i ? '' : windSaid(b.parts, a.u), light].filter(Boolean).join(' '), glyph: b.wet ? 'rain' : 'sun', ...(its ? { chosen: true } : { acts: [{ id, label: mine ? `Move the ride to ${day}${b.time}` : `Plan a ride for ${day}${b.time}` }] }) };
     }), { title: `${best.length > 1 ? 'Best times to leave' : 'The best time to leave'}${w.day === here ? '' : ` ${/^t/.test(dayShort(w.day, here)) ? '' : 'on '}${dayShort(w.day, here)}`}` }), ...quietly('credit', w.credit)];
-  })();
+  })()), ...any];
   const stops = (title: string) => list('stops', (way.stops ?? []).map((s, i) => ({ id: `stop:${i}`, title: stopSaid(s), detail: whereSaid(s), glyph: s.kind === 'water' ? 'drop' : s.kind === 'bike' ? 'bike' : 'pin' })), { title }), climbs = land ? list('climbs', land.climbs.map((c, i) => ({ id: `climb:${i}`, title: `Climb ${i + 1}, ${climbName(c)}`, detail: climbSaid(c), glyph: 'up' })), { fold: count(land.climbs.length, 'climb') }) : [], long = distance(way.distance), up = way.climb === null ? 'Not known' : height(way.climb), lasts = lengthName(minutesOf(way.distance, way.climb, way.by, a.pace)), own = a.pace?.road || a.pace?.offroad;
   if (a.whole) {
     // (how steep it is there, over a place either side, as one reading's not enough to say)

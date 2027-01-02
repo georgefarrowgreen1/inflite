@@ -1,0 +1,78 @@
+{
+ "at": "/item/itm_1",
+ "title": "River loop",
+ "says": "Wednesday 23 December, 09:00 to 11:05",
+ "look": "plain",
+ "hero": {
+  "sort": "train",
+  "glyph": "bike"
+ },
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "parts": [
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "change",
+     "label": "Change",
+     "glyph": "edit"
+    }
+   ]
+  },
+  {
+   "id": "figures",
+   "k": "figures",
+   "items": [
+    {
+     "label": "Distance",
+     "value": "46 km"
+    },
+    {
+     "label": "Climbing",
+     "value": "410 m"
+    },
+    {
+     "label": "Time",
+     "value": "1 h 58 min"
+    }
+   ]
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:What you did",
+     "title": "Ride",
+     "detail": "What you did",
+     "glyph": "fitness"
+    }
+   ]
+  },
+  {
+   "id": "whose",
+   "k": "say",
+   "text": "Only you can see it",
+   "quiet": true
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "menu:0",
+     "label": "Remove",
+     "glyph": "bin",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

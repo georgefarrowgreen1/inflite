@@ -10,6 +10,8 @@ import { closeOver, coverOver } from './locks-over.tsx';
 import { inked, read as readAll, type Eyes, type Read } from './reader.ts';
 import { whole } from './here.ts';
 import { added } from './letter-add.ts';
+import './near-adds.ts';
+import { overDoes } from './near-over.ts';
 import { signed, tidied } from './tidy.ts';
 
 /** Where what's open over a page is said to be. */
@@ -53,7 +55,7 @@ export function reading(to: Reads): { now: () => void; soon: () => void; stop: (
   function look(): void {
     clearTimeout(due); due = undefined; was = performance.now(); const top = [...document.querySelectorAll<HTMLElement>(OPEN)].at(-1), studio = top?.matches(STUDIO) ? top : null, over = studio ? undefined : top, menu = over ? null : [...document.querySelectorAll<HTMLElement>(MENU)].find((x) => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
     const close = () => { closeOver(over!); }, under = over && coverOver(over);
-    if (under) to.over(under.paper, { ...under.does, close }); else if (over) { if (!over.matches(`.i-sheet, ${ENGINE}`)) to.over(false, {}); else { const r = read(over, eyes); if (r.lost.length) to.over(false, {}); else if (!r.waiting || r.parts.length) to.over(added(paperOf(r, { focus: focusOf(over, r) }), over), { ...r.does, close }); } }
+    if (under) to.over(under.paper, { ...under.does, close }); else if (over) { if (!over.matches(`.i-sheet, ${ENGINE}`)) to.over(false, {}); else { const r = read(over, eyes); if (r.lost.length) to.over(false, {}); else if (!r.waiting || r.parts.length) to.over(added(paperOf(r, { focus: focusOf(over, r) }), over), { ...r.does, ...overDoes(over), close }); } }
     else if (menu) { const r = read(menu, eyes); to.over({ ...paperOf(r, { menu: true }), title: menu.getAttribute('aria-label') ?? '' }, { ...r.does, close: () => { document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } }); } else to.over(null, {});
     if (!to.wanted()) return drawElsewhere(false); const pane = document.querySelector<HTMLElement>('#pane'), root = document.querySelector<HTMLElement>(`${STUDIO}[open]`) ?? (pane?.getClientRects().length ? pane : document.querySelector<HTMLElement>('#main')), path = location.pathname; if (path !== at) { at = path; since = was; } if (!root) return;
     const r = read(root, eyes); /* (the app draws the maps on a page that's its own) */ drawElsewhere(!r.lost.length); if (r.lost.length) return to.page(null, {}); const none = !r.parts.length;

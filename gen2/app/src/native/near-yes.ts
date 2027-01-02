@@ -58,7 +58,7 @@ function stripOf(all: Shown[], day: string, moments: readonly Moment[] | undefin
 }
 
 export interface YesAsked {
-  plan: Plan; offer: Offer; also: { of: Offer; on: string[]; from?: string }[]; here: Map<string, Item>; moments?: readonly Moment[]; clock: Clock; online: boolean; busy: boolean; unread: boolean; /** lines that run into something, by their ids, and what's said of each */ clash: string[]; heeds: string[];
+  plan: Pick<Plan, 'id' | 'checked'>; offer: Offer; also: { of: Offer; on: string[]; from?: string }[]; here: Map<string, Item>; moments?: readonly Moment[]; clock: Clock; online: boolean; busy: boolean; unread: boolean; /** lines that run into something, by their ids, and what's said of each */ clash: string[]; heeds: string[];
   /** who put it forward, and what they said of it */ by: string; words: string; under?: string; cut?: boolean; wrong?: string; notes?: Part[];
 }
 /** The corner's: it can be changed before it's said yes to. */
@@ -82,7 +82,7 @@ export function yesPage(a: YesAsked): Page {
   };
 }
 
-export interface DoneAsked { plan: Plan; offer: Offer; also: Offer[]; clock: Clock; online: boolean; busy: boolean; not: string[]; /** who to go back to */ back?: string; /** what it's asked once, after some yeses */ ask?: { title: string; text: string; yes: string; no: string }; wrong?: string; notes?: Part[] }
+export interface DoneAsked { offer: Offer; also: Offer[]; clock: Clock; online: boolean; busy: boolean; not: string[]; /** who to go back to */ back?: string; /** what it's asked once, after some yeses */ ask?: { title: string; text: string; yes: string; no: string }; wrong?: string; notes?: Part[] }
 /** What was done, and the way back. */
 export function donePage(a: DoneAsked): Page {
   const { offer: o, clock: c } = a, gone = o.state === 'gone', one = (x: Offer) => { const r = receiptOf(x.steps, c, x.id, x.on), left = x.plan ? x.plan.steps.length - x.steps.length : 0; return { title: x.state === 'undone' ? 'It’s been put back' : r.title, text: doneSaid(x, r.text, left, a.online), go: x.state === 'undone' ? undefined : r.go }; }, its = gone ? { title: 'This isn’t waiting any more', text: 'Nothing in it was done.', go: undefined } : one(o);

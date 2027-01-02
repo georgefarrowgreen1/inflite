@@ -20,7 +20,7 @@ import { AGAIN, lost } from './page-bits.ts';
 import type { Part } from './paper.ts';
 import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => deep14() && me.value && p.id && !Object.keys(p.query).length ? <One key={p.id} {...p} /> : <Not say={p.say} wait={false} />;
+const Page: Maker = (p) => deep14() && me.value && p.id ? <One key={p.id} {...p} /> : <Not say={p.say} wait={false} />;
 export default Page;
 type Say = Pick<MakerProps, 'say'> & { notes: Part[] };
 function One({ at, id, say }: MakerProps) {
@@ -39,7 +39,7 @@ function Waits({ say, notes, ...its }: OnePlan & Say) {
   const also = others.map((x) => ({ of: offerOf(x), on: d.ticked(x) })), ids = [...o.steps.map((s) => s.id), ...also.flatMap(({ of }) => of.steps.map((s) => `${of.id}/${s.id}`))], turns: Does = Object.fromEntries(ids.map((id) => [id, (v?: string) => d.toggle(id, v === 'on')]));
   const page = d.waiting ? yesPage({ plan: p, offer: o, also, here, ...(moments ? { moments } : {}), clock, online: online.value, busy: d.busy, unread: d.unread, by: p.from || p.by === 'rule' ? proposedBy(p) : '', words: wordsOf([o, ...also.map((x) => x.of)].flatMap((x) => x.steps), p.said), clash: [...d.into.map((x) => x.step), ...d.runs.map((x) => x.at)],
     heeds: [...(p.from ? d.into.map((x) => clashSaid(x, p.steps, from, clock)) : []), ...d.runs.flatMap(({ x, hits, at }) => d.on.includes(at) ? [clashSaid(hits, x.steps, x.from?.name ?? from, clock)] : []), ...(p.from && d.unsure ? [UNSURE] : [])], ...(p.from && d.into.length ? { under: untickSaid(d.into, p.steps, from) } : {}), cut: also.some(({ of, on }) => on.length > 0 && on.length < of.steps.length), ...(d.wrong ? { wrong: d.wrong } : {}), notes })
-    : donePage({ plan: p, offer: o, also: d.did.map(offerOf), clock, online: online.value, busy: d.busy, not: d.not, ...(p.from && p.state !== 'undone' && came.some((x) => x.id === p.id && x.plan) ? { back: from } : {}), ...(asks ? { ask: { title: asks.title, text: asks.text(from), yes: asks.yes, no: asks.no } } : {}), ...(d.wrong ? { wrong: d.wrong } : {}), notes });
+    : donePage({ offer: o, also: d.did.map(offerOf), clock, online: online.value, busy: d.busy, not: d.not, ...(p.from && p.state !== 'undone' && came.some((x) => x.id === p.id && x.plan) ? { back: from } : {}), ...(asks ? { ask: { title: asks.title, text: asks.text(from), yes: asks.yes, no: asks.no } } : {}), ...(d.wrong ? { wrong: d.wrong } : {}), notes });
   usePaper(say, page, { ...turns, change, read: () => d.read(true), no: d.drop, 'yes:go': d.approve, [`undo:${p.id}`]: () => d.back(p.id), ...Object.fromEntries(d.did.map((x) => [`undo:${x.id}`, () => d.back(x.id)])), 'ask:yes': () => answer(true), 'ask:no': () => answer(false) }); return null;
 }
 

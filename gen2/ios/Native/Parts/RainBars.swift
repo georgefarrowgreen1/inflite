@@ -51,7 +51,7 @@ private struct RainBar: View {
 
   var body: some View {
     let high: CGFloat = step.how == 0 ? 5 : max(8, CGFloat(step.high) * tall)
-    Capsule().fill(RainInk.bar(step.how, snow: step.snow == true)).frame(height: high).frame(maxWidth: 11).padding(.horizontal, 1.5)
+    Capsule().fill(step.ink.flatMap { UInt32($0, radix: 16) }.map { Glow.hex($0) } ?? RainInk.bar(step.how, snow: step.snow == true)).frame(height: high).frame(maxWidth: 11).padding(.horizontal, 1.5)
   }
 }
 

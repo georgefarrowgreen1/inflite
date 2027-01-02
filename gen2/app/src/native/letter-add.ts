@@ -2,6 +2,7 @@
 // read off the sheet as any other is (./reads.ts), so all of it does there what it always did; this only sets it out, with what the sheet knows besides (./letter-told.ts). Pure.
 import type { Act, Paper, Part, Row } from './paper.ts';
 import type { AddedCard, AddedKind } from './parts-letter.ts';
+import { nearOver } from './near-over.ts';
 import { shaped } from './shape.ts';
 
 type Of<K extends Part['k']> = Extract<Part, { k: K }>;
@@ -25,4 +26,4 @@ export function addPaper(p: Omit<Paper, 'at'>, told: Told | null): Omit<Paper, '
   return { ...p, parts: [adding, ...p.parts.filter((x) => !used.has(x)), ...left] };
 }
 /** The same, of a sheet that's open: one that says it's this one by what it knows. Any other says which of the eight shapes it has, where it's known, to an app that has them. */
-export function added(p: Omit<Paper, 'at'>, over: Element): Omit<Paper, 'at'> { const t = over.querySelector('[data-adding]')?.getAttribute('data-adding'); if (!t) return shaped(p, over); try { return addPaper(p, JSON.parse(t) as Told | null); } catch { return p; } }
+export function added(p: Omit<Paper, 'at'>, over: Element): Omit<Paper, 'at'> { const t = over.querySelector('[data-adding]')?.getAttribute('data-adding'); if (!t) return shaped(nearOver(p, over), over); try { return addPaper(p, JSON.parse(t) as Told | null); } catch { return p; } }

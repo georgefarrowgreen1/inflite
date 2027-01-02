@@ -10,13 +10,21 @@ final class NearTests: XCTestCase {
   private let days = ["near-day", "near-day-none", "near-day-late", "near-day-long"]
   private let warnings = ["near-warn", "near-warn-flood"]
   private let yeses = ["near-yes", "near-yes-long"]
+  private let ways = ["near-way", "near-way-rain", "near-way-none"]
+  private let adds = ["near-add", "near-add-over", "near-add-late"]
+  private let layers = ["near-layer", "near-layer-wind", "near-layer-late"]
+  private let orders = ["near-order", "near-order-two"]
+  private let rows = ["near-earlier", "near-memory", "near-layer", "near-layer-wind", "near-layer-late"]
+  private let things = ["near-thing-bill", "near-thing-place", "near-thing-done", "near-thing-message", "near-thing-sealed", "near-thing-gone"]
   private let asked = ["near-done", "near-yes-gone", "near-vote", "near-earlier", "near-earlier-none", "near-memory", "near-memory-none", "near-memory-locked", "near-device", "near-device-getting", "near-like", "near-job", "near-left", "near-more", "near-more-gone"]
 
   func testTheyAreAllDrawn() throws {
-    for name in days + warnings + ["near-warn-over"] + yeses + asked {
+    let most: [[String]] = [days, warnings, ["near-warn-over", "near-talk", "near-month", "near-week"], yeses, asked, ways, things, adds, orders, layers]
+    for name in most.flatMap({ (some: [String]) -> [String] in some }) {
       let one = try paper(name)
       XCTAssertFalse(one.hasMore, name)
-      XCTAssertTrue(one.isDeep, name)
+      // (what's only rows, or a thing by itself, has the page those have)
+      XCTAssertTrue(one.isDeep || (rows + things).contains(name), name)
       XCTAssertEqual(Set(one.parts.map(\.id)).count, one.parts.count, name)
     }
     for path in ["/weather/day/2026-12-26", "/ask/plan/pln_a", "/ask/earlier", "/ask/memory", "/ask/device", "/ask/job/new", "/ask/job/job_a", "/ask/left/run_a", "/ask/like/a", "/ask/more/app_a", "/ask/0193-ab"] { XCTAssertTrue(NativePaths.isMade(path), path) }
@@ -103,7 +111,7 @@ final class NearTests: XCTestCase {
       }
       // (and the yes itself is at the foot)
       var goes = 0
-      for part in try paper(name).parts { if case .acts(let all) = part.what { goes += all.filter { $0.kind == .go }.count } }
+      for part in try paper(name).parts { if case .acts(let all) = part.what { goes += all.acts.filter { $0.kind == .go }.count } }
       XCTAssertEqual(goes, 1, name)
     }
   }
@@ -117,5 +125,57 @@ final class NearTests: XCTestCase {
     XCTAssertEqual(NearSums.at(0.45, [(0, 0.2), (0.5, 0.6)]), 1)
     XCTAssertEqual(NearSums.at(0.1, [(0, 0.2), (0.5, 0.6)]), 0)
     XCTAssertNil(NearSums.at(0.1, []))
+  }
+
+  func testEveryTimeToLeaveIsThereAlready() throws {
+    for name in ways {
+      guard case .near(.way(let its))? = try paper(name).parts.first?.what else { return XCTFail(name) }
+      XCTAssertTrue(its.starts.indices.contains(its.rest), name)
+      for start in its.starts {
+        XCTAssertEqual(start.spans.isEmpty, start.stops.isEmpty, start.time)
+        if let last = start.spans.last { XCTAssertEqual(last.to, 1, accuracy: 0.002, start.time) }
+      }
+      XCTAssertEqual(its.press == nil, its.word == nil, name)
+    }
+  }
+  func testHowHighItIsBetweenTwoHeights() {
+    XCTAssertEqual(NearSums.rise(0.25, [0, 1, 0]), 0.5, accuracy: 0.001)
+    XCTAssertEqual(NearSums.rise(1, [0, 0.4]), 0.4, accuracy: 0.001)
+    XCTAssertEqual(NearSums.rise(0.5, []), 0, accuracy: 0.001)
+    XCTAssertEqual(NearSums.rise(2, [0.2, 0.6]), 0.6, accuracy: 0.001)
+  }
+
+  func testWhatIsPutInADayIsMovedByTheQuarterHour() throws {
+    for name in adds {
+      var its: NearAddPart?
+      for part in try paper(name).parts { if case .near(.add(let one)) = part.what { its = one } }
+      XCTAssertEqual(its?.press.from, "type:Starts", name)
+    }
+    XCTAssertEqual(NearSums.clock(13.25), "13:15")
+    XCTAssertEqual(NearSums.clock(25.5), "01:30")
+    let moved = NearSums.pulled(13, 14.5, by: 0.9, .all)
+    XCTAssertEqual(moved.from, 14, accuracy: 0.001)
+    XCTAssertEqual(moved.to, 15.5, accuracy: 0.001)
+    XCTAssertEqual(NearSums.pulled(13, 14, by: -20, .all).from, 0, accuracy: 0.001)
+    XCTAssertEqual(NearSums.pulled(13, 14, by: 5, .top).from, 13.75, accuracy: 0.001)
+    XCTAssertEqual(NearSums.pulled(13, 14, by: -5, .foot).to, 13.25, accuracy: 0.001)
+    XCTAssertEqual(NearSums.first(13, 14.5, hours: 7), 10, accuracy: 0.001)
+    XCTAssertEqual(NearSums.first(22, 25, hours: 7), 17, accuracy: 0.001)
+    XCTAssertEqual(NearSums.first(1, 2, hours: 7), 0, accuracy: 0.001)
+  }
+
+  func testWhatIsPulledGoesPastWhatItIsHalfOver() throws {
+    XCTAssertEqual(NearSums.lands(0, by: 20, talls: [50, 50, 50]), 0)
+    XCTAssertEqual(NearSums.lands(0, by: 30, talls: [50, 50, 50]), 1)
+    XCTAssertEqual(NearSums.lands(0, by: 900, talls: [50, 50, 50]), 2)
+    XCTAssertEqual(NearSums.lands(2, by: -80, talls: [50, 50, 50]), 0)
+    XCTAssertEqual(NearSums.lands(5, by: -80, talls: [50]), 5)
+    XCTAssertEqual(NearSums.moved([1, 2, 3], from: 0, to: 2), [2, 3, 1])
+    XCTAssertEqual(NearSums.moved([1, 2, 3], from: 2, to: 0), [3, 1, 2])
+    for name in orders {
+      var count = 0
+      for part in try paper(name).parts { if case .near(.order(let its)) = part.what { count += its.items.count } }
+      XCTAssertEqual(count, name == "near-order" ? 6 : 12, name)
+    }
   }
 }

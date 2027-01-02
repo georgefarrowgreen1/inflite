@@ -22,6 +22,35 @@ import XCTest
     XCTAssertTrue(waits(4) { told.contains("press yes:go") }, told)
   }
 
+  func testATimeToLeaveIsMovedAndPressed() {
+    opens("near-way")
+    let leave = app.descendants(matching: .any)["near-way-leave"].firstMatch
+    XCTAssertTrue(leave.waitForExistence(timeout: 8))
+    let first = leave.value as? String ?? ""
+    leave.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3)).press(forDuration: 0.05, thenDragTo: leave.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.3)))
+    XCTAssertTrue(waits(3) { (leave.value as? String ?? "") != first }, "it’s still \(first)")
+    let time = String((leave.value as? String ?? "").prefix(5))
+    app.buttons["near-way-go"].firstMatch.tap()
+    XCTAssertTrue(waits(4) { told.contains("press way:go \(time)") }, told)
+  }
+  func testSomethingNewIsMovedInItsDay() {
+    opens("near-add")
+    let block = app.descendants(matching: .any)["near-add-block"].firstMatch
+    XCTAssertTrue(block.waitForExistence(timeout: 8))
+    let middle = block.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 42)), withVelocity: .slow, thenHoldForDuration: 0.1)
+    XCTAssertTrue(waits(4) { told.contains("press type:Starts 1") && !told.contains("type:Starts 13:00") }, told)
+  }
+  func testOneIsPutDownFurtherAlong() {
+    opens("near-order")
+    let row = app.switches["Birthdays"].firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 8))
+    // (its grip is to the left of it)
+    let grip = row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -26, dy: 0))
+    grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: 110)), withVelocity: .slow, thenHoldForDuration: 0.1)
+    XCTAssertTrue(waits(4) { told.contains("press order:0 birthdays:") }, told)
+  }
+
   /// Along it a little at a time: what’s said is another hour’s, and it goes back to where it opened.
   private func slides(_ name: String, _ start: String, from: Double, to: Double, line: UInt = #line) {
     opens(name, line: line)

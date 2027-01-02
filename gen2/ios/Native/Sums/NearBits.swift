@@ -2,13 +2,17 @@ import Foundation
 
 /// The parts of a day’s weather, a warning, what’s waiting for a yes and the like, from `can.native` 14, the same as app/src/native/parts-near.ts. Every place a finger can land on is here already, with its words.
 enum NearMore: Equatable {
-  case day(NearDayPart), warn(NearWarnPart), yes(NearYesPart)
+  case day(NearDayPart), warn(NearWarnPart), yes(NearYesPart), way(NearWayPart), add(NearAddPart), order(NearOrderPart), month(NearMonthPart)
 
   static func read(_ kind: String, from decoder: Decoder) throws -> NearMore? {
     switch kind {
     case "nearDay": return .day(try NearDayPart(from: decoder))
     case "nearWarn": return .warn(try NearWarnPart(from: decoder))
     case "nearYes": return .yes(try NearYesPart(from: decoder))
+    case "nearWay": return .way(try NearWayPart(from: decoder))
+    case "nearAdd": return .add(try NearAddPart(from: decoder))
+    case "nearOrder": return .order(try NearOrderPart(from: decoder))
+    case "nearMonth": return .month(try NearMonthPart(from: decoder).sound(decoder))
     default: return nil
     }
   }
@@ -156,6 +160,113 @@ struct NearYesPart: Decodable, Equatable {
   var day: Day?
 }
 
+// MARK: - The weather along a route
+
+struct NearWayPart: Decodable, Equatable {
+  enum Meets: String, Decodable { case against, across, behind }
+  struct Span: Decodable, Equatable {
+    var to: Double
+    var `as`: Meets
+  }
+  struct Stop: Decodable, Equatable {
+    var at: Double
+    var says: String
+    var under: String
+  }
+  struct Sum: Decodable, Equatable {
+    var `as`: Meets
+    var value: String
+    var label: String
+  }
+  struct Start: Decodable, Equatable {
+    var time: String
+    var back: String
+    var title: String
+    var text: String?
+    var bad: String?
+    var wind: String?
+    var to: Double?
+    var spans: [Span]
+    var stops: [Stop]
+    var sums: [Sum]
+  }
+  var heights: [Double]
+  var far: String
+  var starts: [Start]
+  var rest: Int
+  var own: Int?
+  var press: String?
+  var word: String?
+  var busy: Bool?
+}
+
+// MARK: - The day something’s being put in
+
+struct NearAddPart: Decodable, Equatable {
+  struct There: Decodable, Equatable, Identifiable {
+    var id: String
+    var title: String
+    var time: String
+    var from: Double
+    var to: Double
+  }
+  struct Press: Decodable, Equatable {
+    var from: String
+    var to: String
+  }
+  var day: String
+  var from: Double
+  var to: Double
+  var title: String
+  var there: [There]
+  var free: String?
+  var press: Press
+  var wait: Bool?
+}
+
+// MARK: - Things in an order
+
+/// A month to pick a day from, or one week of it.
+struct NearMonthPart: Decodable, Equatable {
+  struct Day: Decodable, Equatable, Identifiable {
+    var id: String
+    var n: String
+    var said: String
+    /// How much is on it, 0 to 3.
+    var many: Int
+    var today: Bool?
+    var on: Bool?
+    /// It’s another month’s.
+    var out: Bool?
+  }
+  var heads: [String]
+  var weeks: [[Day]]
+
+  func sound(_ decoder: Decoder) throws -> NearMonthPart {
+    guard heads.count == 7, !weeks.isEmpty, weeks.allSatisfy({ $0.count == 7 }) else { throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "a week has seven days")) }
+    return self
+  }
+}
+
+struct NearOrderPart: Decodable, Equatable {
+  struct Turn: Decodable, Equatable {
+    var id: String
+    var on: Bool
+    var off: Bool?
+  }
+  struct Item: Decodable, Equatable, Identifiable {
+    var id: String
+    var title: String
+    var detail: String?
+    var turn: Turn?
+    /// It’s off, so it has no place.
+    var still: Bool?
+    var act: Act?
+  }
+  var press: String
+  var items: [Item]
+}
+
 // MARK: - Sums
 
 /// Where things are on these pages’ own pictures, worked out by itself so that it can be tested.
@@ -209,5 +320,52 @@ enum NearSums {
   static func at(_ part: Double, _ all: [(from: Double, to: Double)]) -> Int? {
     func far(_ n: Int) -> Double { max(0, all[n].from - part, part - all[n].to) }
     return all.indices.min { far($0) < far($1) }
+  }
+  /// How high a route is at a place along it, 0 to 1, between the two heights either side.
+  static func rise(_ part: Double, _ heights: [Double]) -> Double {
+    guard let last = heights.last, heights.count > 1 else { return heights.first ?? 0 }
+    let at = min(1, max(0, part)) * Double(heights.count - 1), n = Int(at)
+    return n + 1 < heights.count ? heights[n] + (heights[n + 1] - heights[n]) * (at - Double(n)) : last
+  }
+  /// An hour of a day as it’s said and typed: 25.5 is 01:30.
+  static func clock(_ hours: Double) -> String {
+    let all = ((Int((hours * 60).rounded()) % 1440) + 1440) % 1440
+    return String(format: "%02d:%02d", all / 60, all % 60)
+  }
+  /// The nearest quarter of an hour.
+  static func quarter(_ hours: Double) -> Double { (hours * 4).rounded() / 4 }
+  /// Which way something’s pulled: all of it, or only one end.
+  enum Pull { case all, top, foot }
+  /// Where it is once it’s been pulled by so many hours. It’s never shorter than a quarter of an hour, and always starts in its day.
+  static func pulled(_ from: Double, _ to: Double, by: Double, _ pull: Pull) -> (from: Double, to: Double) {
+    switch pull {
+    case .all:
+      let start = min(23.75, max(0, quarter(from + by)))
+      return (start, start + (to - from))
+    case .top: return (min(to - 0.25, 23.75, max(0, quarter(from + by))), to)
+    case .foot: return (from, max(from + 0.25, min(from + 23.75, quarter(to + by))))
+    }
+  }
+  /// The first hour of a day that’s shown where so many are: what’s being put in is in the middle of them.
+  static func first(_ from: Double, _ to: Double, hours: Double) -> Double { max(0, min(24 - hours, ((from + min(to, 24)) / 2 - hours / 2).rounded())) }
+  /// Where one that’s pulled down a list by so far would go, and back up it where that’s below nought: past another once it’s over half of it.
+  static func lands(_ n: Int, by: Double, talls: [Double]) -> Int {
+    guard talls.indices.contains(n) else { return n }
+    var to = n, left = by
+    while left > 0, to + 1 < talls.count, left > talls[to + 1] / 2 {
+      left -= talls[to + 1]
+      to += 1
+    }
+    while left < 0, to > 0, -left > talls[to - 1] / 2 {
+      left += talls[to - 1]
+      to -= 1
+    }
+    return to
+  }
+  static func moved<T>(_ all: [T], from: Int, to: Int) -> [T] {
+    guard all.indices.contains(from), all.indices.contains(to), from != to else { return all }
+    var out = all
+    out.insert(out.remove(at: from), at: to)
+    return out
   }
 }
