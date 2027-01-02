@@ -20,6 +20,8 @@ function areFacts(its: DeepFacts['items'], id: string): void { assert.ok(its.len
 const isOne = (x: unknown): x is DeepParts => ['deep', 'ask1', 'rows'].includes((x as { k: string }).k) || /^deep[A-Z]/.test((x as { k: string }).k);
 export function isDeep(p: Paper): void {
   if (p.shape) assert.ok(SHAPES.includes(p.shape)); const all = (p.parts as unknown[]).filter(isOne); assert.ok(all.filter((x) => x.k === 'deep').length <= 1, 'two pictures on one page'); if (all.some((x) => x.k === 'ask1')) assert.equal(p.parts.length, 1, 'a question’s the whole of its page');
+  // (few words: what's under the page's name isn't said again on it, nor a title again at the head of its own sentence. One word of theirs may be both)
+  for (const x of all) { if ((x.k === 'deep' || x.k === 'deepSay') && x.title.includes(' ')) assert.ok(!x.text?.startsWith(x.title), `${x.id}: “${x.title}” is said twice`); if (p.says && (x.k === 'deep' || x.k === 'deepSay' || x.k === 'deepWrite')) assert.notEqual(x.k === 'deepWrite' ? x.says : x.title, p.says, `${x.id}: “${p.says}” is under the page’s name already`); }
   for (const x of all) switch (x.k) {
     case 'deep': isChart(x, x.id); break; case 'deepSay': said(x.title, x.id); break;
     case 'deepFacts': areFacts(x.items, x.id); break;

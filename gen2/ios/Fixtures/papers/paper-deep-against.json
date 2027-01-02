@@ -18,6 +18,20 @@
    ],
    "stops": [
     {
+     "id": "start",
+     "at": 0,
+     "values": [
+      0.109
+     ],
+     "foot": "Start",
+     "figs": [
+      "0:00",
+      ""
+     ],
+     "title": "The start",
+     "said": "The start"
+    },
+    {
      "id": "0",
      "at": 0.1,
      "values": [

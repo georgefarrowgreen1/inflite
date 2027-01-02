@@ -350,6 +350,79 @@ final class DeepTests: XCTestCase {
     }
   }
 
+  /// However far along a finger goes, all of the lens is on the screen, and the dot’s in the middle of it: at the first place and the last as much as anywhere.
+  func testTheLensAndItsDotAreWholeAtBothEnds() throws {
+    for name in kit + trainings + looks + doings + ["one-hills", "ride-set-up", "ride-set-up-bare", "ride-set-up-world"] {
+      for part in charts(try paper(name)) where part.mark == .curve || part.mark == .ribbon || part.mark == .hills || part.mark == .steps {
+        guard !part.stops.isEmpty else { continue }
+        // (and a day that’s over, whose last reading is at its very end)
+        var whole = part
+        if part.mark != .steps, part.stops.count > 1 { for i in whole.stops.indices { whole.stops[i].at = Double(i) / Double(part.stops.count - 1) } }
+        for its in [part, whole] {
+          for wide in [375.0, 402, 440] {
+            let room = LensRoom(its, wide: wide, tall: its.tall ?? 300)
+            for finger in [-40, 0, 8, wide / 2, wide - 8, wide, wide + 40] {
+              let place = part.mark == .steps ? room.home(room.stop(room.place(finger: finger))) : room.place(finger: finger), lens = room.x(place: place), dot = part.mark == .steps ? room.whole(place) : place
+              XCTAssertTrue(lens - room.lensWide / 2 >= 2 && lens + room.lensWide / 2 <= wide - 2, "\(name), the lens at \(wide): \(lens)")
+              XCTAssertTrue(dot >= 11 && dot <= wide - 11, "\(name), its dot at \(wide): \(dot)")
+              if part.mark != .steps { XCTAssertEqual(lens, place, accuracy: 0.01, "\(name) at \(wide)") }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /// A day’s heart and the ranges are drawn to the edges of the screen still, as what they’re of goes on past it; and what’s usual is under the hours it’s of.
+  func testWhatGoesOnIsDrawnToTheEdge() throws {
+    var day = try XCTUnwrap(charts(try paper("deep-heart")).first)
+    let begun = LensRoom(day, wide: 440, tall: 266).lines(day.stops.map { $0.values.first ?? nil })
+    XCTAssertEqual(begun.first?.first?.x, -8)
+    XCTAssertEqual(begun.last?.last?.x, LensRoom(day, wide: 440, tall: 266).x(at: day.stops[day.home].at))
+    for i in day.stops.indices { day.stops[i].at = Double(i) / Double(day.stops.count - 1) }
+    XCTAssertEqual(LensRoom(day, wide: 440, tall: 266).lines(day.stops.map { $0.values.first ?? nil }).last?.last?.x, 448)
+    let hills = try XCTUnwrap(charts(try paper("deep-what-if")).first), ranges = LensRoom(hills, wide: 440, tall: 300).lines(hills.stops.map { $0.values.first ?? nil })
+    XCTAssertEqual(ranges.first?.first?.x, -8)
+    let room = LensRoom(day, wide: 440, tall: 266), usual = room.even(Array(repeating: 0.5, count: 25))
+    XCTAssertEqual(usual.first?.x, -8)
+    XCTAssertEqual(usual.last?.x, 448)
+    XCTAssertEqual(try XCTUnwrap(usual.first { abs($0.x - room.x(at: 0.5)) < 0.01 }).y, room.y(0.5))
+  }
+
+  /// A session with one step has nothing to pick, so there’s no lens, and its picture’s no taller than it needs: as much over the block as under it.
+  func testASessionOfOneStepIsOnlyItsBlock() throws {
+    for name in ["deep-session-first", "deep-session-done"] {
+      let part = try XCTUnwrap(charts(try paper(name)).first), tall = LensSums.tall(part, within: part.tall ?? 300), room = LensRoom(part, wide: 440, tall: tall)
+      XCTAssertEqual(part.stops.count, 1)
+      XCTAssertFalse(room.hasLens, name)
+      let over = room.y(try XCTUnwrap(part.stops[0].values[0])), under = tall - room.foot
+      XCTAssertEqual(over, under, accuracy: 1, name)
+      XCTAssertLessThan(over, 20, name)
+      // (as high as it would be beside others: an easy one’s lower than a hard one)
+      XCTAssertEqual(room.foot - over, 0.522 * 265, accuracy: 1.5, name)
+      XCTAssertEqual(LensRoom(part, wide: 375, tall: LensSums.tall(part, within: 220)).y(0.522), over, accuracy: 1)
+    }
+    // (there’s room over it for what was asked for)
+    let held = try XCTUnwrap(charts(try paper("deep-efforts-first")).first), tall = LensSums.tall(held, within: 262), room = LensRoom(held, wide: 440, tall: tall)
+    XCTAssertFalse(room.hasLens)
+    XCTAssertGreaterThanOrEqual(room.y(try XCTUnwrap(held.band).high), 30)
+    XCTAssertLessThan(tall, 262)
+    for name in ["deep-session", "deep-efforts", "deep-power-first"] {
+      let part = try XCTUnwrap(charts(try paper(name)).first)
+      XCTAssertEqual(LensSums.tall(part, within: 290), 290, name)
+      XCTAssertTrue(LensRoom(part, wide: 440, tall: 290).hasLens, name)
+    }
+  }
+
+  /// “45 min left” is only said where a finger is. Before that it’s how long it is, and there’s nothing left of one that’s done.
+  func testNothingIsLeftUntilAFingerIsThere() throws {
+    let part = try XCTUnwrap(charts(try paper("deep-session-first")).first)
+    XCTAssertEqual(LensSums.beside(part.stops[0], through: nil), "45 min")
+    XCTAssertEqual(LensSums.beside(part.stops[0], through: 0), "45 min left")
+    let done = try XCTUnwrap(charts(try paper("deep-session-done")).first)
+    for through in [nil, 0, 0.5, 1] { XCTAssertEqual(LensSums.beside(done.stops[0], through: through), "for 45 min") }
+  }
+
   /// Where everything is on each of the pictures, as they were drawn at 440 across.
   func testEachPictureStandsAsItWasDrawn() throws {
     func room(_ name: String, tall: Double, top: Bool? = nil) throws -> LensRoom {
@@ -477,6 +550,37 @@ final class DeepTests: XCTestCase {
     // (with the lens in the middle it’s where it begins: at the left)
     XCTAssertEqual(LensSums.beside(100, lens: (200, 46), within: 400), LensSums.named)
   }
+  /// “The plan” is where the line doesn’t go, nor the lens: never with either through it.
+  func testABandsNameIsNeverCrossedByTheLine() throws {
+    let part = try XCTUnwrap(charts(try paper("deep-against")).first), band = try XCTUnwrap(part.band)
+    for wide in [375.0, 402, 440] {
+      let room = LensRoom(part, wide: wide, tall: 300), lines = [room.lines(part.stops.map { $0.values.first ?? nil })], drawn = room.drawn(part, lines), name = 58.0, foot = room.y(band.high) - 6
+      for i in part.stops.indices {
+        let x = room.x(place: room.home(i)), from = LensSums.beside(name, lens: (x, room.lensWide), within: wide, drawn: drawn, top: foot - 17, foot: foot)
+        XCTAssertTrue(from + name <= x - room.lensWide / 2 || from >= x + room.lensWide / 2, "\(i) at \(wide): \(from), and the lens is at \(x)")
+        XCTAssertTrue(from >= LensSums.named && from + name <= wide - LensSums.named)
+        for at in stride(from: from, through: from + name, by: 2) {
+          let y = try XCTUnwrap(lines[0].compactMap { its in its.first!.x <= at && its.last!.x >= at ? FitsLines.height(its, at: at) : nil }.first ?? 0)
+          XCTAssertFalse(y > foot - 17 && y < foot, "\(i) at \(wide): the line’s at \(y) where the name is")
+        }
+      }
+    }
+    // (a line that’s over where it begins, and nothing at its end: it’s at the end)
+    let over = stride(from: 0.0, through: 150, by: 6).map { LensSums.Drawn(x: $0, top: 90, foot: 96) }
+    XCTAssertEqual(LensSums.beside(60, lens: nil, within: 400, drawn: over, top: 84, foot: 101), 400 - 60 - LensSums.named)
+    XCTAssertEqual(LensSums.beside(60, lens: nil, within: 400, drawn: over, top: 100, foot: 117), LensSums.named)
+  }
+
+  /// A week to pull up is as tall as there’s room for over Back and Next, with what it comes to in sight.
+  func testAWeekToPullUpLeavesRoomForWhatItComesTo() {
+    XCTAssertEqual(LensSums.days(within: nil, besides: 392, usual: 330), 330)
+    XCTAssertEqual(LensSums.days(within: 679, besides: 392, usual: 330), 287)
+    XCTAssertEqual(LensSums.days(within: 900, besides: 392, usual: 330), 330)
+    // (never so low that a finger can’t tell one step from the next)
+    XCTAssertEqual(LensSums.days(within: 420, besides: 392, usual: 234), 130)
+    XCTAssertEqual(LensSums.days(within: 0, besides: 392, usual: 234), 234)
+  }
+
   /// “2 h 30” is wholly over the handle of the day it’s said of.
   func testWhatIsSaidOfADayIsOverItsHandle() {
     XCTAssertGreaterThanOrEqual(LensSums.gap + LensSums.clear(true), LensSums.over + 8)

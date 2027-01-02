@@ -4,6 +4,8 @@ import SwiftUI
 /// is these, one after another. What’s answered is told at once, so nothing’s lost if they close it.
 struct AskOnePage: View {
   private let paper: Paper
+  /// How much of the screen there is between what’s at the top and Back and Next.
+  @State private var room: Double?
 
   init(_ paper: Paper) { self.paper = paper }
 
@@ -19,10 +21,17 @@ struct AskOnePage: View {
         .padding(.top, 10)
       }
       .scrollBounceBehavior(.basedOnSize)
+      .onScrollGeometryChange(for: Double.self) { Double($0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom).rounded() } action: { _, now in room = now }
+      .environment(\.askRoom, room)
       .safeAreaInset(edge: .bottom, spacing: 0) { AskOneFoot(ask: ask.its) }
       .environment(\.focusOn, paper.focus)
     }
   }
+}
+
+extension EnvironmentValues {
+  /// What a question and its answer have of the screen, with nothing scrolled. Nil: it’s a part of some other page.
+  @Entry var askRoom: Double? = nil
 }
 
 /// Back is small and Next is gold. What skips it is in words over them.
@@ -64,6 +73,10 @@ struct AskOneView: View {
   let part: AskOnePart
   let id: String
   @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 48
+  /// How tall the question is, and what’s said under its answer: never less than two lines, so that what’s being pulled doesn’t move as the words get longer.
+  @State private var head: CGFloat = 0
+  @State private var said: CGFloat = 0
+  @ScaledMetric(relativeTo: .body) private var lines: CGFloat = 44
   @Environment(\.accessibilityReduceMotion) private var still
 
   /// (a long question is smaller, so that what answers it is still on the screen)
@@ -79,9 +92,11 @@ struct AskOneView: View {
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, FitsRoom.side)
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
       if let making = part.making { AskMaking(making: making) } else {
-        AskOneAnswer(part: part, id: id)
-        if let sum = part.sum { Text(sum).font(.body).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, FitsRoom.side).contentTransition(still ? .identity : .opacity) }
+        // (10 over it all, 18 between each, and 18 at the page’s foot)
+        AskOneAnswer(part: part, id: id, besides: Double(head + max(lines, said)) + 64)
+        if let sum = part.sum { Text(sum).font(.body).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { said = $0 }.padding(.horizontal, FitsRoom.side).contentTransition(still ? .identity : .opacity) }
       }
     }
     .id(part.title)
@@ -93,10 +108,12 @@ struct AskOneView: View {
 private struct AskOneAnswer: View {
   let part: AskOnePart
   let id: String
+  /// How tall all that’s over it and under it is.
+  let besides: Double
 
   var body: some View {
     switch part.answer {
-    case .days(let its): AskDays(its: its, id: id)
+    case .days(let its): AskDays(its: its, id: id, besides: besides)
     case .wheel(let its): AskWheel(its: its, id: id)
     case .choice(let its): AskChoice(its: its, id: id)
     case .date(let its): AskDate(its: its, id: id)
@@ -127,6 +144,7 @@ private struct AskMaking: View {
 private struct AskDays: View {
   let its: AskOnePart.Days
   let id: String
+  let besides: Double
   /// What’s under a finger, or has just been told, until the page says the same.
   @State private var mine: [Int]?
   @State private var held: Held?
@@ -138,6 +156,7 @@ private struct AskDays: View {
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.verticalSizeClass) private var high
+  @Environment(\.askRoom) private var room
   @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 50
   @ScaledMetric(relativeTo: .footnote) private var small: CGFloat = 14
 
@@ -151,7 +170,14 @@ private struct AskDays: View {
   private var said: [Int] { its.items.map(\.n) }
   private var now: [Int] { mine ?? said }
   private var most: Int { its.steps.count - 1 }
-  private var tall: CGFloat { high == .compact ? 190 : min(330, (Screen.window?.bounds.height ?? 800) * 0.35) }
+  /// As tall as leaves what the week comes to in sight over Back and Next: its own names and the week’s figure are under it.
+  private var tall: CGFloat {
+    if high == .compact { return 190 }
+    let usual = min(330, (Screen.window?.bounds.height ?? 800) * 0.35), under = Self.around + 20 + min(size, 72) * 1.2
+    return CGFloat(LensSums.days(within: room, besides: besides + Double(under), usual: Double(usual)))
+  }
+  /// What’s said over the tallest there can be, and the days’ names.
+  private static let around: CGFloat = 86
   /// The one that’s in hand, or the longest.
   private var near: Int? { held?.i ?? last ?? now.indices.max { now[$0] < now[$1] }.flatMap { now[$0] > 0 ? $0 : nil } }
 
@@ -159,7 +185,7 @@ private struct AskDays: View {
     let all = now, total = all.reduce(0, +), week = its.sums.indices.contains(total) ? its.sums[total] : ""
     VStack(alignment: .leading, spacing: 20) {
       GeometryReader { room in bars(all, room.size.width) }
-        .frame(height: tall + 86)
+        .frame(height: tall + Self.around)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { now in
           spot.origin = now.origin
           wide = now.width

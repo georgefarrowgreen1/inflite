@@ -20,7 +20,7 @@ struct ActivityPage: View {
 
   var body: some View {
     if let map {
-      HeroScroll(paper, tall: 392) { WayHero(map: map, spot: spot) } inside: { inside }.environment(\.arrows, true)
+      HeroScroll(paper, tall: 392, map: true) { WayHero(map: map, spot: spot) } inside: { inside }.environment(\.arrows, true)
     } else if let hero = paper.hero {
       HeroScroll(paper, tall: 320) { HeroView(hero) } inside: { inside }.environment(\.arrows, true)
     } else {

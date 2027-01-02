@@ -13,6 +13,7 @@ struct WayHero: View {
   @State private var drawn: Double = 0
   @State private var isLarge = false
   @Environment(\.pageShows) private var shows
+  @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var still
 
   private static let many = 240
@@ -21,8 +22,8 @@ struct WayHero: View {
     GeometryReader { room in
       MapReader { reader in ground(reader, room.size) }
     }
-    // (the clock and the corner’s buttons are over it)
-    .overlay(alignment: .top) { LinearGradient(colors: [Color.black.opacity(0.28), Color.clear], startPoint: .top, endPoint: .bottom).frame(height: 120).allowsHitTesting(false) }
+    // (the clock and the corner’s buttons are over it: dark ones by day, as the map’s pale, and white ones by night)
+    .overlay(alignment: .top) { LinearGradient(colors: [scheme == .dark ? Color.black.opacity(0.28) : Color.white.opacity(0.6), Color.clear], startPoint: .top, endPoint: .bottom).frame(height: 120).allowsHitTesting(false) }
     .overlay { Color.clear.contentShape(Rectangle()).onTapGesture { isLarge = true } }
     .overlay(alignment: .bottomTrailing) { larger }
     .accessibilityElement(children: .ignore)

@@ -14,7 +14,7 @@ export interface DeepFig { id: string; label: string; ink?: DeepInk; /** no dot:
 export interface DeepStop {
   id: string; /** 0 to 1 across. (`bars` and `twin` are set out evenly, and it's only which comes first) */ at: number;
   /** 0 to 1 up. `bars`: how much each part is. `twin`, `curve` and `hills`: it, then what it's against. `ribbon`: low, high, middle. `blocks`: how high it begins, and ends. `steps` and `dots`: one. null: not known */ values: (number | null)[];
-  /** `blocks` only: how wide, 0 to 1, and its colour */ wide?: number; /** (and a `curve` whose every stop has one is drawn in them: how steep a road is) */ ink?: DeepInk; /** `blocks` only: a line inside it, evenly along, 0 to 1 up the picture: their heart */ line?: number[]; /** `blocks` only: what's left of it, evenly along, said in place of `beside` as a finger goes through it: “3 min left” */ left?: string[];
+  /** `blocks` only: how wide, 0 to 1, and its colour */ wide?: number; /** (and a `curve` whose every stop has one is drawn in them: how steep a road is) */ ink?: DeepInk; /** `blocks` only: a line inside it, evenly along, 0 to 1 up the picture: their heart */ line?: number[]; /** `blocks` only: what's left of it, evenly along, said in place of `beside` while a finger goes through it: “3 min left”. Only for one that's still to come */ left?: string[];
   /** over the lens: the figure, or its name */ top?: string; /** under it, where the axis is */ foot?: string;
   /** one for each of the chart's `figs`, in their order; '' where it isn't known */ figs: string[]; /** what's beside the first, small: “3 min left” */ beside?: string;
   /** said in place of the page's own while it's the one that's picked */ title?: string; text?: string;
@@ -38,7 +38,7 @@ export interface Deep {
   /** what's still to come, dotted from the last stop: to the end, or to a goal with its figure */ ahead?: { at: number; value: number; label?: string };
   /** `steps` only: how far along the last of them goes on, 0 to 1, as it's still so */ until?: number;
   /** what's usual, pale and dotted, with room either side of it: evenly across */ usual?: { low: number[]; middle: number[]; high: number[]; label?: string };
-  /** `curve` only: it goes on to both edges of the screen, or only to the left one. Left out, 0 and 1 are the edges themselves */ runs?: 'both' | 'before';
+  /** `curve` only: it goes on to both edges of the screen, or only to the left one. Left out, it begins and ends at its first stop and its last, in from the edges by as much as the lens takes */ runs?: 'both' | 'before';
   /** for the phone's own sound of it: what 0 and 1 are */ scale: { low: number; high: number; unit: string };
 }
 /** Words as large as a page's own: a title, and a sentence. */
