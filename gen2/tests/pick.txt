@@ -1,0 +1,8 @@
+tests/e2e/native-deep.test.ts tests/e2e/native-doing.test.ts tests/e2e/native-looks.test.ts tests/e2e/native-fit-plan.test.ts tests/e2e/native-kept.test.ts tests/e2e/native-trial.test.ts 
+tests/e2e/native.test.ts tests/e2e/native-pages.test.ts tests/e2e/native-seven.test.ts tests/e2e/native-slow.test.ts tests/e2e/native-tune.test.ts 
+tests/e2e/native-read.test.ts tests/e2e/native-inside.test.ts tests/e2e/native-whole.test.ts tests/e2e/native-trust.test.ts tests/e2e/native-studio.test.ts 
+tests/e2e/native-astra.test.ts tests/e2e/native-chat.test.ts tests/e2e/native-library-kept.test.ts tests/e2e/native-locks.test.ts tests/e2e/native-mind.test.ts tests/e2e/native-planner.test.ts tests/e2e/native-ride.test.ts tests/e2e/native-rooms.test.ts tests/e2e/native-shelf.test.ts 
+tests/e2e/fitness.test.ts tests/e2e/fitness-front.test.ts tests/e2e/fitness-doors.test.ts tests/e2e/fitness-gen1.test.ts tests/e2e/fitness-joined.test.ts tests/e2e/fitness-new.test.ts tests/e2e/left-behind-fitness.test.ts 
+tests/e2e/fitness-pages.test.ts tests/e2e/fitness-whole.test.ts tests/e2e/fit-data.test.ts tests/e2e/fit-files.test.ts tests/e2e/fit-older-queue.test.ts tests/e2e/fit-older.test.ts tests/e2e/fit-rows.test.ts tests/e2e/heart.test.ts 
+tests/e2e/make-plan.test.ts tests/e2e/season.test.ts tests/e2e/races.test.ts tests/e2e/progress-look.test.ts tests/e2e/record-kept.test.ts tests/e2e/record-look.test.ts tests/e2e/record.test.ts tests/e2e/ride-parts.test.ts tests/e2e/rides-gen1.test.ts tests/e2e/rides-queue.test.ts 
+tests/e2e/route-kept.test.ts tests/e2e/route-parts.test.ts tests/e2e/route-plan.test.ts tests/e2e/routes.test.ts tests/e2e/astra-events.test.ts tests/e2e/astra-phone.test.ts tests/e2e/astra.test.ts 
