@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks';
 import { AmountField, Beside, Button, Card, Empty, Figure, Figures, Glance, Glances, Label, Line, ReadChart, Row, Rows, Spends, Stack, Text, Waiting, type Amount } from '@inflite/ui';
 import { me, online, useItem } from '../../data.ts'; import { useNow } from '../../parts/now.ts'; import { useWhyNot } from '../../parts/where.tsx'; import { addDays, cap, dateName, dayShort, money } from '../../parts/words.ts';
 import { remindOn, tried, usePurse2, type Pay, type Purse, type Sort } from '../../parts/purse.ts';
-import { offerDoes, paydaySheet } from './payday.tsx'; import { aheadSaid, alsoSaid, besideSaid, dueSaid, headSaid, monthKept, nth, offerSaid, paydaySaid, putting, ruleSaid, sortSaid, triedSaid, upSaid, yearSaid } from './said.ts'; import { PutBy, lineSheet, statementSheet } from './sheets.tsx'; import { sortSheet } from './sort.tsx';
+import { offerDoes, paydaySheet } from './payday.tsx'; import { aheadSaid, alsoSaid, besideSaid, dueSaid, headSaid, inBefore, monthKept, nth, offerSaid, paydaySaid, putting, ruleSaid, sortSaid, triedSaid, upSaid, yearSaid } from './said.ts'; import { PutBy, lineSheet, statementSheet } from './sheets.tsx'; import { sortSheet } from './sort.tsx';
 import { axis, isCash, under, type MoneyScreen } from './sums.ts';
 
 export default function Spent({ m, rest }: MoneyScreen) {
@@ -73,5 +73,5 @@ function OneSort({ p, id }: { p: Purse; id: string }) {
 function Run({ p, s }: { p: Purse; s: Sort }) {
   const { today } = useNow(), was = s.was?.days, n = Math.max(s.days.length, was?.length ?? 0), on = s.days.length - 1, of = (v: number) => money(v, p.currency); if (on < 1) return null;
   return <Card><ReadChart key={s.id} label={`What had gone ${s.id === 'other' ? 'on everything else' : `on ${s.label.toLowerCase()}`}, day by day`} zero first={on} names={s.was && [cap(p.span.name), cap(s.was.name)]} format={(v) => axis(v, p.currency)} summary={`${of(s.out)} by ${dateName(addDays(p.span.from, on), today)}.`} table={{ head: ['By the end of', 'What had gone'] }}
-    points={Array.from({ length: n }, (_, i) => { const day = addDays(p.span.from, i), a = s.days[i] ?? null, b = was?.[i] ?? null; return { at: i <= on || day <= p.span.to ? cap(dateName(day, today)) : `Day ${i + 1}`, value: a, second: was ? b : undefined, tick: i % 7 === 0 ? String(Number(day.slice(8))) : undefined, said: [a !== null && of(a), b !== null && `${of(b)} by then in ${s.was!.name}`].filter(Boolean).join(', ') }; })} /></Card>;
+    points={Array.from({ length: n }, (_, i) => { const day = addDays(p.span.from, i), a = s.days[i] ?? null, b = was?.[i] ?? null; return { at: i <= on || day <= p.span.to ? cap(dateName(day, today)) : `Day ${i + 1}`, value: a, second: was ? b : undefined, tick: i % 7 === 0 ? String(Number(day.slice(8))) : undefined, said: [a !== null && of(a), b !== null && `${of(b)} by then ${inBefore(s.was!.name)}`].filter(Boolean).join(', ') }; })} /></Card>;
 }

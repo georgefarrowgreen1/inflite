@@ -187,6 +187,7 @@ test('what’s left is said in every state there is, and never as so much a day 
 test('a sort is said beside what’s usual by the same day, and nothing’s made of a few pounds', () => {
   const p = MADE.EXAMPLE, of = (id: string, more: object = {}) => S.sortSaid({ ...p, ...more }, p.sorts!.find((s) => s.id === id)!, '2026-12-22').says, food = p.sorts!.find((s) => s.id === 'food')!; assert.equal(of('food'), 'on food, £24 less than usual');
   assert.equal(S.besideSaid(p, { ...food, beside: { by: -2400, than: 'last' }, was: { name: 'November', days: [] } }), '£24 less than by now in November'); assert.equal(S.besideSaid(p, { ...food, beside: { by: 400, than: 'usual' } }), 'about the same as usual'); assert.equal(S.besideSaid(p, { ...food, beside: undefined }), '');
+  assert.equal(S.inBefore('November'), 'in November'); assert.equal(S.inBefore('23 November to 20 December'), 'the time before'); assert.equal(S.inBefore(), 'the time before');
   assert.equal(S.sortSaid({ ...MADE.BEHIND, behind: 8 }, { ...food, out: 15180 }, '2026-12-22').says, 'on food by 14 December, £24 less than usual by then'); assert.equal(S.sortSaid(p, { ...food, id: 'other', label: 'Other', ink: null, beside: undefined }, '2026-12-22').says, 'on everything else');
 });
 test('typing 120 says what the app says', () => {

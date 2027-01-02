@@ -20,7 +20,7 @@ const large = async (page: Page, name: string) => { const size = page.viewportSi
 
 test('it looks as it should at every size, and nothing’s wrong with it', { timeout: 90_000 }, async () => {
   await open(p, '/money'); for (const t of ['Altogether', 'Investments', 'Coming up', 'Water bill', 'In and out']) await p.getByRole('main').getByText(t, { exact: true }).first().waitFor(); assert.equal(await p.getByRole('main').getByText('Markets').count(), 0); assert.deepEqual(await look(p, 'money', out), []); await large(p, 'money');
-  for (const part of ['bills', 'subscriptions', 'payments', 'held', 'accounts']) { await open(p, `/money/${part}`); assert.deepEqual(await look(p, `money-${part}`, out), []); }
+  for (const part of ['bills', 'subscriptions', 'payments', 'held', 'accounts', 'spent']) { await open(p, `/money/${part}`); assert.deepEqual(await look(p, `money-${part}`, out), []); }
 });
 test('on the smallest phone with words at their largest, everything in Money still fits and can be pressed', { timeout: 90_000 }, async () => {
   for (const part of ['', '/bills', '/subscriptions', '/payments', '/held', '/accounts', '/income', '/ahead', '/isa', '/spent']) { await open(p, `/money${part}`); assert.deepEqual(await look(p, `money${part.replace('/', '-')}-big`, out, { big: true }), []); }
@@ -93,6 +93,11 @@ test('with no connection it’s still here, a bill is paid, and it goes when the
   const bill = await c.maya.make({ type: 'money', title: 'Milk', data: { kind: 'bill', amount: -650, currency: 'GBP', payee: 'Milk', due: c.today } }); await open(p, '/day'); await open(p, '/money'); await p.getByRole('button', { name: /^Mark paid: Milk/ }).waitFor(); await c.maya.device.context.setOffline(true); await p.waitForFunction(() => !hands.data.online.value);
   await p.getByRole('button', { name: /^Mark paid: Milk/ }).click(); await p.getByRole('button', { name: /^Mark paid: Milk/ }).waitFor({ state: 'detached' }); await add('Payments from a statement'); await sheet().getByText('Reading a statement needs a connection.').waitFor(); await p.keyboard.press('Escape'); await gone(); assert.ok(!(await get(bill.id)).data.paid);
   await c.maya.device.context.setOffline(false); await until(() => get(bill.id), (i) => !!i.data.paid);
+});
+test('a bill that’s gone up is said before its statement’s added, and its own sheet offers the new amount', { timeout: 60_000 }, async () => {
+  const uk = (n: number) => addDays(c.today, n).split('-').reverse().join('/'), bill = await c.maya.make({ type: 'money', title: 'Hollin Broadband', data: { kind: 'bill', amount: -1500, currency: 'GBP', payee: 'Hollin Broadband', due: addDays(c.today, -1), repeat: { every: 'month', interval: 1 } } });
+  await open(p, '/money'); await add('Payments from a statement'); await sheet().locator('input[type=file]').setInputFiles(CSV([`${uk(-1)},Hollin Broadband,-18.00,780.00`])); await sheet().getByText('Hollin Broadband was £18 this time, not £15.', { exact: false }).waitFor(); assert.deepEqual(await look(p, 'money-statement-up', out), []); await press('Add 1 payment'); await gone();
+  await until(() => get(bill.id), (i) => i.data.due! > c.today); await open(p, '/money/bills'); await row('Hollin Broadband').click(); await sheet().getByText('It was £18 last time', { exact: false }).waitFor(); assert.deepEqual(await look(p, 'money-bill-up', out), []); await press('Use £18 from now on'); await until(() => get(bill.id), (i) => i.data.amount === -1800); await sheet().getByText('It was £18 last time', { exact: false }).waitFor({ state: 'detached' }); await p.keyboard.press('Escape'); await gone();
 });
 /** Three rounds of pay before this one, every four weeks, with much the same gone each time: what there is to compare with. */
 const rounds = (c: Scene) => { const uk = (n: number) => addDays(c.today, n).split('-').reverse().join('/'); return [-96, -68, -40].flatMap((d, i) => [`${uk(d)},Salary,2450.00`, `${uk(d + 1)},Rent,-980.00`, `${uk(d + 4)},Greengrocer,-2${i}.10`, `${uk(d + 9)},Southern Railway,-18.70`, `${uk(d + 13)},Greengrocer,-3${i}.40`, `${uk(d + 20)},Bakery,-6.20`]); };
