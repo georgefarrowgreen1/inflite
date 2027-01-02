@@ -1,0 +1,8 @@
+tests/e2e/native-near.test.ts
+tests/e2e/weather.test.ts
+tests/e2e/ask.test.ts
+tests/e2e/rain-map.test.ts tests/e2e/ask-sky.test.ts
+tests/e2e/native-whole.test.ts
+tests/e2e/route-parts.test.ts tests/e2e/route-plan.test.ts
+tests/e2e/native-read.test.ts
+tests/e2e/native-pages.test.ts
