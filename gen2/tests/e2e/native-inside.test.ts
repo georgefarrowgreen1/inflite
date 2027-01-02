@@ -10,6 +10,8 @@ const HARD = { id: 'thr-5x3-in', sport: 'ride' as const, kind: 'threshold', name
 /** Ben, with his numbers and a hard session on a turbo today. */
 async function ben(name: string) {
   const d = await device(b, s, { ...PHONE }), p = d.page, { account } = await join(d, await s.invite(), name); d.context.setDefaultTimeout(15_000); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in');
+  // (today's session has to be today's for as long as it takes to open it: in the last of a day it waits for the next)
+  const left = await p.evaluate(() => { const [h, m, s] = new Intl.DateTimeFormat('en-GB', { timeZone: hands.data.me.value!.zone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(Date.now()).split(':').map(Number) as [number, number, number]; return 86_400 - (h * 3600 + m * 60 + s); }); if (left < 25) await p.waitForTimeout((left + 1) * 1000);
   const session = await p.evaluate(async (workout) => { const { data } = hands, day = new Intl.DateTimeFormat('en-CA', { timeZone: data.me.value!.zone }).format(Date.now()); await data.call('fitness.number.set', { params: { what: 'ftp', day }, body: { value: 250 } }); return (await data.call('session.add', { body: { day, workout } })).session.id; }, HARD);
   await d.context.addInitScript(() => { sessionStorage.setItem('pretend.native', '12'); }); await d.context.addInitScript(standIn); await d.context.addInitScript(standInside);
   const ride = async (state: string, is: (r: Ride) => boolean = () => true): Promise<Ride> => {

@@ -2,6 +2,7 @@
 // page and what was found goes back, and its words come as they're written. It has room for only so much, counting everything, so what's
 // found is cut to what's left; and when it was still too long, it's asked once more with less. Tests and the trial put their own in.
 import { load } from '../../../load.ts';
+import { bridge } from '../../../parts/in-app.ts';
 import type { FromApp } from '../../../native.ts';
 import type { Args, Brain, Field, Found, Look, Run } from './types.ts';
 
@@ -76,7 +77,7 @@ export function brainOver(native: Native, is: { size: 'large' | 'small'; room: n
   };
 }
 /** Whether the app records a ride indoors, so that's where one begins (../../../native/here.ts says it for a page). */
-export const insideHere = async (): Promise<boolean> => { const h = (await load.quietly(() => import('../../../native.ts')).catch(() => null))?.hello.peek(); return h?.native === 'on' && !!h.can.inside; };
+export const insideHere = async (): Promise<boolean> => { /* (in a browser there’s nothing to ask, nor anything to fetch) */ if (!bridge()) return false; const h = (await load.quietly(() => import('../../../native.ts')).catch(() => null))?.hello.peek(); return h?.native === 'on' && !!h.can.inside; };
 /** Apple's, where this is the iPhone app, the phone has it, and they haven't turned it off. Null anywhere else. */
 export async function theBrain(): Promise<Brain | null> {
   const [engine, native] = await Promise.all([load.quietly(() => import('../engine.ts')), load.quietly(() => import('../../../native.ts'))]).catch(() => [null, null] as const); if (!engine || !native) return null;
