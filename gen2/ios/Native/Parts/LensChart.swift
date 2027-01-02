@@ -1,0 +1,448 @@
+import Accessibility
+import SwiftUI
+import UIKit
+
+/// Where the lens is on each of a page’s pictures, and where something else on the page wants it: the table under a session moves it to that effort.
+@MainActor @Observable final class LensHand {
+  /// The stop each picture’s on, by the picture’s id.
+  var at: [String: String] = [:]
+  /// A stop to go to. A new one each time, so that the same can be asked for twice.
+  private(set) var wanted: Wanted?
+
+  struct Wanted: Equatable {
+    let stop: String
+    let count: Int
+  }
+  func goes(to stop: String) { wanted = Wanted(stop: stop, count: (wanted?.count ?? 0) + 1) }
+}
+
+/// A picture with what it says: a finger anywhere along it takes the lens there, and the figures and words under it become that week’s, that length’s or that minute’s. Everything a finger lands on came with the page.
+///
+/// It’s all a page needs for one. `part` says what’s drawn, where its stops are and what each says (app/src/native/parts-deep.ts).
+struct LensChart: View {
+  private let part: DeepPart
+  private let id: String
+  /// Which it’s on. Nil: where it opened, which says what the page does.
+  @State private var at: Int?
+  /// Only this of its colours, as its name was pressed.
+  @State private var only: Int?
+  @Environment(LensHand.self) private var hand: LensHand?
+  @Environment(\.pageShows) private var shows
+
+  init(_ part: DeepPart, id: String) {
+    self.part = part
+    self.id = id
+  }
+
+  private var near: Int { min(max(0, part.stops.count - 1), at ?? part.home) }
+  private var stop: DeepPart.Stop? { part.stops.indices.contains(near) ? part.stops[near] : nil }
+  private var isInside: Bool { part.inside == true && !part.figs.isEmpty }
+
+  var body: some View {
+    let stop = stop
+    VStack(alignment: .leading, spacing: 0) {
+      if let lead = part.lead { LensLead(lead: lead).padding(.bottom, 8) }
+      LensPicture(part: part, id: id, only: only, at: $at)
+        .overlay(alignment: LensSums.isLeft(part) ? .topLeading : .topTrailing) {
+          if isInside, let fig = part.figs.first { LensInside(fig: fig, value: stop?.figs.first ?? "", beside: stop?.beside) }
+        }
+        .padding(.horizontal, -Room.side)
+      if !isInside, !part.figs.isEmpty, let stop {
+        LensFigs(part: part, stop: stop, only: $only).padding(.top, 14)
+      }
+      LensWords(part: part, stop: at == nil ? nil : stop).padding(.top, 20)
+      if part.stops.contains(where: { $0.open != nil }) { LensOpen(stop: stop) }
+    }
+    .onChange(of: stop?.id, initial: true) { _, now in if hand?.at[id] != now { hand?.at[id] = now } }
+    .onChange(of: shows) { _, now in if !now { at = nil } }
+  }
+}
+
+/// The picture itself. (By itself, as it alone is laid out again for each place a finger’s at: what’s under it only is as the stop changes)
+private struct LensPicture: View {
+  let part: DeepPart
+  let id: String
+  let only: Int?
+  @Binding var at: Int?
+  /// Where the lens is. Nil: where it opened.
+  @State private var place: Double?
+  @State private var isHeld = false
+  @State private var isDrawn = false
+  @State private var rest = FitsRest()
+  @State private var kept = LensKept()
+  @State private var wide: CGFloat = 0
+  @Environment(LensHand.self) private var hand: LensHand?
+  @Environment(\.pageShows) private var shows
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.verticalSizeClass) private var high
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  private var tall: CGFloat { min(CGFloat(part.tall ?? 300), high == .compact ? 220 : 400) }
+  private var near: Int { min(max(0, part.stops.count - 1), at ?? part.home) }
+
+  var body: some View {
+    GeometryReader { room in laid(kept.of(part, wide: Double(room.size.width), tall: Double(room.size.height))) }
+      .frame(height: tall)
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0 }
+      .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+      .fitsKeeps("lens:\(id)")
+      .sensoryFeedback(.selection, trigger: near) { _, _ in isHeld }
+      .task(id: rest) { if await rest.isOver, !isHeld, !UIAccessibility.isVoiceOverRunning { goBack() } }
+      .onChange(of: shows) { _, now in if !now { place = nil } }
+      .onChange(of: wide) { _, _ in place = nil }
+      .onChange(of: part.stops.map(\.id)) { _, _ in
+        place = nil
+        at = nil
+      }
+      .onChange(of: hand?.wanted) { _, now in if let now, let to = part.stops.firstIndex(where: { $0.id == now.stop }) { steps(to: to) } }
+      .onAppear(perform: draws)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(part.name)
+      .accessibilityValue(part.stops.indices.contains(near) ? part.stops[near].said : part.title)
+      .accessibilityAdjustableAction { way in
+        switch way {
+        case .increment: steps(to: LensSums.step(from: near, on: true, count: part.stops.count))
+        case .decrement: steps(to: LensSums.step(from: near, on: false, count: part.stops.count))
+        @unknown default: break
+        }
+      }
+      .accessibilityChartDescriptor(LensHeard(part: part))
+  }
+
+  @ViewBuilder private func laid(_ drawing: LensDrawing) -> some View {
+    let room = drawing.room, place = place ?? room.home(part.home), isFull = !part.stops.isEmpty
+    ZStack(alignment: .topLeading) {
+      LensGround(drawing: drawing, scheme: scheme, only: only).equatable().opacity(isDrawn ? 1 : 0)
+      // (under the lines and bars, which stay sharp)
+      if isFull { LensPane(room: room, isHeld: isHeld || FitsHand.isHeldForItsPicture, place: place, wide: paneWide(room)).opacity(isDrawn ? 1 : 0) }
+      if isBars { LensBars(drawing: drawing, scheme: scheme, only: only, near: near, place: place, grown: isDrawn ? 1 : 0) } else {
+        LensLines(drawing: drawing, scheme: scheme, only: only)
+          .equatable()
+          .mask(alignment: .leading) { Rectangle().padding(.vertical, -20).frame(width: isDrawn ? CGFloat(room.wide) : 0) }
+        LensDots(drawing: drawing, near: near, only: only, scheme: scheme, place: place).opacity(isDrawn ? 1 : 0)
+      }
+      LensFoot(part: part, room: room, near: near)
+      if isFull { LensOver(part: part, room: room, near: near, place: place) }
+    }
+    .contentShape(Rectangle())
+    .modifier(Slid { x in
+      if let x {
+        isHeld = true
+        goes(Double(x), room)
+      } else {
+        isHeld = false
+        rest.begins(4)
+      }
+    })
+    .onTapGesture(coordinateSpace: .local) { spot in
+      goes(Double(spot.x), room)
+      rest.begins(4)
+    }
+    .allowsHitTesting(isFull)
+  }
+
+  private var isBars: Bool { part.mark == .bars || part.mark == .twin || part.mark == .blocks }
+  private func paneWide(_ room: LensRoom) -> Double {
+    guard part.mark == .blocks, room.wides.indices.contains(near) else { return room.lensWide }
+    return max(34, room.x(at: room.ats[near] + room.wides[near]) - room.x(at: room.ats[near]) + 14)
+  }
+
+  private func draws() {
+    guard !isDrawn else { return }
+    if still || FitsHand.isHeldForItsPicture || ProcessInfo.processInfo.isLowPowerModeEnabled { isDrawn = true } else { withAnimation(.easeOut(duration: 0.45)) { isDrawn = true } }
+  }
+  /// To where a finger is. What has an edge to it is gone to whole.
+  private func goes(_ x: Double, _ room: LensRoom) {
+    guard !part.stops.isEmpty else { return }
+    let finger = room.place(finger: x), to = room.stop(finger), isWhole = part.mark == .blocks || part.mark == .steps || part.mark == .dots
+    withAnimation(still ? nil : .interactiveSpring(response: isWhole ? 0.28 : 0.16, dampingFraction: 0.86)) { place = isWhole ? room.home(to) : finger }
+    if at != to { at = to }
+  }
+  private func steps(to: Int) {
+    guard part.stops.indices.contains(to) else { return }
+    let room = kept.of(part, wide: Double(wide), tall: Double(tall)).room
+    withAnimation(still ? nil : .spring(response: 0.34, dampingFraction: 0.84)) { place = room.home(to) }
+    at = to
+    rest.begins(8)
+  }
+  private func goBack() {
+    withAnimation(still ? nil : .spring(response: 0.5, dampingFraction: 0.84)) { place = nil }
+    withAnimation(still ? nil : .easeInOut(duration: 0.25)) { at = nil }
+  }
+}
+
+// MARK: - Words on it
+
+/// Along the foot: what there’s room for beside the lens’s own.
+private struct LensFoot: View {
+  let part: DeepPart
+  let room: LensRoom
+  let near: Int
+  @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 14
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  private struct Word: Identifiable {
+    let id: Int
+    let text: String
+    let x: Double
+  }
+  /// Where each is. A bar’s is under its bar, from its left edge, as a month begins there.
+  private var all: [Word] {
+    let home = room.home(near)
+    if part.axis.isEmpty, part.mark == .twin { return part.stops.enumerated().map { i, stop in Word(id: i, text: stop.foot ?? "", x: room.x(bar: i, place: home)) } }
+    return part.axis.enumerated().map { n, tick in
+      guard room.isRow, let i = nearest(tick.at) else { return Word(id: n, text: tick.label, x: room.x(at: tick.at)) }
+      let wide = FitsWords.wide(tick.label, size, .semibold)
+      return Word(id: n, text: tick.label, x: room.x(bar: i, place: home) - room.bar / 2 + wide / 2)
+    }
+  }
+  private func nearest(_ at: Double) -> Int? { room.ats.indices.min { abs(room.ats[$0] - at) < abs(room.ats[$1] - at) } }
+
+  var body: some View {
+    let all = all, mine = part.stops.indices.contains(near) ? part.stops[near].foot : nil
+    let lens: (x: Double, wide: Double)? = mine.map { (room.x(place: room.home(near)), FitsWords.wide($0, size, .bold)) }
+    let seen = LensSums.kept(all.map { ($0.x, FitsWords.wide($0.text, size, .semibold)) }, lens: lens, within: room.wide, gap: part.mark == .twin && part.axis.isEmpty ? 2 : 8)
+    ZStack(alignment: .topLeading) {
+      ForEach(all) { word in
+        FitsCentred(x: CGFloat(word.x)) { Text(word.text).font(.system(size: size, weight: .semibold)).foregroundStyle(Ink.soft).lineLimit(1).fixedSize() }
+          .opacity(seen.contains(word.id) ? 1 : 0)
+      }
+    }
+    .padding(.top, CGFloat(room.foot + 13))
+    .animation(still ? nil : .easeOut(duration: 0.18), value: near)
+    .allowsHitTesting(false)
+  }
+}
+
+/// What’s over the lens and under it, which go along with it; and the names of what’s behind.
+private struct LensOver: View, Animatable {
+  let part: DeepPart
+  let room: LensRoom
+  let near: Int
+  var place: Double
+  var animatableData: Double {
+    get { place }
+    set { place = newValue }
+  }
+  @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 15
+
+  var body: some View {
+    let stop = part.stops[min(near, part.stops.count - 1)], x = CGFloat(room.x(place: place))
+    ZStack(alignment: .topLeading) {
+      if let top = stop.top { mine(top, size, x, CGFloat(room.lensTop) - size - 9) } else { spans }
+      if let foot = stop.foot { mine(foot, size - 1, x, CGFloat(room.foot + 13)) }
+      if let band = part.band, let label = band.label { quiet(label, 24, CGFloat(room.y(band.high)) - size - 8) }
+      if let ahead = part.ahead, let label = ahead.label { mine(label, size, CGFloat(room.x(at: ahead.at)), CGFloat(room.y(ahead.value)) - size - 16) }
+    }
+    .allowsHitTesting(false)
+  }
+
+  private func mine(_ text: String, _ size: CGFloat, _ x: CGFloat, _ y: CGFloat) -> some View {
+    FitsCentred(x: x - 8) { Text(text).font(.system(size: size, weight: .bold)).monospacedDigit().foregroundStyle(Ink.main).lineLimit(1) }.padding(.horizontal, 8).padding(.top, max(0, y))
+  }
+  private func quiet(_ text: String, _ x: CGFloat, _ y: CGFloat) -> some View {
+    Text(text).font(.system(size: size - 1, weight: .semibold)).foregroundStyle(Ink.soft).lineLimit(1).fixedSize().padding(.leading, x).padding(.top, max(0, y))
+  }
+  /// (not where the large figure is)
+  @ViewBuilder private var spans: some View {
+    ForEach((part.spans ?? []).indices, id: \.self) { n in
+      let span = (part.spans ?? [])[n], x = room.x(at: (span.from + span.to) / 2)
+      if let label = span.label, isClear(x, label) { mine(label, size - 1, CGFloat(x), CGFloat(room.lensTop) - size - 8) }
+    }
+  }
+  private func isClear(_ x: Double, _ label: String) -> Bool {
+    guard part.inside == true else { return true }
+    let half = FitsWords.wide(label, size - 1, .bold) / 2, taken = 206.0
+    return LensSums.isLeft(part) ? x - half > taken : x + half < room.wide - taken
+  }
+}
+
+// MARK: - What it says
+
+/// The one figure that’s what the page is about, over its picture.
+private struct LensLead: View {
+  let lead: DeepPart.Lead
+  @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 72
+  @ScaledMetric(relativeTo: .title3) private var small: CGFloat = 22
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(alignment: .firstTextBaseline, spacing: 10) {
+        Text(lead.value).font(.system(size: min(size, 96), weight: .bold)).tracking(-3).monospacedDigit().foregroundStyle(Ink.main)
+        if let unit = lead.unit { Text(unit).font(.system(size: min(small, 34), weight: .semibold)).foregroundStyle(Ink.soft) }
+      }
+      .lineLimit(1)
+      .minimumScaleFactor(0.5)
+      if let text = lead.text { Text(text).font(.body).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true) }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, FitsRoom.side)
+    .accessibilityElement(children: .combine)
+  }
+}
+
+/// Over the picture, on whichever side there’s less of it.
+private struct LensInside: View {
+  let fig: DeepPart.Fig
+  let value: String
+  let beside: String?
+  @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.colorScheme) private var scheme
+  @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 50
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 7) {
+        if fig.bare != true { Circle().fill(LensInk.of(fig.ink, scheme)).frame(width: 10, height: 10) }
+        Text(fig.label).font(.subheadline.weight(.medium)).foregroundStyle(Ink.soft)
+      }
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Text(value.isEmpty ? "–" : value).font(.system(size: min(size, 60), weight: .bold)).tracking(-2).monospacedDigit().foregroundStyle(Ink.main).contentTransition(still ? .identity : .numericText())
+        if let beside { Text(beside).font(.body.weight(.medium)).foregroundStyle(Ink.soft) }
+      }
+    }
+    .lineLimit(1)
+    .fixedSize()
+    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    .animation(still ? nil : Animation.small, value: value)
+    .padding(.horizontal, Room.side + FitsRoom.side)
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .combine)
+  }
+}
+
+/// A dot, a name and what it is at the lens, for each colour. Pressed, the picture’s only that colour; again, and it’s all of them.
+private struct LensFigs: View {
+  let part: DeepPart
+  let stop: DeepPart.Stop
+  @Binding var only: Int?
+  @Environment(\.dynamicTypeSize) private var type
+
+  /// The first is large, and what’s next to it is beside it and not under.
+  private var isBig: Bool { part.big == true }
+  private var across: Int { type.isAccessibilitySize || isBig ? 1 : part.figs.count == 4 ? 2 : min(3, part.figs.count) }
+
+  var body: some View {
+    let across = Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: across)
+    LazyVGrid(columns: across, alignment: .leading, spacing: 14) {
+      ForEach(Array(part.figs.enumerated()), id: \.element.id) { n, fig in
+        if let its = fig.part, part.figs.count > 1 {
+          Button { only = only == its ? nil : its } label: { one(n, fig) }
+            .buttonStyle(Pressing())
+            .accessibilityHint(only == its ? "Shows all of them" : "Shows only this")
+            .accessibilityAddTraits(only == its ? .isSelected : [])
+        } else { one(n, fig).accessibilityElement(children: .combine) }
+      }
+    }
+    .padding(.horizontal, FitsRoom.side)
+    .sensoryFeedback(.selection, trigger: only)
+  }
+
+  private func one(_ n: Int, _ fig: DeepPart.Fig) -> some View {
+    LensFig(fig: fig, value: stop.figs.indices.contains(n) ? stop.figs[n] : "", beside: n == 0 ? stop.beside : nil, isBig: isBig, isOut: only != nil && fig.part != nil && only != fig.part)
+  }
+}
+
+private struct LensFig: View {
+  let fig: DeepPart.Fig
+  let value: String
+  let beside: String?
+  let isBig: Bool
+  let isOut: Bool
+  @ScaledMetric(relativeTo: .title) private var size: CGFloat = 34
+  @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 1) {
+      HStack(spacing: 7) {
+        if fig.bare != true { Circle().fill(LensInk.of(fig.ink, scheme)).frame(width: 10, height: 10) }
+        Text(fig.label).font(.subheadline).foregroundStyle(Ink.soft).lineLimit(1).minimumScaleFactor(0.8)
+      }
+      HStack(alignment: .firstTextBaseline, spacing: 9) {
+        Text(value.isEmpty ? "–" : value)
+          .font(.system(size: isBig ? size * 1.2 : size, weight: .bold))
+          .tracking(-1)
+          .monospacedDigit()
+          .foregroundStyle(Ink.main)
+          .contentTransition(still ? .identity : .numericText())
+        if let beside { Text(beside).font(.body.weight(.medium)).foregroundStyle(Ink.soft) }
+      }
+      .lineLimit(1)
+      .minimumScaleFactor(0.6)
+      .animation(still ? nil : Animation.small, value: value)
+    }
+    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    .opacity(isOut ? 0.45 : 1)
+    .contentShape(Rectangle())
+  }
+}
+
+/// The page’s own words, or the stop’s. There’s as much room as the longest of them takes, so that nothing under it moves with a finger.
+private struct LensWords: View {
+  let part: DeepPart
+  /// Nil: where it opened.
+  let stop: DeepPart.Stop?
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  private var longest: (title: String, text: String?) {
+    let titles = [part.title] + part.stops.compactMap(\.title), texts = [part.text].compactMap { $0 } + part.stops.compactMap(\.text)
+    return (titles.max { $0.count < $1.count } ?? part.title, texts.max { $0.count < $1.count })
+  }
+
+  var body: some View {
+    let most = longest, title = stop?.title ?? part.title, text = stop?.title == nil ? part.text : stop?.text
+    ZStack(alignment: .topLeading) {
+      FitsSay(title: most.title, text: most.text).hidden()
+      FitsSay(title: title, text: text).id(title).transition(.opacity)
+    }
+    .animation(still ? nil : .easeOut(duration: 0.16), value: title)
+  }
+}
+
+/// What the stop’s from: “River loop”.
+private struct LensOpen: View {
+  let stop: DeepPart.Stop?
+  @Environment(Native.self) private var native
+
+  var body: some View {
+    let name = stop?.open, href = stop?.href
+    Button { native.go(href, nil) } label: {
+      HStack(spacing: 6) {
+        Text(name ?? " ").font(.body.weight(.semibold)).lineLimit(1)
+        Glyph("next", size: 14)
+      }
+      .foregroundStyle(Glow.words)
+      .frame(minHeight: 44)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(Pressing())
+    .padding(.horizontal, FitsRoom.side)
+    .opacity(name == nil || href == nil ? 0 : 1)
+    .disabled(name == nil || href == nil)
+    .accessibilityHidden(name == nil || href == nil)
+  }
+}
+
+// MARK: - To be heard
+
+/// The same picture for Apple’s audio graph: a sound as high as each stop is, and its words.
+private struct LensHeard: AXChartDescriptorRepresentable {
+  let part: DeepPart
+
+  func makeChartDescriptor() -> AXChartDescriptor {
+    let scale = part.scale, unit = scale.unit, names = part.stops.map { $0.foot ?? $0.top ?? $0.id }
+    let most = max(1, Double(part.stops.count - 1)), from = scale.low, to = max(scale.high, scale.low + 0.001)
+    let across = AXNumericDataAxisDescriptor(title: part.name, range: 0...most, gridlinePositions: []) { place in
+      let i = Int(place.rounded())
+      return names.indices.contains(i) ? names[i] : ""
+    }
+    let up = AXNumericDataAxisDescriptor(title: unit, range: from...to, gridlinePositions: []) { value in "\(value.formatted(.number.precision(.fractionLength(0...1)))) \(unit)" }
+    let points: [AXDataPoint] = part.stops.enumerated().map { i, stop in
+      let value = LensSums.sound(stop, part.mark).map { LensSums.real($0, scale) }
+      return AXDataPoint(x: Double(i), y: value, additionalValues: [], label: stop.said)
+    }
+    let isLine = part.mark == .curve || part.mark == .ribbon || part.mark == .hills || part.mark == .steps
+    return AXChartDescriptor(title: part.name, summary: [part.title, part.text].compactMap { $0 }.joined(separator: ". "), xAxis: across, yAxis: up, additionalAxes: [], series: [AXDataSeriesDescriptor(name: part.name, isContinuous: isLine, dataPoints: points)])
+  }
+}

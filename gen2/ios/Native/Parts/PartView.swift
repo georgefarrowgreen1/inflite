@@ -64,6 +64,7 @@ private struct PartOfRest: View {
     // (Fitness has each to itself. Among other things it’s only what it says)
     case .fits(let p): FitsSay(title: p.title, text: p.text)
     case .shelf(let p): FitsSay(title: p.title, text: p.text)
+    case .deep(let p): DeepMoreView(part: p, id: part.id)
     case .mind(let p): VStack(alignment: .leading, spacing: 20) { ForEach(p.blocks) { MindBlockView(block: $0) } }.padding(.horizontal, -Room.side)
     default: ReadPartView(part: part)
     }

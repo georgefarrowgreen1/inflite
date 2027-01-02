@@ -237,6 +237,8 @@ private struct Abreast: Layout {
 /// A round one for the corner: a glyph where it has one, or its words.
 struct CornerButton: View {
   let act: Act
+  /// A menu without a glyph says its words: “Ride, last 3 months”.
+  var worded = false
   @State private var asks = false
   /// The one in its menu that asks first.
   @State private var asked: Act?
@@ -262,7 +264,7 @@ struct CornerButton: View {
         .accessibilityAddTraits(act.on == true ? .isSelected : [])
       }
     } label: {
-      CornerLabel(glyph: act.glyph ?? "plus")
+      if worded, act.glyph == nil { CornerWords(words: act.label) } else { CornerLabel(glyph: act.glyph ?? "plus") }
     }
     .menuOrder(.fixed)
     .accessibilityLabel(act.label)
@@ -292,6 +294,22 @@ struct MenuWords: View {
 
   var body: some View {
     if act.on == true { Label(act.label, systemImage: "checkmark") } else if let glyph = act.glyph { Label(act.label, systemImage: Glyph.symbol(glyph)) } else { Text(act.label) }
+  }
+}
+
+/// What’s chosen, with a menu of the others behind it.
+private struct CornerWords: View {
+  let words: String
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Text(words).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+      Glyph("down", size: 12)
+    }
+    .foregroundStyle(Ink.main)
+    .padding(.horizontal, 15)
+    .frame(minHeight: 46)
+    .glass(23, live: true)
   }
 }
 
