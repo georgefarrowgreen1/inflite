@@ -31,7 +31,7 @@ import XCTest
     // (let it come to rest: a finger on one that’s still going only stops it)
     RunLoop.current.run(until: Date().addingTimeInterval(1))
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-    XCTAssertTrue(app.buttons["Close"].waitForNonExistence(timeout: 5), "its buttons stayed. \(told). \(app.debugDescription.replacingOccurrences(of: "\n", with: " / ").prefix(6000))")
+    XCTAssertTrue(app.buttons["Close"].waitForNonExistence(timeout: 5), "its buttons stayed. \(told). \(app.debugDescription.replacingOccurrences(of: "\n", with: " / ").prefix(9000))")
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5))
     let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))

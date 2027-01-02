@@ -1,13 +1,2 @@
 # What a branch with `few` in its name presses (Send/look.sh): one to a line
-InFliteTouches/ChatTouches/testAPictureIsPressedOrHeld
-InFliteTouches/ChatTouches/testAPlanIsHeldAndNotPressed
-InFliteTouches/ChatTouches/testItStillScrolls
-InFliteTouches/ChatTouches/testAMessageIsHeld
-InFliteTouches/LockTouches/testAnOlderPageIsCoveredWhole
-InFliteTouches/LockTouches/testASheetOverWhatsLockedCanBeLeftWithoutAFace
-InFliteTouches/LockTouches/testSetToAtOnceItsLockedAsTheyComeBack
-InFliteTouches/LockTouches/testShutAgainTheRestOfItIsSaidAgain
-InFliteTouches/LockTouches/testWhatWasBeingWrittenIsStillThere
-InFliteTouches/LockTouches/testItsReachedLeftAndOpened
-InFliteTouches/TouchTests/testARideIndoorsIsTurned
-InFliteTouches/PictureTests
+InFliteTouches/WholeTouches/testAPictureIsSweptPressedAndPulledAway
