@@ -64,3 +64,8 @@ shelf-half
 shelf-plain
 shelf-few
 shelf-kept
+chat
+group
+chat-held
+chat-answer
+chat-long
