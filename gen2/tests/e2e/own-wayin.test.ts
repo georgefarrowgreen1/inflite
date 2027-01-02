@@ -32,7 +32,8 @@ test('back in with a recovery key, by the three steps it’s always been, twice 
       await press(p, out.id); if (out.href) await p.evaluate((to) => hands.router.go(to), out.href); const back = await now(p, 'Get back in'); assert.equal(way(back).back?.label, 'Back'); assert.deepEqual(back.parts.flatMap((x) => x.k === 'list' ? x.rows.map((r) => r.title) : []), ['A recovery key', 'Someone you trust', 'Another device', 'An email to the address I used']);
       await press(p, named(back, 'A recovery key')); const step = await now(p, 'Your recovery key'), f = field(step, 'Recovery key'); assert.ok(f.plain && f.value === '' && !f.typed); assert.equal(way(step).foot![0]!.label, 'Get back in'); assert.ok(way(step).foot![0]!.off);
       await press(p, f.id, 'ABCD-ABCD'); await press(p, named(await now(p, 'Your recovery key', '/signin', (x) => !way(x).foot![0]!.off), 'Get back in')); const wrong = await now(p, 'Your recovery key', '/signin', (x) => !!field(x, 'Recovery key').error); assert.deepEqual([field(wrong, 'Recovery key').value, field(wrong, 'Recovery key').typed, field(wrong, 'Recovery key').id], ['', true, f.id]);
-      await press(p, f.id, key); await press(p, named(wrong, 'Get back in')); await isIn(p); await p.waitForTimeout(2500);
+      /* (asked slowly: a quick answer has nothing to say meanwhile, and that's right) */ await p.route('**/v2/**', async (r) => { if (r.request().method() === 'POST') await new Promise((ok) => setTimeout(ok, 700)); await r.continue().catch(() => {}); });
+      await press(p, f.id, key); await press(p, named(wrong, 'Get back in')); await isIn(p); await p.unroute('**/v2/**'); await p.waitForTimeout(2500);
       const said = JSON.stringify(await heard(p)); for (const x of [key, key.slice(0, 9), 'ABCD-ABCD']) assert.ok(!said.includes(x), `${time}: the key's been said`); await only(p); assert.ok((await papers(p)).some((m) => m.paper?.waiting), 'it says it’s on its way');
     }
     assert.deepEqual(d.errors, []);
