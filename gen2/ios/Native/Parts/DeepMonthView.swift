@@ -7,6 +7,7 @@ struct DeepMonthView: View {
   /// The day that’s been pressed, until the web says the same.
   @State private var mine: String?
   @State private var held: Held?
+  @State private var finger = MonthFinger()
   /// Put down, and on its way to being so.
   @State private var moved: Moved?
   @State private var wide: CGFloat = 358
@@ -21,7 +22,6 @@ struct DeepMonthView: View {
 
   private struct Held: Equatable {
     var from: DeepMonthPart.Day
-    var at: CGPoint
     var over: DeepMonthPart.Day?
   }
   private struct Moved: Equatable {
@@ -102,17 +102,7 @@ struct DeepMonthView: View {
   // MARK: - What’s carried
 
   @ViewBuilder private var carried: some View {
-    if let held {
-      let tall = max(12, CGFloat(held.from.part ?? 0) * (row - 26)), broad = wide / 7 - 10
-      RoundedRectangle(cornerRadius: 7, style: .continuous)
-        .fill(LensInk.of(held.from.ink, scheme))
-        .frame(width: broad, height: tall)
-        .scaleEffect(still ? 1 : 1.18)
-        .shadow(color: Color.black.opacity(0.22), radius: 12, y: 6)
-        .offset(x: held.at.x - broad / 2, y: held.at.y - tall - 10)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
+    if let held { MonthCarried(finger: finger, ink: LensInk.of(held.from.ink, scheme), wide: max(4, wide / 7 - 10), tall: max(12, CGFloat(held.from.part ?? 0) * (row - 26)), still: still) }
   }
   /// Over the week it’d go in, so that no finger’s on it.
   @ViewBuilder private var says: some View {
@@ -146,15 +136,16 @@ struct DeepMonthView: View {
   }
   private func carry(_ point: CGPoint) {
     let at = CGPoint(x: point.x - spot.origin.x, y: point.y - spot.origin.y)
-    guard var now = held else {
+    guard let now = held else {
       guard moved == nil, let day = day(at), day.carry != nil else { return }
-      withAnimation(still ? nil : Animation.small) { held = Held(from: day, at: at) }
+      finger.at = at
+      withAnimation(still ? nil : Animation.small) { held = Held(from: day) }
       return
     }
-    let under = day(at)
-    now.at = at
-    now.over = HandSums.lands(now.from, under) ? under : nil
-    held = now
+    // (only what’s carried goes with every step of a finger. The month itself is drawn again as it comes to another day)
+    finger.at = at
+    let under = day(at), over = HandSums.lands(now.from, under) ? under : nil
+    if over != now.over { held?.over = over }
   }
   private func drop(_ isDone: Bool) {
     guard let was = held else { return }
@@ -171,6 +162,29 @@ struct DeepMonthView: View {
       try? await Task.sleep(nanoseconds: 5_000_000_000)
       if moved == now { withAnimation(still ? nil : Animation.small) { moved = nil } }
     }
+  }
+}
+
+/// Where the finger is, for what’s under it alone.
+@MainActor @Observable private final class MonthFinger {
+  var at: CGPoint = .zero
+}
+private struct MonthCarried: View {
+  let finger: MonthFinger
+  let ink: Color
+  let wide: CGFloat
+  let tall: CGFloat
+  let still: Bool
+
+  var body: some View {
+    RoundedRectangle(cornerRadius: 7, style: .continuous)
+      .fill(ink)
+      .frame(width: wide, height: tall)
+      .scaleEffect(still ? 1 : 1.18)
+      .shadow(color: Color.black.opacity(0.22), radius: 12, y: 6)
+      .offset(x: finger.at.x - wide / 2, y: finger.at.y - tall - 10)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 }
 
