@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { MADE, OFFERS, TRIED } from '../../packages/purse/test/made.ts';
-import * as S from '../src/screens/money/said.ts';
+import * as S from '../src/screens/money/said.ts'; import { nextPay, payersOf, wrongDay } from '../src/screens/money/payers.ts'; import { spaceOf } from '../src/screens/settings/space-sums.ts';
 import type { Cash, Answer } from '../src/screens/money/sums.ts';
 import { ageSaid, between, costAll, costOf, currenciesOf, dueNow, heldTotals, holdingsOf, monthSaid, monthsOf, outBy, owedAfter, paidPatch, settledUp, shared, sharesOf, soldOf, sumsSaid, totals, watchingOf, type Holding } from '../src/screens/money/sums.ts';
 import { coins } from '../src/parts/words.ts'; import { paidPatch as corePaid } from '../../services/core/src/views/day.ts';
@@ -205,4 +205,21 @@ test('putting by says how far it’s got, and there’s one thing to offer with 
   assert.deepEqual([0, 1, 3].map((done) => S.bySaid({ ...b, done }, 'GBP')), ['None done, three to go.', 'One done, two to go.', 'All three done.'].map((x) => `£115 from each payday for Bike insurance. ${x}`));
   for (const o of OFFERS) { const x = S.offerSaid(MADE.EXAMPLE, o, '2026-12-22', 2752); assert.ok(x?.text && x.yes, o.is); assert.doesNotMatch(JSON.stringify(x), /undefined|NaN|!/); } assert.equal(S.offerSaid(MADE.EXAMPLE, OFFERS[0]!, '2026-12-22', 2752)!.then, 'You thought about £120. It would leave about £28 a day.');
   assert.equal(S.offerSaid(MADE.EXAMPLE, { key: 'x', is: 'yearly', payment: 'itm_1', title: 'Bike insurance', on: '2026-03-14' }, '2026-12-22', null, -34000)!.text, 'Bike insurance was £340 on 14 March. Is that once a year?');
+});
+
+test('a bill that came to something else last time offers that, and one that’s different every time doesn’t', () => {
+  assert.equal(S.lastTime(-1500, [-1800, -1500]), -1800); assert.equal(S.lastTime(-1500, [-1800, -1800, -1500]), -1800, 'and it still does the month after'); assert.equal(S.lastTime(-1500, [-1800]), -1800); assert.equal(S.lastTime(-1500, [-1500, -1800]), null); assert.equal(S.lastTime(-1500, [-1820, -1710, -1500]), null); assert.equal(S.lastTime(-1500, []), null); assert.equal(S.lastTime(-1500, [1800]), null, 'money back isn’t what it costs');
+  assert.equal(S.changedSaid({ changed: [{ title: 'Phone', was: -1500, now: -1800, currency: 'GBP' }] }), 'Phone was £18 this time, not £15.'); assert.equal(S.changedSaid({}), '', 'a core that doesn’t say');
+});
+test('a payday’s chosen from whose money has come in lately, and the next one is never a day that’s gone', () => {
+  const pay = (title: string, amount: number, on: string, more: Partial<Cash['data']> = {}, space = 'me') => cash(title, amount, { kind: 'payment', ...more }, { allDay: on, space }), all = [pay('Alder Dental', 148000, '2026-11-30'), pay('ALDER DENTAL', 148000, '2026-10-30'), pay('Ada Lind', 200000, '2026-12-01'), pay('Ben Nolan', 4000, '2026-09-01'), pay('Market', -3700, '2026-12-20'), pay('Savings', 30000, '2026-12-02', { sort: { as: 'moved', at: '2026-12-02T09:00:00.000Z' } }), pay('Joint pay', 90000, '2026-12-02', {}, 'spc_joint'), cash('Hollin Lodger', 40000, { kind: 'bill', due: '2026-12-28' })];
+  const got = payersOf(all, T, Z); assert.deepEqual(got.map((p) => [p.title, p.times, p.item]), [['Alder Dental', 2, all[0]!.id], ['Ada Lind', 1, all[2]!.id]], 'who’s paid twice first, by the newest payment there is, and never a bill, what’s only moved, old, or somebody else’s');
+  const known = { key: 'ben nolan', title: 'Ben Nolan', amount: 4000, last: '2026-09-01', next: '2026-12-25', then: '2027-01-25', rule: 25, by: 'told' as const, item: all[3]!.id }; assert.equal(payersOf(all, T, Z, [known])[0]!.of, known, 'one InFlite’s been told of is there, and first');
+  assert.deepEqual([nextPay('2026-11-30', false, T), nextPay('2026-11-25', false, '2026-12-26'), nextPay('2026-12-08', true, T), nextPay('2027-01-31', false, '2027-02-01'), nextPay('2027-01-30', false, '2027-03-01'), nextPay(T, false, T), nextPay('2025-01-15', false, '2026-12-15')], ['2026-12-31', '2027-01-25', '2027-01-05', '2027-02-28', '2027-03-30', '2027-01-21', '2026-12-15']);
+  assert.deepEqual([wrongDay('', T), wrongDay('2026-12-20', T), wrongDay(T, T), wrongDay('2027-03-01', T)], ['Choose a day.', 'That day’s gone by.', '', 'Choose a day in the next two months.']);
+});
+test('files by sort come to all that’s used, or aren’t said at all', () => {
+  const file = (title: string, size: number, mime = '', owner = 'maya') => ({ id: `itm_f${++n}`, type: 'document', title, owner, data: { kind: 'file', size, mime } }) as unknown as Parameters<typeof spaceOf>[0][number], MB = 1e6, all = [file('Tenancy', 200 * MB, 'application/pdf'), file('sums.xlsx', 10 * MB), file('IMG_1.HEIC', 260 * MB), file('whitby.gpx', 2 * MB, 'text/xml'), file('hers.pdf', 90 * MB, 'application/pdf', 'tom')];
+  assert.deepEqual(spaceOf(all, 'maya', 622 * MB)!.parts.map((p) => [p.name, p.bytes / MB]), [['Papers', 210], ['Photos', 260], ['Ride files', 2], ['Other', 150]]); assert.equal(spaceOf([...all, file('a.mov', MB, 'video/quicktime')], 'maya', 622 * MB)!.parts[1]!.name, 'Photos and videos');
+  assert.equal(spaceOf(all, 'maya', 400 * MB), null, 'more than is used: this device and InFlite don’t agree'); assert.equal(spaceOf(all.slice(0, 1), 'maya', 200 * MB), null, 'all of one sort'); assert.equal(spaceOf([], 'maya', 0), null);
 });

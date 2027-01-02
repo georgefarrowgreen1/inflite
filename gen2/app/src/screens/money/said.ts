@@ -100,3 +100,9 @@ export function offerSaid(p: Purse, o: Offer, today: string, /** what a day come
     case 'yearly': return { text: `${o.title} was ${amount === undefined ? 'paid' : of(Math.abs(amount))} on ${dateName(o.on, today)}. Is that once a year?`, yes: 'Yes', no: 'No' };
   }
 }
+
+/* ---- a bill that came to something else ---- */
+/** "Phone was £18 this time, not £15." What reading a statement says of those it settled for more. (An older core doesn't say) */
+export const changedSaid = (f: object) => ((f as { changed?: { title: string; was: number; now: number; currency: string }[] }).changed ?? []).slice(0, 3).map((x) => `${x.title} was ${money(Math.abs(x.now), x.currency)} this time, not ${money(Math.abs(x.was), x.currency)}.`).join(' ');
+/** What it came to last time, where that isn't what it's down as. `kept`: what it's been, newest first. Nothing for one that's different every time. */
+export const lastTime = (amount: number, kept: number[]): number | null => { const [now, before] = kept; return now === undefined || now === amount || Math.sign(now) !== Math.sign(amount) || before !== undefined && before !== amount && before !== now ? null : now; };
