@@ -262,11 +262,11 @@ private struct AskDayBar: View {
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    VStack(spacing: 6) {
-      if n > 0 { Text(says).font(.system(size: isOn ? small + 8 : small, weight: isOn ? .bold : .semibold)).monospacedDigit().foregroundStyle(isOn ? AnyShapeStyle(Ink.main) : AnyShapeStyle(Ink.soft)).lineLimit(1).fixedSize().frame(width: wide).padding(.bottom, isOn ? 17 : 1) }
+    VStack(spacing: CGFloat(LensSums.gap)) {
+      if n > 0 { Text(says).font(.system(size: isOn ? small + 8 : small, weight: isOn ? .bold : .semibold)).monospacedDigit().foregroundStyle(isOn ? AnyShapeStyle(Ink.main) : AnyShapeStyle(Ink.soft)).lineLimit(1).fixedSize().frame(width: wide).padding(.bottom, CGFloat(LensSums.clear(isOn))) }
       if n == 0 { Circle().fill(FitsInk.ghost).frame(width: 12, height: 12) } else {
         ZStack(alignment: .top) {
-          if isOn { Color.clear.frame(width: wide + 20, height: 60).lens(28, held: isHeld).offset(y: -15) }
+          if isOn { Color.clear.frame(width: wide + 20, height: CGFloat(LensSums.handle)).lens(28, held: isHeld).offset(y: -CGFloat(LensSums.over)) }
           RoundedRectangle(cornerRadius: min(15, tall / 2), style: .continuous).fill(LensInk.of(1, scheme, lit: isOn ? 1 : 0)).frame(width: wide, height: tall)
         }
         .frame(height: tall, alignment: .top)

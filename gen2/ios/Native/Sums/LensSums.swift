@@ -128,6 +128,12 @@ struct LensRoom: Equatable {
     }
   }
 
+  /// How wide the lens is on one of its stops. Over a block it’s as wide as that is, and a little more.
+  func lensWide(on i: Int) -> Double {
+    guard mark == .blocks, wides.indices.contains(i), ats.indices.contains(i) else { return lensWide }
+    return max(34, x(at: ats[i] + wides[i]) - x(at: ats[i]) + 12)
+  }
+
   private func side(_ place: Double) -> (from: Double, step: Double) {
     let last = Double(count - 1), edge = 16 + bar / 2, held = (mark == .twin ? 6 : 20) + lensWide / 2
     // (where none stands aside, both ends keep room for the lens all the time)
@@ -299,6 +305,15 @@ enum LensSums {
     return all
   }
 
+  /// How far in the name of a band across the picture begins, and as far from the other edge where it’s there.
+  static let named = 24.0
+  /// Where that name begins: at the left, unless the lens would be over it there. Then it’s at the right; and where a lens is over both, where there’s less of it.
+  static func beside(_ wide: Double, lens: (x: Double, wide: Double), within room: Double, gap: Double = 8) -> Double {
+    let left = named, right = max(named, room - named - wide), from = lens.x - lens.wide / 2 - gap, to = lens.x + lens.wide / 2 + gap
+    func under(_ x: Double) -> Double { max(0, min(to, x + wide) - max(from, x)) }
+    return under(left) <= under(right) ? left : right
+  }
+
   /// The words along the foot that there’s room for: none that the lens’s own would touch, nor one another. `wide` is how wide each is.
   static func kept(_ words: [(x: Double, wide: Double)], lens: (x: Double, wide: Double)?, within room: Double, gap: Double = 8) -> [Int] {
     func edges(_ it: (x: Double, wide: Double), _ side: Double) -> (Double, Double) {
@@ -347,6 +362,12 @@ enum LensSums {
   }
 
   // MARK: Days to pull up
+
+  /// The handle on the day that’s picked: how tall it is, and how much of that’s over the top of its bar.
+  static let handle = 60.0, over = 15.0
+  /// From the foot of what’s said over a day to the top of its bar: `gap` is between any two things there. What’s said of the picked one is wholly over its handle, and over what it grows by as it’s held.
+  static let gap = 6.0
+  static func clear(_ isPicked: Bool) -> Double { isPicked ? over + 8 - gap : 1 }
 
   /// How many steps up a finger is, from how far over the foot it is.
   static func steps(up: Double, tall: Double, most: Int) -> Int {

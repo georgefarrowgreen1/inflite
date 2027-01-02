@@ -447,6 +447,31 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(LensSums.kept([(20, 40)], lens: (30, 50), within: 440), [])
   }
 
+  /// “242 W asked for” is on the side the lens isn’t, whichever effort it’s on and however wide the phone is.
+  func testABandsNameIsNeverUnderTheLens() throws {
+    let part = try XCTUnwrap(try paper("deep-efforts").parts.compactMap { part -> DeepPart? in if case .deep(.chart(let its)) = part.what { return its }; return nil }.first)
+    XCTAssertNotNil(part.band?.label)
+    for wide in [375.0, 402, 440] {
+      let room = LensRoom(part, wide: wide, tall: 300), name = 112.0
+      var sides = Set<Bool>()
+      for i in part.stops.indices {
+        let x = room.x(place: room.home(i)), half = room.lensWide(on: i) / 2, from = LensSums.beside(name, lens: (x, half * 2), within: wide)
+        XCTAssertTrue(from + name <= x - half || from >= x + half, "\(i) at \(wide): \(from), and the lens is at \(x)")
+        XCTAssertTrue(from >= 0 && from + name <= wide)
+        sides.insert(from < wide / 2)
+      }
+      XCTAssertEqual(sides, [true, false])
+    }
+    // (with the lens in the middle it’s where it begins: at the left)
+    XCTAssertEqual(LensSums.beside(100, lens: (200, 46), within: 400), LensSums.named)
+  }
+  /// “2 h 30” is wholly over the handle of the day it’s said of.
+  func testWhatIsSaidOfADayIsOverItsHandle() {
+    XCTAssertGreaterThanOrEqual(LensSums.gap + LensSums.clear(true), LensSums.over + 8)
+    XCTAssertGreaterThan(LensSums.handle, LensSums.over * 2)
+    XCTAssertLessThan(LensSums.clear(false), LensSums.clear(true))
+  }
+
   func testADayIsPulledUpAndLetGoOf() {
     XCTAssertEqual(LensSums.steps(up: 4, tall: 320, most: 16), 0)
     XCTAssertEqual(LensSums.steps(up: 11, tall: 320, most: 16), 1)

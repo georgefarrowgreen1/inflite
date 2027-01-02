@@ -133,7 +133,7 @@ private struct LensPicture: View {
     ZStack(alignment: .topLeading) {
       LensGround(drawing: drawing, scheme: scheme, only: only).equatable().opacity(isDrawn ? 1 : 0)
       // (under the lines and bars, which stay sharp)
-      if isFull { LensPane(room: room, isHeld: isHeld || FitsHand.isHeldForItsPicture, place: place, wide: paneWide(room)).opacity(isDrawn ? 1 : 0) }
+      if isFull { LensPane(room: room, isHeld: isHeld || FitsHand.isHeldForItsPicture, place: place, wide: room.lensWide(on: near)).opacity(isDrawn ? 1 : 0) }
       if isBars { LensBars(drawing: drawing, scheme: scheme, only: only, near: near, through: through, place: place, grown: isDrawn ? 1 : 0) } else {
         LensLines(drawing: drawing, scheme: scheme, only: only)
           .equatable()
@@ -142,7 +142,7 @@ private struct LensPicture: View {
       }
       LensFoot(part: part, room: room, near: near)
       if isFull {
-        LensNamed(part: part, room: room, hasTop: part.stops[near].top != nil)
+        LensNamed(part: part, room: room, near: near, hasTop: part.stops[near].top != nil)
         LensOver(part: part, room: room, near: near, place: place)
       } else if let usual = part.usual, let label = usual.label { LensUsual(label: label, top: CGFloat(room.y(usual.high.prefix(max(1, usual.high.count * 2 / 5)).max() ?? 1))) }
     }
@@ -164,10 +164,6 @@ private struct LensPicture: View {
   }
 
   private var isBars: Bool { part.mark == .bars || part.mark == .twin || part.mark == .blocks }
-  private func paneWide(_ room: LensRoom) -> Double {
-    guard part.mark == .blocks, room.wides.indices.contains(near) else { return room.lensWide }
-    return max(34, room.x(at: room.ats[near] + room.wides[near]) - room.x(at: room.ats[near]) + 12)
-  }
 
   private func draws() {
     guard !isDrawn else { return }
@@ -298,12 +294,14 @@ private struct LensWord: View {
   }
 }
 
-/// The names of what’s behind the lens, which stay where they are.
+/// The names of what’s behind the lens, which stay where they are. A band’s is on the side the lens isn’t.
 private struct LensNamed: View {
   let part: DeepPart
   let room: LensRoom
+  let near: Int
   /// The lens has words of its own over it, where a stretch’s would be.
   let hasTop: Bool
+  @Environment(\.accessibilityReduceMotion) private var still
   @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 15
 
   var body: some View {
@@ -312,12 +310,15 @@ private struct LensNamed: View {
       if part.mark == .hills, let first = part.axis.first, first.at < 0.5, let low = part.stops.first?.values.compactMap({ $0 }).min() {
         mine(first.label, size - 1, CGFloat(FitsRoom.side + Room.side) + CGFloat(FitsWords.wide(first.label, size - 1, .bold) / 2), CGFloat(room.y(low)) + 14)
       }
-      if let band = part.band, let label = band.label { quiet(label, 24, CGFloat(room.y(band.high)) - size - 8) }
+      if let band = part.band, let label = band.label { quiet(label, CGFloat(across), CGFloat(room.y(band.high)) - size - 8).id(across).transition(.opacity) }
       if let ahead = part.ahead, let label = ahead.label { mine(label, size, CGFloat(room.x(at: ahead.at)), CGFloat(room.y(ahead.value)) - size - 16) }
     }
     .allowsHitTesting(false)
+    .animation(still ? nil : .easeOut(duration: 0.18), value: across)
   }
 
+  /// Where a band’s name begins.
+  private var across: Double { LensSums.beside(FitsWords.wide(part.band?.label ?? "", size - 1, .semibold), lens: (room.x(place: room.home(near)), room.lensWide(on: near)), within: room.wide) }
   private func mine(_ text: String, _ size: CGFloat, _ x: CGFloat, _ y: CGFloat) -> some View { LensWord(text: text, size: size, x: x, y: y) }
   private func quiet(_ text: String, _ x: CGFloat, _ y: CGFloat) -> some View {
     Text(text).font(.system(size: size - 1, weight: .semibold)).foregroundStyle(Ink.soft).lineLimit(1).fixedSize().padding(.leading, x).padding(.top, max(0, y))

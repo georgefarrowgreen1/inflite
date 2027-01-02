@@ -32,7 +32,7 @@ final class LateTests: XCTestCase {
     XCTAssertEqual(why(0, .off, stands: .gone), .gone)
   }
   func testARebuiltPageIsCalledWhatItIsWhileItIsOnItsWay() {
-    for (path, name) in ["/fitness/progress/training": "Training", "/fitness/progress/engine": "What you can hold", "/fitness/season/what-if": "What if?", "/fitness/progress/year/2026": "2026"] {
+    for (path, name) in ["/fitness/progress/training": "Training", "/fitness/progress/engine": "What you can hold", "/fitness/season/what-if": "What if?", "/fitness/workouts/new": "Write a workout", "/fitness/progress/year/2026": "2026"] {
       XCTAssertEqual(LateSums.name(path), name)
       XCTAssertTrue(LateSums.isBeside(path), path)
     }
