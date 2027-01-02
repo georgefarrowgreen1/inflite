@@ -10,7 +10,7 @@ import { opening } from '../screens/astra/opening.ts';
 import { FEELS, feelSaid, finishedPaper, joiningPaper, opensPaper, pausedPaper, setUpPaper, throwPaper, wrongPaper, type Opens } from './deep-astra.ts';
 import type { Does, MakerProps } from './made.ts';
 import type { Page } from './page-bits.ts';
-import { does as its, goBack, inner, isOurs, openInner, readStudio, stageOf, studio, taken, type Studio } from './ride-studio.ts';
+import { adopt, does as its, goBack, inner, isOurs, openInner, readStudio, stageOf, studio, taken, type Studio } from './ride-studio.ts';
 import { base64 } from './small.ts';
 import { looking, overIt } from './ride-glass.tsx';
 import { useShellSaid, sheet } from './wires.tsx';
@@ -38,11 +38,11 @@ export function RidePage({ say, query, at }: MakerProps) {
   const [, tick] = useReducer((n: number) => n + 1, 0), up = openFor.value !== null, o = opening.value, seen = useRef(''), was = useRef<Studio | null>(null), [busy, saving] = useState(false), shell = useShellSaid(at), fit = useRoute('fitness.get', {}, { fresh: 60e3 }), look = query['look'] === 'yes';
   // (it's the engine that changes what's on its screen, so that's watched, and only what's different is drawn again)
   useEffect(() => {
-    let due: ReturnType<typeof setTimeout> | undefined; const see = () => { due = undefined; const ours = isOurs(), stage = stageOf(), s = ours && stage && stage !== 'recording' ? readStudio() : null, joins = document.querySelector('dialog.as-friend-countdown[open]')?.textContent ?? ''; if (taken.peek() !== (ours && !!studio())) taken.value = ours && !!studio(); if (stage !== 'setup' && inner.peek() && stage !== 'paused') inner.value = null; else if (ours && inner.peek()) inner.value = null; const { map, ...rest } = s ?? { map: null }, now = JSON.stringify([looking(), stage, ours, rest, !!map, joins]); if (now === seen.current) return; seen.current = now; was.current = s; if (stage !== 'review') saving(false); tick(0); };
+    let due: ReturnType<typeof setTimeout> | undefined; const see = () => { due = undefined; adopt(); const ours = isOurs(), stage = stageOf(), s = ours && stage && stage !== 'recording' ? readStudio() : null, joins = document.querySelector('dialog.as-friend-countdown[open]')?.textContent ?? ''; if (taken.peek() !== (ours && !!studio())) taken.value = ours && !!studio(); if (stage !== 'setup' && inner.peek() && stage !== 'paused') inner.value = null; else if (ours && inner.peek()) inner.value = null; const { map, ...rest } = s ?? { map: null }, now = JSON.stringify([looking(), stage, ours, rest, !!map, joins]); if (now === seen.current) return; seen.current = now; was.current = s; if (stage !== 'review') saving(false); tick(0); };
     const soon = () => { due ??= setTimeout(see, LOOK); }, m = new MutationObserver(soon); m.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true }); const heard = ['input', 'change'] as const; for (const e of heard) addEventListener(e, soon, true); see(); const off = inner.subscribe(soon);
     return () => { clearTimeout(due); m.disconnect(); off(); for (const e of heard) removeEventListener(e, soon, true); taken.value = false; inner.value = null; };
   }, []);
-  useEffect(() => { void ask('tv', { on: tv.peek().on }).then((x) => { tv.value = x; }, () => {}); }, []);
+  useEffect(() => { void ask('tv', { on: tv.peek().on }).then((x) => { /* (an app with no screens to say of has nothing to say) */ if (x) tv.value = x; }, () => {}); }, []);
   const ftp = useRef<number | undefined>(undefined); ftp.current = fit.data?.numbers.ftp?.value; useEffect(() => up ? overIt(() => ftp.current) : undefined, [up]);
   const s = was.current, does: Does = { leave, 'open:garage': () => did(openInner('garage')) }; for (const k of ['route', 'with', 'tours', 'own', 'devices', 'display']) does[`open:${k}`] = () => did(openInner(k));
   const paper = made(); useEffect(() => { /* (one of its other sides is read, and says itself) */ if (paper !== 'theirs') say(paper, does); }); return null;

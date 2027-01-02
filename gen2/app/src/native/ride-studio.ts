@@ -37,6 +37,8 @@ export function openInner(id: string): boolean {
   const d = studio(), is = INNER[id]; if (!d || !is) return false; if (is.area) { if (!nav(d, is.area)) return false; } else if (is.fold) { const b = d.querySelector(`.as-disclose${is.fold}`); if (!b) return false; if (b.getAttribute('aria-expanded') !== 'true') click(b); }
   if (!d.querySelector(is.of)) return false; inner.value = { id: is.id, title: is.title, of: is.of }; return true;
 }
+/** One that was opened some other way, as `?area=Devices` does, is a page of its own all the same. */
+export function adopt(): void { const d = studio(); if (!d || inner.peek() || stageOf(d) !== 'setup') return; const is = Object.values(INNER).find((x) => x.area === areaOf(d)); if (is && d.querySelector(is.of)) inner.value = { id: is.id, title: is.title, of: is.of }; }
 /** Back to setting up from one of those, or out of it all by the engine's own way out, which keeps what's been changed and a ride that's been begun. False: there's nothing of it open. */
 export function goBack(): boolean {
   const d = studio(); if (!d) { inner.value = null; return false; } const i = inner.peek(); if (i) { const b = Object.values(INNER).find((x) => x.id === i.id); inner.value = null; if (b?.area) nav(d, 'Ride'); else if (b?.fold) { const f = d.querySelector(`.as-disclose${b.fold}`); if (f?.getAttribute('aria-expanded') === 'true') click(f); } return true; }
