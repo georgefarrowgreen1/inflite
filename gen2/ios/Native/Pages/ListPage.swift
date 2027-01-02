@@ -7,6 +7,7 @@ struct ListPage: View {
   @State private var open: String?
   /// The last row that more was asked for at, so that it’s asked once.
   @State private var asked: String?
+  @State private var seen = RowsSeen()
   @Environment(Native.self) private var native
   @Environment(Stage.self) private var stage
   @Environment(\.dynamicTypeSize) private var type
@@ -22,7 +23,7 @@ struct ListPage: View {
           LazyVStack(alignment: .leading, spacing: 0) {
             LongTop(part: its)
             if !others.isEmpty { FitsUnder(others).padding(.bottom, 12) }
-            LongRows(part: its, id: long.id, open: $open, near: near) { more(its, near) }
+            LongRows(part: its, id: long.id, open: $open, seen: seen) { more(its, near) }
             if paper.hasMore { NewerLine().padding(.top, 14) }
             if its.next != nil || paper.waiting == true { ProgressView().frame(maxWidth: .infinity, minHeight: 60).accessibilityLabel("Opening more") }
           }
@@ -35,6 +36,8 @@ struct ListPage: View {
       .safeAreaInset(edge: .bottom, spacing: 0) { if let chosen = its.chosen { LongChosen(chosen: chosen).transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity)) } }
       .animation(still ? nil : Animation.small, value: its.chosen == nil)
       .environment(\.arrows, true)
+      // (the row that’s ten from the end may be one that’s on the screen already, or gone by, where only a few came or some have been taken out)
+      .onChange(of: near) { _, near in more(its, near) }
       .onChange(of: tools, initial: true) { _, now in
         if let now { stage.tools = now } else if stage.tools?.at == paper.at { stage.tools = nil }
       }
@@ -46,10 +49,15 @@ struct ListPage: View {
 
   private func hasEdge(_ its: LongPart) -> Bool { (its.edge?.count ?? 0) > 2 && !type.isAccessibilitySize }
   private func more(_ its: LongPart, _ near: String?) {
-    guard let next = its.next, let near, asked != near else { return }
+    guard let next = its.next, let near, asked != near, its.isNear(seen.ids) else { return }
     asked = near
     native.press(next)
   }
+}
+
+/// The rows that are on the screen, or about to be, kept without drawing the page again as they come and go.
+@MainActor final class RowsSeen {
+  var ids: Set<String> = []
 }
 
 /// How many there are and who with, what it’s narrowed to, and somewhere to look.
@@ -119,7 +127,8 @@ struct LongRows: View {
   let part: LongPart
   let id: String
   var open: Binding<String?> = .constant(nil)
-  var near: String?
+  var seen: RowsSeen?
+  /// Told as each comes onto the screen.
   var more: () -> Void = {}
 
   private var lead: CGFloat { part.groups.flatMap { $0.rows.prefix(40) }.map(\.lead).max() ?? 0 }
@@ -131,7 +140,12 @@ struct LongRows: View {
       if let head = group.head { Text(head).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.soft).padding(.horizontal, 8).padding(.top, 20).padding(.bottom, 4).accessibilityAddTraits(.isHeader).id("group:\(group.id)") }
       ForEach(group.rows) { one in
         LongRow(one: one, lead: lead, isFirst: one.id == group.rows.first?.id, open: open)
-          .onAppear { if one.id == near { more() } }
+          .onAppear {
+            guard let seen else { return }
+            seen.ids.insert(one.id)
+            more()
+          }
+          .onDisappear { seen?.ids.remove(one.id) }
       }
     }
   }

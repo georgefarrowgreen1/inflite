@@ -1,7 +1,7 @@
 // A chat in every state, as the app's own page (../src/native/deep-chat.ts, chat-paper.ts). `node --test` with WRITE=1 writes the made-up ones the app's own tests draw. Nobody in them is real.
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import type { Chat, Found, Line, Talk, Them } from '../src/chat/index.ts';
-import { chatPaper, type ChatIn } from '../src/native/chat-paper.ts'; import { ATONCE, around, awayChat, carried, findPaper, further, hideSaid, joined, nearer, noChat, noticeOf, opensOf, pickPaper, trayPart, windowOf, type Going, type Reach } from '../src/native/deep-chat.ts'; import type { Paper } from '../src/native/paper.ts';
+import { chatPaper, type ChatIn } from '../src/native/chat-paper.ts'; import { ATONCE, around, awayChat, carried, findPaper, further, hideSaid, joined, nearer, noChat, noticeOf, opensOf, pickFrom, pickPaper, trayPart, windowOf, type Going, type Reach } from '../src/native/deep-chat.ts'; import type { Paper } from '../src/native/paper.ts';
 import { chatAboutPaper, type Asked as AboutIn } from '../src/native/chat-about-paper.ts'; import { fixture } from './native-fit-made.ts'; import { isDeep } from './native-deep-good.ts'; import { isPaper } from './native-good.ts';
 const T = Date.parse('2026-12-23T14:00:00Z'), clock = { zone: 'Europe/London', now: T }, them = (name: string, o: Partial<Them> = {}): Them => ({ account: `acc_${name.split(' ')[0]!.toLowerCase()}`, name, avatar: null, online: false, lastSeen: null, came: true, keyChanged: false, checked: false, ...o }) as Them, [ben, ada, jo] = ['Ben Nolan', 'Ada Lind', 'Jo Reyes'].map((n) => them(n)) as [Them, Them, Them], ME = 'acc_sam';
 let n = 0; const line = (by: Them | null, ago: number, o: Partial<Line> = {}): Line => ({ id: `msg_${++n}`, at: T - ago * 60e3, mine: !by, by: by?.account ?? ME, name: by?.name ?? 'Sam', avatar: null, body: { v: 1, t: `line ${n}` }, files: [], marks: [], can: { edit: !by, back: !by, forward: true, mark: true }, ...o });
@@ -69,4 +69,10 @@ test('with messages as long as they can be, none is missed on the way back or do
 });
 test('plans with pages of notes are counted too, so the page is never more than the app takes', () => {
   const all = Array.from({ length: 300 }, () => line(ben, 5, { body: { v: 1, t: '', card: { is: 'event', title: 'River loop', starts: '2026-12-27T09:00:00Z', notes: 'Bring lights. '.repeat(420) } } as never })), w = windowOf(all, { most: ATONCE.most }), p = paper(one, all, { shown: w, earlier: true }), n = Buffer.byteLength(JSON.stringify(p)); assert.ok(n < 250 * 1024, `${n}`);
+});
+test('picking several stops at as many as can be had at once and says so, and the one that was held is always among them', () => {
+  const all = Array.from({ length: 900 }, () => line(ben, 5)), at = (most: number, i?: number) => pickFrom(all, most, i === undefined ? undefined : all[i]!.id); assert.deepEqual(at(60), { from: 840, to: 900, full: false }); assert.deepEqual(at(480), { from: 420, to: 900, full: true }); assert.deepEqual(at(4000), at(480)); assert.deepEqual(pickFrom(all.slice(0, 40), 60), { from: 0, to: 40, full: false });
+  for (const i of [0, 7, 300, 419, 421, 890, 899]) for (const most of [60, 480, 900]) { const w = at(most, i); assert.ok(w.from <= i && i < w.to && w.to - w.from <= 480, `${i} isn’t in ${w.from} to ${w.to}`); }
+  const long = all.map((l) => ({ ...l, body: { v: 1 as const, t: 'x'.repeat(8000) } })), few = pickFrom(long, 60); assert.ok(few.full && few.to - few.from < 60, 'there’s no more room for any');
+  const p = made(AT.one, pickPaper({ chat: one, path: AT.one, lines: all.slice(420), me: ME, chosen: new Set(), clock, full: true, next: false })), its = part(p, 'lines'); assert.equal(its.next, undefined); assert.equal(its.says, 'Only these 480 at once');
 });

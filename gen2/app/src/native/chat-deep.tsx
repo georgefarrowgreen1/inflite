@@ -27,7 +27,7 @@ import { Everyone, useHue } from '../screens/chat/who.tsx';
 import { FILES, LETTERS, atSaid, canEdit, copied, couldBe, first, isOut, moved, naming, type Named } from '../screens/chat/words.ts';
 import type { TalkingProps } from './chat.tsx';
 import type { ChatIn } from './chat-paper.ts';
-import { ATONCE, around, awayChat, carried, findPaper, further, joined, nearer, noChat, noticeOf, opensOf, pickPaper, trayPart, windowOf, type Going, type Notice, type Reach } from './deep-chat.ts';
+import { ATONCE, around, awayChat, carried, findPaper, further, joined, nearer, noChat, noticeOf, opensOf, pickFrom, pickPaper, trayPart, windowOf, type Going, type Notice, type Reach } from './deep-chat.ts';
 import type { Does, MakerProps } from './made.ts';
 import type { Part } from './paper.ts';
 import { sendPic } from './run.tsx';
@@ -58,12 +58,12 @@ function Finding({ at, say, chat }: MakerProps & { chat: Of }) {
 
 /* ---- several at once ---- */
 function Picking({ at, say, query, chat }: MakerProps & { chat: Of }) {
-  const clock = useNow(), talk = useTalk(chat.id, query.at || undefined), [chosen, choose] = useState<ReadonlySet<string>>(new Set()), [most, show] = useState<number>(ATONCE.step), first_ = useRef(false), { from, to } = windowOf(talk.lines, { most: Math.min(most, ATONCE.most * 2) }), lines = talk.lines.slice(from, to), all = talk.lines.filter((l) => chosen.has(l.id)), done = () => go(at, { replace: true });
+  const clock = useNow(), talk = useTalk(chat.id, query.at || undefined), [chosen, choose] = useState<ReadonlySet<string>>(new Set()), [most, show] = useState<number>(ATONCE.step), first_ = useRef(false), its = query.at ? talk.lines.find((l) => l.id === query.at || l.was === query.at)?.id : undefined, { from, to, full } = pickFrom(talk.lines, most, its), lines = talk.lines.slice(from, to), all = talk.lines.filter((l) => chosen.has(l.id)), done = () => go(at, { replace: true });
   // (it began at the one that was held)
-  const its = query.at ? talk.lines.find((l) => l.id === query.at || l.was === query.at)?.id : undefined; useEffect(() => { if (!its || first_.current) return; first_.current = true; choose(new Set([its])); }, [its]);
+  useEffect(() => { if (!its || first_.current) return; first_.current = true; choose(new Set([its])); }, [its]);
   const does: Does = { 'choose:stop': done, more: () => { if (from < ATONCE.step) talk.older?.get(); show((n) => n + ATONCE.step); }, 'chosen:copy': () => { const words = copied(all, clock); if (words) void navigator.clipboard.writeText(words).then(() => { pass('Copied'); done(); }, () => pass('This couldn’t be copied just now.')); }, 'chosen:on': () => sheet((shut) => <ChatPick title={all.length > 1 ? `Send ${all.length} messages on` : 'Send on'} onSend={async (to, words) => { await forward(all.map((l) => l.id), to, words || undefined); done(); }} onClose={shut} />), 'chosen:hide': async () => { if ((await tried(() => hide(all.map((l) => l.id)))).ok) done(); } };
   for (const l of lines) does[`pick:${l.id}`] = (v) => choose((was) => { const next = new Set(was); if (v === 'on' || v === undefined && !next.has(l.id)) next.add(l.id); else next.delete(l.id); return next; });
-  usePaper(say, talk.chat === undefined || !!query.at && !talk.lines.length ? undefined : pickPaper({ chat, path: at, lines, ...(mine.value ? { me: mine.value.account } : {}), chosen, clock, next: from > 0 || !!talk.older && !talk.older.error, ...(talk.older?.error && !from ? { stuck: 'The rest can’t be reached just now.' } : {}) }), does); return null;
+  usePaper(say, talk.chat === undefined || !!query.at && !talk.lines.length ? undefined : pickPaper({ chat, path: at, lines, ...(mine.value ? { me: mine.value.account } : {}), chosen, clock, full, next: !full && (from > 0 || !!talk.older && !talk.older.error), ...(talk.older?.error && !from ? { stuck: 'The rest can’t be reached just now.' } : {}) }), does); return null;
 }
 
 /* ---- the chat itself ---- */

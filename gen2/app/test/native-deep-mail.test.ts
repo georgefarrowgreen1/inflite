@@ -1,7 +1,7 @@
 // Lists of letters in the iPhone app that aren't the inbox's own page (../src/native/deep-mail.ts): a box, one address's, and what a search finds; and an address being chosen. `node --test` with WRITE=1 writes the made-up ones the app's own tests draw. Nobody in them is real.
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import { fixture } from './native-fit-made.ts'; import { isPaper } from './native-good.ts'; import { isDeep } from './native-deep-good.ts';
-import { boxPaper, choosePaper, pickedActs, shutPaper, type BoxIn } from '../src/native/deep-mail.ts'; import { lost } from '../src/native/page-bits.ts'; import { NATIVE, SINCE14, SINCE4, type Paper } from '../src/native/paper.ts'; import type { Long } from '../src/native/parts-deep.ts'; import type { Row } from '../src/parts/mail.ts';
+import { DRIED, heldPages, readOn, type Looked } from '../src/native/deep-list.ts'; import { boxPaper, choosePaper, pickedActs, shutPaper, type BoxIn } from '../src/native/deep-mail.ts'; import { lost } from '../src/native/page-bits.ts'; import { NATIVE, SINCE14, SINCE4, type Paper } from '../src/native/paper.ts'; import type { Long } from '../src/native/parts-deep.ts'; import type { Row } from '../src/parts/mail.ts';
 const NOW = Date.parse('2026-12-24T09:12:00Z'), ZONE = 'Europe/London', TODAY = '2026-12-24', AT = '/mail/box/sent';
 const letter = (id: string, from: string, subject: string, ago: number, o: Partial<Row> = {}): Row => ({ id, subject, from, address: `${from.toLowerCase().replaceAll(' ', '.')}@mail.example`, preview: 'The second week of January would suit us.', at: new Date(NOW - ago * 36e5).toISOString(), unread: false, count: 1, labels: [], files: 0, found: [], ...o });
 const SENT = [letter('a', 'To Ada Lind', 'The kitchen', 3), letter('b', 'To Hollin Plumbing', 'Boiler', 50, { files: 2 }), letter('c', 'To Ben Nolan', 'River loop on Sunday', 200, { count: 3 }), letter('d', 'To Jo Reyes', '', 900)];
@@ -27,3 +27,17 @@ test('an address of their own: said to be free only when it is', () => {
   fixture('deep-mail-shut', good({ at: '/mail', ...shutPaper('No mailbox yet', 'Connect one you have already, and you can read and answer it here.', [{ id: 'connect', label: 'Connect a mailbox', href: '/settings/connections', kind: 'go' }]) }));
 });
 test('the made-up ones the app draws', () => { fixture('deep-mail-box', good(made())); fixture('deep-mail-box-late', { at: AT, ...lost('Your mail', { code: 'busy', message: 'InFlite took too long to answer.' }, true, { up: { href: '/mail', label: 'Mail' } }) }); fixture('deep-mail-box-long', good(made({ next: true, letters: { known: Array.from({ length: 48 }, (_, i) => letter(`l${i}`, i % 7 ? 'To Ada Lind' : 'To everybody in the Fell Hundred who asked about the coach back to Keswick', i % 5 ? 'The kitchen' : 'What the surveyor said about the wall between the kitchen and the old pantry', i * 60)), strange: [], rest: [] } }))); });
+test('a list is read on while what comes has nothing in it to show, and never for ever', () => {
+  const at = (was: Looked, pages: number, shown: number, idle = true) => readOn(was, { key: 'a', pages, shown, idle }), first: Looked = { key: 'a', pages: 0, shown: 0, dry: 0 };
+  assert.equal(at(first, 0, 30).does, null, 'the app asks as its end comes into sight'); assert.equal(at(first, 0, 0).does, 'on', 'nothing of the first is shown, so there’s no end to reach'); assert.equal(at(first, 0, 0, false).does, null, 'one’s on its way already');
+  const one = at(at(first, 0, 30).now, 1, 30); assert.equal(one.does, 'on', 'the next had nothing to show'); assert.equal(at(one.now, 2, 41).does, null, 'the one after did');
+  let now = first, asked = 0; for (let n = 0; n < 40; n++) { const x = at(now, n, 0); now = x.now; if (x.does !== 'on') { assert.equal(x.does, 'stop'); break; } asked++; } assert.ok(asked > 3 && asked < 20, `${asked} pages`); assert.equal(readOn(now, { key: 'b', pages: 0, shown: 0, idle: true }).does, 'on', 'another list begins again');
+});
+test('nothing’s said to be empty while there’s more of it to read, nor twice where that stopped', () => {
+  const none = { letters: { known: [], strange: [], rest: [] } }, waits = good(made({ ...none, next: true })); assert.equal(rows(waits).none, undefined); assert.equal(rows(waits).next, 'more');
+  const dry = good(made({ ...none, next: true, stuck: DRIED })); assert.deepEqual(dry.parts.map((x) => x.id), ['letters']); assert.deepEqual([rows(dry).next, rows(dry).none!.title, rows(dry).none!.acts!.map((a) => `${a.id} ${a.label}`)], [undefined, DRIED, ['more Look further back']]); assert.ok(good(made({ next: true, stuck: 'This couldn’t be reached.' })).parts.some((x) => x.id === 'stuck'));
+});
+test('one that’s been moved somewhere else since is no longer one of those picked', () => assert.equal(rows(good(made({ chosen: new Set(['a', 'gone']) }))).chosen!.says, '1 chosen'));
+test('what was there stays while a list that’s changed is read again', () => {
+  const had = { key: 'a', pages: [1, 2, 3] }; assert.deepEqual(heldPages(had, { key: 'a', pages: [9], waits: true }), [1, 2, 3]); assert.deepEqual(heldPages(had, { key: 'a', pages: [9], waits: false }), [9]); assert.deepEqual(heldPages(had, { key: 'b', pages: [], waits: true }), []); assert.deepEqual(heldPages(had, { key: 'a', pages: [7, 8, 9], waits: true }), [7, 8, 9]);
+});

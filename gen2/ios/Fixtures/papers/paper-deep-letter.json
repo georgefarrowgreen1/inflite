@@ -111,8 +111,7 @@
     {
      "id": "reply",
      "label": "Reply",
-     "glyph": "reply",
-     "kind": "go"
+     "glyph": "reply"
     },
     {
      "id": "do:later",

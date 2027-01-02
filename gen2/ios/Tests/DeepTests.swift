@@ -321,6 +321,12 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(its.near, all[all.count - 10].id)
     let few = try XCTUnwrap(try paper("rows-folder").long?.its)
     XCTAssertEqual(few.near, few.groups.first?.rows.first?.id)
-    XCTAssertNil(try XCTUnwrap(try paper("rows-none").long?.its).near)
+    let none = try XCTUnwrap(try paper("rows-none").long?.its)
+    XCTAssertNil(none.near)
+    XCTAssertFalse(none.isNear(["a"]))
+    // (one of the last ten may be on the screen with the tenth gone by: where only a few more came, or some were taken out)
+    XCTAssertTrue(its.isNear([all[all.count - 1].id]))
+    XCTAssertFalse(its.isNear([all[0].id]))
+    XCTAssertEqual(its.last.map(\.id), all.suffix(10).map(\.id))
   }
 }

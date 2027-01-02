@@ -1,6 +1,6 @@
 // What the makers in this folder share that isn't pure: saying a paper, what the shell says over every page, pictures, and doing something that may not work.
 import type { ComponentChild } from 'preact';
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { say as pass } from '@inflite/ui';
 import { askFiles } from '@inflite/ui/more/ask-files.ts';
 import type { MoveId } from '@inflite/contract';
@@ -10,6 +10,7 @@ import { canSignIn } from '../parts/coming-in.ts';
 import { useNow } from '../parts/now.ts';
 import { asks } from '../router.ts';
 import { keyOf, offlineSaid, shellSaid } from './bits.ts';
+import { DRIED, heldPages, readOn, type Looked } from './deep-list.ts';
 import { turned } from './locks.ts';
 import type { Does, MakerProps } from './made.ts';
 import { useScene, whole as built } from './here.ts';
@@ -54,9 +55,15 @@ export function useOnItsWay(of: MoveId, on = true): { title: string; says: strin
 export interface Page<T> { next: string | null; of: T }
 interface Reads<T> { data: T | undefined; error: CallFailed | null; waiting: boolean; refresh: () => Promise<void> }
 function After<T>({ cursor, read, on }: { cursor: string; read: (cursor: string) => Reads<T>; on: (cursor: string, got: Reads<T>) => void }) { const got = read(cursor); useEffect(() => { on(cursor, got); }, [got.data, got.waiting, got.error]); return null; }
-export function usePages<T>(first: string | null | undefined, nextOf: (x: T) => string | null, read: (cursor: string) => Reads<T>, key: string): { pages: T[]; more: boolean; busy: boolean; error: string; on: () => void; draws: ComponentChild } {
+export function usePages<T>(first: string | null | undefined, nextOf: (x: T) => string | null, read: (cursor: string) => Reads<T>, key: string, /** what was shown stays while it's all read again, so a list that changes somewhere else doesn't shut up under whoever's far down it. Only for one that leaves out what's in it twice */ stays = false): { pages: T[]; more: boolean; busy: boolean; error: string; on: () => void; draws: ComponentChild } {
   const [open, set] = useState({ key, n: 0 }), [got, have] = useState<Record<string, Reads<T>>>({}), n = open.key === key ? open.n : 0, asked: string[] = [], pages: T[] = []; let next: string | null = first ?? null, last: Reads<T> | undefined;
   for (let i = 0; i < n && next; i++) { asked.push(next); last = got[next]; if (!last?.data) break; pages.push(last.data); next = nextOf(last.data); }
-  const stuck = !!last && !last.data && !!last.error && !last.waiting, busy = asked.length > pages.length && !stuck;
-  return { pages, more: !!next, busy, error: stuck ? last!.error!.message : '', on: () => { if (stuck) void last!.refresh(); else if (!busy) set({ key, n: pages.length + 1 }); }, draws: <>{asked.map((c) => <After key={`${key} ${c}`} cursor={c} read={read} on={(at, r) => have((was) => ({ ...was, [at]: r }))} />)}</> };
+  const stuck = !!last && !last.data && !!last.error && !last.waiting, busy = asked.length > pages.length && !stuck, had = useRef<{ key: string; pages: T[] }>({ key, pages: [] }), held = stays ? heldPages(had.current, { key, pages, waits: asked.length > pages.length }) : pages; had.current = { key, pages: held };
+  return { pages: held, more: !!next, busy, error: stuck ? last!.error!.message : '', on: () => { if (stuck) void last!.refresh(); else if (!busy) set({ key, n: pages.length + 1 }); }, draws: <>{asked.map((c) => <After key={`${key} ${c}`} cursor={c} read={read} on={(at, r) => have((was) => ({ ...was, [at]: r }))} />)}</> };
+}
+/** The app asks for more as the end of a list comes into sight, so a page with nothing in it to show (all of it read, or gone) would be the last it asked for. The next is asked for here until there's something to show, or it's looked far enough (./deep-list.ts). */
+export function useReadOn(rest: { pages: unknown[]; more: boolean; busy: boolean; error: string; on: () => void }, shown: number, key: string): { stuck: string; on: () => void } {
+  const was = useRef<Looked>({ key, pages: 0, shown: 0, dry: 0 }), [dry, told] = useState(false), pages = rest.pages.length, idle = rest.more && !rest.busy && !rest.error;
+  useEffect(() => { const { now, does } = readOn(was.current, { key, pages, shown, idle }); was.current = now; if (does === 'on') rest.on(); told(does === 'stop'); }, [key, pages, idle, shown]);
+  return { stuck: rest.error || (dry && idle ? DRIED : ''), on: () => { was.current = { ...was.current, dry: 0 }; told(false); rest.on(); } };
 }

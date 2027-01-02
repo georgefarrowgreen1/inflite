@@ -65,17 +65,20 @@ private struct IdeaPills: View {
 private struct IdeaPill: View {
   let act: Act
   @Environment(Native.self) private var native
+  /// A day that’s in it, to be put in their calendar.
+  private var adds: Bool { act.id.hasPrefix("add:") }
 
   var body: some View {
     Button { native.press(act) } label: {
       HStack(spacing: 8) {
+        if adds { Glyph("calendar", size: 18).foregroundStyle(Glow.words).padding(.trailing, 4) }
         Text(act.label).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-        if let glyph = act.glyph { Glyph(glyph, size: 16) }
+        if let glyph = act.glyph { Glyph(glyph, size: 16).foregroundStyle(adds ? Ink.soft : Ink.main) }
       }
       .foregroundStyle(Ink.main)
       .padding(.horizontal, 16)
       .padding(.vertical, 8)
-      .frame(minHeight: Look.tap)
+      .frame(minHeight: adds ? 52 : Look.tap)
       .background(Ink.fill, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
       .contentShape(Rectangle())
     }
@@ -210,10 +213,20 @@ private struct LetterBar: View {
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
-      HStack(spacing: 4) { ForEach(acts) { act in LetterBarButton(act: act, isWide: false) } }
-      VStack(spacing: 4) { ForEach(acts) { act in LetterBarButton(act: act, isWide: true) } }
+      HStack(spacing: 0) {
+        ForEach(acts) { act in
+          if act.id != acts.first?.id { Rectangle().fill(Ink.line).frame(width: 1, height: 22).accessibilityHidden(true) }
+          LetterBarButton(act: act, isWide: false)
+        }
+      }
+      VStack(spacing: 0) {
+        ForEach(acts) { act in
+          if act.id != acts.first?.id { Rectangle().fill(Ink.line).frame(height: 1).padding(.horizontal, 20).accessibilityHidden(true) }
+          LetterBarButton(act: act, isWide: true)
+        }
+      }
     }
-    .padding(5)
+    .padding(4)
     .glass(29)
     .padding(.horizontal, Room.side)
     .padding(.vertical, 8)
@@ -226,11 +239,9 @@ private struct LetterBarButton: View {
   @State private var asks = false
   @Environment(Native.self) private var native
 
-  private var isGo: Bool { act.kind == .go }
-
   var body: some View {
     Button { if act.sure != nil { asks = true } else { native.press(act) } } label: {
-      if isGo { words.background(Glow.go, in: Capsule()) } else { words }
+      words
     }
     .buttonStyle(Pressing(small: 0.95))
     .disabled(act.off == true)
@@ -241,12 +252,13 @@ private struct LetterBarButton: View {
   private var words: some View {
     HStack(spacing: 7) {
       if let glyph = act.glyph { Glyph(glyph, size: 18) }
-      Text(act.label).font(.subheadline.weight(.semibold)).lineLimit(1)
+      // (one under another there’s room for all of it, however large)
+      Text(act.label).font(.subheadline.weight(.semibold)).lineLimit(isWide ? nil : 1).multilineTextAlignment(.leading)
     }
-    .foregroundStyle(isGo ? AnyShapeStyle(Glow.onAccent) : AnyShapeStyle(Ink.main))
+    .foregroundStyle(Ink.main)
     .padding(.horizontal, 12)
     .frame(maxWidth: .infinity, minHeight: 48)
-    .fixedSize(horizontal: !isWide, vertical: false)
+    .fixedSize(horizontal: !isWide, vertical: isWide)
     .frame(maxWidth: .infinity)
     .contentShape(Capsule())
   }

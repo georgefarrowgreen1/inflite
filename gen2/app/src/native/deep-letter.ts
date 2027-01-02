@@ -11,7 +11,7 @@ export interface DeepOne extends OneLetter {
 }
 export interface DeepLetterIn {
   subject: string; from: string; all: DeepOne[]; notes: Part[]; /** the line over it all: they'll be told if nobody answers */ waits?: { says: string; acts: Act[] }; /** there are older ones InFlite hasn't read */ back?: { busy: boolean }; /** those that are only counted until they're asked for */ hide: ReadonlySet<string>;
-  /** they've begun an answer */ half?: { says: string; acts: Act[] }; /** what's been found in it, and what became of it */ found: Row[]; /** what could be done about it: a yes, a time to keep */ ideas: { says?: string; acts: Act[] }[]; /** the bar at the foot: the first is the one that stands out */ bar: Act[]; more: Act[]; up: { href: string; label: string };
+  /** they've begun an answer */ half?: { says: string; acts: Act[] }; /** what's been found in it, and what became of it */ found: Row[]; /** what could be done about it: a yes, a time to keep */ ideas: { says?: string; acts: Act[] }[]; /** the bar at the foot, all alike: for one that may not be from who it says, putting it in Spam is before “It’s fine” */ bar: Act[]; more: Act[]; up: { href: string; label: string };
 }
 export const NO_WORDS = 'There are no words in this message.';
 const note = (id: string, n: { says: string; bad?: true; acts?: Act[] } | undefined): Part[] => n ? [{ id, k: 'note', text: n.says, ...(n.bad ? { bad: true } : {}), ...(n.acts?.length ? { acts: n.acts } : {}) }] : [];
@@ -31,6 +31,6 @@ export function deepLetterPaper(o: DeepLetterIn): { paper: Omit<Paper, 'at'>; ou
   }
   put();
   const ideas = o.ideas.flatMap((x, i): Part[] => [...quietly(`says:${i}`, x.says), { id: `ideas:${i}`, k: 'acts', acts: x.acts }]);
-  return { out, paper: { title: o.subject, look: 'plain', up: o.up, parts: [...o.notes, ...note('waits', o.waits), ...(o.back ? list('back', [{ id: 'back', title: o.back.busy ? 'Loading older messages' : 'Show older messages', glyph: 'clock', ...(o.back.busy ? {} : { press: 'back' }) }]) : []), ...parts, ...ideas, ...list('found', o.found, { title: 'Found in this message' }), ...note('half', o.half), ...quietly('where', o.from), ...(o.bar.length ? [{ id: 'bar', k: 'acts', acts: o.bar.map((a, i) => i ? a : { ...a, kind: 'go' as const }) } satisfies Part] : [])],
+  return { out, paper: { title: o.subject, look: 'plain', up: o.up, parts: [...o.notes, ...note('waits', o.waits), ...(o.back ? list('back', [{ id: 'back', title: o.back.busy ? 'Loading older messages' : 'Show older messages', glyph: 'clock', ...(o.back.busy ? {} : { press: 'back' }) }]) : []), ...parts, ...ideas, ...list('found', o.found, { title: 'Found in this message' }), ...note('half', o.half), ...quietly('where', o.from), ...(o.bar.length ? [{ id: 'bar', k: 'acts', acts: o.bar } satisfies Part] : [])],
     ...(o.more.length ? { acts: [{ id: 'more', label: 'More', glyph: 'more', acts: o.more }] } : {}) } };
 }

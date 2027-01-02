@@ -281,7 +281,8 @@
     {
      "id": "send:pictures",
      "label": "Pictures",
-     "glyph": "image"
+     "glyph": "image",
+     "on": true
     },
     {
      "id": "send:camera",

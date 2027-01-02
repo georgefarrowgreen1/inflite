@@ -517,11 +517,16 @@ struct LongPart: Decodable, Equatable {
   var edge: [Edge]?
   var none: DeepSayPart?
 
-  /// The row that’s ten from the end: as it’s seen, the rest is asked for.
-  var near: String? {
-    let all = groups.flatMap(\.rows)
-    return all.isEmpty ? nil : all[max(0, all.count - 10)].id
+  /// The last ten rows, the first of them first, without going through the rest: there may be thousands.
+  var last: [One] {
+    var out: [One] = []
+    for group in groups.reversed() where out.count < 10 { out = Array(group.rows.suffix(10 - out.count)) + out }
+    return out
   }
+  /// The row that’s ten from the end: as it’s seen, the rest is asked for.
+  var near: String? { last.first?.id }
+  /// Whether what’s on the screen has come to the last ten of them.
+  func isNear(_ seen: Set<String>) -> Bool { last.contains { seen.contains($0.id) } }
 }
 
 // MARK: - What goes with a message

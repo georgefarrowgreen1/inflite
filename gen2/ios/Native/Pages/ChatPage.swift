@@ -92,7 +92,7 @@ struct ChatPage: View {
       VStack(spacing: 8) {
         if !names.isEmpty { naming }
         if let tray { SendTray(part: tray.its, id: tray.id, isOpen: isAdding) }
-        FieldPartView(field, id: box.id, add: plus, isKept: true, wants: TalkHolds.shared.writes, hasMore: tray?.its.items.isEmpty == false, onAdd: tray == nil ? nil : { isAdding.toggle() })
+        FieldPartView(field, id: box.id, add: plus, isKept: true, wants: TalkHolds.shared.writes, more: tray?.its.items.count ?? 0, onAdd: tray == nil ? nil : { isAdding.toggle() })
       }
       .animation(still ? nil : Animation.small, value: isAdding)
       .animation(still ? nil : Animation.small, value: tray?.its.items.map { $0.id })

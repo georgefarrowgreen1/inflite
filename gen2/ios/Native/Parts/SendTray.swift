@@ -16,8 +16,8 @@ struct SendTray: View {
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
 
-  static let size: CGFloat = 76
-  private static let gap: CGFloat = 12
+  static let size: CGFloat = 88
+  private static let gap: CGFloat = 10
   private var step: CGFloat { Self.size + Self.gap }
 
   var body: some View {
@@ -43,6 +43,7 @@ struct SendTray: View {
     ScrollView(.horizontal) {
       HStack(spacing: Self.gap) {
         ForEach(Array(part.items.enumerated()), id: \.element.id) { n, item in one(item, n) }
+        if let another { more(another) }
       }
       .padding(.horizontal, 16)
       .padding(.top, 6)
@@ -51,6 +52,23 @@ struct SendTray: View {
     .scrollDisabled(held != nil)
     .scrollClipDisabled()
     .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+  }
+
+  /// One more picture, after the last of them, until there’s no room for any.
+  private var another: Act? { part.tools.first { $0.id == "send:pictures" && $0.off != true } }
+  private func more(_ act: Act) -> some View {
+    Button { native.press(act) } label: {
+      Glyph("plus", size: 20)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .foregroundStyle(Ink.main)
+        .frame(width: 44, height: 44)
+        .background(Ink.fill, in: Circle())
+        .frame(width: 56, height: Self.size)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(Pressing(small: 0.9))
+    .opacity(held == nil ? 1 : 0)
+    .accessibilityLabel("Add another picture")
   }
 
   private func one(_ item: TrayPart.Item, _ n: Int) -> some View {
@@ -65,7 +83,7 @@ struct SendTray: View {
       .gesture(carry(item, n))
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(spoken(item, n))
-      .accessibilityAddTraits(.isButton)
+      .accessibilityAddTraits(item.acts.isEmpty ? [] : .isButton)
       .accessibilityActions { actions(item, n) }
   }
   private func spoken(_ item: TrayPart.Item, _ n: Int) -> String {
@@ -121,7 +139,8 @@ struct SendTray: View {
   // MARK: What else can be
 
   private var tools: some View {
-    let least: CGFloat = type.isAccessibilitySize ? 120 : 72
+    // (six across, as they are on the widest phones, until the words are too large for it)
+    let least: CGFloat = type.isAccessibilitySize ? 120 : type > .large ? 72 : 56
     return LazyVGrid(columns: [GridItem(.adaptive(minimum: least), spacing: 4, alignment: .top)], spacing: 10) {
       ForEach(part.tools) { act in TrayTool(act: act) }
     }
@@ -161,10 +180,22 @@ private struct TrayItem: View {
     }
     .frame(width: SendTray.size, height: SendTray.size)
     .clipShape(shape)
-    .overlay(alignment: .bottomLeading) { if let words { badge(words) } }
+    .overlay(alignment: .topLeading) { if of > 1 { place } }
+    .overlay(alignment: .bottomLeading) { if let note = item.note { badge(note) } }
     .contentShape(shape)
   }
-  private var words: String? { item.note ?? (of > 1 ? "\(nth)" : nil) }
+  /// Which it is, in the order they’ll go.
+  private var place: some View {
+    Text("\(nth)")
+      .font(.footnote.weight(.bold))
+      .monospacedDigit()
+      .foregroundStyle(Glow.onAccent)
+      .padding(.horizontal, 6)
+      .frame(minWidth: 24, minHeight: 24)
+      .background(Glow.go, in: Capsule())
+      .dynamicTypeSize(...DynamicTypeSize.xLarge)
+      .padding(5)
+  }
   private func badge(_ words: String) -> some View {
     Text(words)
       .font(.caption2.weight(.bold))
@@ -181,6 +212,8 @@ private struct TrayItem: View {
 /// A round one with its name under it.
 private struct TrayTool: View {
   let act: Act
+  /// There’s one of these going already.
+  private var isOn: Bool { act.on == true }
   @Environment(Native.self) private var native
 
   var body: some View {
@@ -188,10 +221,10 @@ private struct TrayTool: View {
       VStack(spacing: 6) {
         Glyph(act.glyph ?? "plus", size: 22)
           .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-          .foregroundStyle(Glow.words)
-          .frame(width: 52, height: 52)
-          .background(Ink.fill, in: Circle())
-        Text(act.label).font(.caption.weight(.medium)).foregroundStyle(Ink.main).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+          .foregroundStyle(isOn ? AnyShapeStyle(Glow.words) : AnyShapeStyle(Ink.main))
+          .frame(width: 48, height: 48)
+          .background { Circle().fill(isOn ? AnyShapeStyle(Glow.gold.opacity(0.28)) : AnyShapeStyle(Ink.fill)) }
+        Text(act.label).font(.caption.weight(.semibold)).foregroundStyle(isOn ? AnyShapeStyle(Glow.words) : AnyShapeStyle(Ink.main)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
       }
       .frame(maxWidth: .infinity)
       .contentShape(Rectangle())

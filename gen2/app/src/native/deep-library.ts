@@ -1,7 +1,7 @@
 // What's kept, as a long list: one sort of it, a folder, or what's in a space (./library-list.tsx). The same things as the web's page has (../screens/library.tsx), in its words. Pure.
 import { glyphOf, hrefOf, kindName } from '../parts/kinds.ts';
 import { count } from '../parts/words.ts';
-import { DONE, byWhen, pickedSaid, rowsPart, stuckPart, ticked } from './deep-list.ts';
+import { DONE, byWhen, noRows, pickedSaid, rowsPart, stuckPart, ticked } from './deep-list.ts';
 import { SEALED, type Kept } from './library-paper.ts';
 import type { Page } from './page-bits.ts';
 import type { Act, Face, Part } from './paper.ts';
@@ -40,8 +40,8 @@ export function listPaper(o: ListIn): Page {
   const many = o.next || !n ? '' : count(n, ...(MANY[o.kinds?.on ?? ''] ?? ['thing', 'things'])), says = many && o.with ? `${many}, ${o.with}` : many || (o.with ? o.with.charAt(0).toUpperCase() + o.with.slice(1) : '');
   const chips: Long['chips'] = o.kinds ? { id: 'kind', on: o.kinds.on, items: o.kinds.items } : all && held.length > 1 && !o.chosen ? { id: 'sort', on, items: [{ id: 'all', label: 'All', n: `${n}` }, ...held.map(([id, label]) => ({ id, label, n: `${sorted.filter((s) => s === id).length}` }))] } : undefined, plain = !!o.kinds && !['all', 'file'].includes(o.kinds.on);
   const by = byWhen(shown, { at: (x) => x.updated, row: (x) => keptLine(x, o, 'kept', plain), today: o.today, zone: o.zone }), top = o.chosen || on !== 'all' ? [] : o.top, groups = [...(top.length ? [{ id: 'top', head: 'At the top', rows: top.map((x) => keptLine(x, o, 'top', plain)) }] : []), ...by.groups], sealed = o.locked && !o.chosen && [...o.top, ...o.items].some((x) => x.sealed);
-  const off = !o.chosen?.size, acts = (['folder', 'share', 'remove'] as const).map((w): Act => ({ id: `chosen:${w}`, label: { folder: 'Folder', share: 'Share', remove: 'Remove' }[w], ...(w === 'remove' ? { kind: 'danger' as const } : {}), ...(off ? { off: true } : {}) }));
-  return { title: o.title, look: 'plain', up: o.up, parts: [...(o.chosen ? [] : o.notes), ...(sealed ? [{ id: 'sealed', k: 'list', rows: [{ id: 'sealed', title: 'Open your sealed notes here', glyph: 'lock', press: 'unseal' }] } satisfies Part] : []), ...stuckPart(o.stuck),
-    rowsPart('things', { ...(says ? { says } : {}), ...(o.faces.length ? { faces: o.faces } : {}), ...(chips ? { chips } : {}), groups, ...(by.edge && on === 'all' ? { edge: by.edge } : {}), ...(o.next && !o.stuck ? { next: 'more' } : {}), ...(groups.length ? {} : { none: o.none }), ...(o.chosen ? { chosen: { says: pickedSaid(o.chosen.size), acts } } : {}) })],
+  const picked = o.chosen ? o.items.filter((x) => o.chosen!.has(x.id)).length : 0, off = !picked, acts = (['folder', 'share', 'remove'] as const).map((w): Act => ({ id: `chosen:${w}`, label: { folder: 'Folder', share: 'Share', remove: 'Remove' }[w], ...(w === 'remove' ? { kind: 'danger' as const } : {}), ...(off ? { off: true } : {}) }));
+  return { title: o.title, look: 'plain', up: o.up, parts: [...(o.chosen ? [] : o.notes), ...(sealed ? [{ id: 'sealed', k: 'list', rows: [{ id: 'sealed', title: 'Open your sealed notes here', glyph: 'lock', press: 'unseal' }] } satisfies Part] : []), ...(groups.length ? stuckPart(o.stuck) : []),
+    rowsPart('things', { ...(says ? { says } : {}), ...(o.faces.length ? { faces: o.faces } : {}), ...(chips ? { chips } : {}), groups, ...(by.edge && on === 'all' ? { edge: by.edge } : {}), ...(o.next && !o.stuck ? { next: 'more' } : {}), ...(groups.length ? {} : noRows(o.none, o.next, o.stuck)), ...(o.chosen ? { chosen: { says: pickedSaid(picked), acts } } : {}) })],
   acts: o.chosen ? [DONE] : [{ id: 'search', label: 'Search', glyph: 'search', href: '/search' }, ...(o.adds?.length ? [{ id: 'add', label: 'Add', glyph: 'plus', acts: o.adds }] : []), { id: 'corner', label: 'More', glyph: 'more', acts: [...(n ? [{ id: 'choose', label: 'Choose several', glyph: 'check' }] : []), ...o.more] }] };
 }

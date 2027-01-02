@@ -86,8 +86,7 @@
     {
      "id": "fine",
      "label": "It’s fine",
-     "glyph": "check",
-     "kind": "go"
+     "glyph": "check"
     },
     {
      "id": "spam",

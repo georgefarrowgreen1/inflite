@@ -41,3 +41,4 @@ test('the made-up ones the app draws', () => {
   fixture('deep-library-folder-late', { at: AT, ...lost('This folder', { code: 'busy', message: 'InFlite took too long to answer.' }, true, { up: { href: '/library', label: 'Library' } }) });
   fixture('deep-library-folder-long', good(made({ title: 'Everything to do with the kitchen, the roof and the garden wall', with: 'shared in The Hollin Road household', items: [thing('long', 'The quote from Hollin Plumbing for the boiler, the sink and everything that goes under it.pdf', '2026-12-23', { detail: 'Expires tomorrow' }), ...KITCHEN.slice(1, 3)], top: [KITCHEN[2]!], here: new Set(['long']), there: new Set(['long']), next: true })));
 });
+test('one that’s gone somewhere else since is no longer one of those picked', () => { const l = rows(good(made({ chosen: new Set(['gone']) }))); assert.equal(l.chosen!.says, 'Tick what you want'); assert.ok(l.chosen!.acts.every((a) => a.off)); });
