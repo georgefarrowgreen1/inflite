@@ -1,0 +1,10 @@
+--test-name-pattern=kept tests/e2e/native-sheets.test.ts
+--test-name-pattern=group tests/e2e/native-sheets.test.ts
+tests/e2e/native-kept.test.ts
+tests/e2e/native-letters.test.ts
+tests/e2e/native-chat-deep.test.ts
+tests/e2e/native-rooms.test.ts
+tests/e2e/native-pages.test.ts
+tests/e2e/native-seven.test.ts
+tests/e2e/native-read.test.ts
+tests/e2e/native-chat.test.ts
