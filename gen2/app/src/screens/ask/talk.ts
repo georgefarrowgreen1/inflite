@@ -160,7 +160,10 @@ export async function doOffer(turn: string): Promise<void> {
     const changes = doHere(steps); await keepDrafts(o.id, steps.filter((s) => s.do === 'draft').map((s) => ({ id: s.id, draft: s.draft }))); patchOffer(turn, { state: 'done', changes, steps }); return; } catch (e) { patchOffer(turn, { state: 'open' }); patch(turn, { wrong: failed(e).message }); return; }
   const plan = await approve(o.id, { steps: o.off.length ? steps.map((s) => s.id) : undefined, mark: o.mark, quiet: true }); if (plan && plan.results.some((x) => x.ok)) patchOffer(turn, { state: 'done', plan, steps: o.steps.filter((s) => plan.results.some((x) => x.step === s.id && x.ok)) }); else patchOffer(turn, { state: 'open' });
 }
-export async function undoOffer(turn: string): Promise<boolean> {
+/** Being put back now: a second press while it is, is the same one. */
+const puttingBack = new Map<string, Promise<boolean>>();
+export function undoOffer(turn: string): Promise<boolean> { const now = puttingBack.get(turn) ?? putBackOffer(turn).finally(() => puttingBack.delete(turn)); puttingBack.set(turn, now); return now; }
+async function putBackOffer(turn: string): Promise<boolean> {
   const o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o || o.state !== 'done') return false; let ok = true;
   if (o.here) { const back = o.steps.filter((s) => s.do === 'restore'); if (back.length) { const left = await binAgain(back); patch(turn, { wrong: left.join(' ') || undefined }); if (left.length) return false; } for (const c of [...o.changes ?? []].reverse()) ok = await items.undo(c) && ok; await binDrafts(o.id, o.steps.filter((s) => s.do === 'draft')); } else ok = !!await undoPlan(o.id, { quiet: true }); if (ok) patchOffer(turn, { state: 'undone' }); return ok;
 }

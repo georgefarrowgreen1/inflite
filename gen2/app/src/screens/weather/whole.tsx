@@ -1,8 +1,8 @@
 // The page: what matters now, then the hours, the days, and what's beside them.
 import { Fragment, type ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Banner, Beside, Button, Card, Empty, Glyph, Label, Menu, Outlook, RoundButton, Row, Rows, Stack, Text, Title, Waiting, WeatherStrip, say } from '@inflite/ui';
-import { call, did, failed, items, me, online, refresh, state, useRoute, type Read } from '../../data.ts';
+import { Banner, Beside, Button, Card, Empty, Glyph, Label, Menu, Outlook, RoundButton, Row, Rows, Stack, Text, Title, Waiting, WeatherStrip } from '@inflite/ui';
+import { call, me, online, refresh, state, useRoute, type Read } from '../../data.ts';
 import { go, useTitle, type ScreenProps } from '../../router.ts';
 import { glyphOf, hrefOf } from '../../parts/kinds.ts';
 import { Me } from '../../parts/me.tsx';
@@ -11,19 +11,18 @@ import { asOf, glyphFor, lower, near, radarSays, really, soonChart, soonSays, sp
 import { Failed, Gone, Older } from '../../parts/state.tsx';
 import { OnItsWay } from '../../parts/on-its-way.tsx';
 import { Brought, KeepPlaces, OlderAlerts, useBrought } from '../../parts/weather/brought.tsx';
-import { dropPlace, here, keepPlace, letGo, makeHome } from '../../parts/weather/device.ts';
+import { here, letGo } from '../../parts/weather/device.ts';
 import { arranged, type Page, type PartId } from '../../parts/weather/page.ts';
 import type { Commute } from '../../parts/weather/tips.ts';
 import { seen } from '../../parts/rain-map.ts';
 import { dayAt, timeAt } from '../../parts/words.ts';
-import { changeYou } from '../../parts/you.tsx';
 import { ArrangeSheet } from './arrange.tsx';
 import { WhoseWeather } from './credits.tsx';
 import { Days, Hours, Reader } from './day.tsx';
 import { More } from './more.tsx';
 import type { More as Extra } from './outings.ts';
 import { NoticesSheet, Offer } from './notices.tsx';
-import { Find, HERE, NameIt, Places, PlacesSheet, asking, forget, useKept, useSpot } from './places.tsx';
+import { Find, NameIt, Places, PlacesSheet, asking, forget, isUnnamed, keeping, useKept, useSpot } from './places.tsx';
 import { Panels, PanelsSheet } from './solar.tsx';
 import { CommuteSheet, Tips } from './tips.tsx';
 import { HowClose } from './record.tsx';
@@ -34,10 +33,8 @@ import { Warnings } from './warnings.tsx';
 
 export function Whole({ query }: ScreenProps) {
   const u = units.value, { now } = useNow(), kept = useKept(), { spot, item, gone, note } = useSpot(query, kept.all), of = useRoute('weather.get', asking(spot, u), { every: 10 * 60e3, hold: true }), more = useMore(of.data), chosen = useChosen(), [open, set] = useState<'places' | 'units' | 'notices' | 'look' | 'panels' | 'name' | 'home' | 'page' | 'commute' | null>(null), had = useBrought(), brought = had && <Brought from={had} />;
-  const f = of.data && asOf(of.data, now), signedIn = !!me.value, out = state.value === 'out', may = signedIn || out, saved = f && kept.all.find((p) => (p.id || p.here && !p.home) && near(p, f)), home = f && kept.all.find((p) => p.home && near(p, f)), today = f ? dayAt(f.zone, now) : '', unnamed = query.label === HERE, called = f && (unnamed && (home ?? saved)?.label || f.place), none = wantsNone(chosen.data, more.data); useTitle(called && `Weather in ${called}`);
-  // (what's kept is where it really is, not where its address rounds it to)
-  const place = (label: string) => ({ name: label, ...really(f!) }), keep = (label: string) => { if (!f) return; if (out) { const s = place(label); if (keepPlace(s)) say(`${label} is kept on this device`, () => dropPlace(s)); else say('There’s no room for another here. Take one off, or sign in to keep more.'); return; } did(`${label} is one of your places`, items.make({ type: 'place', title: label, data: { ...really(f), saved: true } })); };
-  const settle = async (label: string) => { if (!f) return; if (out) { const had = here.peek().home; makeHome(place(label)); say(`${label === 'Home' ? 'This' : label} is home now`, () => makeHome(had)); return; } const was = me.peek()?.home ?? null; try { await changeYou({ home: { label, ...really(f) } }); refresh((n) => n.startsWith('weather.')); say(`${label === 'Home' ? 'This' : label} is home now`, () => { void changeYou({ home: was }).then(() => refresh((n) => n.startsWith('weather.'))).catch((e: unknown) => say(failed(e).message)); }); } catch (e) { say(failed(e).message); } };
+  const f = of.data && asOf(of.data, now), signedIn = !!me.value, out = state.value === 'out', may = signedIn || out, saved = f && kept.all.find((p) => (p.id || p.here && !p.home) && near(p, f)), home = f && kept.all.find((p) => p.home && near(p, f)), today = f ? dayAt(f.zone, now) : '', unnamed = isUnnamed(query.label), called = f && (unnamed && (home ?? saved)?.label || f.place), none = wantsNone(chosen.data, more.data); useTitle(called && `Weather in ${called}`);
+  const { keep, settle } = keeping(f);
   // (how it's arranged and when they travel are the account's, or this device's with nobody signed in. What was chosen here first is given to the account once, unless it has its own)
   const mine = chosen.data?.choices, page = signedIn ? mine?.page ?? here.value.page : here.value.page, commute = signedIn ? mine?.commute ?? here.value.commute : here.value.commute;
   useEffect(() => { const { page, commute } = here.peek(); if (mine && (page || commute)) void call('weather.choose', { body: { ...page && !mine.page && { page }, ...commute && !mine.commute && { commute } } }).then(() => { letGo('page', 'commute'); return refresh((n) => n === 'weather.choices'); }).catch(() => { /* tried again at the next visit */ }); }, [!mine]);

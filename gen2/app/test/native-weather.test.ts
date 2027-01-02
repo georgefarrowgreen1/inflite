@@ -36,3 +36,9 @@ test('with the glass look: the week’s straight after the hours, each day as wi
   assert.equal(new Set(p.parts.map((x) => x.id)).size, p.parts.length); assert.equal(part(p, 'choose'), undefined); const menu = p.acts!.find((x) => x.id === 'choose')!; assert.ok(menu.acts!.length > 4); for (const x of menu.acts!) assert.ok(does[x.id], x.id); assert.equal((paper({ glass: true, page: { order: [], off: ['days'] } }).paper.parts.some((x) => x.id === 'days')), false, 'what they’ve turned off stays off');
   const flat = paper({ glass: true }, { days: base.map((x) => ({ ...x, low: 5, high: 5 })) }).paper, one = (part(flat, 'days') as Extract<Part, { k: 'days' }>).items[0]!; assert.deepEqual([one.from, one.to], [0, 1]); assert.equal(paper().paper.parts.some((x) => x.k === 'days' && x.items.some((d) => d.from !== undefined)), false, 'an older app has it as it was');
 });
+test('from 14, where it is can be kept, taken off and made home from the corner, and whoever has an older app has what they had', () => {
+  const menu = (o: Partial<Asked>) => { const { paper: p, does } = paper({ glass: true, ...o }), all = p.acts!.find((a) => a.id === 'choose')!; return { label: all.label, ids: all.acts!.map((a) => a.id), does }; };
+  const old = menu({}); assert.equal(old.label, 'Change this page'); assert.ok(!old.ids.some((x) => ['save', 'off', 'home', 'bin'].includes(x)));
+  const found = menu({ deep: true, its: { save: true, home: true } }); assert.deepEqual(found.ids.slice(0, 2), ['save', 'home']); assert.equal(found.ids.at(-1), 'bin'); assert.deepEqual([found.does.save, found.does.home], ['save', 'home']);
+  assert.deepEqual(menu({ deep: true, its: { saved: 'Whitby', save: false, home: true } }).ids.slice(0, 2), ['off', 'home']); assert.ok(!menu({ deep: true, its: { save: false, home: false } }).ids.some((x) => ['save', 'off', 'home'].includes(x)));
+});

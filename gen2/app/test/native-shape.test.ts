@@ -24,3 +24,4 @@ test('only an app that has them is told, and a sheet that says its own is believ
   can(false); assert.equal(shaped(SHEETS.q, over()), SHEETS.q); can(true); assert.equal(shaped(SHEETS.q, over()).shape, 'q'); assert.equal(shaped(SHEETS.q, over('c')).shape, 'c'); assert.equal(shaped(SHEETS.q, over('odd')).shape, 'q'); can(false);
 });
 test('the made-up ones the app draws', () => { for (const [shape, sheet] of Object.entries(SHEETS)) { const p: Paper = { at: '/~over', ...sheet, shape: shape as Shape }; isDeep(p); fixture(`sheet-${shape}`, p, true); } });
+test('one that’s only for finding is laid out the same before anything’s found and when nothing is', () => { const look = input('Look for something', 'search', 'zzz'); for (const parts of [[look], [look, say('Nothing matches.')], [look, acts({ id: 'here', label: 'Use where I am' })]]) assert.equal(shapeOf(of('Places', parts)), 'i'); assert.equal(shapeOf(of('A form', [look, input('Name', 'text', '')])), 'f'); });
