@@ -10,7 +10,7 @@ import { useLeft } from '../parts/setup.tsx';
 import { useUnwritten } from '../parts/unwritten.ts';
 import { useNotifying } from '../parts/you.tsx';
 import { useGroups } from '../screens/settings.tsx';
-import { glassy } from './here.ts';
+import { asksMore, glassy } from './here.ts';
 import type { Does, Maker } from './made.ts';
 import { settingsPaper } from './settings-paper.ts';
 import { picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
@@ -23,7 +23,7 @@ const Settings: Maker = ({ at, query, say }) => {
   const out = (anyway = false): Promise<unknown> => doing.run(async () => { const lost = await (await load(() => import('../session.ts'))).leave(anyway); if (lost) sheet((shut) => <Sheet title={lostTitle(lost)} onClose={shut} footer={<><Button onClick={shut}>Stay signed in</Button><Button kind="bad" onClick={() => { shut(); void out(true); }}>Sign out anyway</Button></>}><Text>{lostBy(lost)}</Text></Sheet>); });
   const does: Does = { report: () => sheet((shut) => <Report of={{ kind: 'problem' }} onClose={shut} />), out: () => out() };
   useEffect(() => { if (doing.error) pass(doing.error.message); }, [doing.error]);
-  usePaper(say, Object.keys(query).length ? null : !who || !all ? undefined : settingsPaper({ name: who.name, first: all.first, face: { id: who.account, name: who.name, ...(pic ? { pic } : {}) }, phone: all.phone, groups: all.groups, left: left ?? [], leaving: !!doing.busy, notes: shell, glassy: glassy(), theme: who.theme, notifying: state, morning: who.morning, links: links.filter(connected).length, hurt: hurtSaid(links), unwritten: !!unwritten }), does);
+  usePaper(say, asksMore(query) ? null : !who || !all ? undefined : settingsPaper({ name: who.name, first: all.first, face: { id: who.account, name: who.name, ...(pic ? { pic } : {}) }, phone: all.phone, groups: all.groups, left: left ?? [], leaving: !!doing.busy, notes: shell, glassy: glassy(), theme: who.theme, notifying: state, morning: who.morning, links: links.filter(connected).length, hurt: hurtSaid(links), unwritten: !!unwritten }), does);
   return null;
 };
 export default Settings;

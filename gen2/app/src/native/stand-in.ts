@@ -40,8 +40,9 @@ export const stands = (p: Page): boolean => p.parts.some((x) => x.id === 'stand'
 /** Why: it went wrong; its code didn't come; something on it can't be read; the app wouldn't have it; it's too big; it was a long time coming; or nobody said anything of it. */
 export type Reason = 'threw' | 'file' | 'unread' | 'refused' | 'big' | 'late' | 'silent';
 const times = new Map<string, number>();
-/** Counts one. Only what sort of address it was and why, and never what was on it: nothing else is known here, and it goes nowhere. */
-export const miss = (path: string, why: Reason, over = false): void => { const key = `${over ? 'sheet on ' : ''}${patternOf(path)} ${why}`; times.set(key, (times.get(key) ?? 0) + 1); };
+/** Counts one: a page or a sheet that couldn't be shown, or the sort of thing on one that couldn't be (unread.ts). Only what sort of address it was and why, and never what was on it: nothing else is known here, and it goes nowhere. */
+export const count = (path: string, what: string, over = false): void => { const key = `${over ? 'sheet on ' : ''}${patternOf(path)} ${what}`; times.set(key, (times.get(key) ?? 0) + 1); };
+export const miss: (path: string, why: Reason, over?: boolean) => void = count;
 /** How many times each has been, since this page opened. Settings copies it with how fast it is here, for whoever's putting it right. */
 export const missed = (): Record<string, number> => Object.fromEntries(times);
 

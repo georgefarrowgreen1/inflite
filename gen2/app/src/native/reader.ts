@@ -12,7 +12,7 @@ import { letterIn } from '@inflite/ui/more/letter-held.ts';
 import { placeOf, wordsOf, type Shown } from './letter-words.ts';
 import { openOut } from './out.ts';
 import { NOTES, inside, noted } from './tidy.ts';
-import { KEPT_BACK, SAYS, plays } from './unread.ts';
+import { SAYS, keptBack, plays, unkept } from './unread.ts';
 
 /** `parts` and what each thing in them does. `lost`: what couldn't be read, by what it is. */
 export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]; does: Does; waiting: boolean; lost: string[] }
@@ -238,8 +238,8 @@ export function read(root: Element, eyes: Eyes): Read {
     if (has(e, 'i-empty')) { const its = [...e.querySelectorAll(PRESS)].map(act), t = said(e.querySelector('b')); return [{ id: id('none', t), k: 'none', title: t, ...(e.querySelector('p') ? { text: said(e.querySelector('p')) } : {}), ...(its.length ? { acts: its } : {}) }]; }
     if (e.matches(NOTES)) { const t = has(e, 'i-banner') && said(e.querySelector('span')) || said(e), its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act); return [{ id: id('note', t), ...noted(e, t, its) }]; }
     if (e.matches('.i-progress, progress')) { const p = (e.matches('progress') ? e : e.querySelector('progress')) as HTMLProgressElement | null, t = p?.getAttribute('aria-label') ?? said(e), more = p?.getAttribute('aria-valuetext'); return [{ id: id('going', t), k: 'going', label: t, ...(p && p.position >= 0 ? { part: p.position } : {}), ...(more ? { said: more } : {}) }]; }
-    // (a recovery key is shown by the web's own page or sheet, and nowhere else)
-    if (e.hasAttribute('data-secret')) { const name = said(e.querySelector('span')); return [...miss('secret', `${name}. ${KEPT_BACK}`), ...(eyes.whole ? acts([...e.querySelectorAll('button')].map(act)) : [])]; }
+    // (a recovery key isn't for the app to draw: it's copied from where it is, and until it has been there's nothing that says it's been kept, `unkept`)
+    if (e.hasAttribute('data-secret')) { const name = said(e.querySelector('span')); return [...miss('secret', `${name}. ${keptBack(e)}`), ...(eyes.whole ? acts([...e.querySelectorAll('button')].map(act)) : [])]; }
     if (has(e, 'i-b1-copy')) { const code = said(e.querySelector('code')), its = [...e.querySelectorAll('button')].map(act), hint = said(e.querySelector('p')); return [{ id: id('code', code), k: 'code', label: said(e.querySelector('span')), text: code, ...(e.hasAttribute('data-brief') ? { brief: true } : {}), ...(hint ? { hint } : {}), ...(its.length ? { acts: its } : {}) }]; }
     if (has(e, 'i-fold') || e.matches('details')) { const b = e.querySelector('.i-fold-b, summary'), open = b?.getAttribute('aria-expanded') === 'true' || (e as HTMLDetailsElement).open === true, t = b ? said(b) : ''; return [{ id: id('fold', t), k: 'fold', label: t, open, press: can('fold', t, () => (b as HTMLElement | null)?.click()), parts: open ? inner(e).filter((p) => !(p.k === 'acts' && p.acts.every((a) => a.label === t))) : [] }]; }
     if (has(e, 'i-anchor')) { const b = e.querySelector('[aria-haspopup]'); return b ? b.matches('.i-library-tool') && STYLES.test(called(b)) ? [] : [...acts([act(b)]), ...menuOf(e)] : inner(e); }
@@ -267,8 +267,8 @@ export function read(root: Element, eyes: Eyes): Read {
 
   const head = root.querySelector(':scope .i-title'), dialog = root.matches('dialog'), detail = root.querySelector('.i-detail > .i-detail-h'), its = head?.querySelector('.i-title-is'), title = dialog ? said(root.querySelector(':scope > header h2') ?? root.querySelector('h2')) : said(its?.querySelector('h1')) || said(detail?.querySelector('h2')) || tidy(root.querySelector<HTMLTextAreaElement>('.i-library-name')?.value ?? '') || said(root.querySelector('h1')) || (root.matches('#main, #pane') ? tidy(document.title.replace(/ [·|–-] InFlite$/, '')) : said(root.querySelector('h2')));
   const says = dialog ? '' : said(its?.querySelector(':scope > p')); if (head && !unseen(head)) for (const b of head.querySelectorAll(PRESS)) { if (unseen(b) || b.matches('.i-back *, [aria-label="Settings"]') || b.closest('.i-pop')) continue; const back = b === head.firstElementChild; if (!back) corner.push(has(b, 'i-menu-title') ? { ...act(b), label: tidy(b.querySelector('.i-sr')?.textContent ?? 'Sections'), glyph: 'more' } : act(b)); }
-  if (dialog) { const parts: Part[] = []; for (const c of root.children) if (!c.matches('header, .i-live')) for (const p of tools || has(c, 'i-view-all') ? part(c) : inner(c)) add(parts, p); /* (and one that's in its heading, before the rest) */ const first = menuOf(root); if (first.length) parts.unshift(...first); const off = tools && setsOff(root), sets = off && !unseen(off) ? [{ ...act(off), kind: 'go' as const }] : [];
+  if (dialog) { const parts: Part[] = []; for (const c of root.children) if (!c.matches('header, .i-live')) for (const p of tools || has(c, 'i-view-all') ? part(c) : inner(c)) add(parts, p); /* (and one that's in its heading, before the rest) */ const first = menuOf(root); if (first.length) parts.unshift(...first); if (eyes.whole) parts.splice(0, parts.length, ...unkept(root, parts)); const off = tools && setsOff(root), sets = off && !unseen(off) ? [{ ...act(off), kind: 'go' as const }] : [];
     // (the garage has it at its foot, in an app that draws that as a page of its own)
     if (sets.length && rest8() && parts.some((p) => p.k === 'model')) return { title, parts: [...parts, { id: 'foot', k: 'acts', acts: sets }], acts: [], does, waiting, lost }; return { title, parts, acts: sets, does, waiting, lost }; }
-  return { title, ...(says ? { says } : {}), parts: inner(root), acts: corner, does, waiting, lost };
+  return { title, ...(says ? { says } : {}), parts: eyes.whole ? unkept(root, inner(root)) : inner(root), acts: corner, does, waiting, lost };
 }

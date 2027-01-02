@@ -40,7 +40,7 @@ import { openOut } from './out.ts';
 import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
 const Page: Maker = (p) => {
-  const { on, ...rest } = p.query, ok = whole() && !!p.id && !Object.keys(rest).length && (on === undefined || isDay(on)), { item } = useItem(ok ? p.id! : null), of = useRoute('items.get', ok ? { params: { id: p.id! } } : null), clock = useNow();
+  const on = p.query.on !== undefined && isDay(p.query.on) ? p.query.on : undefined, ok = whole() && !!p.id, { item } = useItem(ok ? p.id! : null), of = useRoute('items.get', ok ? { params: { id: p.id! } } : null), clock = useNow();
   const its = item && !item.sealed && (item.type === 'event' || item.type === 'task' || item.type === 'activity' && item.data.planned && !item.data.done) ? item : null;
   if (!me.value || !ok || item === null || item && !its || !item && of.error && !of.waiting) return <Not say={p.say} wait={false} />; if (!its) return <Not say={p.say} wait />;
   return <One key={p.id} {...p} item={its} on={on} linked={of.data?.linked ?? []} weather={of.data?.weather ?? null} history={of.data?.history ?? []} notes={older(of, online.value, clock, 'plan:again')} again={() => of.refresh()} />;
