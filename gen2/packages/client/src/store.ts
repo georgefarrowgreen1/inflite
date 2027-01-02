@@ -9,6 +9,7 @@ import type { Db, Table, Write } from './db.ts';
 import type { Later } from './later.ts';
 import { overlay, type Now } from './overlay.ts';
 import { queue, type Done } from './queue.ts';
+import { sifted } from './sift.ts';
 
 export type Me = AnswerOf<'me.get'>;
 /** What's among this device's own things because it hasn't been sent: mail on its way, a route being planned, and whatever's half written under `draft:`, as words not yet put in their note are. */
@@ -108,7 +109,7 @@ export function store(d: StoreDeps) {
     const key = keyOf(name, ask), had = entries.get(key); if (had) { had.used = now(); return had; }
     if (entries.size > MOST) for (const [k, e] of [...entries].sort(([, a], [, b]) => a.used - b.used).slice(0, 50)) if (!e.users) entries.delete(k);
     const raw = signal<unknown>(undefined), error = signal<CallFailed | null>(null), busy = signal(false), quiet = signal(false), at = signal(0), old = signal(false);
-    const data = computed(() => raw.value === undefined ? undefined : overlay(name, ask as object, raw.value, q.changes.value));
+    const data = computed(() => raw.value === undefined ? undefined : sifted(name, overlay(name, ask as object, raw.value, q.changes.value)));
     const e: Entry = { key, name, ask, raw, data, error, busy, quiet, at, old, users: 0, keep: o.keep !== false && !NEVER.has(name) && factOf(name).raw === undefined, again: false, used: now(),
       pub: { data, error, at, stale: old, waiting: computed(() => raw.value === undefined && (busy.value && !quiet.value || !error.value)), refresh: () => { quiet.value = false; return load(e, true, true); } } };
     entries.set(key, e);
@@ -179,7 +180,7 @@ export function store(d: StoreDeps) {
   /** Does something with it, for whoever's here now: nothing, if they've gone by the time it's come. */
   const using = async <T>(go: (m: Later) => T) => { const mine = life, m = more ?? await rest(); if (mine === life) return go(m); };
   const pull = async () => { if (account()) await using((m) => m.pull()).catch(() => {}); };
-  const all = async (want: (i: Item) => boolean = () => true): Promise<Item[]> => { const c = q.changes.peek(), out = shut ? [] : (await d.db.all<Item>('items')).flatMap(([id, i]) => c.has(id) ? [] : [i]); if (!shut) for (const n of c.values()) if (n.item) out.push(n.item); return out.filter(want); };
+  const all = async (want: (i: Item) => boolean = () => true): Promise<Item[]> => { const c = q.changes.peek(), out = shut ? [] : (await d.db.all<Item>('items')).flatMap(([id, i]) => c.has(id) ? [] : [i]); if (!shut) for (const n of c.values()) if (n.item) out.push(n.item); return out.filter((i) => sifted('item', i) && want(i)); };
 
   /* ---- who ---- */
   /** Someone is signed in: `me` is them. What a different person left on this device goes first, but for what they hadn't sent. */
@@ -276,11 +277,11 @@ export function store(d: StoreDeps) {
 
   /** One item, as it is on this device now. Asks core when this device hasn't got it. */
   function item(id: string): { item: ReadonlySignal<Item | null | undefined>; look(): void } {
-    const at = held(id), view = computed(() => { const c = q.changes.value.get(id); return c ? c.item : at.value; });
+    const at = held(id), view = computed(() => { const c = q.changes.value.get(id); return sifted('item', c ? c.item : at.value); });
     return { item: view, look: () => { const mine = life; void d.db.get<Item>('items', id).then(async (i) => { if (i || mine !== life || q.changes.peek().has(id)) return; at.value = undefined; try { const r = await d.call('items.get', { params: { id } }); if (mine === life && !(await d.db.get('items', id))) { await write([{ in: 'items', key: id, put: r.item }], mine); if (mine === life) at.value = r.item; } } catch (e) { if (mine === life && at.peek() === undefined) at.value = null; if (failed(e).code === 'signed_out') void check(); } }).catch(() => {}); } };
   }
   return {
-    me: me as ReadonlySignal<Me | null>, online: online as ReadonlySignal<boolean>, ready: ready as ReadonlySignal<boolean>, waiting: q.waiting, unwritten: q.unwritten as ReadonlySignal<number>, writing: q.writing, unsent, half, problems: q.problems, changes: q.changes,
+    me: me as ReadonlySignal<Me | null>, online: online as ReadonlySignal<boolean>, ready: ready as ReadonlySignal<boolean>, waiting: q.waiting, unwritten: q.unwritten as ReadonlySignal<number>, writing: q.writing, unsent, half, problems: computed(() => sifted('problems', q.problems.value)), changes: q.changes,
     route, refresh: anew, doubt, item, pull, flush: q.flush, catchUp, back, heard, lapsed, /** whose things are kept here and not shown until InFlite says it's them; '' when that's nobody's */ shut: () => shut, /** after something done in InFlite that the stream will say has changed things: asks again for all of them itself, if it doesn't */ echoed: () => using((m) => m.echoed()).catch(() => anew((_, s) => s === 'core')), start, check, signedIn, signedOut, ended,
     /** whether InFlite answered last time */
     reached(yes: boolean) { if (online.peek() === yes) return; online.value = yes; if (yes) void back(); },

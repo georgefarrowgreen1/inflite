@@ -1,0 +1,9 @@
+[
+  ["/", []], ["/day/2026-12-31", []], ["/week", []], ["/people", []], ["/people/per_ada", []], ["/people/ask", []], ["/library", []], ["/search?q=money", []], ["/item/itm_1", []], ["/ask", []], ["/settings", []], ["/settings/lock", []], ["/settings/look", []], ["/~over", []], ["/signin", []], ["/welcome/stop", []],
+  ["/moneybox", []], ["/mailbox", []], ["/people/mailer", []], ["/people/chatty", []], ["/library/money", []], ["/settings/mailer", []], ["/settings/money", []],
+  ["/money", ["money"]], ["/money/", ["money"]], ["/money/held/itm_1", ["money"]], ["/money/company?symbol=ABC", ["money"]], ["/money#due", ["money"]], ["/Money", ["money"]], ["/%6doney", ["money"]], ["/%256doney", ["money"]], ["//money", ["money"]], ["/\\money", ["money"]],
+  ["/mail", ["mail"]], ["/mail/new?to=jo%40example.com", ["mail"]], ["/mail/box/sent", ["mail"]], ["/mail/thr_1", ["mail"]], ["/people/mail/x", ["mail"]], ["/people//mail/x", ["mail"]], ["/settings/mail", ["mail"]], ["/settings/mail/addresses", ["mail"]],
+  ["/people/chat/acc_ben", ["chats"]], ["/people/chat/acc_ben?write=1", ["chats"]], ["/people/chat/acc_ben/about", ["chats"]], ["/people/group/grp_1", ["chats"]], ["/people/group/grp_1/about", ["chats"]], ["/People/Chat/acc_ben", ["chats"]], ["/settings/chats", ["chats"]],
+  ["/settings/moved", ["mail", "chats"]],
+  ["/%E0%A4%A", ["money", "mail", "chats"]], ["/%2525256doney", ["money", "mail", "chats"]], ["/week/../money", ["money", "mail", "chats"]], ["money", ["money", "mail", "chats"]], ["", ["money", "mail", "chats"]]
+]

@@ -8,7 +8,9 @@ import { CallFailed } from '@inflite/client';
 import { call, failed, items, me, newId, online, refresh, state, type Change, type Patch } from '../../data.ts';
 import { approve, binDrafts, keepDrafts, undoPlan } from '../../parts/acts.tsx';
 import { hrefOf } from '../../parts/kinds.ts';
-import { NO_MAIL, mayMail } from '../../parts/mail-access.ts';
+import { shutting } from '../../native/locks.ts';
+import { mayMail } from '../../parts/mail-access.ts';
+import { NO_MAIL } from '../../parts/no-mail.ts';
 import { nowHere } from '../../parts/now.ts';
 import { go } from '../../router.ts';
 import { answer, find } from './answers.ts';
@@ -37,6 +39,8 @@ const fresh = (): Talk => ({ id: crypto.randomUUID(), created: Date.now(), turns
 export const talk = signal<Talk>(fresh());
 let last: Intent | undefined, stopping: AbortController | null = null;
 effect(() => { if (state.value === 'out') { stopping?.abort(); talk.value = fresh(); last = undefined; past.value = null; } });
+/** What's been answered from records goes as anything's locked on this iPhone: their own words stay, as they would from an earlier day. What the mind has put forward is its own to keep (mind/store.ts). */
+shutting.add(() => { stopping?.abort(); last = undefined; const t = talk.peek(); if (t.turns.some((x) => x.answer || x.offer || x.busy)) talk.value = { ...t, turns: t.turns.map(({ id, asked, at, before, offer }): Turn => ({ id, asked, at, before: true, ...(before && offer ? { offer } : {}) })) }; });
 export const startAfresh = () => { stopping?.abort(); talk.value = fresh(); last = undefined; };
 export const patch = (id: string, p: Partial<Turn>) => { const t = talk.peek(); if (t.turns.some((x) => x.id === id)) talk.value = { ...t, turns: t.turns.map((x) => x.id === id ? { ...x, ...p } : x) }; };
 export const patchOffer = (id: string, p: Partial<Offer>) => { const o = talk.peek().turns.find((x) => x.id === id)?.offer; if (o) patch(id, { offer: { ...o, ...p } }); };
