@@ -69,6 +69,7 @@ struct PicZoom: UIViewRepresentable {
     view.addGestureRecognizer(twice)
     let once = UITapGestureRecognizer(target: context.coordinator, action: #selector(Keeper.once(_:)))
     once.require(toFail: twice)
+    once.delegate = context.coordinator
     view.addGestureRecognizer(once)
     if reads, ImageAnalyzer.isSupported { view.reads(for: context.coordinator) }
     return view
@@ -82,7 +83,7 @@ struct PicZoom: UIViewRepresentable {
   }
   static func dismantleUIView(_ view: PicScroll, coordinator: Keeper) { coordinator.reading?.cancel() }
 
-  @MainActor final class Keeper: NSObject, UIScrollViewDelegate, ImageAnalysisInteractionDelegate {
+  @MainActor final class Keeper: NSObject, UIScrollViewDelegate, UIGestureRecognizerDelegate, ImageAnalysisInteractionDelegate {
     private static let analyzer = ImageAnalyzer()
     var reading: Task<Void, Never>?
     var tapped: (() -> Void)?
@@ -96,6 +97,8 @@ struct PicZoom: UIViewRepresentable {
         near?(now)
       }
     }
+    /// Apple’s reading of a picture listens for a press on it as well, and would have it all to itself.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { other is UITapGestureRecognizer && other.view !== gesture.view }
     /// (a word or a number that’s pressed is that, and not the picture)
     @objc func once(_ tap: UITapGestureRecognizer) {
       guard let tapped, let view = tap.view as? PicScroll else { return }
