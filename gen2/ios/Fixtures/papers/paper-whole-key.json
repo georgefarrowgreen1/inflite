@@ -1,0 +1,21 @@
+{
+ "at": "/~over",
+ "title": "Your recovery key",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "secret",
+   "k": "secret",
+   "label": "Recovery key",
+   "value": "MADE-UPKE-YFOR-THEG-ALLE-RYON-LY00",
+   "text": "Write it down, or keep it where you keep passwords. It won’t be shown again."
+  }
+ ],
+ "shape": "f",
+ "acts": [
+  {
+   "id": "close",
+   "label": "Close"
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+name: InFlite 2, picked tests
+# Only the tests named in gen2/tests/pick.txt, each line on a machine of its own. For branches called test/pick-…, which come and go.
+on:
+  push:
+    branches: ["test/pick-**"]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  WRANGLER_SEND_METRICS: "false"
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    outputs:
+      all: ${{ steps.all.outputs.all }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - id: all
+        run: echo "all=$(jq -Rsc 'split("\n")|map(select(length>0))' gen2/tests/pick.txt)" >> "$GITHUB_OUTPUT"
+  pick:
+    needs: list
+    name: ${{ matrix.line }}
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --init --ipc=host
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        line: ${{ fromJSON(needs.list.outputs.all) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix gen2 --ignore-scripts --no-audit --no-fund
+      - working-directory: gen2
+        env:
+          LINE: ${{ matrix.line }}
+        run: node --test --test-concurrency=1 $LINE

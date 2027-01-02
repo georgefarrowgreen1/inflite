@@ -1,0 +1,14 @@
+{
+ "at": "/~over",
+ "title": "Your photo",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "crop",
+   "k": "crop",
+   "label": "The part of your photo that shows",
+   "pic": "big:made:lake"
+  }
+ ],
+ "shape": "f"
+}

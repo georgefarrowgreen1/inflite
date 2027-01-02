@@ -5,6 +5,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hook
 import { Button, Hidden, RoundButton } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { Menu, Toasts, type MenuItem } from '../patterns.tsx';
+import { tellOf } from './told.ts';
 
 /* ---- fingers ---- */
 interface Spot { x: number; y: number }
@@ -69,7 +70,7 @@ const STEP = 1.5, TWICE = 2.5;
  *  box. `onNear` is asked for each that has no address yet: the one shown, then those either side of it, and again when someone presses Try again or a
  *  connection comes back, so perhaps for one that's already on its way. `onDrawn` hears of each that can now
  *  be seen. Focus goes to Close, and back to what opened it. */
-export function Viewer({ items, at, onAt, onClose, actions = [], say, onNear, onDrawn }: { items: ViewItem[]; at: number; onAt: (i: number) => void; onClose: () => void; actions?: MenuItem[]; say?: ComponentChildren; onNear?: (i: number) => void; onDrawn?: (id: string) => void }) {
+export function Viewer({ items, at, onAt, onClose, actions = [], say, onNear, onDrawn, once }: { /** it's seen this once, and then gone */ once?: boolean; items: ViewItem[]; at: number; onAt: (i: number) => void; onClose: () => void; actions?: MenuItem[]; say?: ComponentChildren; onNear?: (i: number) => void; onDrawn?: (id: string) => void }) {
   const box = useRef<HTMLDialogElement>(null), stage = useRef<HTMLDivElement>(null), title = useId(), n = within(at, 0, items.length - 1), it = items[n], id = it?.id ?? '';
   const FIT: Look = { of: id, z: 1, x: 0, y: 0, dx: 0, dy: 0, held: false }, [seen, set] = useState<Look>(FIT), v = seen.of === id ? seen : FIT, now = useRef(v); now.current = v; const look = (to: Partial<Look>) => { now.current = { ...now.current, ...to }; set(now.current); };
   // (what became of each address)
@@ -132,6 +133,7 @@ export function Viewer({ items, at, onAt, onClose, actions = [], say, onNear, on
   const back = useRef(() => {}); back.current = () => retry(near.filter((i) => items[i]!.state !== 'lost')); useEffect(() => { const on = () => back.current(); addEventListener('online', on); return () => removeEventListener('online', on); }, []);
   // (its name is read out as it opens, so what's said is only that it's now another)
   const was = useRef(id), moved = useRef(false); if (was.current !== id) { was.current = id; moved.current = true; }
+  useLayoutEffect(() => tellOf(box.current, { is: 'view', items, at: n, onAt, onClose, onRetry: () => retry([n]), actions, ...(once ? { once } : {}) }));
   if (!it) return null;
 
   const pulled = Math.min(1, v.dy / 300), asButtons = actions.length < 3 && actions.every((a) => a.glyph), count = items.length > 1 ? `${n + 1} of ${items.length}` : '';
@@ -170,6 +172,7 @@ const LARGEST = 4, UP = ['The right way up', 'Turned a quarter', 'Turned upside 
  *  the square there is as soon as the picture can be seen, and each change after. Until then, and with one that can't be read, there's nothing to save. */
 export function Crop({ src, label, onChange }: { src: string; label: string; onChange: (to: Kept) => void }) {
   const box = useRef<HTMLDivElement>(null), hint = useId(), START = { of: src, w: 0, h: 0, lost: false, z: 1, x: 0, y: 0, turn: 0, turned: false, held: false }, [seen, set] = useState(START), v = seen.of === src ? seen : START, now = useRef(v); now.current = v;
+  useLayoutEffect(() => tellOf(box.current, { is: 'crop', src, label, onChange }));
   const { w, h, turn } = v, short = Math.min(w, h) || 1, wide = (turn % 2 ? h : w) / short, tall = (turn % 2 ? w : h) / short, tell = useRef(onChange); tell.current = onChange;
   // (`x` and `y` are how far its middle is from the window's, as a share of the window, so they're right at any size it's drawn)
   const put = (to: Partial<typeof START>) => { const n = { ...now.current, ...to }, s = Math.min(n.w, n.h) || 1, a = ((n.turn % 2 ? n.h : n.w) / s * n.z - 1) / 2, b = ((n.turn % 2 ? n.w : n.h) / s * n.z - 1) / 2; now.current = { ...n, x: within(n.x, -a, a), y: within(n.y, -b, b) }; set(now.current); };
