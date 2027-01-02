@@ -10,6 +10,7 @@ import { firstPaper, nobodyPaper, onePaper, peoplePaper, runningPaper, type Firs
 import { amissParts, type Amiss } from '../src/native/signing-paper.ts';
 import { sourcesPaper, type SourcesIn } from '../src/native/sources-paper.ts';
 import { invitationsPaper, spacePaper, spacesPaper, type SpaceIn } from '../src/native/spaces-paper.ts';
+import { areasOf } from '../src/native/locks.ts';
 import { MOST, SINCE14, isNative } from '../src/native/paper.ts';
 import { AWAY, CLOCK, OVER, isSettled, partOf, pressed, rowOf } from './native-settled-good.ts';
 
@@ -169,4 +170,8 @@ test('One space, and one person, are pages by themselves, so Back from one goes 
 test('However much there is, it’s opened a part at a time, and always fits what can be told', () => {
   const all = Array.from({ length: 5000 }, (_, i) => ({ address: `${'a-very-long-name-'.repeat(3)}${i}@example.com`, name: `${LONG} ${i}`, says: 'Turned away', spam: true })), p = sendersPaper({ ...OVER, all, most: 120 }), q = partOf(p, 'all'); assert.ok(q?.k === 'set' && q.rows.length === 120 && q.ends?.[0]?.label === 'Show more'); assert.ok(JSON.stringify(p).length < MOST / 2);
   const last = partOf(sendersPaper({ ...OVER, all: all.slice(0, 150), most: 120 }), 'all'); assert.ok(last?.k === 'set' && last.ends?.[0]?.label === 'Show all 150');
+});
+test('What’s locked with Mail or Chats is all of their settings, and no other page of Settings', () => {
+  const of = (p: string) => areasOf(p).join(); for (const p of SINCE14.filter((x) => x.startsWith('/settings/'))) assert.equal(of(p.replace(':id', 'x1')), /^\/settings\/mail(\/|$)/.test(p) ? 'mail' : p === '/settings/chats' ? 'chats' : p === '/settings/moved' ? 'mail,chats' : '', p);
+  assert.equal(of('/settings/mail/senders?q=a'), 'mail'); assert.equal(of('/fitness/sources'), '');
 });
