@@ -57,7 +57,11 @@ export function wholeIn(e: Element, name: (kind: string, called: string, does: (
   const t = toldOf(e.matches('.i-crop-all') ? e.querySelector('.i-crop') ?? e : e); if (!t) return null;
   if (t.is === 'code') return { id: name('qr', t.label, () => {}), k: 'qr', label: t.label, value: t.value };
   if (t.is === 'crop') { const pic = bigPic(t.src); return pic ? { id: name('crop', t.label, (v) => { const k = keptOf(v); if (k) t.onChange(k); }), k: 'crop', label: t.label, pic } : null; }
-  if (t.is !== 'letter') return null; const { body, own } = readied(t.html, t.images), key = bigLetter(body); if (!key) return null;
-  const id = name('framed', t.label, (to) => { const safe = followable(to); if (safe) openOut(safe); }, () => { againBig(body); afresh(); });
-  return { id, k: 'framed', label: t.label, key, ...(own ? { own: true as const } : {}), ...(t.images ? { pictures: true as const } : {}) };
+  return t.is === 'letter' ? framedIn(t.html, t.label, t.images, name) : null;
+}
+/** Writing that's shown in the app's own frame for it, made safe first. Nothing for more than the app takes. */
+export function framedIn(html: string, label: string, pictures: boolean, name: Parameters<typeof wholeIn>[1]): Part | null {
+  const { body, own } = readied(html, pictures), key = bigLetter(body); if (!key) return null;
+  const id = name('framed', label, (to) => { const safe = followable(to); if (safe) openOut(safe); }, () => { againBig(body); afresh(); });
+  return { id, k: 'framed', label, key, ...(own ? { own: true as const } : {}), ...(pictures ? { pictures: true as const } : {}) };
 }

@@ -20,7 +20,7 @@ final class DeepTests: XCTestCase {
 
   private let lists = ["deep-library-folder", "deep-library-folder-none", "deep-library-folder-chosen", "deep-library-folder-long", "deep-library-notes", "deep-mail-box", "deep-mail-box-long", "deep-mail-search", "deep-mail-none", "deep-mail-chosen", "deep-chat-find", "deep-chat-pick"]
   private let chats = ["deep-chat-at", "deep-chat-key", "deep-chat-over", "deep-chat-blocked", "deep-chat-who", "deep-chat-sending"]
-  private let others = ["deep-chat-gone", "deep-chat-away", "deep-space-calendar", "deep-space-calendar-none", "deep-space-people", "deep-friends-space", "deep-friends-space-none", "deep-ask-link", "deep-ask-link-used"]
+  private let others = ["deep-chat-about-key", "deep-chat-about-blocked", "deep-chat-about-left", "deep-chat-gone", "deep-chat-away", "deep-space-calendar", "deep-space-calendar-none", "deep-space-people", "deep-friends-space", "deep-friends-space-none", "deep-ask-link", "deep-ask-link-used"]
 
   func testTheLongListsAreDrawnAndHaveSearchAndAddOverTheMenu() throws {
     for name in lists { XCTAssertNotNil(try paper(name).long, name) }
