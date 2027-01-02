@@ -1,8 +1,10 @@
 // The phone’s half of recording: where it is, how high, how much battery’s left, the lock screen and the voice. RideGoing keeps
 // and counts what comes; the page draws it, and takes it all once it’s over. It starts while the app’s in front, so “While
-// using” is enough, and goes on with the phone locked in a pocket.
+// using” is enough, and goes on with the phone locked in a pocket. A ride indoors is the same with no place in it: no location’s asked
+// for or used, what the sensors and the trainer say keeps it going, and each second the trainer’s told what to hold (`steer`).
 import ActivityKit
 import AVFoundation
+import CoreBluetooth
 import CoreLocation
 import CoreMotion
 import os
@@ -30,6 +32,15 @@ import UserNotifications
   /// Since when it’s been listening for one that was cut off and hasn’t carried on yet: iOS seems to have started the app, but it isn’t sure.
   private var waking: ContinuousClock.Instant?
   private var late: RideLate?
+
+  /// Indoors: what the trainer’s to hold, and whether it was their legs that paused it.
+  private var brain: InsideBrain?
+  private var isWaiting = false
+  private var isInside: Bool { going?.isInside ?? false }
+  /// when it last did what it does each second, since a timer and what’s heard both ask for it
+  private var did: ContinuousClock.Instant?
+  /// Milliseconds: paused for this long indoors, and the trainer’s left for whoever else wants it.
+  private static let rests = 600_000.0
 
   private let place = CLLocationManager()
   private let heights = CMAltimeter()
@@ -89,6 +100,14 @@ import UserNotifications
       let one = RideGoing(found, shelf: shelf)
       going = one
       set(clock: one)
+      if let inside = one.ride.inside {
+        brain = InsideBrain(percent: one.book.record.percent ?? 100, isEasier: inside.easier)
+        // (whatever iOS has kept joined is only given back to one that’s made now: what the ride doesn’t want is let go of)
+        if one.state == .paused, one.book.record.cut == nil || !one.carriesOn(at: clock, opened: isFront) {
+          RideSensors.shared.wake()
+          Trainer.shared.wake()
+        }
+      }
       lock = Activity<RideLock>.activities.first { $0.attributes.ride == found.ride.id }
       // (one found again that nobody’s seen to since isn’t another time that iOS stopped it)
       wake(one, isNew: found.state == .on)
@@ -102,7 +121,12 @@ import UserNotifications
   // MARK: Carrying on by itself
 
   private var isFront: Bool { UIApplication.shared.applicationState != .background }
-  private var mayHear: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(place.authorizationStatus) && place.accuracyAuthorization == .fullAccuracy }
+  private var mayHear: Bool {
+    // (with only the clock there’s nothing to hear, and they’re here to see it)
+    if isInside { return isFront || CBCentralManager.authorization == .allowedAlways }
+    return mayPlace
+  }
+  private var mayPlace: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(place.authorizationStatus) && place.accuracyAuthorization == .fullAccuracy }
 
   /// The phone stopped the app in the middle of this one. With the phone in a pocket the ride’s still going, so it’s listened for at once: iOS only
   /// lets that go on from the background if it’s asked before anything that waits. (Nothing’s said yet, as iOS says “background” of an app that’s being opened too)
@@ -112,7 +136,7 @@ import UserNotifications
       if isNew { RideCuts.add("cut for \(Int((clock - cut) / 1000)) s, not carried on") }
       return
     }
-    late = RideLate(from: cut, to: clock)
+    if !one.isInside { late = RideLate(from: cut, to: clock) }
     if isFront {
       listen()
       carryOn(one)
@@ -129,9 +153,11 @@ import UserNotifications
   }
 
   /// Whether these say that iOS started the app, and lets it hear: only then does it carry on, as a ride that’s on and hears nothing is worse than one that says it stopped.
-  private func woke(_ going: RideGoing, _ places: [CLLocation]) -> Bool {
+  private func woke(_ going: RideGoing, _ places: [CLLocation]) -> Bool { woke(going, hears: places.last.map { abs($0.timestamp.timeIntervalSinceNow) < 10 } ?? false) }
+
+  @discardableResult private func woke(_ going: RideGoing, hears: Bool) -> Bool {
     guard let waking else { return true }
-    guard .now - waking > .seconds(5), !isFront, let last = places.last, abs(last.timestamp.timeIntervalSinceNow) < 10 else { return false }
+    guard .now - waking > .seconds(5), !isFront, hears else { return false }
     guard going.carriesOn(at: clock, opened: false) else {
       giveUp(going)
       return false
@@ -143,6 +169,7 @@ import UserNotifications
   private func carryOn(_ one: RideGoing) {
     waking = nil
     guard one.carryOn(at: clock) else { return }
+    if one.isInside, let was = one.now(at: clock, nil, battery: nil).missed { RideCuts.add("indoors cut for \(Int(was / 1000)) s, carried on by itself") }
     RideNudge.takeOff()
     pace()
     // (the lock screen had stopped too)
@@ -195,12 +222,15 @@ import UserNotifications
     over?.settle()
     starting = true
     defer { starting = false }
-    try await allowed()
+    // (indoors, where they are is nobody’s business, and isn’t asked)
+    if ride.inside == nil { try await allowed() }
     // (they may have been a while answering iOS)
     guard ride.account == who else { throw BridgeCode.refused }
     began = (Date().timeIntervalSince1970 * 1000, .now)
     guard let one = try? RideGoing(new: ride, at: clock, shelf: shelf) else { throw BridgeCode.failed }
     going = one
+    brain = ride.inside.map { InsideBrain(isEasier: $0.easier) }
+    isWaiting = false
     listen()
     show(one, again: true)
     say(one.tick(at: clock + 1, reading(), battery: battery))
@@ -217,9 +247,24 @@ import UserNotifications
 
   func mark(_ id: String, _ what: RideMark.What) async throws -> RideNow {
     recover()
-    if what == .resume, !running, going?.ride.id == id, going?.ride.account == who { try await allowed() }
+    if what == .resume, !running, !isInside, going?.ride.id == id, going?.ride.account == who { try await allowed() }
     guard let going, going.ride.id == id, going.ride.account == who else { return try find(id) }
     press(what)
+    return now(going)
+  }
+
+  /// One indoors: that much easier or harder from here on, or the trainer held again.
+  func turn(_ id: String, _ to: InsideTurn) async throws -> RideNow {
+    recover()
+    guard let going, going.ride.id == id, going.ride.account == who else {
+      _ = try find(id)
+      throw BridgeCode.off
+    }
+    guard going.isInside, let was = brain?.percent else { throw BridgeCode.off }
+    if to == .take { await Trainer.shared.takeBack() } else { brain?.turn(to) }
+    if let percent = brain?.percent, percent != was { going.book.turn(percent) }
+    // (felt at once, and not a second later)
+    if running { Trainer.shared.hold(aim(going)) }
     return now(going)
   }
 
@@ -271,9 +316,10 @@ import UserNotifications
     guard let going, going.ride.id == id, let mark = RideMark.What(rawValue: what), [.pause, .resume, .end].contains(mark) else { return }
     // (Finish is only there once it’s paused: one that comes after they’ve carried on was meant for before)
     if mark == .end, going.state == .on { return }
-    // (with the app only just woken, iOS won’t let it hear where it is until it’s opened)
-    if mark == .resume, !running || waking != nil, UIApplication.shared.applicationState != .active { show(going) } else { press(mark) }
-    // (once this is over iOS may put the app to sleep)
+    // (with the app only just woken, iOS won’t let it hear where it is until it’s opened. Indoors it needn’t)
+    if mark == .resume, !going.isInside, !running || waking != nil, UIApplication.shared.applicationState != .active { show(going) } else { press(mark) }
+    // (once this is over iOS may put the app to sleep, and nobody’s to be left pedalling against what the trainer had on)
+    await Trainer.shared.letting?.value
     await telling?.value
   }
 
@@ -286,9 +332,15 @@ import UserNotifications
     return RideSaid(going?.state, isCut: going?.book.record.cut != nil, hears: running && waking == nil)
   }
 
-  private func press(_ what: RideMark.What) {
+  /// `byLegs`: indoors, they stopped pedalling, or are again.
+  private func press(_ what: RideMark.What, byLegs: Bool = false) {
     guard let going, going.press(what, at: clock) else { return }
+    if going.isInside { legs(what, byLegs) }
     switch what {
+    case .resume where going.isInside:
+      waking = nil
+      listen()
+    case .pause where going.isInside: break
     case .resume:
       waking = nil
       if running { hold() } else { listen() }
@@ -309,8 +361,48 @@ import UserNotifications
     if what == .end {
       over = going
       self.going = nil
+      brain = nil
     }
   }
+
+  // MARK: Indoors
+
+  /// Whatever they press themselves holds: only a pause of their legs’ ends by pedalling, and one they carried on with isn’t paused again until they’ve turned.
+  private func legs(_ what: RideMark.What, _ byLegs: Bool) {
+    guard what != .lap else { return }
+    isWaiting = what == .pause && byLegs
+    if what == .resume, !byLegs { brain?.carriedOn() }
+    if what != .resume { Trainer.shared.hold(nil) }
+    if what != .end, !byLegs { Trainer.shared.goOn() }
+  }
+
+  /// What the trainer’s to have on now. Nil in a part with nothing to aim for, after the last one, and while nobody’s pedalling.
+  private func aim(_ one: RideGoing) -> Double? {
+    guard one.state == .on, let part = one.part(at: clock) else { return nil }
+    return brain?.aim(part.step.watts, done: part.done)
+  }
+
+  /// Each second: what their legs are doing, and what the trainer’s to do about it.
+  private func steer(_ one: RideGoing) {
+    guard running, waking == nil, brain != nil else { return }
+    let now = reading(), at = clock
+    brain?.hear(at: at, watts: now.pwr, cadence: now.cad)
+    if one.state == .on, brain?.legs == .stopped { press(.pause, byLegs: true) }
+    if one.state == .paused, isWaiting, brain?.legs == .turning { press(.resume, byLegs: true) }
+    guard one.state == .paused, let since = one.book.record.marks.last?.at, at - since > Self.rests else { return Trainer.shared.hold(aim(one)) }
+    Trainer.shared.giveBack()
+    // (“Pedal to carry on” is only true while something here says when they do)
+    if isWaiting, now.pwr == nil, now.cad == nil { isWaiting = false }
+  }
+
+  /// Something was heard. With the phone locked no timer’s promised, so this is what keeps the ride going.
+  private func stirred() {
+    guard isInside, running else { return }
+    second()
+  }
+
+  /// Nothing that could wake the app is joined: with the phone locked it’s asleep, and the lock screen stays as it is.
+  private var isAlone: Bool { isInside && !RideSensors.shared.isJoined && !Trainer.shared.isJoined }
 
   // MARK: Hearing
 
@@ -331,6 +423,7 @@ import UserNotifications
 
   private func listen() {
     running = true
+    if let going, going.isInside { return listenInside(going) }
     hold()
     place.desiredAccuracy = kCLLocationAccuracyBest
     place.distanceFilter = kCLDistanceFilterNone
@@ -349,6 +442,16 @@ import UserNotifications
         MainActor.assumeIsolated { self?.rise = (metres, .now) }
       }
     }
+    pace()
+  }
+
+  /// Indoors: what they wear and what they ride on, and nothing of where they are.
+  private func listenInside(_ one: RideGoing) {
+    UIDevice.current.isBatteryMonitoringEnabled = true
+    RideSensors.shared.heard = { [weak self] in self?.stirred() }
+    Trainer.shared.heard = { [weak self] in self?.stirred() }
+    RideSensors.shared.begin(one.ride.account)
+    Trainer.shared.lend(to: one.ride.id, account: one.ride.account)
     pace()
   }
 
@@ -372,6 +475,8 @@ import UserNotifications
     place.stopUpdatingLocation()
     place.allowsBackgroundLocationUpdates = false
     heights.stopRelativeAltitudeUpdates()
+    // (the trainer first: letting go of it takes a moment, and asks iOS for one)
+    Trainer.shared.giveBack()
     RideSensors.shared.stop()
     UIDevice.current.isBatteryMonitoringEnabled = false
   }
@@ -388,7 +493,7 @@ import UserNotifications
     let last = telling, isTheirs = one.ride.account == who && UIApplication.shared.applicationState != .active
     Task { @MainActor [weak self] in
       await last?.value
-      if isTheirs, await AppNotices.shared.state() == "on", let self, !self.running, self.going === one { await RideNudge.say(one.ride.sport) }
+      if isTheirs, await AppNotices.shared.state() == "on", let self, !self.running, self.going === one { await RideNudge.say(one.ride.sport, isInside: one.isInside) }
       self?.endSpare()
     }
   }
@@ -400,6 +505,11 @@ import UserNotifications
 
   private func second() {
     guard let going else { return }
+    if going.isInside {
+      if let did, .now - did < .milliseconds(900) { return }
+      did = .now
+      if waking != nil { woke(going, hears: !reading().isEmpty) }
+    }
     if going.isLeft(at: clock) { return leave(going) }
     if waking != nil, !going.carriesOn(at: clock, opened: false) { return giveUp(going) }
     if let late, waking == nil, clock - late.to > 30_000 {
@@ -407,6 +517,7 @@ import UserNotifications
       self.late = nil
     }
     pace()
+    steer(going)
     say(going.tick(at: clock, reading(), battery: battery))
     show(going)
     if UIApplication.shared.applicationState == .active { tell(going) }
@@ -425,6 +536,8 @@ import UserNotifications
   private func reading() -> RideReading {
     var out = RideReading(ms: clock)
     RideSensors.shared.put(into: &out)
+    // (only while it’s lent to a ride indoors)
+    Trainer.shared.put(into: &out)
     if let ground, let rise, .now - rise.at < .seconds(5) {
       out.ele = ground + rise.metres
       out.eleAcc = 1
@@ -462,7 +575,10 @@ import UserNotifications
 
   private func now(_ one: RideGoing) -> RideNow {
     let on = one === going && running
-    return one.now(at: clock, on ? reading() : nil, battery: on ? battery : nil, heard: on)
+    var now = one.now(at: clock, on ? reading() : nil, battery: on ? battery : nil, heard: on)
+    guard on, one.isInside, let brain else { return now }
+    now.inside = InsideNow(percent: brain.percent, trainer: Trainer.shared.stands.rawValue, aim: aim(one), waits: isWaiting && one.state == .paused ? true : nil)
+    return now
   }
 
   private func tell(_ one: RideGoing) { if one.ride.account == who { Web.shared.tell(.ride(now(one))) } }
@@ -505,9 +621,10 @@ import UserNotifications
   // MARK: The lock screen
 
   private func content(_ one: RideGoing) -> ActivityContent<RideShown> {
-    let at = clock, now = Date(), what = one.shown(at: at, clock: { now.addingTimeInterval(($0 - at) / 1000) }, reachable: running || one.state == .finished)
+    let at = clock, now = Date(), what = one.shown(at: at, clock: { now.addingTimeInterval(($0 - at) / 1000) }, reachable: running || one.isInside || one.state == .finished,
+      sensors: one.isInside && running ? reading() : nil, waits: isWaiting, isBare: isAlone)
     // (if iOS ends the app nobody’s left to say so, but what’s shown says when it’s too old to believe)
-    return ActivityContent(state: what, staleDate: [.on, .paused].contains(what.state) ? now.addingTimeInterval(150) : nil)
+    return ActivityContent(state: what, staleDate: [.on, .paused].contains(what.state) && what.isBare != true ? now.addingTimeInterval(150) : nil)
   }
 
   /// There’s none on the lock screen, or iOS has ended it. One they swiped away stays away.
@@ -518,7 +635,8 @@ import UserNotifications
     if again {
       guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
       if let old = lock { Task { await old.end(nil, dismissalPolicy: .immediate) } }
-      lock = try? Activity.request(attributes: RideLock(ride: one.ride.id, sport: one.ride.sport, signs: one.signs), content: content(one))
+      let its = RideLock(ride: one.ride.id, sport: one.ride.sport, signs: one.signs, bits: one.isInside ? InsideBit.few(one.ride.steps) : nil, isInside: one.isInside ? true : nil)
+      lock = try? Activity.request(attributes: its, content: content(one))
       shown = nil
       return
     }
@@ -526,7 +644,7 @@ import UserNotifications
     let next = content(one), age = shown.map { ContinuousClock.now - $0.at } ?? .seconds(60)
     // Its time counts by itself, so the rest is said each few seconds and only if it has changed; and now and then all the
     // same, so that it isn’t taken for old.
-    let pressed = shown?.what.state != next.state.state || shown?.what.step != next.state.step
+    let pressed = shown?.what.state != next.state.state || shown?.what.step != next.state.step || shown?.what.part != next.state.part || shown?.what.waits != next.state.waits
     var same = next.state
     if let was = shown?.what, abs(was.since.timeIntervalSince(same.since)) < 1 { (same.since, same.time, same.stepEnds) = (was.since, was.time, was.stepEnds) }
     guard pressed || age > .seconds(60) || age > .seconds(5) && same != shown?.what else { return }
@@ -609,10 +727,10 @@ private struct RideLate {
 private enum RideNudge {
   private static let id = "ride-paused"
 
-  static func say(_ sport: String) async {
+  static func say(_ sport: String, isInside: Bool) async {
     let words = UNMutableNotificationContent()
     words.title = "Your \(["run", "walk"].contains(sport) ? sport : "ride") is still paused"
-    words.body = "It’s all kept. InFlite has stopped using your location and sensors. Open it to carry on or finish."
+    words.body = "It’s all kept. InFlite has stopped using \(isInside ? "your sensors and trainer" : "your location and sensors"). Open it to carry on or finish."
     words.sound = .default
     words.userInfo = ["url": "/fitness/record"]
     try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: words, trigger: nil))

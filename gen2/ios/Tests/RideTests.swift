@@ -368,6 +368,86 @@ final class RideTests: XCTestCase {
     XCTAssertNil(one.now(at: t0 + 81_000, nil, battery: nil).step, "it’s over, and the ride isn’t")
   }
 
+  // MARK: Indoors
+
+  private func inside(_ steps: [RideStep] = [], easier: Bool = false, words: [String: String] = [:]) -> RideStart {
+    RideStart(id: id, account: "acc_ada", sport: "ride", steps: steps, line: nil, lap: nil, words: words, inside: InsideStart(easier: easier))
+  }
+
+  func testARideIndoorsFromBeginningToEnd() throws {
+    let steps = [RideStep(name: "Warm up", seconds: 10, watts: [125, 188], cue: nil, tone: "easy", high: 0.3), RideStep(name: "Hard, 1 of 5", seconds: 60, watts: [255, 280], cue: nil, tone: "hard", high: 1)]
+    let one = try RideGoing(new: inside(steps, words: ["step": "{name}, {target}", "lost": "No signal."]), at: t0, shelf: shelf)
+    XCTAssertEqual(one.tick(at: t0 + 1, alone(0)), ["Warm up, 125 to 188 watts"])
+    XCTAssertEqual(try XCTUnwrap(one.part(at: t0 + 2500)).done, 0.25, accuracy: 1e-9)
+    XCTAssertEqual((1...9).flatMap { one.tick(at: t0 + Double($0) * 1000, alone(0, hr: 120)) }, [])
+    XCTAssertEqual(one.book.count, 9, "a row each second, with no wait for a place")
+    one.book.turn(97)
+    XCTAssertEqual(one.tick(at: t0 + 10_100, alone(0, hr: 130)), ["Hard, 1 of 5, 247 to 272 watts"], "as they’ve made it")
+    // (they stop for a while, which holds the part)
+    XCTAssertTrue(one.press(.pause, at: t0 + 20_000))
+    XCTAssertTrue(one.press(.resume, at: t0 + 620_000))
+    XCTAssertEqual(try XCTUnwrap(one.part(at: t0 + 650_000)).done, 40 / 60, accuracy: 1e-6)
+    XCTAssertEqual((621...660).flatMap { one.tick(at: t0 + Double($0) * 1000, alone(0, hr: 150)) }, [], "and there’s no signal to lose")
+    XCTAssertFalse(one.quiet)
+    XCTAssertFalse(one.book.record.marks.contains { $0.what == .gap })
+    var now = one.now(at: t0 + 661_000, alone(0, hr: 150), battery: nil)
+    XCTAssertEqual([now.ms, now.moving, now.metres], [61_000, 61_000, 0])
+    XCTAssertEqual([now.spd, now.acc], [nil, nil])
+    XCTAssertEqual(now.inside, InsideNow(percent: 97))
+    XCTAssertEqual((now.words["inside"] as? [String: Any])?["trainer"] as? String, "none")
+    XCTAssertNil(one.part(at: t0 + 700_000), "the session’s over, and the ride isn’t")
+    XCTAssertEqual(shelf.read(id)?.percent, 97, "it’s on the disk")
+    XCTAssertTrue(one.press(.end, at: t0 + 701_000))
+    now = RideGoing(try XCTUnwrap(shelf.read(id)), shelf: shelf).now(at: t0 + 800_000, nil, battery: nil)
+    XCTAssertEqual(now.state, "finished")
+    XCTAssertEqual(now.inside?.percent, 97, "and it’s said of a finished one too")
+  }
+
+  func testWithOnlyTheClockThePhoneMaySleep() throws {
+    let one = try RideGoing(new: inside(), at: t0, shelf: shelf)
+    for s in 1...20 { _ = one.tick(at: t0 + Double(s) * 1000, alone(0)) }
+    XCTAssertEqual(one.book.count, 4, "only the time, each five seconds")
+    _ = one.tick(at: t0 + 1_220_000, alone(0))
+    XCTAssertEqual(one.now(at: t0 + 1_220_000, nil, battery: nil).ms, 1_220_000, "twenty minutes asleep are ridden all the same")
+    XCTAssertEqual(RideSums.of(one.book.record, one.book.readings()).now(at: t0 + 1_220_000).ms, 1_220_000)
+    XCTAssertFalse(one.book.record.marks.contains { $0.what == .gap })
+  }
+
+  func testWhatTheLockScreenShowsIndoors() throws {
+    let steps = [RideStep(name: "Warm up", seconds: 60, watts: [125, 188], cue: nil, tone: "easy", high: 0.3), RideStep(name: "Hard, 1 of 5", seconds: 180, watts: [255, 280], cue: nil, tone: "hard", high: 1)]
+    let one = try RideGoing(new: inside(steps, words: ["togo": "to go", "pedal": "Pedal to carry on", "name": String(repeating: "a", count: 200)]), at: t0, shelf: shelf)
+    var now = alone(0, hr: 164.4)
+    now.pwr = 267.6
+    let shown = one.shown(at: t0 + 120_000, sensors: now)
+    XCTAssertEqual([shown.part, shown.tone, shown.step], ["Hard, 1 of 5", "hard", nil])
+    XCTAssertEqual([shown.watts, shown.hr], [268, 164])
+    XCTAssertEqual(shown.at, 0.5)
+    XCTAssertEqual(try XCTUnwrap(shown.stepEnds).timeIntervalSince1970, t0 / 1000 + 240, accuracy: 0.01)
+    XCTAssertEqual([one.signs.togo, one.signs.watts, one.signs.indoors, one.signs.pedal], ["to go", "watts", "Indoors", "Pedal to carry on"])
+    XCTAssertEqual(one.signs.name.count, 40)
+    let bare = one.shown(at: t0 + 120_000, isBare: true)
+    XCTAssertEqual([bare.part, bare.tone], [nil, nil], "nobody will be awake to change it")
+    XCTAssertEqual([bare.isBare, bare.waits], [true, nil])
+    XCTAssertNil(bare.stepEnds)
+    one.press(.pause, at: t0 + 121_000)
+    XCTAssertEqual(one.shown(at: t0 + 122_000, waits: true).waits, true)
+    // (and one outdoors says none of it)
+    let out = RideSigns([:], shows: .speed, sport: "ride")
+    XCTAssertEqual([out.togo, out.watts, out.indoors, out.pedal], [nil, nil, nil, nil])
+  }
+
+  func testARideFromBeforeStillReads() throws {
+    let old = #"{"version":1,"ride":{"id":"\#(id)","account":"acc_ada","sport":"ride","steps":[{"name":"Hard","seconds":60,"watts":[250,270]}],"words":{"name":"Ride"}},"marks":[{"at":\#(Int(t0)),"is":"start"}]}"#
+    let record = try JSONDecoder().decode(RideRecord.self, from: Data(old.utf8))
+    XCTAssertNil(record.ride.inside)
+    XCTAssertNil(record.percent)
+    XCTAssertEqual(record.ride.steps, [RideStep(name: "Hard", seconds: 60, watts: [250, 270], cue: nil)])
+    let shown = #"{"state":"on","since":7,"time":"1:00","distance":"0.5 km","step":"Hard"}"#
+    XCTAssertNil(try JSONDecoder().decode(RideShown.self, from: Data(shown.utf8)).watts)
+    let signs = #"{"name":"Ride","time":"Time","distance":"Distance","third":"Speed","pause":"Pause","resume":"Carry on","finish":"Finish","paused":"Paused","quiet":"No signal","cut":"Stopped","ended":"Finished"}"#
+    XCTAssertNil(try JSONDecoder().decode(RideSigns.self, from: Data(signs.utf8)).togo)
+  }
+
   func testLeavingTheRoute() throws {
     let words = ["off": "You’re off the route. It’s {far} away.", "on": "You’re back on the route."]
     let one = try RideGoing(new: ride(line: "__owH~bmA?krD", words: words), at: t0, shelf: shelf)
@@ -509,6 +589,17 @@ final class RideTests: XCTestCase {
     m["do"] = "ride.look"
     m["line"] = String(repeating: "a", count: PageAsk.most)
     XCTAssertThrowsError(try PageAsk.read(m), "and only for a ride that’s beginning")
+  }
+
+  func testWhatARideIndoorsMayBe() throws {
+    let m: [String: Any] = [
+      "v": 1, "do": "ride.start", "id": id, "account": "acc_ada", "sport": "ride", "inside": ["easier": true], "words": ["name": "Ride"],
+      "steps": [["name": "Hard", "seconds": 60, "watts": [250, 270], "tone": "hard", "high": 1]],
+    ]
+    let step = RideStep(name: "Hard", seconds: 60, watts: [250, 270], cue: nil, tone: "hard", high: 1)
+    XCTAssertEqual(try PageAsk.read(m), .rideStart(RideStart(id: id, account: "acc_ada", sport: "ride", steps: [step], line: nil, lap: nil, words: ["name": "Ride"], inside: InsideStart(easier: true))))
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "ride.turn", "id": id, "to": "take"] as [String: Any]), .rideTurn(id: id, .take))
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "trainer", "how": "near"] as [String: Any]), .trainerNear)
   }
 
   // MARK: Saying it

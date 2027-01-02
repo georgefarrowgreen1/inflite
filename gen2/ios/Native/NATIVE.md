@@ -42,7 +42,8 @@ Types: `Native/Sums/Paper.swift` and `app/src/native/paper.ts`, the same, held t
 | `mind.found { id, call, text }`, `mind.stop { id }` | What a look-up found, or that nobody’s waiting any more |
 | `mind.ready { instructions, looks }` | What most questions will be told and given, for the model to have read before the first. An older app doesn’t know it, and nothing’s lost |
 | `eye.take { from }` | A picture they take (`camera`) or choose (`photos`), and the words on it → `{ pic, words, wide, high }`, or null when they thought better of it. The picture never leaves the app: the page only has its key |
-| `trainer { how }` | `find`, `use`, `forget`, or `aim` with `watts`, `grade` or `free` → `TrainerNow` |
+| `trainer { how }` | `find`, `near`, `use`, `forget`, or `aim` with `watts`, `grade` or `free` → `TrainerNow`. `near` (only where `can.inside`) answers at once, joins the last one of theirs, and never brings up iOS’s question |
+| `ride.turn { id, to }` | A ride indoors, `easier`, `harder`, or with its trainer held again (`take`) → `RideNow` |
 | `tv { on }` | Shows the page on the other screen, with the phone as its controls → `{ here, on }`. `off` with none |
 
 | `t`, from the app | |
@@ -110,6 +111,7 @@ saved. The page has the whole screen: no menu and no bar, and it’s left by its
 - **`pill`**: `soon` from 300 m, `now` from 80, when it’s the whole of the top.
 - **`dim`** is saving power: black, and a touch says `wake`. Locking is the app’s own, and nothing’s said of it.
 - **`more.sensors`**: any that somebody’s used before is joined again by itself, from when the page opens and whenever it drops (`ride.sensors { how: 'near' }`). One that’s only nearby says `use:<id>`, and nothing’s joined until they do.
+- **`inside`** is a ride indoors, only for an app that says `can.inside` (`insides()` in `here.ts`, made by `inside-paper.ts`, drawn by `Ride/InsidePage.swift`). It’s in `OutGoing`, in place of the page with a map, so what’s announced, the sheet of sensors and the screen kept on are the same ones; and the older fields are said beside it for an app that hasn’t this page. Always black, by day too. `title` is the part as it’s called everywhere, in its `tone` (`easy`, `rest`, `mid` or `hard`; one it doesn’t know is `mid`), and colour never says anything alone. `main` is the watts, or the time where nothing gives any. `bar` is where the aim is along a bar, and where they are. `bits`, `at` and `line` share their width, so each effort stands over its block; a `null` in `line` is a gap. `turns` is − and +, left out where there’s nothing to turn, and with no `more` for somebody who’s ill or hurt. Presses: `easier`, `harder`, `take`, `tv`, `justGo`, `trainer:use:<id>` and `trainer:forget:<id>`.
 
 ### The way in
 

@@ -53,6 +53,8 @@ enum PageAsk: Equatable {
   case rideMark(id: String, RideMark.What)
   case rideRows(id: String, from: Int)
   case rideDone(id: String)
+  /// one indoors, made easier or harder, or the trainer held again
+  case rideTurn(id: String, InsideTurn)
   case rideSensorsFind
   case rideSensorsNear
   case rideSensorsUse(UUID)
@@ -79,6 +81,7 @@ enum PageAsk: Equatable {
   /// a picture they take or choose, and the words on it
   case eyeTake(EyeFrom)
   case trainerFind
+  case trainerNear
   case trainerUse(UUID)
   case trainerForget(UUID)
   case trainerAim(TrainerAim)
@@ -196,6 +199,7 @@ enum PageAsk: Equatable {
     case "trainer":
       switch m["how"] as? String {
       case "find": return .trainerFind
+      case "near": return .trainerNear
       case "use": return .trainerUse(try one(m))
       case "forget": return .trainerForget(try one(m))
       case "aim":
@@ -239,6 +243,9 @@ enum PageAsk: Equatable {
       guard let given = m["plans"], let plans = WatchGiven.read(given) else { throw BridgeCode.wrong }
       return .watchKeep(account: try text(m, "account", id), plans)
     case "watch.off": return .watchOff
+    case "ride.turn":
+      guard let to = InsideTurn(rawValue: try words(m, "to", 10)) else { throw BridgeCode.wrong }
+      return .rideTurn(id: try text(m, "id", ride), to)
     default: throw BridgeCode.unknown
     }
   }
@@ -267,7 +274,13 @@ enum PageAsk: Equatable {
           guard let two = (given as? [Any])?.compactMap(number), two.count == 2, (given as? [Any])?.count == 2, two.allSatisfy({ (0...4000).contains($0) }) else { throw BridgeCode.wrong }
           return two
         }
-        return RideStep(name: try words(one, "name", 200), seconds: seconds, watts: watts, cue: one["cue"] as? String == "" ? nil : try one["cue"].map { _ in try words(one, "cue", 500) })
+        let high = try one["high"].map { given -> Double in
+          guard let high = number(given), (0...1).contains(high) else { throw BridgeCode.wrong }
+          return high
+        }
+        let cue: String? = one["cue"] as? String == "" ? nil : try one["cue"].map { _ in try words(one, "cue", 500) }
+        let tone: String? = try one["tone"].map { _ in try words(one, "tone", 10) }
+        return RideStep(name: try words(one, "name", 200), seconds: seconds, watts: watts, cue: cue, tone: tone, high: high)
       }
     }
     let line = try m["line"].map { _ in try words(m, "line", 200_000) }
@@ -277,8 +290,14 @@ enum PageAsk: Equatable {
       return far
     }
     guard let said = m["words"] as? [String: String], said.count <= 40, said.allSatisfy({ $0.key.utf16.count <= 20 && $0.value.utf16.count <= 200 }) else { throw BridgeCode.wrong }
+    let sport = try text(m, "sport", "[a-z]{1,20}")
+    // (a run or a walk indoors is the page’s own to record, and one with no place in it has no route or laps)
+    let inside = try m["inside"].map { given -> InsideStart in
+      guard let given = given as? [String: Any], sport == "ride", line == nil, lap == nil else { throw BridgeCode.wrong }
+      return InsideStart(easier: try yes(given, "easier"))
+    }
     return RideStart(
-      id: try text(m, "id", ride), account: try text(m, "account", id), sport: try text(m, "sport", "[a-z]{1,20}"), steps: steps ?? [], line: line, lap: lap, words: said)
+      id: try text(m, "id", ride), account: try text(m, "account", id), sport: sport, steps: steps ?? [], line: line, lap: lap, words: said, inside: inside)
   }
 
   /// (true counts as 1 to Swift, and isn’t)
@@ -352,6 +371,8 @@ struct HelloAnswer: Codable, Equatable {
     var talk: Bool?
     /// A figure on those pages can be held to see where it’s from, so the page tells it of each (Native/Sums/MindHeldSums.swift). Only where there’s the line, and left out in an app from before.
     var held: Bool?
+    /// It records a ride indoors and holds a trainer to the session (`ride.start` with `inside`, Native/Sums/InsideSums.swift). Left out where that’s off, and in an app from before.
+    var inside: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String
