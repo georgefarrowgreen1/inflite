@@ -9,6 +9,7 @@ import XCTest
     "route", "activity", "workout", "race", "ride-on", "inside-on", "inside-paused", "mind-day", "talk-1", "talk-4", "talk-9", "read-add", "sign-in",
     "fits", "fits@ready", "fits@week", "fits@shape", "fits@power", "fits@race", "fits@ride",
     "shelf", "shelf@mail", "shelf@money", "shelf@files", "shelf@notes", "shelf@lists", "shelf@trips",
+    "deep-training", "kit-ribbon", "one-days", "rows-folder",
   ]
   /// Pages inside a page, each looked at as one of its own: Fitness’s seven and Library’s, which open at All. The paper, and then where in it. And those that are laid out in another way with
   /// something not known.
