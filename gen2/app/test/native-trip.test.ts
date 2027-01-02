@@ -27,3 +27,4 @@ test('a whole one has everything the web’s page does, and is the made-up one t
   assert.deepEqual([p.acts!.map((x) => x.id), p.acts![1]!.acts!.map((x) => x.kind)], [['add', 'more'], [undefined, undefined, 'danger']]);
   const file = new URL('../../ios/Fixtures/papers/paper-trip.json', import.meta.url), said = `${JSON.stringify(p, null, 1)}\n`; if (process.env.WRITE) writeFileSync(file, said); assert.equal(readFileSync(file, 'utf8'), said);
 });
+test('an app that draws every page is never sent to the web’s own: where a trip goes is a sheet over it', () => { const p = page(trip(), { opens: true, map: { places: 2, routes: 1 } }), r = rows(p, 'map')[0]!; isPaper(p); assert.deepEqual([r.press, r.href], ['map', undefined]); assert.ok(!JSON.stringify(p).includes('whole=1')); });

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'; import { Sheet, say 
 import { allOf, chats, fade, forward, keywarn, lookAgain, lookingBack, mine, say as send, setChat, standing, useTalk, usePhoto, type Card, type Chat as Of } from '../chat/index.ts'; import { home } from '../chat/home.ts'; import { failed, online } from '../data.ts';
 import { AddToGroup, ChatsAway, askThem, type AwayNow } from '../parts/chats.tsx'; import { useDoing } from '../parts/doing.tsx'; import { unblock, useBlocked } from '../parts/chats-here.tsx'; import { nowHere, useNow } from '../parts/now.ts'; import { chatHref, lookingBackSaid, quietFor, standingSaid } from '../parts/talk.ts'; import { dateName, dayAt } from '../parts/words.ts'; import { go } from '../router.ts';
 import { Had, Picture, Rename } from '../screens/chat/about.tsx'; import { MakeCard } from '../screens/chat/cards.tsx'; import { Large } from '../screens/chat/photos.tsx'; import { ChatPick } from '../screens/chat/pick.tsx'; import { Block, Report } from '../screens/chat/report.tsx'; import { Safety } from '../screens/chat/safety.tsx'; import { Leaving } from '../screens/chat/sure.tsx'; import { Everyone, Member, aboutThem, useHue } from '../screens/chat/who.tsx'; import { whoSaid } from '../screens/chat/words.ts';
-import { quietly } from './bits.ts'; import { FADE, HERE, PICS, QUIET, chatAboutPaper, type SharedOne } from './chat-about-paper.ts'; import { Away, Elsewhere } from './chat-deep.tsx'; import { noticeOf } from './deep-chat.ts'; import { deep14 } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { sendPic } from './run.tsx'; import { sheet } from './till.tsx'; import { Not, picOf, tried, usePaper, useShellSaid } from './wires.tsx';
+import { quietly } from './bits.ts'; import { FADE, HERE, PICS, QUIET, chatAboutPaper, type SharedOne } from './chat-about-paper.ts'; import { Away, Elsewhere } from './chat-deep.tsx'; import { noticeOf } from './deep-chat.ts'; import { deep14, whole } from './here.ts'; import { isShut } from './locks.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { sendPic } from './run.tsx'; import { sheet } from './till.tsx'; import { Not, picOf, tried, usePaper, useShellSaid } from './wires.tsx';
 
 /** In an app with the rebuilt pages it's always the app's own, whatever's the matter and whatever came after its address. */
 function Deep(p: MakerProps) {
@@ -12,13 +12,13 @@ function Deep(p: MakerProps) {
 }
 const Page: Maker = (p) => deep14() ? <Deep {...p} /> : <Before {...p} />;
 const Before: Maker = (p) => {
-  const all = home.value === 'here' ? chats.value : null, c = all?.find((x) => x.id === p.id), odd = Object.keys(p.query).length > 0, soon = home.value === null || home.value === 'here' && !all && (standing.value === 'opening' || standing.value === 'ready');
+  const all = home.value === 'here' ? chats.value : null, c = all?.find((x) => x.id === p.id), odd = !whole() && Object.keys(p.query).length > 0, soon = home.value === null || home.value === 'here' && !all && (standing.value === 'opening' || standing.value === 'ready');
   return c && !odd && c.kind === (p.at.startsWith('/people/group/') ? 'group' : 'friend') ? <About key={c.id} {...p} chat={c} /> : <Not say={p.say} wait={soon && !odd} />;
 };
 export default Page;
 type One = Awaited<ReturnType<typeof allOf>>[number];
-/** Gives the app one photo, once it's been opened here. It stays between this page and the app, by the name the chat's own page has for it. */
-function Pic({ line, file, on }: { line: string; file: string; on: (file: string) => void }) { const src = usePhoto(line, file); useEffect(() => { if (src) { sendPic(`chat:${file}`, src); on(file); } }, [src]); return null; }
+/** Gives the app one photo, once it's been opened here. It stays between this page and the app, by the name the chat's own page has for it. (Not while Chats are locked.) */
+function Pic({ line, file, on }: { line: string; file: string; on: (file: string) => void }) { const src = usePhoto(line, file), shut = isShut('chats'); useEffect(() => { if (src && !shut) { sendPic(`chat:${file}`, src); on(file); } }, [src, shut]); return null; }
 /** (somebody's list may only be late, and that's worth a moment) */
 function useLate(is: boolean): boolean { const [on, set] = useState(false); useEffect(() => { if (!is) return set(false); const t = setTimeout(() => set(true), 1500); return () => clearTimeout(t); }, [is]); return is && on; }
 
@@ -46,6 +46,6 @@ function About({ at, say, chat }: MakerProps & { chat: Of }) {
   for (const p of chat.people) if (p.keyChanged) does[`check:${p.account}`] = () => sheet((shut) => <Safety account={p.account} onClose={shut} />); for (const p of talk.who.unknown) does[`who:report:${p.account}`] = () => sheet((shut) => <Report account={p.account} chat={id} why="pretending" onClose={shut} />);
   for (const x of some) does[`see:${x.line}:${x.file!.id}`] = () => sheet((shut) => <Large chat={id} line={x.line} file={x.file!.id} onForward={(l) => on(l)} onClose={shut} />);
   usePaper(say, talk.chat === undefined ? undefined : !ok && !deep ? null : chatAboutPaper({ chat, ...(wrong ? { wrong } : {}), ...(deep && closed ? { shut: closed } : {}), who: talk.who, clock, says: group ? whoSaid(chat, talk.who) : them ? aboutThem(them, clock) : '', face, aboutOf: (p) => [chat.runs === p.account ? 'Runs this group' : '', p.came ? aboutThem(p, clock) : 'Hasn’t opened the new InFlite yet'].filter(Boolean).join('. '), ...(its ? { pic: its } : {}), ...(group && me ? { me: { name: 'You', face: face({ ...me, name: 'You' }), runs: !!runs } } : {}),
-    shared: got && { pics, files: got.files, links: got.links }, back: lookingBackSaid(back), every, off: !online.value, notes: [...shell, ...quietly('standing', stands && online.value && `${stands.title}. ${stands.text}`)] }), does);
+    shared: got && { pics, files: got.files, links: got.links }, back: lookingBackSaid(back), every, whole: whole(), off: !online.value, notes: [...shell, ...quietly('standing', stands && online.value && `${stands.title}. ${stands.text}`)] }), does);
   return <>{pics.filter((x) => !x.film).map((x) => <Pic key={x.file} line={x.line} file={x.file} on={(f) => have((was) => was.has(f) ? was : new Set([...was, f]))} />)}</>;
 }

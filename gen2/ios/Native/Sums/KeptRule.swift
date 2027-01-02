@@ -41,6 +41,11 @@ struct KeptPage: Codable, Equatable {
   }
 }
 
+extension Paper {
+  /// There’s nothing on it but what the page is called: what’s written over one that was kept and may not be any more.
+  var isBlank: Bool { parts.isEmpty && !isShort && says == nil && scene == nil && acts == nil && hello == nil && hero == nil }
+}
+
 /// Where they were as they left, to open there if they’re soon back. Paths alone: what was typed or given after one may be anything, so it’s never here.
 struct KeptPlace: Codable, Equatable {
   var account: String
@@ -70,8 +75,10 @@ struct KeptPlace: Codable, Equatable {
   }
 
   /// What’s being done there wouldn’t be there any more, or it says nothing without what was asked of it.
-  private static let never: Set<String> = [NativePaths.record, "/welcome", "/mail/new", "/fitness/routes/new", "/settings/recovery", "/settings/key", "/settings/delete", "/money/company"]
+  private static let never: Set<String> = [NativePaths.record, "/welcome", "/mail/new", "/fitness/routes/new", "/settings/recovery", "/settings/key", "/settings/delete", "/money/company", "/people/ask"]
+  /// What they’re asked once, and answer: a job to set up, what it left for them, something to remember, and letting an assistant see more.
+  private static let asked = ["job", "left", "like", "more"]
   static func opens(_ path: String) -> Bool {
-    NativePaths.isMade(path) && path != "/astra" && !path.hasPrefix("/astra/") && !never.contains(path)
+    NativePaths.isMade(path) && path != "/astra" && !path.hasPrefix("/astra/") && !never.contains(path) && !asked.contains { path == "/ask/\($0)" || path.hasPrefix("/ask/\($0)/") }
   }
 }

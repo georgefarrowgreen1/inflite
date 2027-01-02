@@ -43,7 +43,7 @@ struct WeatherFaceView: View {
   // MARK: The Home Screen
 
   private func number(_ sky: SkyPlan, most: CGFloat = 84) -> some View {
-    Text(sky.temp).font(.system(size: min(tall, most), weight: .thin)).tracking(-3).lineLimit(1).minimumScaleFactor(0.5)
+    Text.close(sky.temp, by: -3).font(.system(size: min(tall, most), weight: .thin)).lineLimit(1).minimumScaleFactor(0.5)
   }
 
   private func small(_ sky: SkyPlan) -> some View {

@@ -31,7 +31,7 @@ const PARTS: Parts = {
   message: { kind: 'kind', from: 'sender', thread: 'conversation', preview: 'first words', unread: 'unread mark', lands: 'landing time', miles: 'distance' },
   activity: { sport: 'sport', planned: 'being planned', minutes: 'length in minutes', distance: 'distance', climb: 'climbing', effort: 'effort', load: 'training load', power: 'power', heart: 'heart rate', route: 'route', notes: 'notes', indoor: 'being indoors', done: 'done', outside: 'link' },
   money: { kind: 'kind', amount: 'amount', currency: 'currency', due: 'day it’s due', paid: 'being paid', payee: 'who it’s to', repeat: 'repeat', from: 'message it’s from', account: 'account', units: 'units', symbol: 'symbol', cost: 'cost', category: 'category', split: 'who shares it', owed: 'what’s owed for it',
-    shares: 'what each pays', pays: 'bill it paid', trades: 'buys and sales', quoted: 'currency it’s sold in', each: 'cost of one', since: 'day it was bought', held: 'what it’s held in', order: 'place in the list', alerts: 'price alert', interest: 'interest' },
+    shares: 'what each pays', pays: 'bill it paid', trades: 'buys and sales', quoted: 'currency it’s sold in', each: 'cost of one', since: 'day it was bought', held: 'what it’s held in', order: 'place in the list', alerts: 'price alert', interest: 'interest', sort: 'what it was spent on', payday: 'whether it’s your pay, and when the next one is' },
   trip: { place: 'place', notes: 'notes', parts: 'bookings', packing: 'packing list' },
 };
 const KINDS: Partial<Record<ItemType, string>> = { event: 'event', task: 'to-do', place: 'place', message: 'message', activity: 'training session', trip: 'trip' };
@@ -85,7 +85,7 @@ function valueOf(i: Item, key: string, v: unknown, c: Clock, room: Room): string
   return partly(HIDDEN);
 }
 type Money = Extract<Item, { type: 'money' }>; type Trade = NonNullable<ItemData['money']['trades']>[number];
-const HELD_IN = { isa: 'an ISA', sipp: 'a pension', gia: 'an ordinary account' }, EVERY = { month: 'each month', quarter: 'each quarter', year: 'each year', once: 'once' };
+const HELD_IN = { isa: 'an ISA', sipp: 'a pension', gia: 'an ordinary account' }, EVERY = { month: 'each month', quarter: 'each quarter', year: 'each year', once: 'once' }, PAID = { month: 'paid each month', four: 'paid every four weeks', varies: 'pay that varies', no: 'not your pay' };
 /** A price is in pounds, and may have parts of a penny. */
 const priceSaid = (n: number, currency: string) => { try { const f = { style: 'currency', currency, currencyDisplay: 'narrowSymbol' } as const, least = new Intl.NumberFormat('en-GB', f).resolvedOptions().maximumFractionDigits ?? 2; return new Intl.NumberFormat('en-GB', { ...f, minimumFractionDigits: least, maximumFractionDigits: Math.max(least, 4) }).format(n); } catch { return `${n} ${currency}`; } };
 const tradeSaid = (t: Trade, i: Money, c: Clock) => t.times !== undefined ? `each one becoming ${t.times} on ${day(t.on, c)}` : `${t.id === 'start' ? 'started with' : (t.units ?? 0) < 0 ? 'sold' : 'bought'} ${Math.abs(t.units ?? 0)}${t.price === undefined ? '' : ` at ${priceSaid(t.price, i.data.quoted ?? i.data.currency)}`} on ${day(t.on, c)}`;
@@ -96,6 +96,9 @@ function moneySaid(i: Money, key: string, v: unknown, c: Clock, room: Room): str
   if (key === 'alerts') return listOf((v as NonNullable<ItemData['money']['alerts']>).flatMap((a) => [...a.pct === undefined ? [] : [`${a.pct}% in a day`], ...a.above === undefined ? [] : [`above ${priceSaid(a.above, of)}`], ...a.below === undefined ? [] : [`below ${priceSaid(a.below, of)}`]]), 'or');
   if (key === 'shares') return listOf(few((v as NonNullable<ItemData['money']['shares']>).map((s) => `${whoSaid(s.id, c)} ${s.amount !== undefined ? money(s.amount, i.data.currency) : `${count(s.parts ?? 1, 'part')} of the rest`}`), room));
   if (key === 'interest') { const n = v as NonNullable<ItemData['money']['interest']>; return [`${n.rate}%`, n.above && `${n.above.rate}% over ${money(n.above.limit, i.data.currency)}`, n.paid && `paid ${EVERY[n.paid.every]}, ${n.paid.every === 'once' ? 'on' : 'next on'} ${day(n.paid.on, c)}`].filter(Boolean).join(', '); }
+  // (a sort of ours is kept by its id, which is its name but for how it's joined)
+  if (key === 'sort') { const s = v as NonNullable<ItemData['money']['sort']>; return `“${plainly(/^[a-z-]+$/.test(s.as) ? s.as.replaceAll('-', ' ') : s.as)}”${s.all ? ', for every payment to them' : ''}`; }
+  if (key === 'payday') { const p = v as NonNullable<ItemData['money']['payday']>; return `${PAID[p.is]}${p.next ? `, next on ${day(p.next, c)}` : ''}`; }
   return null;
 }
 const few = (all: string[], room: Room) => all.length > room.each ? [...all.slice(0, room.each), partly(count(all.length - room.each, 'other'))] : all;

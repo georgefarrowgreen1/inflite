@@ -1,8 +1,8 @@
 // What was checked for a plan, for the app to draw. It asks for what the web's own page does (../screens/checked.tsx).
 import { me, online, useRoute } from '../data.ts'; import { useNow } from '../parts/now.ts';
-import { older } from './bits.ts'; import { checkedPaper } from './checked-paper.ts'; import type { Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, usePaper, useShellSaid } from './wires.tsx';
+import { older } from './bits.ts'; import { checkedPaper } from './checked-paper.ts'; import { asksMore } from './here.ts'; import type { Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => !me.value || !p.id || Object.keys(p.query).length ? <Not say={p.say} wait={false} /> : <One key={p.id} {...p} />;
+const Page: Maker = (p) => !me.value || !p.id || asksMore(p.query) ? <Not say={p.say} wait={false} /> : <One key={p.id} {...p} />;
 export default Page;
 function One({ at, id, say }: MakerProps) {
   const r = useRoute('plans.checked', { params: { id: id! } }), hit = useRoute('plans.hidden', r.data?.waiting ? { params: { id: id! } } : null), clock = useNow(), shell = useShellSaid(at);

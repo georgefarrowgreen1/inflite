@@ -182,7 +182,7 @@ private struct WaySay: View {
 
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 10) {
-      if let dot = part.dot { Text(dot).font(.body.weight(.semibold)).monospacedDigit().accessibilityHidden(dot == "•") }
+      if let dot = part.dot { Text(dot).font(.body.weight(.semibold)).monospacedDigit().accessibilityHidden(true, isEnabled: dot == "•") }
       Text(part.text).font(part.strong == true ? .title3.weight(.semibold) : part.quiet == true ? .subheadline : .body)
     }
     .foregroundStyle(ink)

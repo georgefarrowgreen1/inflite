@@ -1,12 +1,12 @@
 // The first time somebody's here, for the app to draw. Only what comes once they're in: a way back in, what's in their days, and starting them. The rest is the web's page, which says what this one's to be about (./first.ts) and does what's pressed; what somebody chooses for Today is kept as Today's own menu keeps it (../parts/shows.tsx).
 import { useEffect, useState } from 'preact/hooks'; import type { DayShows } from '@inflite/contract'; import { say as pass } from '@inflite/ui';
 import { me } from '../data.ts'; import { useLatest } from '../parts/doing.tsx'; import { useNow } from '../parts/now.ts'; import { NONE, turned } from '../parts/shows.ts'; import { changeYou } from '../parts/you.tsx';
-import { firstly } from './first.ts'; import { useScene } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { sceneIn } from './way-in.ts'; import { NEXT, OFFERED, PILL, WAY, welcomePaper } from './welcome-paper.ts'; import { Not, usePaper, useShellSaid } from './wires.tsx';
+import { firstly } from './first.ts'; import { asksMore, useScene } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { sceneIn } from './way-in.ts'; import { NEXT, OFFERED, PILL, WAY, welcomePaper } from './welcome-paper.ts'; import { Not, usePaper, useShellSaid } from './wires.tsx';
 
 const Page: Maker = (p) => {
   // (the web's page says what it's at a moment after it's there)
   const is = firstly.value, [late, set] = useState(false); useEffect(() => { if (is) return set(false); const t = setTimeout(() => set(true), 400); return () => clearTimeout(t); }, [!is]);
-  return me.value && is && !Object.keys(p.query).length ? <First {...p} /> : <Not say={p.say} wait={!!me.value && !late} />;
+  return me.value && is && !asksMore(p.query) ? <First {...p} /> : <Not say={p.say} wait={!!me.value && !late} />;
 };
 export default Page;
 /** They've said what's in their days. It's kept while they look at a sheet, or go back a step and on again. */

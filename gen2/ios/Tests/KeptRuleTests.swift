@@ -26,6 +26,19 @@ final class KeptRuleTests: XCTestCase {
     XCTAssertFalse(KeptPage.isFresh(at(4, 1), now: at(4, 14), calendar: calendar), "the same day, and too long ago")
   }
 
+  // MARK: - Taken back
+
+  /// Heard whatever’s open just now, so it can only be one with nothing of anybody’s on it.
+  func testOnlyOneWithNothingOnItIsBlank() throws {
+    let bare: [String: Any] = ["at": "/people", "title": "People", "look": "plain", "parts": []]
+    func blank(_ more: [String: Any]) throws -> Bool { try Paper.read(bare.merging(more) { $1 }).isBlank }
+    XCTAssertTrue(try blank([:]))
+    XCTAssertFalse(try blank(["parts": [["id": "a", "k": "say", "text": "Ben Nolan"]]]))
+    XCTAssertFalse(try blank(["parts": [["id": "a", "k": "from-a-later-app"]]]), "it has something this app can’t read")
+    XCTAssertFalse(try blank(["says": "Ben Nolan owes £12"]))
+    XCTAssertFalse(try blank(["acts": [["id": "a", "label": "Ring Ben"]]]))
+  }
+
   // MARK: - The other pages
 
   private func page(at: Date, till: Date?) -> KeptPage { KeptPage(account: "p_maya", at: at, paper: Data("{}".utf8), till: till) }
@@ -105,9 +118,9 @@ final class KeptRuleTests: XCTestCase {
     XCTAssertNil(place(["/people", "/"]), "that’s how it opens anyway")
     for path in [
       "/astra", "/astra/ride", "/astra/garage", "/astra/event/evt_1", "/fitness/record", "/fitness/routes/new", "/welcome", "/mail/new", "/new", "/settings/recovery", "/settings/key", "/settings/delete", "/money/company", "/people/ask", "/allow",
-      "/ask/job", "/ask/job/job_1", "/ask/left", "/ask/like", "/signin", "/~over", "/status", "//news.example/", "/week?write=1", "/people#abc",
+      "/ask/job", "/ask/job/job_1", "/ask/job/new", "/ask/left", "/ask/left/run_1", "/ask/like", "/ask/like/lk_1", "/ask/more/app_1", "/signin", "/~over", "/status", "//news.example/", "/week?write=1", "/people#abc",
     ] { XCTAssertNil(place(["/", path]), path) }
-    for path in ["/week", "/people/p_sam", "/people/chat/cht_1", "/item/itm_1", "/fitness/routes/rt_1", "/mail/ml_1", "/settings", "/library", "/ask"] { XCTAssertNotNil(place(["/", path]), path) }
+    for path in ["/week", "/people/p_sam", "/people/chat/cht_1", "/item/itm_1", "/fitness/routes/rt_1", "/mail/ml_1", "/settings", "/library", "/ask", "/ask/earlier", "/ask/more-sleep"] { XCTAssertNotNil(place(["/", path]), path) }
   }
 
   /// Whatever’s in the file, it goes nowhere that isn’t so.

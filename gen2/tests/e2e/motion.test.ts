@@ -62,5 +62,5 @@ test('another place comes up quietly, the days go to the side they’re on, and 
   // (what turns a week is where it was all the while, so a second press of it lands too)
   const slow = await library({ slow: '1s' }); await slow.evaluate(() => hands.router.go('/week')); const next = slow.getByRole('link', { name: 'The week after' }), left = () => next.evaluate((e) => Math.round(e.getBoundingClientRect().left)); await next.waitFor(); await slow.waitForTimeout(1200); const was = await left();
   await slow.evaluate(() => { seen.length = 0; }); await next.click(); await slow.waitForFunction(() => seen.length > 0); assert.deepEqual([await left(), (await moved(slow))[0]], [was, 'on']);
-  assert.ok(await p.evaluate(() => scrollY === 0)); await p.close(); const q = await library({ size: { width: 820, height: 1180 } }); await line(q, 20).click(); await focused(q, 'pane'); assert.deepEqual([...new Set(await moved(q))], ['over']); await q.close(); assert.deepEqual(maya.errors, []);
+  assert.ok(await p.evaluate(() => scrollY === 0)); await p.close(); const q = await library({ size: { width: 820, height: 1180 } }); await line(q, 20).click(); await focused(q, 'pane'); await q.waitForFunction(() => seen.length > 0); assert.deepEqual([...new Set(await moved(q))], ['over']); await q.close(); assert.deepEqual(maya.errors, []);
 });

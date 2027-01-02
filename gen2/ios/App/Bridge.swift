@@ -43,7 +43,8 @@ import WidgetKit
       await before?.value
       guard page == pages, isKnown || who == whose else { return (nil, BridgeCode.refused.rawValue) }
       if case .success(.nativePaper(let paper)) = ask, paper.at == "/", !paper.isOnce, Locks.shared.keeps("/"), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), for: whose) }
-      if case .success(.nativeKeep(let paper, let till)) = ask, !paper.isOnce, Locks.shared.keeps(paper.at), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), at: paper.at, till: till, for: whose) }
+      // (one with nothing on it takes back what was kept there, so it’s heard whatever’s open: there’s nothing in it to keep)
+      if case .success(.nativeKeep(let paper, let till)) = ask, !paper.isOnce, paper.isBlank || Locks.shared.keeps(paper.at), let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), at: paper.at, till: till, for: whose) }
       // (one this app can’t read, or that isn’t right: the web page is told so, and here it’s said where they’re looking)
       if case .failure = ask, let its = sent.body as? [String: Any], its["do"] as? String == "native.paper", let at = (its["paper"] as? [String: Any])?["at"] as? String { Native.shared.refused(at) }
       return await settled(ask)
@@ -324,7 +325,7 @@ import WidgetKit
       can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: NativePaths.says, trainer: true, pace: true, finds: Finds.can, mind: Mind.size, hears: await Hearing.known(),
         keeps: KeptPages.can, reads: NoticesRead.can, shows: NoticeShow.can, watch: WatchPlans.can, picks: Chooser.can ? true : nil, talk: FootLine.isOn && Mind.size != nil ? true : nil, held: HeldFigure.isOn && FootLine.isOn && Mind.size != nil ? true : nil,
         marks: TalkHold.isOn ? true : nil,
-        inside: InsideRide.isOn ? true : nil, locks: Locks.isOn ? true : nil, glass: true),
+        inside: InsideRide.isOn ? true : nil, locks: Locks.isOn ? true : nil, glass: true, purse: ShelfPurse.isOn ? true : nil),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,

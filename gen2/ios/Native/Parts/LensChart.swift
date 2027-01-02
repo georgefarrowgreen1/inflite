@@ -297,8 +297,8 @@ private struct LensInside: View {
         if fig.bare != true { Circle().fill(LensInk.of(fig.ink, scheme)).frame(width: 10, height: 10) }
         Text(fig.label).font(.subheadline.weight(.medium)).foregroundStyle(Ink.soft)
       }
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text(value.isEmpty ? "–" : value).font(.system(size: min(size, 60), weight: .bold)).tracking(-2).monospacedDigit().foregroundStyle(Ink.main).contentTransition(still ? .identity : .numericText())
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        Text.close(value.isEmpty ? "–" : value, by: -2).font(.system(size: min(size, 60), weight: .bold)).monospacedDigit().foregroundStyle(Ink.main).contentTransition(still ? .identity : .numericText())
         if let beside { Text(beside).font(.body.weight(.medium)).foregroundStyle(Ink.soft) }
       }
     }
@@ -360,10 +360,9 @@ private struct LensFig: View {
         if fig.bare != true { Circle().fill(LensInk.of(fig.ink, scheme)).frame(width: 10, height: 10) }
         Text(fig.label).font(.subheadline).foregroundStyle(Ink.soft).lineLimit(1).minimumScaleFactor(0.8)
       }
-      HStack(alignment: .firstTextBaseline, spacing: 9) {
-        Text(value.isEmpty ? "–" : value)
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Text.close(value.isEmpty ? "–" : value, by: -1)
           .font(.system(size: isBig ? size * 1.2 : size, weight: .bold))
-          .tracking(-1)
           .monospacedDigit()
           .foregroundStyle(Ink.main)
           .contentTransition(still ? .identity : .numericText())
@@ -447,7 +446,7 @@ private struct LensOpen: View {
     .padding(.horizontal, FitsRoom.side)
     .opacity(name == nil || href == nil ? 0 : 1)
     .disabled(name == nil || href == nil)
-    .accessibilityHidden(name == nil || href == nil)
+    .accessibilityHidden(true, isEnabled: name == nil || href == nil)
   }
 }
 

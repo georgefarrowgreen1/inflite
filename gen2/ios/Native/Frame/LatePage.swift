@@ -22,10 +22,13 @@ struct LatePage: View {
   private struct Waits: Equatable {
     let tries: Int
     let isHere: Bool
+    let isHeld: Bool
   }
+  /// Something’s locked, and the web page hasn’t said that it knows: none of what it says is drawn till it does, so there’s nothing to count.
+  private var isHeld: Bool { !Locks.shared.state.trusts }
   private var why: LateWhy {
     if let made = Self.made { return made }
-    return LateSums.why(after: seconds, trouble: stage.trouble, isNone: native.isNone(path), isCut: stage.isCut, stands: paper?.standsAs)
+    return LateSums.why(after: seconds, trouble: stage.trouble, isNone: native.isNone(path), isCut: stage.isCut, isHeld: isHeld, stands: paper?.standsAs)
   }
   /// (for its pictures, `-IFGallery stand-late` and the like: each as it is from the first)
   private static let made: LateWhy? = {
@@ -69,12 +72,12 @@ struct LatePage: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .overlay(alignment: .top) { if !isFull, let name { LateName(name: name, isBeside: LateSums.isBeside(path)).offset(y: -PageTop.tall) } }
     .animation(.easeOut(duration: still ? 0.12 : 0.3), value: words)
-    .task(id: Waits(tries: stage.tries, isHere: phase != .background)) { await waits() }
+    .task(id: Waits(tries: stage.tries, isHere: phase != .background, isHeld: isHeld)) { await waits() }
     .onChange(of: why) { _, now in if shows, now != .waits, now != .slow { FrameCounts.late(now, at: path) } }
     .onChange(of: words?.title) { _, now in if let now, shows { AccessibilityNotification.Announcement(now).post() } }
   }
 
-  /// Counted from when they can see it: a phone that’s been in a pocket hasn’t kept anybody waiting.
+  /// Counted from when they can see it, and the web page could bring it: a phone that’s been in a pocket hasn’t kept anybody waiting.
   private func waits() async {
     seconds = 0
     guard phase != .background else { return }
@@ -84,6 +87,7 @@ struct LatePage: View {
       if Task.isCancelled { return }
       withAnimation(.easeOut(duration: 0.25)) { isDrawn = true }
     }
+    if isHeld { return }
     var was: Double = 0.35
     for step in LateSums.steps {
       try? await Task.sleep(nanoseconds: UInt64(max(0, step - was) * 1_000_000_000))

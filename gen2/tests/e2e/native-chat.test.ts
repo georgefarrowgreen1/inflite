@@ -36,9 +36,8 @@ test('what’s written is kept, what comes while they’re further up isn’t re
     await press('foot', 'off'); await his.h.say(tom, { t: 'We leave at nine' }); await once((y) => says(y).includes('We leave at nine')); await m.waitForTimeout(900); assert.equal(await unread(), 1); await press('foot', 'on'); for (let i = 0; i < 40 && await unread(); i++) await m.waitForTimeout(100); assert.equal(await unread(), 0);
     // (it isn’t given back to the box they’re typing in, and it’s there when they come back, or the app’s been closed)
     await press('say:typed', 'I’ll bring'); await press('say:typed', 'I’ll bring the soup'); await m.waitForTimeout(700); x = await once(() => true); assert.equal(box(x).text, undefined); await m.at(path); x = await once((y) => !!box(y).text); assert.equal(box(x).text, 'I’ll bring the soup');
-    // (the web’s own box has it as well)
-    await press('say:typed', 'I’ll bring the soup and'); await m.waitForTimeout(500); await press('whole', 'I’ll bring the soup and'); await m.waitForFunction((at) => pocket.papers[at] === null, path); await m.box.waitFor(); await m.waitForFunction(() => document.querySelector<HTMLTextAreaElement>('#pane textarea')?.value === 'I’ll bring the soup and');
-    await m.evaluate((to) => whole.go(to), path); x = await once((y) => box(y).text === 'I’ll bring the soup and');
+    // (what else can be sent has it as well, in a sheet over this page, and what’s written there is in the box after)
+    await press('say:typed', 'I’ll bring the soup and'); await m.waitForTimeout(500); await press('whole', 'I’ll bring the soup and'); await m.waitForFunction(() => pocket.papers['/~over']?.parts.some((p) => p.k === 'input' && p.value === 'I’ll bring the soup and')); assert.ok(await m.evaluate((at) => pocket.papers[at], path)); await m.evaluate(() => pocket.says({ t: 'press', at: '/~over', id: 'close' })); await m.waitForFunction(() => !document.querySelector('dialog[open]')); x = await once((y) => box(y).text === 'I’ll bring the soup and');
     // (sent, it’s gone from both, and what’s begun while it was going is what’s kept)
     await press('say', 'I’ll bring the soup and bread'); await press('say:typed', 'Two'); x = await once((y) => says(y).includes('I’ll bring the soup and bread')); await m.waitForTimeout(900); assert.equal(box(await once(() => true)).text, undefined); await m.at(path); assert.equal(box(await once((y) => !!box(y).text)).text, 'Two'); await press('say:typed', ''); await m.waitForTimeout(600); await m.at(path); assert.equal(box(await once((y) => says(y).length > 2)).text, undefined);
     // (Reply: the same page, with the cursor in its box, and once)
@@ -48,6 +47,9 @@ test('what’s written is kept, what comes while they’re further up isn’t re
 });
 
 /* ---- where a message can be held (`can.marks`) ---- */
+/** what can be ticked on the sheet, as the app's told it */
+const ticked = (x: Paper | null) => (x?.parts ?? []).flatMap((p) => p.k === 'list' ? p.rows : []).filter((r) => r.tick);
+const picking = (m: Person, says: string) => m.getByRole('dialog', { name: says }).waitFor();
 test('a message that’s held: a reaction goes and comes off, and what’s being answered is never lost or left behind', { timeout: 110_000 }, async () => {
   const c = await held(), { m, tom, his, press, presses, once, theirs } = c;
   try {
@@ -88,13 +90,13 @@ test('words that couldn’t be kept never come back as an answer to something el
     await full(false); await press('say', 'I’m starving'); assert.equal((await c.theirs((all) => all.some((l) => l.body?.t === 'I’m starving'))).find((l) => l.body?.t === 'I’m starving')!.body!.re, undefined); assert.deepEqual(m.errors, []);
   } finally { await c.end(); }
 });
-test('hiding what’s being answered stops answering it, held here or picked on the web’s page, and the words stay', { timeout: 100_000 }, async () => {
+test('hiding what’s being answered stops answering it, held here or picked with others, and the words stay', { timeout: 100_000 }, async () => {
   const c = await held(), { m, tom, his, press, once } = c, answers = async (t: string) => { const id = one(await once((y) => one(y, t)), t)!.id; await press(`answer:${id}`); await once((y) => box(y).re?.text === t); await m.waitForTimeout(600); return id; };
   try {
     for (const t of ['Is it far?', 'Is it steep?', 'Is it wet?']) await his.h.say(tom, { t }); await m.at(c.path); await once((y) => one(y, 'Is it wet?')); await press('say:typed', 'A bit');
     const far = await answers('Is it far?'), steep = one((await c.now())!, 'Is it steep?')!.id; await press(`hide:${steep}`); await once((y) => !one(y, 'Is it steep?')); await m.waitForTimeout(600); assert.equal(box((await c.now())!).re?.text, 'Is it far?', 'another’s hidden, and it’s still being answered');
     await press(`hide:${far}`); await once((y) => !one(y, 'Is it far?') && !box(y).re); await m.waitForTimeout(600); await m.at(c.path); let x = await once((y) => box(y).text); assert.deepEqual([box(x).re, box(x).text], [undefined, 'A bit']);
-    const wet = await answers('Is it wet?'); await press(`pick:${wet}`); await m.getByText('1 chosen').waitFor(); await m.evaluate((at) => { delete pocket.papers[at]; }, c.path); await m.button('Delete for me').click(); await m.sheet.getByRole('button', { name: 'Delete it' }).click(); x = await once((y) => box(y).text); assert.ok(!one(x, 'Is it wet?')); await m.waitForTimeout(900); x = (await c.now())!; assert.deepEqual([box(x).re, box(x).text], [undefined, 'A bit']);
+    const wet = await answers('Is it wet?'); await press(`pick:${wet}`); await picking(m, '1 chosen'); await m.sheet.getByRole('button', { name: 'Delete for me' }).click(); await m.sheet.getByRole('button', { name: 'Delete it' }).click(); x = await once((y) => !one(y, 'Is it wet?') && !box(y).re); await m.waitForTimeout(900); x = (await c.now())!; assert.deepEqual([box(x).re, box(x).text], [undefined, 'A bit']);
     await m.at(c.path); x = await once((y) => box(y).text); assert.equal(box(x).re, undefined); assert.deepEqual(m.errors, []);
   } finally { await c.end(); }
 });
@@ -110,31 +112,32 @@ test('hidden, taken back, planned and sent on: each does that and no more', { ti
     await press(`take:${a}`); await press(`edit:${a}`); await m.waitForTimeout(500); assert.ok(one((await c.now())!, 'Lunch tomorrow at one')); assert.deepEqual(m.errors, []);
   } finally { await c.end(); }
 });
-test('changing one, or picking several, is the web’s own page for as long as that takes, and a link can begin nothing else', { timeout: 110_000 }, async () => {
-  const c = await held(), { m, tom, his, press, once } = c, webs = () => m.waitForFunction((at) => pocket.papers[at] === null, c.path), again = () => m.evaluate((at) => { delete pocket.papers[at]; }, c.path);
+test('changing one, or picking several, is a sheet over this page, and what’s in the box is left alone', { timeout: 110_000 }, async () => {
+  const c = await held(), { m, tom, his, press, once } = c, sheet = () => m.evaluate(() => pocket.papers['/~over'] ?? null), never = () => m.evaluate((at) => { const all = pocket.papers; let was = all[at]; Object.defineProperty(all, at, { configurable: true, enumerable: true, get: () => was, set: (v) => { if (v === null) document.title = 'THE WEB PAGE'; was = v; } }); }, c.path);
   try {
-    await his.h.say(tom, { t: 'Nine?' }); await m.at(c.path); await once((y) => one(y, 'Nine?')); await press('say', 'Nine it is'); const mine = one(await once((y) => one(y, 'Nine it is')?.can?.includes('edit')), 'Nine it is')!.id;
-    await press('say:typed', 'And'); await m.waitForTimeout(600); await press(`edit:${mine}`); await webs(); await m.waitForFunction(() => document.querySelector<HTMLTextAreaElement>('#pane textarea')?.value === 'Nine it is'); await again(); await m.box.fill('Ten it is'); await m.button('Save the change').click();
-    const x = await once((y) => one(y, 'Ten it is')); assert.match(one(x, 'Ten it is')!.state!, /^Edited, /); assert.equal(await m.evaluate(() => location.search), ''); await c.theirs((all) => all.some((l) => l.body?.t === 'Ten it is')); await m.waitForFunction(() => document.querySelector<HTMLTextAreaElement>('#pane textarea')?.value === 'And', undefined, { timeout: 5000 });
-    await press(`pick:${mine}`); await webs(); await m.getByText('1 chosen').waitFor(); await again(); await m.button('Done').click(); await once((y) => one(y, 'Ten it is'));
-    await m.at(`${c.path}?at=${mine}&do=hide`); await m.msg('Ten it is').waitFor(); await m.waitForTimeout(900); assert.ok(await m.msg('Ten it is').isVisible()); assert.equal(await m.getByRole('dialog').count(), 0); await m.at(c.path); await once((y) => one(y, 'Ten it is')); assert.deepEqual(m.errors, []);
+    await his.h.say(tom, { t: 'Nine?' }); await m.at(c.path); await once((y) => one(y, 'Nine?')); await never(); await press('say', 'Nine it is'); const mine = one(await once((y) => one(y, 'Nine it is')?.can?.includes('edit')), 'Nine it is')!.id, nine = one((await c.now())!, 'Nine?')!.id;
+    await press('say:typed', 'And'); await m.waitForTimeout(600); await press(`edit:${mine}`); const words = m.sheet.getByLabel('What it says'); await words.waitFor(); assert.equal(await words.inputValue(), 'Nine it is'); await m.waitForFunction(() => pocket.papers['/~over']?.title === 'Edit it'); assert.ok(await c.now()); await words.fill('Ten it is'); await m.sheet.getByRole('button', { name: 'Save' }).click();
+    let x = await once((y) => one(y, 'Ten it is')); assert.match(one(x, 'Ten it is')!.state!, /^Edited, /); await c.theirs((all) => all.some((l) => l.body?.t === 'Ten it is')); await m.at(c.path); await never(); x = await once((y) => box(y).text); assert.equal(box(x).text, 'And');
+    // (the one that was held is chosen, and each of the others is a tick the app can draw)
+    await press(`pick:${mine}`); await picking(m, '1 chosen'); let rows = ticked(await sheet()); for (let i = 0; i < 40 && rows.length < 2; i++) { await m.waitForTimeout(150); rows = ticked(await sheet()); } assert.deepEqual(rows.map((r) => [r.title, r.tick!.on]), [['Ten it is', true], ['Nine?', false]]); await m.evaluate((id) => pocket.says({ t: 'press', at: '/~over', id }), rows.find((r) => r.title === 'Nine?')!.tick!.id); await picking(m, '2 chosen');
+    await m.sheet.getByRole('button', { name: 'Forward' }).click(); await m.getByRole('dialog', { name: 'Forward 2 messages' }).waitFor(); await m.keyboard.press('Escape'); await picking(m, '2 chosen'); await m.sheet.getByRole('button', { name: 'Delete for me' }).click(); await m.sheet.getByRole('button', { name: 'Delete them' }).click(); await once((y) => !one(y, 'Nine?') && !one(y, 'Ten it is')); assert.ok((await c.theirs((all) => all.length)).some((l) => l.id === nine));
+    // (and a link can begin nothing)
+    await press('say', 'Still here'); const last = one(await once((y) => one(y, 'Still here')), 'Still here')!.id; await m.at(`${c.path}?at=${last}&do=hide`); await once((y) => one(y, 'Still here')); await m.waitForTimeout(900); assert.ok(one((await c.now())!, 'Still here')); assert.equal(await m.getByRole('dialog').count(), 0); assert.notEqual(await m.title(), 'THE WEB PAGE'); assert.deepEqual(m.errors, []);
   } finally { await c.end(); }
 });
-test('a change, and what’s been picked, are still there after going to the newest, and back from the chat then is where they came from', { timeout: 110_000 }, async () => {
-  const c = await held(), { m, tom, his, press, once } = c, webs = () => m.waitForFunction((at) => pocket.papers[at] === null, c.path), again = () => m.evaluate((at) => { delete pocket.papers[at]; }, c.path), says = (d: object) => m.evaluate((d) => pocket.says(d), d), far = () => m.evaluate(() => { const box = document.querySelector('#pane [role=log]')!; let x: Element | null = box; while (x && x.scrollHeight <= x.clientHeight + 4) x = x.parentElement; x?.scrollTo(0, 0); });
-  const newest = async () => { const go = m.button(/newest message/); for (let i = 0; i < 20 && !await go.isVisible(); i++) { await far(); await m.waitForTimeout(150); } await go.click(); await m.waitForFunction(() => !location.search.includes('at=')); await m.waitForTimeout(700); }, way = () => m.evaluate(() => [location.pathname + location.search, history.length, (history.state as { n: number }).n] as const);
+test('who’s named in it is still named once it’s changed, and picking reaches back as far as there is', { timeout: 110_000 }, async () => {
+  const c = await held(), { m, tom, his, press, once } = c;
   try {
-    await m.at('/people'); await says({ t: 'go', url: c.path }); await once(() => true); await press('say', 'I’ll bring the soup'); const mine = one(await once((y) => one(y, 'I’ll bring the soup')?.can?.includes('edit')), 'I’ll bring the soup')!.id; for (let i = 0; i < 16; i++) await his.h.say(tom, { t: `Then ${i}\nand\nso\non` }); await once((y) => one(y, 'Then 15\nand\nso\non')); const was = await way();
-    await press(`edit:${mine}`); await webs(); await m.waitForFunction(() => document.querySelector<HTMLTextAreaElement>('#pane textarea')?.value === 'I’ll bring the soup'); await m.box.fill('I’ll bring the soup and the stove'); await newest();
-    assert.equal(await m.box.inputValue(), 'I’ll bring the soup and the stove'); assert.equal(await m.evaluate((at) => pocket.papers[at], c.path), null, 'it’s the web’s page until that’s done'); await again(); await m.button('Save the change').click(); await once((y) => one(y, 'I’ll bring the soup and the stove')); assert.deepEqual(await m.evaluate(() => [location.pathname + location.search, (history.state as { n: number }).n]), [was[0], was[2]]);
-    await press(`pick:${mine}`); await m.getByText('1 chosen').waitFor(); await newest(); await m.getByText('1 chosen').waitFor(); await again(); await m.button('Done').click(); await once((y) => one(y, 'I’ll bring the soup and the stove')); assert.deepEqual((await way())[2], was[2]);
-    // (left by Back, nothing of it's begun again by the next thing that's pressed)
-    await press(`edit:${mine}`); await webs(); await m.button('Leave it as it was').waitFor(); await again(); await says({ t: 'back' }); await once((y) => one(y, 'I’ll bring the soup and the stove')); await press(`pick:${mine}`); await m.getByText('1 chosen').waitFor(); await again(); await m.button('Done').click(); await once(() => true);
-    // (an answer begun on the web's page instead is still there, and what it's to. One that's come to from the chat and left for the newest is one step, too)
-    await press(`edit:${mine}`); await webs(); await m.button('Leave it as it was').waitFor(); await m.does('I’ll bring the soup and the stove', 'Answer'); await m.foot.getByText('Answering yourself').waitFor(); await m.waitForTimeout(900); assert.equal(await m.evaluate((at) => pocket.papers[at], c.path), null); await again(); await newest(); assert.equal(box(await once((y) => box(y).re)).re!.label, 'Answering yourself'); assert.deepEqual((await way())[2], was[2]);
-    await says({ t: 'back' }); await m.waitForFunction(() => location.pathname === '/people');
-    // (come to by Reply on a notification, it's the same, and the keyboard isn't brought up a second time)
-    await says({ t: 'go', url: `${c.path}?write=1` }); await once((y) => y.focus === 'say'); await press(`pick:${mine}`); await m.getByText('1 chosen').waitFor(); await again(); await m.button('Done').click(); assert.equal((await once(() => true)).focus, undefined); await says({ t: 'back' }); await m.waitForFunction(() => location.pathname === '/people'); assert.deepEqual(m.errors, []);
+    await m.at(c.path); await m.evaluate(([id, who]) => whole.chat.say(id, { t: '@Tom bring teh map', at: [{ who, from: 0, to: 4 }] }), [tom, TOM] as const); const id = one(await once((y) => one(y, '@Tom bring teh map')?.can?.includes('edit')), '@Tom bring teh map')!.id, has = async (t: string) => (await c.theirs((all) => all.some((l) => l.body?.t === t))).find((l) => l.body?.t === t)!.body!.at; assert.deepEqual(await has('@Tom bring teh map'), [{ who: TOM, from: 0, to: 4 }]);
+    const to = async (t: string) => { await press(`edit:${id}`); const words = m.sheet.getByLabel('What it says'); await words.waitFor(); await words.fill(t); await m.sheet.getByRole('button', { name: 'Save' }).click(); return has(t); }; assert.deepEqual(await to('@Tom bring the map'), [{ who: TOM, from: 0, to: 4 }]); await once((y) => one(y, '@Tom bring the map')); assert.deepEqual(await to('Oh, @Tom bring the map'), [{ who: TOM, from: 4, to: 8 }]); await once((y) => one(y, 'Oh, @Tom bring the map')); assert.equal(await to('Oh, Tam bring the map'), undefined, 'the name’s been changed, so it’s nobody’s');
+    for (let i = 1; i <= 34; i++) await his.h.say(tom, { t: `Stop ${i}` }); const last = one(await once((y) => one(y, 'Stop 34')), 'Stop 34')!.id; await press(`pick:${last}`); await picking(m, '1 chosen'); assert.equal(await m.sheet.getByRole('checkbox', { name: 'Stop 2', exact: true }).count(), 0, 'there are too few for this to say anything'); await m.sheet.getByRole('button', { name: 'Earlier messages' }).click(); await m.sheet.getByRole('checkbox', { name: 'Stop 2', exact: true }).check(); await picking(m, '2 chosen'); assert.deepEqual(m.errors, []);
+  } finally { await c.end(); }
+});
+test('a sheet that’s still on its way isn’t opened over somewhere else', { timeout: 60_000 }, async () => {
+  const c = await held(), { m, tom, his, press, once } = c;
+  try {
+    await his.h.say(tom, { t: 'Nine?' }); await m.at(c.path); const nine = one(await once((y) => one(y, 'Nine?')), 'Nine?')!.id; let let1 = () => {}; const held1 = new Promise<void>((ok) => { let1 = ok; }), asked: string[] = []; await m.route('**/*.js', async (r) => { asked.push(r.request().url()); await held1; await r.fallback(); });
+    await press(`pick:${nine}`); for (let i = 0; i < 40 && !asked.length; i++) await m.waitForTimeout(100); assert.ok(asked.length, 'it was here already, so this proves nothing'); await m.evaluate(() => whole.go('/people')); await m.waitForFunction(() => location.pathname === '/people'); let1(); await m.waitForTimeout(1500); assert.equal(await m.getByRole('dialog').count(), 0); assert.deepEqual(m.errors, []);
   } finally { await c.end(); }
 });
 test('an app that can’t hold a message has the page it always had, and nothing held is done there', { timeout: 60_000 }, async () => {

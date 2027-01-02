@@ -16,10 +16,12 @@ export const FILES = { made: new URL('../../../tools/test/cases/money-by-2.3.jso
 export const read = (which: keyof typeof FILES) => JSON.parse(readFileSync(FILES[which], 'utf8')) as Kept;
 /** What money could say before 2.3. All else it can say has to be in the recording. */
 const BEFORE = { kinds: ['bill', 'subscription', 'payment', 'income', 'holding', 'account'], keys: ['kind', 'amount', 'currency', 'due', 'paid', 'payee', 'repeat', 'from', 'account', 'units', 'symbol', 'cost', 'category', 'split', 'owed'] };
+/** And what it's been able to since: no recording by 2.3 could have any of it, and money.test.ts has what must be so of these. */
+const SINCE = ['sort', 'payday'];
 interface Js { type?: string; properties?: Record<string, Js>; items?: Js; enum?: string[]; anyOf?: Js[] }
 /** Every field it can have, by its path, as deep as they go: and for one of a few words, each word. */
 function paths(s: Js, at = ''): string[] { const o = s.anyOf?.find((x) => x.type !== 'null') ?? s; return o.properties ? Object.entries(o.properties).flatMap(([k, v]) => paths(v, at ? `${at}.${k}` : k)) : o.items ? paths(o.items, at) : o.enum ? o.enum.map((e) => `${at}=${e}`) : [at]; }
-export const newPaths = () => paths(z.toJSONSchema(shapes.money, { io: 'input', unrepresentable: 'any' }) as Js).filter((p) => p.startsWith('kind=') ? !BEFORE.kinds.includes(p.slice(5)) : !BEFORE.keys.includes(p.split(/[.=]/)[0]!));
+export const newPaths = () => paths(z.toJSONSchema(shapes.money, { io: 'input', unrepresentable: 'any' }) as Js).filter((p) => p.startsWith('kind=') ? !BEFORE.kinds.includes(p.slice(5)) : ![...BEFORE.keys, ...SINCE].includes(p.split(/[.=]/)[0]!));
 /** The paths that something has, likewise. */
 export function has(v: unknown, at = ''): string[] { return Array.isArray(v) ? v.flatMap((x) => has(x, at)) : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => has(x, at ? `${at}.${k}` : k)) : [at, `${at}=${v as string}`]; }
 

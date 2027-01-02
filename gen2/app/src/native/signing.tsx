@@ -15,14 +15,14 @@ import { ChooseTrusted, MakeRecovery, useWhich } from '../parts/ways-back.tsx';
 import * as session from '../session.ts';
 import { useAsked } from './asked.tsx';
 import { older } from './bits.ts';
-import { astray, deep14 } from './here.ts';
+import { asksMore, deep14 } from './here.ts';
 import type { Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { amissParts, signingPaper, type Pressed } from './signing-paper.ts';
 import { UP } from './tune-bits.ts';
 import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => !me.value || astray(p.query) ? <Not say={p.say} wait={false} /> : <All {...p} />;
+const Page: Maker = (p) => !me.value || asksMore(p.query) ? <Not say={p.say} wait={false} /> : <All {...p} />;
 export default Page;
 function All({ at, say }: MakerProps) {
   const r = useRoute('access.list', {}), asks = useRoute('recover.asks', {}, { keep: false, every: 10e3 }).data?.asks, clock = useNow(), shell = useShellSaid(at), which = useWhich(), came = useCame(), unwritten = useUnwritten(), key = session.keyState.value, who = me.value!, [busy, set] = useState(false), [words, know] = useState(''), [old, isOld] = useState(false);

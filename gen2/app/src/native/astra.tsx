@@ -23,7 +23,7 @@ import { ONLY_HERE, useWaiting, waitsSaid } from '../screens/astra/waits.ts';
 import { TRACE, WORLD, asHeard, frontPaper, hearing, ridePaper, wayAsked, wayId, type Door, type Front, type HeardOf, type Kit } from './astra-paper.ts';
 import { useGap, type Gap } from './astra-first.tsx';
 import { RidePage } from './ride-page.tsx';
-import { deep14, whole } from './here.ts';
+import { asksMore, deep14, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import type { Row } from './paper.ts';
 import { tried, usePaper, useShellSaid } from './wires.tsx';
@@ -102,7 +102,7 @@ const Front: Maker = ({ at, query, shows, say }) => {
   useEffect(() => { if (shows && here?.moved && !moved) { tell(here.moved); void seenMoved().catch(() => {}); } }, [here?.moved, shows]);
   // (what they're asked before a first ride, a garage that's two, and a device that can't are the web's own pages)
   // (an app that has a page for each of those has it from astra-first.tsx)
-  const none = !isNew && (Object.keys(query).length > 0 || !me.value || !files || !canDraw() || !!here && (here.fresh && !here.paused || !!here.asks || off && ready === false && !here.paused)), hold = !here || !here.paused && !late && !off && (next.waiting || fit.waiting) || off && ready === null;
+  const none = !isNew && (asksMore(query, ['next']) || !me.value || !files || !canDraw() || !!here && (here.fresh && !here.paused || !!here.asks || off && ready === false && !here.paused)), hold = !here || !here.paused && !late && !off && (next.waiting || fit.waiting) || off && ready === null;
   const gap: Gap = !isNew ? null : !files ? 'copy' : !canDraw() ? 'cannot' : here?.paused ? null : here?.asks && !later ? 'which' : off && ready === false ? 'away' : here?.fresh ? 'first' : null, front = none || hold ? null : frontPaper(made());
   const its = useGap(here || gap === 'copy' ? gap : null, { here, shell, rest: front?.parts.filter((p) => ['coming', 'year', 'rides'].includes(p.id)) ?? [], again: () => seek(look + 1), later: () => leave(true) });
   usePaper(say, none ? null : its.paper ?? (hold || gap ? undefined : front), its.paper ? its.does : does); return null;

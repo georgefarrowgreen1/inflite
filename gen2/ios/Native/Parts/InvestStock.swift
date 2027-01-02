@@ -148,9 +148,8 @@ private struct InvestFigure: View {
   }
 
   private var figure: some View {
-    Text(big)
+    Text.close(big, by: -2.4)
       .font(.system(size: min(large, 96), weight: .bold))
-      .tracking(-2.4)
       .monospacedDigit()
       .foregroundStyle(Ink.main)
       .lineLimit(1)

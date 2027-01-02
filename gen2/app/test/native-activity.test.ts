@@ -1,5 +1,5 @@
 // Something they've done as the app has it (../src/native/activity-paper.ts), and the made-up one the app's own tests draw: `node --test` with WRITE=1 writes it. Nobody in it is real, and it went nowhere there is.
-import assert from 'node:assert/strict'; import { test } from 'node:test'; import { perSecond } from '@inflite/fit'; import { decode, encode, lengthOf } from '@inflite/fit/route/line.ts';
+import assert from 'node:assert/strict'; import { test } from 'node:test'; import { isPaper } from './native-good.ts'; import { perSecond } from '@inflite/fit'; import { decode, encode, lengthOf } from '@inflite/fit/route/line.ts';
 import { TODAY, activity, answers } from './fit-answers.ts'; import { fixture, renamed } from './native-fit-made.ts'; import { lanesOf, wayOf } from '../src/screens/fitness/stretch.ts';
 import { activityPaper, placesOf, type Asked } from '../src/native/activity-paper.ts'; import type { Part } from '../src/native/paper.ts';
 const N = 4440, each = (f: (i: number) => number) => Array.from({ length: N }, (_, i) => f(i)), turn = (i: number) => i / (N - 1) * 2 * Math.PI, hill = (i: number) => Math.exp(-(((i - 2600) / 420) ** 2));
@@ -18,3 +18,6 @@ test('indoors it’s a colour of its own, and read by the clock; with no recordi
   const inside = got({ a: { ...activity, indoor: true, line: undefined }, way: null }).paper; assert.deepEqual([inside.hero!.sort, inside.hero!.glyph], ['train', 'bike']); assert.ok(!inside.parts.some((x) => x.k === 'map')); assert.match((part(inside, 'through') as Extract<Part, { k: 'track' }>).items[60]!.label, /^\d+:\d\d$/); const bare = got({ lanes: null, way: null, lost: 'That needs a connection.' }).paper; assert.equal(part(bare, 'through'), undefined); assert.equal((part(bare, 'through:not') as { text: string }).text, 'That needs a connection.'); assert.equal(bare.parts[0]!.k, 'map');
 });
 test('the made-up one the app draws', () => { const a = renamed({ ...activity, line: encode(way.line) }); fixture('activity', { at: '/fitness/activities/itm_loop', ...renamed(got({ a: { ...a, sources: a.sources.map((x) => ({ ...x, page: undefined })) } }).paper) }); });
+test('an app that draws every page is never sent to the web’s own: all of an activity is a sheet over it', () => {
+  const at = '/fitness/activities/itm_loop', x = got({ opens: true }).paper, row = (part(x, 'whole') as Extract<Part, { k: 'list' }>).rows[0]!; isPaper({ at, ...x }); assert.deepEqual([row.press, row.href], ['whole', undefined]); assert.ok(!JSON.stringify(x).includes('whole=1')); assert.ok(JSON.stringify(got()).includes(`${at}?whole=1`), 'an older one still is');
+});

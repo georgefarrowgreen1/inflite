@@ -84,9 +84,9 @@ private struct NearHeat: View {
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 12) {
-      Text(high).font(.system(size: min(size, tall == .compact ? 84 : 150), weight: .semibold)).tracking(-6).foregroundStyle(Ink.main).contentTransition(still ? .identity : .numericText())
-      Text(low).font(.system(size: min(small, 60), weight: .medium)).tracking(-1.5).foregroundStyle(Ink.soft).contentTransition(still ? .identity : .numericText())
+    HStack(alignment: .firstTextBaseline, spacing: 6) {
+      Text.close(high, by: -6).font(.system(size: min(size, tall == .compact ? 84 : 150), weight: .semibold)).foregroundStyle(Ink.main).contentTransition(still ? .identity : .numericText())
+      Text.close(low, by: -1.5).font(.system(size: min(small, 60), weight: .medium)).foregroundStyle(Ink.soft).contentTransition(still ? .identity : .numericText())
     }
     .monospacedDigit()
     .lineLimit(1)

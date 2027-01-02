@@ -12,6 +12,14 @@ final class LateTests: XCTestCase {
     XCTAssertEqual(LateSums.words(.slow)?.again, false, "trying again so soon only makes it longer")
     XCTAssertEqual(LateSums.words(.late)?.again, true)
   }
+  /// Something’s locked and the web page hasn’t said that it knows: what it says isn’t drawn, so it isn’t late, and there’s none of it that’s known not to be there. What’s wrong with all of it still is.
+  func testNothingIsLateWhileItIsUnderALock() {
+    func held(_ seconds: Double, _ trouble: LateTrouble? = nil, none: Bool = false, cut: Bool = false) -> LateWhy { LateSums.why(after: seconds, trouble: trouble, isNone: none, isCut: cut, isHeld: true, stands: nil) }
+    XCTAssertEqual([0, 1.5, 12, 300].map { held($0) }, [.waits, .waits, .waits, .waits])
+    XCTAssertEqual(held(300, none: true), .waits)
+    XCTAssertEqual(held(300, cut: true), .waits)
+    XCTAssertEqual(held(0, .off), .off)
+  }
   func testWhatIsWrongComesBeforeTheClock() {
     XCTAssertEqual(why(0, .off), .off)
     XCTAssertEqual(why(0, .broken), .broken)
@@ -139,6 +147,8 @@ final class LateTests: XCTestCase {
     XCTAssertEqual(FrameSums.shows(Now(path: "/signin", hasPaper: false)), .opening)
     XCTAssertEqual(FrameSums.shows(Now(path: "/signin", hasAny: false, hasPaper: false)), .opening)
     XCTAssertEqual(FrameSums.shows(Now(path: "/signin", hasWayIn: true, hasPaper: false)), .wayIn)
+    // (somebody who’s in already has an ordinary page there, by the name it has for the app: app/src/native/stand-in.ts)
+    XCTAssertEqual(FrameSums.shows(Now(path: "/signin/")), .pages)
     for path in ["/welcome", "/welcome/back", "/join", "/recover"] {
       XCTAssertEqual(FrameSums.shows(Now(path: path, hasPaper: false)), .pages, "\(path) is read, and it’s on its way")
       XCTAssertEqual(FrameSums.shows(Now(path: path, hasPaper: false, isNone: true)), .opening, "\(path): what they need to go on is on its way")

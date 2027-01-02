@@ -28,12 +28,15 @@ import { FILES, LETTERS, atSaid, canEdit, copied, couldBe, first, isOut, moved, 
 import type { TalkingProps } from './chat.tsx';
 import type { ChatIn } from './chat-paper.ts';
 import { ATONCE, around, awayChat, carried, findPaper, further, joined, nearer, noChat, noticeOf, opensOf, pickFrom, pickPaper, trayPart, windowOf, type Going, type Notice, type Reach } from './deep-chat.ts';
+import { isShut } from './locks.ts';
 import type { Does, MakerProps } from './made.ts';
 import type { Part } from './paper.ts';
 import { sendPic } from './run.tsx';
-import { sheet } from './till.tsx';
+import { sheet as over_ } from './till.tsx';
 import { chooseHere, picOf, tried, usePaper, useShellSaid } from './wires.tsx';
 
+/** A sheet over a chat. None opens once Chats are locked on this iPhone (./locks.ts), whatever asked for it: what a chat's made of would be in it. (One that's open goes as they go somewhere else: ./till.tsx) */
+const sheet: typeof over_ = (made) => { if (!isShut('chats')) over_(made); };
 /** What a chat's own page is told by this one: that it's all there, and what's said of chats not being reached. */
 export interface Deeper { notes: Part[]; does: Does }
 
@@ -101,13 +104,14 @@ export function useDeep(deeper: Deeper | undefined, o: On): Deep | undefined {
     try { await later(id, { t, ...(re ? { re } : {}), ...(put_.length ? { files: put_ } : {}), ...(at.length ? { at } : {}) }, due); await keep(id, { t: '' }).catch(() => {}); void own.keeps('').catch(() => {}); pass(`It’ll go ${/^\d\d:/.test(done) ? 'at ' : ''}${done}`); } catch (e) { pass(failed(e).message); setFiles(put_); now.current = put_; names.current = at; fills(t); void own.keeps(t).catch(() => {}); } });
   const [smalls, know] = useState<ReadonlyMap<string, Small>>(new Map()), made = useRef(new Set<string>()).current;
   // (one at a time: ten large photos open at once are more than a phone has room for)
-  useEffect(() => { let on = true; void (async () => { for (const p of all) { if (made.has(p.id) || !on) continue; made.add(p.id); const s = await smallOf(p); if (s.src) sendPic(`put:${p.id}`, s.src); know((was) => new Map([...was, [p.id, s]])); } })(); return () => { on = false; }; }, [all.map((p) => p.id).join()]);
+  // (and none of them's the app's to have while Chats are locked)
+  const locked = isShut('chats'); useEffect(() => { if (locked) return; let on = true; void (async () => { for (const p of all) { if (made.has(p.id) || !on) continue; made.add(p.id); const s = await smallOf(p); if (isShut('chats')) { made.delete(p.id); return; } if (s.src) sendPic(`put:${p.id}`, s.src); know((was) => new Map([...was, [p.id, s]])); } })(); return () => { on = false; }; }, [all.map((p) => p.id).join(), locked]);
 
   /* ---- what's wrong ---- */
   const lift = useDoing(), again = useDoing(), [same, still] = useState(false), notice = deeper ? noticeOf(chat, talk.who, { bare: !talk.older && !lines.some((l) => !l.happened), blocked: o.blocked, late: o.late, online: online.value, busy: !!lift.busy || !!again.busy, same }) : undefined, wrong = (lift.error ?? again.error)?.message; useEffect(() => { if (wrong) pass(wrong); }, [wrong]);
 
   /* ---- what came after the address ---- */
-  const ready = !!deeper && !o.opening && o.shows, line = aim && lines.find((l) => l.id === aim), begun = useRef(''), here = spot ? `${at}?at=${encodeURIComponent(spot)}` : at;
+  const ready = !!deeper && !o.opening && o.shows && !locked, line = aim && lines.find((l) => l.id === aim), begun = useRef(''), here = spot ? `${at}?at=${encodeURIComponent(spot)}` : at;
   useEffect(() => { if (!ready || !query.say || notice) return; const t = joined(own.text(), query.say); fills(t); void own.keeps(t).catch(() => {}); go(here, { replace: true }); }, [ready, query.say]);
   useEffect(() => { if (!ready || !query.whole) return; const t = setTimeout(() => go(here, { replace: true }), 2500); return () => clearTimeout(t); }, [ready, query.whole]);
   const edits = (of: Line) => sheet((shut) => <ChangeWords of={{ t: of.body?.t ?? '', at: of.body?.at }} title="Change what you said" onSave={(what) => edit(of.id, what)} onClose={shut} />);
@@ -125,7 +129,7 @@ export function useDeep(deeper: Deeper | undefined, o: On): Deep | undefined {
     'send:event': card('event'), 'send:times': card('times'), 'send:note': card('note'), 'send:place': card('place'), 'send:later': over((shut) => <PickWhen onPick={sendAt} onClose={shut} />), 'send:move': (v = '') => set(carried(now.current, v)) };
   for (const p of chat.people) { if (p.keyChanged) does[`check:${p.account}`] = over((shut) => <Safety account={p.account} onClose={shut} />); } for (const p of talk.who.unknown) does[`who:report:${p.account}`] = report(p.account);
   for (const p of all) { does[`send:out:${p.id}`] = () => set(now.current.filter((x) => x.id !== p.id)); does[`send:asfile:${p.id}`] = () => change(p.id, { kind: 'file', once: undefined, alt: undefined }); does[`send:keep:${p.id}`] = () => change(p.id, { once: p.once ? undefined : true }); does[`send:say:${p.id}`] = over((shut) => <Describe of={p} src={smalls.get(p.id)?.src} onClose={(alt) => { shut(); if (alt !== (p.alt ?? '')) change(p.id, { alt: alt || undefined }); }} />); }
-  for (const l of lines.slice(shown.from, shown.to)) { if (opensOf(l)) does[`open:${l.id}`] = () => opens(l); if (l.can.mark) does[`emoji:${l.id}`] = over((shut) => <EmojiPick onPick={(r) => { shut(); void tried(() => mark(l.id, { r })); }} onClose={shut} />); }
+  for (const l of lines.slice(shown.from, shown.to)) { if (opensOf(l)) does[`open:${l.id}`] = () => opens(l); if (l.can.mark && !notice) does[`emoji:${l.id}`] = over((shut) => <EmojiPick onPick={(r) => { shut(); void tried(() => mark(l.id, { r })); }} onClose={shut} />); }
   // (the words are taken as they were last told: a name's put where the @ was)
   for (const p of people) does[`name:${p.account}`] = () => { const was = own.text(), from = could!.from, said = `@${calledIn(chat.people, p.account) ?? first(p.name)}`, t = `${was.slice(0, from)}${said} ${was.slice(from + 1 + could!.q.length).replace(/^ /, '')}`; names.current = [...moved(names.current, was, t), { who: p.account, from, to: from + said.length }].sort((a, b) => a.from - b.from); ask(null); fills(t); void own.keeps(t).catch(() => {}); };
   const sends = all.map((p): Going => { const s = smalls.get(p.id), secs = p.secs ?? s?.secs; return { id: p.id, kind: p.kind, ...(p.name ? { name: p.name } : {}), ...(p.alt ? { alt: p.alt } : {}), ...(p.once ? { once: true } : {}), ...(secs ? { secs } : {}), ...(s?.src ? { pic: true } : {}), ...(s?.bad ? { bad: true } : {}) }; });

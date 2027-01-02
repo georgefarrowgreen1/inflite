@@ -1,0 +1,24 @@
+// Looking for someone, or for something that was said, from People, for an app with the rebuilt pages to draw. It looks where the web's does (Find in ../screens/people.tsx), by the same questions: everyone's names, chats on this phone, and mail.
+// What's on it is in ./people-paper.ts. While chats or mail are locked here neither is looked in, and that's said.
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { live, rows, searchChats, pictureOf } from '../chat.ts'; import { home } from '../chat/home.ts'; import { online, useRoute } from '../data.ts';
+import { useBlocked } from '../parts/chats-here.tsx'; import { faceOf } from '../parts/faces.ts'; import { foundAs } from '../parts/mail.ts'; import { useMailAccess, useMayMail } from '../parts/mail-access.ts'; import { useNow } from '../parts/now.ts'; import { useSettled } from '../parts/pick.tsx';
+import { chatHref, chatsNamed, conversations, letterSaid, lookingBackSaid, type SearchHit } from '../parts/talk.ts'; import { useWhose } from '../parts/whose.ts'; import { ago } from '../parts/words.ts'; import { facesOf, useLookingBack } from '../screens/people.tsx';
+import { shutAreas } from './locks.ts'; import type { MakerProps } from './made.ts'; import { findPaper } from './people-paper.ts'; import type { KeptFound } from './parts-kept.ts'; import { wordsFound } from './search-paper.ts'; import { picOf, usePaper, useShellSaid } from './wires.tsx';
+
+export function PeopleFind({ at, query, say }: MakerProps) {
+  const [q, type] = useState(query.find ?? ''), s = useSettled(q.trim()), on = s.length > 1, word = s.toLowerCase(), clock = useNow(), hasMail = useMailAccess().may === true, shut = shutAreas().filter((a) => a === 'chats' || a === 'mail' && hasMail), mails = useMayMail() && !shut.includes('mail'), here = home.value === 'here', whose = useWhose(), shell = useShellSaid(at), blocked = useBlocked(), back = useLookingBack(here);
+  useEffect(() => { if (query.find !== undefined) type(query.find); }, [query.find]);
+  const all = useRoute('people.list', {}).data?.people ?? [], people = useRoute('people.list', on ? { query: { q: s } } : null, { keep: false, hold: true }), recent = useRoute('mail.list', mails ? { query: { limit: 50 } } : null), mail = useRoute('mail.list', on && mails ? { query: { q: s, limit: 10 } } : null, { keep: false, hold: true }), [said, set] = useState<{ q: string; hits: SearchHit[] } | null>(null);
+  // (looked through again as chats open or lock, and as older ones come)
+  useEffect(() => { if (!on) return set(null); let still = true; void searchChats(s).then((hits) => { if (still) set({ q: s, hits }); }); return () => { still = false; }; }, [s, live.value, back]);
+  const talks = useMemo(() => conversations(rows.value ?? [], recent.data?.threads ?? [], all, whose.emails, clock, blocked), [rows.value, recent.data, all, whose.emails, clock.now, clock.zone, blocked]), face = facesOf(all, whose), pic = (id: string, name: string, src: string | undefined) => { const p = picOf(src); return { face: { id, name, ...(p ? { pic: p } : {}) } }; };
+  // (everyone's name is on this phone, so those are found with no connection, or while InFlite's looking further; and someone may be in a chat and nowhere else)
+  const found = !on ? [] : here && (!people.data || people.stale) ? all.filter((p) => p.name.toLowerCase().includes(word)) : people.data?.people ?? [], groups = !on ? [] : here ? chatsNamed(talks, word, found) : talks.filter((t) => t.name.toLowerCase().includes(word) && t.group && t.via === 'chat'), hits = on && !shut.includes('chats') ? said?.hits ?? [] : [], threads = on && mails ? mail.data?.threads ?? [] : [];
+  usePaper(say, findPaper({
+    at, q, s, on, busy: on && (s !== q.trim() || people.waiting || mail.waiting || here && live.value && said?.q !== s), notes: shell, shut, groups, people: found, here, back: lookingBackSaid(back), away: !online.value, wrong: on && mails && mail.error && !mail.data && online.value ? mail.error.message : '', face: (t) => picOf(face(t)), photo: (account) => picOf(faceOf(account)),
+    chats: hits.map((h): KeptFound => { const r = rows.value?.find((x) => x.id === h.chatId), line = talks.find((x) => x.chat?.id === h.chatId), name = line?.name ?? r?.name ?? h.title; return { id: `chat:${h.token}`, title: name, ...(h.sub ? { words: wordsFound(h.sub, s) } : {}), end: ago(h.at, clock.now, clock.zone), ...pic(line?.key ?? h.chatId, name, face(line) ?? pictureOf(r?.avatar)), href: chatHref(h.chatId, r?.kind === 'group', h.msg) }; }),
+    mail: threads.map((t): KeptFound => { const { from } = foundAs(t); return { id: `mail:${t.id}`, title: from, words: wordsFound(letterSaid(t, 'No subject'), s), end: ago(t.at, clock.now, clock.zone), ...(t.wary ? { glyph: 'alert' } : pic(whose.of(t.address)?.id ?? (t.address || t.id), from, whose.face(t))), href: `/people/mail/${encodeURIComponent(t.id)}` }; }),
+  }), { find: (v) => type(v ?? '') });
+  return null;
+}

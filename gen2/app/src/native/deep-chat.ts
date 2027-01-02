@@ -107,4 +107,4 @@ export { canEdit };
 /** Round one message: it, with some of what's after it, and as much before as there's room for. */
 export function around(lines: readonly Line[], id: string): Reach { const i = lines.findIndex((l) => l.id === id || l.was === id), to = i < 0 ? lines.length : endWith(lines, i, i + 1 + ATONCE.step / 2, ATONCE.step); return to >= lines.length ? { most: ATONCE.step } : { most: ATONCE.step, end: lines[to - 1]!.id }; }
 /** One after the other, on a line of its own, unless it's there already: what a link puts in the box never takes the place of what's being written. */
-export const joined = (was: string, more: string): string => !was.trim() ? more : was.trim() === more.trim() ? was : `${was}\n${more}`;
+export const joined = (was: string, more: string): string => !was.trim() ? more : `\n${was.trim()}\n`.includes(`\n${more.trim()}\n`) ? was : `${was}\n${more}`;

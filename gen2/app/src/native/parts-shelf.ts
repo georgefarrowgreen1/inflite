@@ -33,13 +33,42 @@ export interface ShelfMail {
 export interface ShelfMoney {
   value: string; /** always there: “left this month” */ says: string; /** both, for whoever's listening */ about: string;
   /** as Money in ./parts-rooms.ts has them: one for each day so far, how high from 0 to 1; none where the month isn't known whole */ days: { label: string; value: string; part: number }[]; long: number; last?: number; zero?: number; /** late ones first, six at most */ bills: Due[];
-  /** where it went, largest first and what's left of it last (`other`, in grey): two to four. `part`s add up to 1. Only where it's known */ spent?: { id: string; label: string; value: string; part: number }[];
+  /** where it went, largest first and what's left of it last (`other`, in grey): two to four. `part`s add up to 1. Only where it's known */ spent?: { id: string; label: string; value: string; part: number; /** (with `more` only) its colour, 0 to .7; not there is grey */ ink?: number }[];
+  /** (only where `purses()`: ./here.ts) what can be tapped, tried and turned to. With it, `days`, `long`, `last`, `bills`, `value` and `says` are from one pay to the next, and `days` and `long` may be as many as 50 */ more?: ShelfPurse;
 }
+/** What Money has more of, for an app whose `can.purse` is there. Each part is sound by itself: the app leaves out one that isn't, and the rest of Money stays. What's chosen there (a colour, a cost, the year) is its own and is never told to the page. */
+export interface ShelfPurse {
+  /** every day there's a `days` for: “22 December” */ dates: string[];
+  /** the same ids as `spent`, in its order */ sorts?: ShelfSort[];
+  try?: ShelfTry; year?: ShelfYear;
+  /** the one thing offered or asked, under the bills: two buttons at most, the first gold */ offer?: { text: string; then?: string; acts: Act[] };
+  /** quiet lines after Try a cost and The year, four at most */ rows?: { id: string; title: string; text: string; amount?: string; href?: string; act?: Act }[];
+}
+/** One colour of the strip, tapped. */
+export interface ShelfSort {
+  id: string; /** 0 to .7; not there is grey */ ink?: number; value: string; /** “on food, £24 less than usual” */ says: string; about: string;
+  /** its own line, as far as payments have been seen, which may be a day or three short of Money's own. It and `was` are on one scale, 0 to 1 */ days: number[]; /** one for each of `days`: “£265 by 21 December” */ at: string[]; was?: number[]; wasName?: string;
+  /** six at most; pressed with `sort:<id>` */ rows: { id: string; title: string; when: string; amount: string }[]; more?: { title: string; href: string }; /** “Sorted from names. Tap one to change it.” */ note?: string;
+}
+/** A cost, tried: what it would leave a day. */
+export interface ShelfTry {
+  act: string; /** a day to a place from today to the day before payday */ days: string[]; /** which step it opens at */ from: number;
+  /** a step at a time, 30 at most */ costs: { cost: string; day: string; says: string; is: 'easy' | 'just' | 'tight' | 'over' | 'plain'; /** how high the dotted line ends, on the line's own scale; below 0 is under nothing, -1 at the least */ end: number; title: string; /** `wait` is said of it, and not `or` */ wait?: true }[];
+  wait: string; or: string; /** what it goes by, where there's no balance to check it with */ note?: string; /** Remind me then, and Never mind */ acts: [Act, Act];
+}
+export interface ShelfYear {
+  value: string; says: string; about: string; /** which of `months` is this one */ now: number; /** “The year”, “£1,750 kept so far” */ row: { title: string; text: string }; /** “Back to December” */ back: string;
+  /** twelve at most */ months: { id: string; short: string; /** -1 to 1; null is a gap */ part: number | null; title: string; text: string; going?: true; partly?: true }[];
+  /** under it: bills a good way off, and any that's gone up. Five at most */ ahead?: { id: string; title: string; says: string; amount: string; href?: string }[]; by?: { text: string; acts: Act[] };
+}
+/** What their files take up, and of what: two to four, whose `part`s add up to 1. */
+export interface ShelfSpace { value: string; says: string; sorts?: { id: string; label: string; value: string; part: number; ink?: number }[] }
 export interface ShelfFiles {
   /** what isn't in a folder, newest first, ten at most: one at least. `is`: “PDF, 240 KB” */ items: { id: string; title: string; /** not there only as the app has kept it (./shelf-kept.ts), where it isn't known to be so all day */ when?: string; is?: string; glyph: string; pic?: string; sort: 'paper' | 'picture' | 'other'; href: string }[];
   /** what runs out, soonest first: “Expires in March, in Papers” */ ends: { id: string; title: string; says: string; href: string }[];
   /** three at most. `two`: the newest things in it, the newest first; left out until it's known. `is`: a few letters for one that's no picture, “PDF” */ folders: { id: string; title: string; says: string; href: string; two?: { pic?: string; is?: string }[] }[];
   /** under three files, the gold button */ act?: Act;
+  /** (only where `purses()`) the room they take */ space?: ShelfSpace;
 }
 export interface ShelfNotes {
   /** newest first, six at most: the first is the one that's large, with as much as 700 of its `words`; of the rest `words` is one line. `sealed`: it has its lock. `shut`: and it isn't open here, so nothing of it is in this paper */

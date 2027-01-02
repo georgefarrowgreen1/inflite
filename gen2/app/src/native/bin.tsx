@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from 'preact/hooks'; import { say as pas
 import { me, online, useRoute } from '../data.ts'; import { SORTS, backSaid, calledIn, inOrder, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, sortOf, together, type Gone, type Sort } from '../parts/bin.ts';
 import { useMayMail } from '../parts/may-mail.tsx'; import { useNow } from '../parts/now.ts'; import { useSettled } from '../parts/pick.tsx'; import { each, putBack } from '../parts/put-back.ts'; import { useSpaces } from '../parts/where.tsx'; import { count } from '../parts/words.ts'; import { go } from '../router.ts';
 import { EmptySheet, OneSheet, SureSheet, areas, forGood, isMine, its, letters, opensAt, things } from '../screens/library/bin.tsx';
-import { backId, binPaper, openId } from './bin-paper.ts'; import { missing, older } from './bits.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, sheet, tried, usePages, usePaper, useShellSaid } from './wires.tsx';
+import { backId, binPaper, openId } from './bin-paper.ts'; import { missing, older } from './bits.ts'; import { asksMore, whole } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, sheet, tried, usePages, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => { const { kind, ...rest } = p.query; return !me.value || Object.keys(rest).length || kind !== undefined && !sortOf(kind) ? <Not say={p.say} wait={false} /> : <All key={kind ?? ''} {...p} />; };
+const Page: Maker = (p) => { const { kind, ...rest } = p.query; const odd = kind !== undefined && !sortOf(kind); return !me.value || asksMore(rest) || odd && !whole() ? <Not say={p.say} wait={false} /> : <All key={odd ? '' : kind ?? ''} {...p} />; };
 export default Page;
 type Things = AnswerOf<'bin.list'>; type Letters = AnswerOf<'mail.list'>;
 /** How long one part of it's waited for before the other's shown without it. */

@@ -173,9 +173,9 @@ struct TalkHeld: View {
     let hold: TalkPart.Hold
     let look: Paper.Look
   }
-  /// As the page has it now, or nil when it’s gone from there.
+  /// As the page has it now, or nil when it’s gone from there, or been locked.
   private var its: Its? {
-    guard let open = holds.open, let paper = native.papers[open.path] else { return nil }
+    guard let open = holds.open, !Locks.shared.isShut(open.path), let paper = native.papers[open.path] else { return nil }
     for part in paper.parts {
       guard case .talk(let talk) = part.what, let hold = talk.hold, let said = talk.items.first(where: { $0.id == open.id }) else { continue }
       return Its(said: holds.now(said, hold), hold: hold, look: paper.look == .plain ? .plain : .strip)

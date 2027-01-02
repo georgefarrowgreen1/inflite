@@ -5,6 +5,7 @@ import { sortOf } from '../parts/facts.ts';
 import { hrefOf, glyphOf } from '../parts/kinds.ts';
 import { boxHref, plain, shortName, siteIn, unreadLeft, type Row as Letter } from '../parts/mail.ts';
 import { plainOf, withoutInside } from '../parts/note.ts';
+import type { KeptFile } from '../parts/room-parts.ts';
 import { proved } from '../parts/talk.ts';
 import { partsIn, type Trip } from '../parts/trip.ts';
 import { addDays, ago, count, dateName, dayAt, dayShort, daysFrom, daysName, listOf, money, sizeName, weekdayName, within } from '../parts/words.ts';
@@ -16,10 +17,12 @@ import { LOCKED, lockedSaid, openAct } from './locks.ts';
 import { leftBy } from './money-paper.ts';
 import type { Act, Paper, Part } from './paper.ts';
 import type { Due } from './parts-rooms.ts';
-import { SHELF_IDS, type ShelfAll, type ShelfDoor, type ShelfFace, type ShelfFiles, type ShelfId, type ShelfLists, type ShelfMail, type ShelfMoney, type ShelfNotes, type ShelfParts, type ShelfTrips } from './parts-shelf.ts';
+import { SHELF_IDS, type ShelfAll, type ShelfDoor, type ShelfFace, type ShelfFiles, type ShelfId, type ShelfLists, type ShelfMail, type ShelfMoney, type ShelfNotes, type ShelfParts, type ShelfPurse, type ShelfTrips } from './parts-shelf.ts';
+import { shares } from './purse-paper.ts';
 import { clip, headline, monthLine, postRow, type PostIn, type PurseIn } from './rooms-paper.ts';
 import { hush, hushed, hushIn } from './shelf-hush.ts';
 import { tripLine, tripStops } from './shelf-trip.ts';
+import { endsOf, spaceOf, type Room } from './space-sums.ts';
 
 /** What one of the pages is out of: what's there, nothing (and whether that's because it couldn't be read, or has never been read here and there's no connection), or not known yet. */
 export type Known<T> = { is: T } | { none: 'empty' | 'lost' | 'away' | 'hidden' | /** on this iPhone, till it's opened (./locks.ts) */ 'locked' } | null;
@@ -27,9 +30,11 @@ export type Known<T> = { is: T } | { none: 'empty' | 'lost' | 'away' | 'hidden' 
 export type Thing = Kept & { updated: string };
 type Checks = NonNullable<ItemData['document']['checks']>;
 export interface MailIn extends PostIn { /** unread, in the half that isn't from people */ updates: number; /** what's in some of them, where it's been read here */ words: ReadonlyMap<string, string>; /** those that have been answered from here since they came: they're read, whatever the inbox last said */ answered: ReadonlySet<string> }
-export interface MoneyIn extends PurseIn { /** the month a day at a time, and where it went, where that's known (`monthOf`) */ month: MonthOf | null; /** what pays the first of its bills from here, in Money's own words */ pay?: string }
+export interface MoneyIn extends PurseIn { /** the month a day at a time, and where it went, where that's known (`monthOf`) */ month: MonthOf | null; /** what pays the first of its bills from here, in Money's own words */ pay?: string;
+  /** (only from its sums, ./purse-paper.ts: then `days`, `last`, `zero` and each bill's `at` are its own, and `month` is null) what's after it at the end of All's heading */ unit?: 'left' | 'over'; about?: string; spent?: ShelfMoney['spent']; /** what can be gone into, for an app that has it */ more?: ShelfPurse; /** (for one that hasn't) what would bring it up to date, said before its picture */ nudge?: Part }
 export interface FileLook { mime?: string; size?: number; pic?: string; /** when it came, for what's kept (./shelf-kept.ts) */ created?: string }
-export interface FilesIn { items: Thing[]; looks: ReadonlyMap<string, FileLook>; /** what's in a folder, by its id, once it's been opened to see */ inside: ReadonlyMap<string, Thing[]> }
+export interface FilesIn { items: Thing[]; looks: ReadonlyMap<string, FileLook>; /** what's in a folder, by its id, once it's been opened to see */ inside: ReadonlyMap<string, Thing[]>;
+  /** every file this device has, whichever folder it's in, and what those are called: not there till it's known to have them all, and then what runs out is by what was said of it, and not by the words in a list */ all?: { files: KeptFile[]; folders: ReadonlyMap<string, string> }; /** what they have room for, for an app that draws it */ room?: Room }
 export interface NotesIn { items: Thing[]; /** what's in each that's been read here; and of the sealed ones, only those that are open here */ words: ReadonlyMap<string, Pick<ItemData['document'], 'body' | 'checks'>> }
 export interface ListIn { x: Thing; /** its own lines, once it's been read */ checks?: Checks; /** to-dos that are on it as well, where they're known: `todosOf` */ todos?: { done: number; left: number } }
 export interface ListsIn { /** in the order they had as Library opened */ items: ListIn[]; /** ticked since they came, so it's still there: `<list>:<line>` */ held: ReadonlySet<string>; may: (space: string) => boolean }
@@ -97,13 +102,11 @@ function spentOf(sorts: MonthIn['sorts'], out: number, cash: (n: number) => stri
   const by = new Map<string, { label: string; out: number }>(); for (const s of sorts) { const label = clip(s.name, 40), id = label.toLowerCase(); if (!id || id === 'other') continue; const had = by.get(id); if (had) had.out += s.out; else by.set(id, { label, out: s.out }); }
   const all = [...by].map(([id, x]) => ({ id, ...x })).filter((x) => x.out > 0).sort((a, b) => b.out - a.out), known = all.reduce((n, x) => n + x.out, 0); if (!out || known > out || known * 2 < out) return;
   const top = all.slice(0, LAST), rest = out - top.reduce((n, x) => n + x.out, 0), rows = [...top, ...(rest ? [{ id: 'other', label: 'Other', out: rest }] : [])]; if (rows.length < 2) return;
-  // (in thousandths, and all of them come to a thousand: what's lost by leaving off the rest goes to whichever lost most)
-  const of = rows.map((x) => x.out * 1000 / out), whole = of.map(Math.floor), short = 1000 - whole.reduce((n, x) => n + x, 0), next = of.map((x, i) => [x - whole[i]!, i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, short); for (const [, i] of next) whole[i]!++;
-  return rows.map((x, i) => ({ id: x.id, label: x.label, value: cash(x.out), part: whole[i]! / 1000 }));
+  const parts = shares(rows.map((x) => x.out)); return rows.map((x, i) => ({ id: x.id, label: x.label, value: cash(x.out), part: parts[i]! }));
 }
 function moneyOf(m: MoneyIn): ShelfMoney {
-  const says = m.says ?? (m.over ? 'more out than in' : 'left this month'), k = m.month, bills: Due[] = m.bills.map(({ at: _, ...b }) => { const at = k?.at.get(b.id); return { ...b, title: clip(b.title, TITLE), ...(at === undefined ? {} : { at }) }; });
-  return { value: m.value, says, about: `${m.value} ${m.says ?? (m.over ? 'more out than in so far this month' : 'left this month')}`, days: k?.days ?? [], long: m.long, ...(k?.last === undefined ? {} : { last: k.last }), ...(k?.zero === undefined ? {} : { zero: k.zero }), bills: [...bills.filter((b) => b.late), ...bills.filter((b) => !b.late)].slice(0, BILLS), ...(k?.spent ? { spent: k.spent } : {}) };
+  const says = m.says ?? (m.over ? 'more out than in' : 'left this month'), own = m.unit ? m : undefined, k = own ?? m.month, spent = own ? own.spent : m.month?.spent, bills: Due[] = m.bills.map(({ at: its, ...b }) => { const at = own ? its : m.month?.at.get(b.id); return { ...b, title: clip(b.title, TITLE), ...(at === undefined ? {} : { at }) }; });
+  return { value: m.value, says, about: m.about ?? `${m.value} ${m.says ?? (m.over ? 'more out than in so far this month' : 'left this month')}`, days: k?.days ?? [], long: m.long, ...(k?.last === undefined ? {} : { last: k.last }), ...(k?.zero === undefined ? {} : { zero: k.zero }), bills: [...bills.filter((b) => b.late), ...bills.filter((b) => !b.late)].slice(0, BILLS), ...(spent ? { spent } : {}), ...(m.more ? { more: m.more } : {}) };
 }
 
 /* ---- letters ---- */
@@ -146,9 +149,9 @@ export const coversOf = (all: Thing[]): Thing[] => all.filter((x) => x.kind === 
 export const foldersOf = (all: Thing[]): Thing[] => all.filter((x) => x.kind === 'folder').sort(byNewest).slice(0, FOLDERS);
 function filesOf(f: FilesIn, o: ShelfIn): { got: ShelfFiles | null; ends: ShelfFiles['ends']; folders: ShelfFiles['folders']; any: boolean } {
   const folders = foldersOf(f.items), runs = [...f.items.map((x) => ({ x, in: '' })), ...folders.flatMap((d) => (f.inside.get(d.id) ?? []).map((x) => ({ x, in: named(d, o, 'Sealed folder') })))].filter(({ x }) => !x.sealed && x.kind !== 'folder' && /^Expire/.test(x.detail ?? ''));
-  const ends = [...new Map(runs.map((r) => [r.x.id, r])).values()].map((r) => ({ ...r, on: dayIn(r.x.detail, o.today) ?? '9' })).sort((a, b) => a.on < b.on ? -1 : a.on > b.on ? 1 : 0).slice(0, ENDS).map(({ x, in: at }) => ({ id: x.id, title: named(x, o), says: clip(`${x.detail}${at ? `, in ${at}` : ''}`, SAID), href: hrefOf(x) }));
+  const called = new Map(folders.map((d) => [d.id, named(d, o, 'Sealed folder')])), ends = f.all ? endsOf(f.all.files, { today: o.today, inside: (id) => called.get(id) ?? f.all!.folders.get(id), href: (id) => hrefOf({ id, type: 'document', kind: 'file' }) }) : [...new Map(runs.map((r) => [r.x.id, r])).values()].map((r) => ({ ...r, on: dayIn(r.x.detail, o.today) ?? '9' })).sort((a, b) => a.on < b.on ? -1 : a.on > b.on ? 1 : 0).slice(0, ENDS).map(({ x, in: at }) => ({ id: x.id, title: named(x, o), says: clip(`${x.detail}${at ? `, in ${at}` : ''}`, SAID), href: hrefOf(x) }));
   const items = coversOf(f.items), few = !o.guest && items.length < 3, had = folders.map((d) => { const two = f.inside.get(d.id)?.slice(0, 2).map((x) => lettersFor(x, f.looks.get(x.id))); return { id: d.id, title: named(d, o, 'Sealed folder'), says: d.detail || 'Folder', href: hrefOf(d), ...(two ? { two } : {}) }; });
-  return { ends, folders: had, any: f.items.length > 0, got: !items.length ? null : { items: items.map((x) => { const look = f.looks.get(x.id), its = fileIs(x, look); return { id: x.id, title: named(x, o), when: ago(x.updated, o.now_, o.zone), ...(its.is ? { is: its.is } : {}), glyph: its.sort === 'picture' ? 'picture' : glyphOf(x), ...(look?.pic && its.sort === 'picture' ? { pic: look.pic } : {}), sort: its.sort, href: hrefOf(x) }; }), ends, folders: had, ...(few ? { act: go('add:files', 'Scan or add') } : {}) } };
+  return { ends, folders: had, any: f.items.length > 0, got: !items.length ? null : { items: items.map((x) => { const look = f.looks.get(x.id), its = fileIs(x, look); return { id: x.id, title: named(x, o), when: ago(x.updated, o.now_, o.zone), ...(its.is ? { is: its.is } : {}), glyph: its.sort === 'picture' ? 'picture' : glyphOf(x), ...(look?.pic && its.sort === 'picture' ? { pic: look.pic } : {}), sort: its.sort, href: hrefOf(x) }; }), ends, folders: had, ...(few ? { act: go('add:files', 'Scan or add') } : {}), ...(f.room && !o.guest ? { space: spaceOf(f.all?.files, f.room) } : {}) } };
 }
 
 /* ---- notes ---- */
@@ -241,11 +244,11 @@ function paperOf(o: ShelfIn): Omit<Paper, 'at'> {
   const ready = (!o.mail || isKnown(o.post)) && isKnown(o.purse), about = now?.ask ? 'ask' : o.mail && !o.post ? undefined : due ? 'bill' : !o.purse ? undefined : now?.unread ? 'mail' : ready ? 'quiet' : 'lost', gap: None | undefined = about === 'quiet' && shut.length ? { title: lockedSaid(shut) } : about !== 'lost' ? undefined : o.mail && !isKnown(o.post) ? noneOf('mail', why(o.post)!, o.guest) : noneOf('money', why(o.purse)!, o.guest);
   const title = !about ? undefined : gap ? gap.title : headline({ post: now && { ...post!, ...now, rows: now.rows.filter((r) => !isOdd(r)) }, purse: purse ?? null, ready });
   const one = now?.unread === 1 && now.rows.find((r) => r.unread), wrote = one && !isOdd(one) ? letters!.faces.find((f) => f.href === postRow(one, post!).href)?.says : undefined, dueId = due?.id.replace(/^bill:/, '');
-  const text = about === 'ask' ? now!.ask!.says : about === 'bill' ? `${due!.amount}, ${due!.when.toLowerCase()}` : about === 'mail' ? wrote || (fromOf(post!) ? `From ${fromOf(post!)}` : '') : gap?.text ?? '';
+  const text = about === 'ask' ? now!.ask!.says : about === 'bill' ? `${due!.amount}, ${due!.when.charAt(0).toLowerCase()}${due!.when.slice(1)}` : about === 'mail' ? wrote || (fromOf(post!) ? `From ${fromOf(post!)}` : '') : gap?.text ?? '';
   const acts: Act[] = about === 'ask' ? letters!.faces[0]!.acts : about === 'bill' ? [...(purse!.pay ? [go(`pay:${dueId}`, purse!.pay)] : []), { id: `open:${dueId}`, label: 'Open it', href: due!.href, ...(purse!.pay ? {} : { kind: 'go' as const }) }] : gap?.acts ?? [], news = about === 'bill' && letters?.unread ? letters.unread : 0;
   const all: ShelfAll = {
     ...(title ? { title: clip(title, TITLE), ...(text ? { text: clip(text, about === 'mail' ? LETTER : SAID) } : {}), ...(about === 'ask' && now!.ask!.then ? { then: clip(now!.ask!.then, SAID) } : {}), ...(about === 'ask' || about === 'bill' ? { lit: true as const } : {}), ...(acts.length ? { acts } : {}) } : {}),
-    ...(cash ? { money: { value: cash.value, unit: purse!.says ? 'to pay' : purse!.over ? 'over' : 'left' } } : hidden ? { money: { value: 'Hidden' } } : {}), ...(fileSaid ? { files: { end: fileSaid } } : {}), top: o.pinned.slice(0, TOP).map((x) => ({ id: x.id, title: named(x, o), href: hrefOf(x), ...(x.sealed ? { sealed: true as const } : {}) })),
+    ...(cash ? { money: { value: cash.value, unit: purse!.unit ?? (purse!.says ? 'to pay' : purse!.over ? 'over' : 'left') } } : hidden ? { money: { value: 'Hidden' } } : {}), ...(fileSaid ? { files: { end: fileSaid } } : {}), top: o.pinned.slice(0, TOP).map((x) => ({ id: x.id, title: named(x, o), href: hrefOf(x), ...(x.sealed ? { sealed: true as const } : {}) })),
     lines: [...(news ? [{ to: 'mail' as const, title: fromOf(post!) || 'New letters', text: 'Mail', value: String(news), unit: 'new' }] : []), ...(jots ? [{ to: 'notes' as const, title: jots.items[0]!.title, text: `Notes, ${within(jots.items[0]!.when!)}` }] : []), ...(l ? [{ to: 'lists' as const, title: l.title, text: 'Lists', ...(!l.of ? {} : l.done < l.of ? { value: String(l.of - l.done), unit: 'left' } : { value: 'Done' }) }] : []),
       ...(trip ? [{ to: 'trips' as const, title: trip.name, text: 'Trips', ...(trip.value ? { value: trip.value, ...(/^\d/.test(trip.value) ? { unit: trip.value === '1' ? 'day' : 'days' } : {}) } : {}) }] : [])],
   };
@@ -259,7 +262,7 @@ function paperOf(o: ShelfIn): Omit<Paper, 'at'> {
   const parts = [
     { id: 'all', k: 'shelfAll' as const, label: 'All', says: bare ? 'All, nothing’s kept here yet' : all.title ? `All, ${all.title}` : 'All', ...asOn(o.now, 'all'), ...(bare ? { none: { title: 'Nothing’s kept here yet', text: 'Notes, lists, files and trips live here. Add one with +.' } } : { got: all }), doors: waysAt('all', o.guest), add: addOn('all', o.guest) },
     ...(o.mail ? [page('mail', 'shelfMail', o.post, letters, [letters?.unread ? `${letters.unread.toLocaleString('en-GB')} new` : letters?.quiet ? 'nothing new' : '', ask].filter(Boolean).join(', '), [...(post?.updates ? [{ id: 'updates', title: 'Updates', text: `${post.updates.toLocaleString('en-GB')} unread`, href: boxHref('updates') }] : []), ...waysAt('mail', o.guest)], now?.unread ? { title: now.unread === 1 ? 'One new letter' : `${now.unread.toLocaleString('en-GB')} new letters`, text: 'More than is listed here yet.', acts: [go('open:mail', 'Open Mail', '/mail')], says: `${now.unread.toLocaleString('en-GB')} new` } : used ? { title: 'You’re up to date', text: 'New mail comes here. What you’ve dealt with is in Archive.', acts: [EMPTY.mail[2]], says: 'nothing new' } : undefined)] : []),
-    page('money', 'shelfMoney', o.purse, cash, cash?.about, waysAt('money', o.guest), o.banked ? { title: 'Nothing this month', text: 'What comes in, goes out or is due will be here.', acts: [EMPTY.money[2]], says: 'nothing this month' } : undefined),
+    { ...page('money', 'shelfMoney', o.purse, cash, cash?.about, waysAt('money', o.guest), o.banked ? { title: 'Nothing this month', text: 'What comes in, goes out or is due will be here.', acts: [EMPTY.money[2]], says: 'nothing this month' } : undefined), ...(purse?.nudge ? { now: [purse.nudge] } : {}) },
     { ...page('files', 'shelfFiles', o.files, files, fileSaid || undefined, [...(files || !sheets ? [] : [...sheets.folders.map(({ id, title: t, says, href }) => ({ id, title: t, text: says, href })), ...sheets.ends.map(({ id, title: t, says, href }) => ({ id, title: t, text: says, href }))]), ...waysAt('files', o.guest)], sheets?.any ? { title: sheets.folders.length ? 'Your files are in folders' : 'Your files are sealed', ...(o.guest ? {} : { acts: [EMPTY.files[2]] }), says: sheets.folders.length ? 'all in folders' : 'sealed' } : undefined), ...asOn(o.now, 'files') },
     page('notes', 'shelfNotes', o.jots, jots, jots?.items[0]!.title, waysAt('notes', o.guest)),
     page('lists', 'shelfLists', o.lists, lists, !l ? undefined : l.of && l.done === l.of ? 'all done' : `${l.title}, ${l.left!.toLowerCase()}`, waysAt('lists', o.guest)),

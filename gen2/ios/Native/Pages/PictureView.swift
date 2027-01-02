@@ -10,6 +10,8 @@ struct WholeOver: ViewModifier {
   /// It stays under a sheet that’s opened from it.
   @State private var held: Paper?
   private var isOther: Bool { covers && native.over?.wholeScreen == nil }
+  /// What it’s over is locked, and so is it: it isn’t there at all, or it’d be over what says so and opens it.
+  private var isSeen: Bool { held != nil && covers && !Locks.shared.isShut(native.path) }
   private func waits() {
     Task { @MainActor in
       try? await Task.sleep(for: .milliseconds(700))
@@ -19,9 +21,9 @@ struct WholeOver: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .accessibilityHidden(held != nil && covers)
+      .accessibilityHidden(true, isEnabled: isSeen)
       .overlay {
-        if let held, covers {
+        if let held, isSeen {
           ZStack { if native.stale.contains(NativePaths.over) { Color.black.ignoresSafeArea() } else { WholeScreen(paper: held) } }
             .transition(.opacity)
         }
@@ -139,7 +141,7 @@ struct PictureView: View {
         ForEach(part.items) { its in
           PictureLeaf(id: id, item: its, isOn: its.id == on, once: part.once == true, tapped: { isBare.toggle() }, near: { if its.id == on { isNear = $0 } })
             .frame(width: size.width, height: size.height)
-            .accessibilityHidden(its.id != item.id)
+            .accessibilityHidden(true, isEnabled: its.id != item.id)
         }
       }
       .scrollTargetLayout()
@@ -274,7 +276,7 @@ private struct PictureOne: View {
   }
 }
 
-/// On its way: it says so once it’s late, and can be asked for again once it’s very late.
+/// On its way: it says so once it’s late, and can be asked for again once it’s very late. What was let go of as something was locked is counted from when that’s opened, as it’s only then that the page can bring it.
 struct WholeWait: View {
   let again: (() -> Void)?
   @State private var late = 0
@@ -286,7 +288,8 @@ struct WholeWait: View {
       if late > 1, let again { Button("Try again", action: again).font(.body.weight(.semibold)).foregroundStyle(Glow.words).frame(minWidth: 44, minHeight: 44) }
     }
     .frame(maxWidth: .infinity, minHeight: 120)
-    .task {
+    .task(id: Locks.shared.opened.times) {
+      late = 0
       try? await Task.sleep(for: .seconds(1.5))
       if !Task.isCancelled { late = 1 }
       try? await Task.sleep(for: .seconds(10.5))
@@ -411,7 +414,8 @@ struct FilmView: UIViewControllerRepresentable {
   func makeUIViewController(context: Context) -> AVPlayerViewController {
     let its = AVPlayerViewController()
     its.view.backgroundColor = .clear
-    its.allowsPictureInPicturePlayback = !isOnce
+    // (nor one from somewhere that’s ever locked: in a small window it’d go on playing over other apps, once what it’s from was shut)
+    its.allowsPictureInPicturePlayback = !isOnce && LockArea.of(path: Native.shared.path).isDisjoint(with: Locks.shared.state.on)
     its.updatesNowPlayingInfoCenter = false
     its.videoGravity = .resizeAspect
     return its

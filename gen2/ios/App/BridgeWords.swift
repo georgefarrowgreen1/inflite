@@ -436,6 +436,8 @@ struct HelloAnswer: Codable, Equatable {
     var locks: Bool?
     /// What’s over a ride in Astra is drawn here (`astra.glass`). Left out in an app from before.
     var glass: Bool?
+    /// Library’s Money can be gone into: a colour, a cost to try and the year, so the page tells it of each (Native/Sums/ShelfBits.swift). Left out where that’s off, and in an app from before.
+    var purse: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String

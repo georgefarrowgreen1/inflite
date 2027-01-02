@@ -1,5 +1,5 @@
 // The weather as the app has it (../src/native/weather-paper.ts): warnings first, then now, and the rest in the order they've put it in. A made-up place and forecast.
-import assert from 'node:assert/strict'; import { test } from 'node:test';
+import assert from 'node:assert/strict'; import { test } from 'node:test'; import { isPaper } from './native-good.ts';
 import { METRIC, type Fcast, type Hour } from '../src/parts/sky.ts'; import { addDays, dayAt, timeAt } from '../src/parts/words.ts';
 import { forSpot, viewOf, weatherPaper, type Asked } from '../src/native/weather-paper.ts'; import type { Part, Row } from '../src/native/paper.ts';
 const ZONE = 'Europe/London', NOW = Date.parse('2026-01-19T09:20:00Z'), D = '2026-01-19', iso = (h: number) => new Date(Date.parse('2026-01-19T09:00:00Z') + h * 36e5).toISOString();
@@ -45,4 +45,7 @@ test('from 14, where it is can be kept, taken off and made home from the corner,
 test('what’s kept is where’s being looked at, and never the last place, whose forecast is still shown while the next one’s on its way', () => {
   const whitby = { id: 'w', lat: 54.49, lon: -.61 }, york = { id: 'y', home: true, lat: 53.96, lon: -1.08 }, all = [whitby, york], keswick = { lat: 54.6, lon: -3.13 };
   assert.ok(!forSpot(whitby, keswick, all)); assert.ok(forSpot({ lat: 54.604, lon: -3.127 }, keswick, all)); assert.ok(forSpot(whitby, { place: 'w' }, all) && !forSpot(york, { place: 'w' }, all)); assert.ok(forSpot(york, null, all) && !forSpot(whitby, null, all)); assert.ok(forSpot(whitby, null, []), 'with no home said, it’s wherever InFlite says');
+});
+test('an app that draws every page is never sent to the web’s own: each warning is a sheet over the page, whether or not it has a name of its own', () => {
+  const one = { level: 'amber', title: 'Snow', from: iso(-2), to: iso(9) }, { paper: p, does } = paper({ glass: true, opens: true }, { warnings: [{ ...one, id: 'w1' }, { ...one, title: 'Ice' }] as Fcast['warnings'] }), json = JSON.stringify(p); isPaper({ at: '/weather', ...p }); assert.ok(!/whole=1|[?]warning=/.test(json)); const warns = Object.entries(does).filter(([, x]) => x && typeof x === 'object' && 'warn' in x); assert.deepEqual(warns.map(([, x]) => (x as { warn: { title: string } }).warn.title).sort(), ['Ice', 'Snow']); for (const [id] of warns) assert.ok(json.includes(`"${id}"`), id);
 });

@@ -33,3 +33,10 @@ test('everything that can be sent is over its box, and each opens a sheet with a
     assert.ok(out.every((l) => !/: (-|nothing)/.test(l)), `\n  ${out.join('\n  ')}`);
   } finally { await end(); }
 });
+test('looking for somebody from People, or for what they said, is the app’s own page', { timeout: 170_000 }, async () => {
+  const { m, tom, press, once, end } = await chat(4), at = '/people', found = (x: Paper, id: string) => x.parts.flatMap((p) => p.k === 'found' && p.id === id ? p.rows : []); try {
+    await m.at(at); let x = await once(at, (y) => y.acts?.some((a) => a.id === 'find')); const to = x.acts!.find((a) => a.id === 'find')!.href!; await m.evaluate((u) => whole.go(u), to); x = await once(at, (y) => part(y, 'find')); isPaper(x); assert.equal(x.title, 'Find someone'); assert.equal(part(x, 'find')!.first, true); assert.equal(x.up!.href, '/people');
+    await press(at, 'find', 'tom'); x = await once(at, (y) => found(y, 'people').length); isPaper(x); assert.match(found(x, 'people')[0]!.title, /^Tom/); await press(at, 'find', 'said 3'); x = await once(at, (y) => found(y, 'chats').length); isPaper(x); assert.ok(found(x, 'chats')[0]!.href.startsWith(`/people/chat/${tom}?at=`), found(x, 'chats')[0]!.href);
+    await press(at, 'find', 'zebra'); x = await once(at, (y) => y.parts.some((p) => p.k === 'none')); isPaper(x); assert.ok(JSON.stringify(x).includes('zebra'));
+  } finally { await end(); }
+});

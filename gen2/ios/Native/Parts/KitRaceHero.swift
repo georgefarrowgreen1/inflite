@@ -91,10 +91,9 @@ private struct RaceWords: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text(part.name).font(.headline).opacity(0.94).lineLimit(2)
-      HStack(alignment: .firstTextBaseline, spacing: 10) {
-        Text(part.big)
+      HStack(alignment: .firstTextBaseline, spacing: 7) {
+        Text.close(part.big, by: -3)
           .font(.system(size: part.unit == nil ? 64 : 112, weight: .bold))
-          .tracking(-3)
           .monospacedDigit()
           .lineLimit(1)
           .minimumScaleFactor(0.4)

@@ -7,7 +7,7 @@ import { useDoing } from '../parts/doing.tsx';
 import { usePhone } from '../parts/in-app.ts';
 import { useUnlock } from '../parts/locked.tsx';
 import { useNow } from '../parts/now.ts';
-import { astraSays, sent, useAsking, useOnWatch } from '../parts/this-iphone.tsx';
+import { moreSays, sent, useAsking, useOnWatch } from '../parts/this-iphone.tsx';
 import { dateName, dayAt } from '../parts/words.ts';
 import { notifyingSaid, useNotifying } from '../parts/you.tsx';
 import { QUESTIONS } from '../screens/ask/trial/questions.ts';
@@ -27,7 +27,7 @@ function Page({ at, say }: MakerProps) {
     ...(can ? { asks: own ? { offers: !own.firstOff.value, knows: !own.knownOff.value } : {} } : {}), version: `${h.app.version} (${h.app.build})`, keeps: !!h.can.keeps && h.native === 'on', ...(speed ? { pace: speed } : {}), ...(row ? { lock: row } : {}) }), {
     ...FIRST, unlock: lock.open, pass: () => doing.run(makePass).then((r) => { if (r.ok) pass('Widgets and sharing are on'); }), send: () => doing.run(() => plainly(ask('health.now', {}))).then((r) => { if (r.ok) pass(sent(r.got.sent)); }), watch: (v) => { if (v && watch && !doing.busy) return doing.run(() => watch.setWatch(v === 'on')); },
     offers: (v) => { if (v) own?.setFirst(v === 'on'); }, knows: (v) => { if (v) own?.setKnown(v === 'on'); }, phone: () => doing.run(() => plainly(ask('settings', {}))),
-    pace: () => doing.run(async () => { const more = await astraSays(); return plainly(ask('pace', { copy: true, ...(more && { more }) })); }).then((r) => { if (r.ok) { set(r.got.says); pass('Copied'); } }) });
+    pace: () => doing.run(async () => { const more = await moreSays(); return plainly(ask('pace', { copy: true, ...(more && { more }) })); }).then((r) => { if (r.ok) { set(r.got.says); pass('Copied'); } }) });
   return <>{lock.sheet}</>;
 }
 function TryPage({ at, say }: MakerProps) {
