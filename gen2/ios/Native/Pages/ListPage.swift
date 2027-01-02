@@ -225,6 +225,8 @@ private struct LongEdge: View {
   let edge: [LongPart.Edge]
   let goes: (String) -> Void
   @State private var at: Int?
+  /// (a finger that’s taken away is never said to have ended, and the month would stay lit)
+  @GestureState private var isDown = false
   @State private var tall: CGFloat = 0
 
   var body: some View {
@@ -239,13 +241,14 @@ private struct LongEdge: View {
     .contentShape(Rectangle())
     .gesture(
       DragGesture(minimumDistance: 0)
+        .updating($isDown) { _, down, _ in down = true }
         .onChanged { move in
           let n = min(edge.count - 1, max(0, Int(move.location.y / max(1, tall) * CGFloat(edge.count))))
           guard n != at else { return }
           at = n
           goes(edge[n].group)
-        }
-        .onEnded { _ in at = nil })
+        })
+    .onChange(of: isDown) { _, now in if !now { at = nil } }
     .sensoryFeedback(.selection, trigger: at) { _, now in now != nil }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Go to a month")
