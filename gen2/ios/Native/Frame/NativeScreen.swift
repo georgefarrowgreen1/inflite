@@ -76,7 +76,8 @@ struct NativeScreen: View {
           .id(native.whose ?? "")
           .opacity(covers ? 1 : 0)
           .allowsHitTesting(covers && wayIn == nil)
-          .accessibilityHidden(!covers || wayIn != nil)
+          // (and not under what covers all of it: that stops a press, but the menu could still be found by whatever reads for somebody)
+          .accessibilityHidden(true, isEnabled: !covers || wayIn != nil || cover == .all)
       } else if opens {
         OpeningSky().transition(.opacity)
       }

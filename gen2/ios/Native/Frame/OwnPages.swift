@@ -242,7 +242,7 @@ struct OwnPages: View {
         .frame(width: space.all.width, height: space.all.height, alignment: .bottom)
         // (read last, after everything the pages put in an order of their own. iOS 27 also goes by that order for what’s on top where VoiceOver’s finger is: level with a page’s, the menu was found to be what’s under it)
         .accessibilitySortPriority(-1)
-        .accessibilityHidden(isHolding)
+        .accessibilityHidden(true, isEnabled: isHolding)
         .zIndex(1000)
       TalkHeld(native: native, room: space.all, edges: space.edges, shows: shows)
         .environment(\.colorScheme, tone(front))
@@ -281,7 +281,7 @@ struct OwnPages: View {
       .environment(\.colorScheme, tone(layer.id))
       .environment(\.overSky, isSky(layer.id))
       .allowsHitTesting(isFront && held == nil)
-      .accessibilityHidden(!isFront || isHolding)
+      .accessibilityHidden(true, isEnabled: !isFront || isHolding)
       .zIndex(Double(at * 2))
   }
 
@@ -320,7 +320,8 @@ struct OwnPages: View {
         }
         .opacity(isHidden ? 0 : 1)
         .allowsHitTesting(!isHidden)
-        .accessibilityHidden(isHidden)
+        // (said only when it’s so, here and wherever one of these is inside another: “not hidden” is an answer of its own, and with the one round it saying so a page under its cover could still be read out)
+        .accessibilityHidden(true, isEnabled: isHidden)
         .transaction(value: isHidden) { if isHidden { $0.animation = nil } }
         if isHidden, !isShut, its != nil { ComingPage().transition(.identity) }
       }
@@ -751,7 +752,7 @@ private struct TopBar: View {
         .opacity(isBarred ? 0 : 1)
         .animation(.easeOut(duration: 0.16), value: isBarred)
         .allowsHitTesting(!isBarred)
-        .accessibilityHidden(isBarred)
+        .accessibilityHidden(true, isEnabled: isBarred)
     }
     .padding(.top, top)
     .environment(\.colorScheme, isHero ? .dark : scheme)

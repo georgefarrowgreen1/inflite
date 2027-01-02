@@ -224,6 +224,6 @@ private struct PlanTurn<Front: View, Back: View>: View, Animatable {
       .rotation3DEffect(.degrees(fades ? 0 : turn), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
       .opacity(fades ? min(1, max(0, fade)) : shows ? 1 : 0)
       .allowsHitTesting(shows)
-      .accessibilityHidden(!shows)
+      .accessibilityHidden(true, isEnabled: !shows)
   }
 }

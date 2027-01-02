@@ -253,7 +253,7 @@ private struct MindDims: ViewModifier {
 
   func body(content: Content) -> some View {
     let isBehind: Bool = MindHolds.shared.on(mind) != nil, isDim: Bool = looks != .before && (isBehind || talks && MindTalk.shared.isOn)
-    content.opacity(isDim ? 0.25 : 1).animation(.easeInOut(duration: 0.25), value: isDim).accessibilityHidden(isBehind)
+    content.opacity(isDim ? 0.25 : 1).animation(.easeInOut(duration: 0.25), value: isDim).accessibilityHidden(true, isEnabled: isBehind)
   }
 }
 

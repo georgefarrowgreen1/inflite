@@ -24,6 +24,8 @@ import XCTest
   private var open: XCUIElement { app.buttons["lock:open"] }
   private func sees(_ text: String, within: TimeInterval = 20, line: UInt = #line) { XCTAssertTrue(words(text).waitForExistence(timeout: within), "“\(text)” isn’t there", line: line) }
   private func isGone(_ text: String, within: TimeInterval = 10, line: UInt = #line) { XCTAssertTrue(words(text).waitForNonExistence(timeout: within), "“\(text)” is still there", line: line) }
+  /// What can be found at all, for when something is that shouldn’t be.
+  private var tree: String { app.debugDescription.split(separator: "\n").filter { $0.contains("label:") || $0.contains("identifier:") }.map { String($0.trimmingCharacters(in: .whitespaces).prefix(150)) }.joined(separator: " | ") }
   private func waits(_ seconds: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
   /// Out to the Home Screen for a while, and back.
   private func leaves(for seconds: TimeInterval) {
@@ -66,7 +68,7 @@ import XCTest
     open.tap()
     sees("That didn’t work. Try again.")
     XCTAssertTrue(words("Money is locked").exists)
-    XCTAssertFalse(words("£412").exists, "it can be read all the same")
+    XCTAssertFalse(words("£412").exists, "it can be read all the same: \(tree)")
     XCTAssertTrue(open.isEnabled, "it can’t be tried again")
     keeps("failed")
   }
@@ -124,7 +126,7 @@ import XCTest
     sees("£412")
     leaves(for: 3)
     sees("Money is locked")
-    XCTAssertFalse(words("£412").exists, "it can be read all the same")
+    XCTAssertFalse(words("£412").exists, "it can be read all the same: \(tree)")
     open.tap()
     sees("£412")
   }
@@ -140,7 +142,7 @@ import XCTest
     page.typeText(" and the spare key")
     leaves(for: 3)
     sees("Mail is locked")
-    XCTAssertFalse(page.exists, "what’s being written can be reached while it’s locked")
+    XCTAssertFalse(page.exists, "what’s being written can be reached while it’s locked: \(tree)")
     open.tap()
     XCTAssertTrue(page.waitForExistence(timeout: 10))
     XCTAssertTrue((page.value as? String ?? "").contains("and the spare key"), "what was typed has gone")
@@ -231,7 +233,7 @@ import XCTest
     sees("Boiler cover")
     leaves(for: 3)
     sees("Money is locked")
-    XCTAssertFalse(words("Boiler cover").exists)
+    XCTAssertFalse(words("Boiler cover").exists, "the bill can be read all the same: \(tree)")
     // (Today was said again once the page knew, so it’s there and isn’t waited for)
     app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back'")).firstMatch.tap()
     sees("Today, pretending")
@@ -244,7 +246,7 @@ import XCTest
       pretends(how, locks: "money")
       sees("InFlite is locked", within: Self.long)
       XCTAssertFalse(words("Today, pretending").exists, "\(how): it can be read underneath")
-      XCTAssertFalse(app.buttons["Library"].exists, "\(how): the menu’s there, and leads nowhere")
+      XCTAssertFalse(app.buttons["Library"].exists, "\(how): the menu’s there, and leads nowhere: \(tree)")
       keeps("all-\(how)")
       open.tap()
       sees("Today, pretending", within: Self.long)

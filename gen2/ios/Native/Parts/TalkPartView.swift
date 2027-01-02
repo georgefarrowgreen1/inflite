@@ -191,7 +191,7 @@ private struct CanHold: ViewModifier {
   let began: () -> Void
 
   func body(content: Content) -> some View {
-    if isThere { content.contentShape(Rectangle()).gesture(DayHold(isOn: isOn, began: { _ in began() }, moved: { _ in }, ended: { _ in })) } else { content }
+    if isThere { content.contentShape(Rectangle()).gesture(DayHold(isOn: isOn, overButtons: true, began: { _ in began() }, moved: { _ in }, ended: { _ in })) } else { content }
   }
 }
 private struct Pulled: ViewModifier {

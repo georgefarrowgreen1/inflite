@@ -79,7 +79,7 @@ struct PlannerPanel: View {
       .padding(.top, 6)
       .padding(.bottom, foot + 24)
       .opacity(isOpen || pulled < 0 ? 1 : 0)
-      .accessibilityHidden(!isOpen)
+      .accessibilityHidden(true, isEnabled: !isOpen)
       .allowsHitTesting(isOpen)
   }
 

@@ -323,6 +323,9 @@ import XCTest
     app.buttons["Carry on"].tap()
     XCTAssertTrue(says("press carryOn"), told)
     app.buttons["Sensors and settings"].tap()
+    let more = app.buttons["More for Chest strap"].firstMatch
+    XCTAssertTrue(more.waitForExistence(timeout: 5))
+    more.tap()
     XCTAssertTrue(app.buttons["Forget it"].waitForExistence(timeout: 5))
   }
 

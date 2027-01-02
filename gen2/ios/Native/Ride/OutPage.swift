@@ -125,7 +125,7 @@ private struct OutGoing: View {
         one(face)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .offset(x: (CGFloat(i) - on) * wide + pull)
-          .accessibilityHidden(face != faces.on)
+          .accessibilityHidden(true, isEnabled: face != faces.on)
           .allowsHitTesting(face == faces.on)
       }
     }

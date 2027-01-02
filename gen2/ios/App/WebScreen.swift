@@ -21,7 +21,7 @@ struct WebScreen: View {
       WebHold(web: web)
         .ignoresSafeArea()
         .allowsHitTesting(!isCovered && !isGrounded)
-        .accessibilityHidden(web.state != .up || isCovered || isGrounded)
+        .accessibilityHidden(true, isEnabled: web.state != .up || isCovered || isGrounded)
         // (it goes on running. Once what covers it has come up, there’s no need for the phone to put it together underneath as well. This is
         // where it lives and not the page itself, which may be on a TV)
         .opacity(isCovered && isUnder ? 0.01 : 1)

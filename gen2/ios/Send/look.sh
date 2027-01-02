@@ -18,7 +18,7 @@ tests() { # NAME "WHICH…" ["ALL BUT…"]
   local which=() one; for one in $2; do which+=(-only-testing:"$one"); done; for one in ${3:-}; do which+=(-skip-testing:"$one"); done
   TEST_RUNNER_VALLEY_OUT="$out/valley" xcodebuild test-without-building -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "platform=iOS Simulator,id=$phone" \
     -derivedDataPath "$made" "${which[@]}" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/$1.log" | { if [ "$1" = touches ]; then grep --line-buffered -E "Test Case .*(passed|failed)|error:" | sed -l "s/^/AS IT GOES /" | cut -c1-300; else cat > /dev/null; fi; }; local was=${PIPESTATUS[0]}
-  grep -E "Test Case .*(passed|failed)|Executed .* tests|^WARM |^STEP " "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-2000 | head -40; return $was
+  grep -E "Test Case .*(passed|failed)|Executed .* tests|^WARM |^STEP " "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-9000 | head -40; return $was
 }
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
 presser() {
@@ -44,9 +44,10 @@ fi
 quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
 # look.sh touch-1, touch-2: what presses the app, in two halves of about as long, each on a Mac of its own: one Mac runs out of time. The second has whatever isn't named here, so a new one's never left out.
 # (`pretend` in the branch's name: only those with a pretend page, for a fault in one of them)
+# (`few`: only those named in Send/few.txt, to be sure of a mend before all of them)
 first="InFliteTouches/TouchTests InFliteTouches/PretendTests InFliteTouches/ChatTouches InFliteTouches/LockTouches"; touch=""
 case "${1:-}" in
-  touch-1) touch=1; presser; if [[ "${GITHUB_REF_NAME:-}" == *pretend* ]]; then pressed touches InFliteTouches/PretendTests; else pressed touches "$first"; fi || bad=1;;
+  touch-1) touch=1; presser; if [[ "${GITHUB_REF_NAME:-}" == *few* ]]; then pressed touches "$(grep -v '^#' Send/few.txt | tr '\n' ' ')"; elif [[ "${GITHUB_REF_NAME:-}" == *pretend* ]]; then pressed touches InFliteTouches/PretendTests; else pressed touches "$first"; fi || bad=1;;
   touch-2) touch=1; presser; pressed touches InFliteTouches "$first InFliteTouches/EaseTests" || bad=1;;
   *) [[ "${GITHUB_REF_NAME:-}" == *strain* ]] || tests tests InFliteTests || bad=1;;
 esac
