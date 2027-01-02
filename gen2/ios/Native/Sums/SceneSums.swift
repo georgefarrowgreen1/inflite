@@ -315,6 +315,22 @@ enum SceneSums {
     return l
   }
 
+  private static func ramp(_ a: Double, _ b: Double, _ x: Double) -> Double {
+    let t = clamp((x - a) / (b - a))
+    return t * t * (3 - 2 * t)
+  }
+  /// The clouds’ shadows, for the drawing: how dark they are, how far off the cloud over a place is towards the sun for each km it’s up, east and
+  /// south, and how soft. None with a clear sky or a whole lid, in fog, with the sun down, or over a week’s days side by side.
+  static func cast(_ s: ValleyState, _ l: ValleyLight) -> SIMD4<Float> {
+    let broken: Double = ramp(0.06, 0.28, s.cloud) * (1 - ramp(0.72, 0.95, s.cloud))
+    let sun: Double = ramp(0.03, 0.16, l.towards.y) * (1 - clamp(l.night * 4))
+    let air: Double = (1 - ramp(0.25, 0.7, s.fog)) * (1 - clamp(s.rain + s.snow)) * (1 - clamp(s.split))
+    // (the 0.07 is the sky’s own, which bends its cloud down to meet the horizon: with it the cloud that’s drawn over the sun shades who’s looking)
+    let by: Double = 1 / (max(0, l.towards.y) + 0.07)
+    let far: Double = (l.towards.x * l.towards.x + l.towards.z * l.towards.z).squareRoot() * by
+    return SIMD4<Float>(Float(0.85 * broken * sun * air), Float(l.towards.x * by), Float(l.towards.z * by), Float(0.13 + 0.02 * min(4, far)))
+  }
+
   // MARK: - From one scene to the next
 
   /// Takes the shorter way round the clock, so evening goes on into night and not back through the day.
@@ -412,7 +428,7 @@ enum SceneSums {
     var part = 1.0
   }
 
-  /// One picture’s sums: the same bytes as `ValleyIn` in Valley.metal. Every member’s four floats, so neither side pads it: 432 bytes.
+  /// One picture’s sums: the same bytes as `ValleyIn` in Valley.metal. Every member’s four floats, so neither side pads it: 448 bytes.
   struct Uniforms {
     typealias F4 = SIMD4<Float>
     var vp0 = F4(), vp1 = F4(), vp2 = F4(), vp3 = F4()
@@ -444,6 +460,8 @@ enum SceneSums {
     var ahead = F4(), right = F4(), above = F4()
     var wk0 = F4(), wk1 = F4(), wk2 = F4(), wk3 = F4(), wk4 = F4(), wk5 = F4(), wk6 = F4()
     var ed0 = F4(), ed1 = F4()
+    /// The clouds’ shadows: how dark, how far towards the sun for each km up (east, south), how soft.
+    var cast = F4()
   }
 
   static func four(_ v: V3, _ w: Double) -> SIMD4<Float> { SIMD4<Float>(Float(v.x), Float(v.y), Float(v.z), Float(w)) }
@@ -499,6 +517,7 @@ enum SceneSums {
     let end = { (i: Int) -> Float in i < s.edges.count ? Float(s.edges[i]) : 1 }
     o.ed0 = SIMD4<Float>(end(0), end(1), end(2), end(3))
     o.ed1 = SIMD4<Float>(end(4), end(5), end(6), 1)
+    o.cast = cast(s, l)
     return o
   }
 
