@@ -146,6 +146,23 @@ import XCTest
     XCTAssertTrue(words("about £40 a day after bills").waitForExistence(timeout: 4), "its line isn’t the way back")
   }
 
+  /// From one colour to another, and then a finger along its days: they’re its own, and the page beside it never comes.
+  func testASecondColoursDaysAreItsOwnToo() {
+    opensPurse()
+    button("Food, £286", under: true).tap()
+    XCTAssertTrue(words("on food, £24 less than usual").waitForExistence(timeout: 4))
+    button("Bikes, £190", under: true).tap()
+    let line = any("£190 on bikes")
+    XCTAssertTrue(line.waitForExistence(timeout: 4))
+    rests(line)
+    // (once the first has faded right out)
+    _ = words("on food, £24 less than usual").waitForNonExistence(timeout: 4)
+    line.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).press(
+      forDuration: 0.05, thenDragTo: line.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    isOpen("Money")
+    XCTAssertTrue(line.exists, "the page beside it came")
+  }
+
   func testACostIsPulledDown() {
     opensPurse()
     pulls(60)
