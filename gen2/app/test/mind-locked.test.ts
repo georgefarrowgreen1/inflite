@@ -37,3 +37,33 @@ test('what was answered from records goes too, and their own words stay', async 
 test('nobody’s written to by a way that’s locked, and it says which', async () => {
   await R.person('Ben Nolan', 'ben@nolan.example'); const to = async () => { const x = await C.someone({ r: reads(), asked: 'Email Ben', known: [] } as never, 'Ben', 'mail'); return 'no' in x ? x.no.say : x.mail; }; await lock(['mail', 'chats']); assert.equal(await to(), 'Mail is locked. Open it and ask again.'); await lock([]); assert.equal(await to(), 'ben@nolan.example');
 });
+
+const { areasAsked } = await import('../src/screens/ask/mind/locked.ts');
+test('which a question’s of goes by its own words, however it’s put', () => {
+  const of = (asked: string, ...before: string[]) => { const { needs, may } = areasAsked({ asked, before: before.map((x) => ({ asked: x })) }); return `${needs.join()}${may.length ? ` (${may.join()})` : ''}`; };
+  for (const [q, is] of [
+    ['What bills are due this week?', 'money'], ['How much is the boiler cover?', 'money'], [SPENT, 'money'], ['Show me my subscriptions', 'money'], ['What do I owe Jo?', 'money'], ['What did the train to Aviemore cost?', 'money (mail)'], ['Can I afford a new bike?', 'money'], ['Move the gas bill to Friday', 'money'], ['Mark the boiler bill as paid', 'money'],
+    ['Any letters from Jo this week?', 'mail'], ['Show me my emails about the trip to Whitby this weekend', 'mail'], ['Any emails about the gas bill?', 'mail (money)'], ['Anything in my inbox?', 'mail'], ['Reply to the email from Jo', 'mail'],
+    ['What did Jo say about the cottage?', 'mail (chats)'], ['Has the plumber replied?', 'mail (chats)'], ['Have we heard back from the builder?', 'mail (chats)'], ['Who’s written to me today?', 'mail (chats)'],
+    ['Any new messages?', 'chats'], ['Has anyone messaged me?', 'chats'], ['Any texts from Sam?', 'chats'],
+    ['What’s the booking reference for Whitby?', ' (mail)'], ['When does the boiler cover run out?', ' (money)'],
+  ] as const) assert.equal(of(q), is, q);
+  for (const q of [SAT, 'What’s on tomorrow?', 'How’s my training going?', 'How much time have I got on Saturday?', 'How much is left of my ride?', 'How much rain is coming?', 'Did I ride on Tuesday?', 'What did you say?', 'What does the weather say?', 'What’s Ben’s email address?', 'What’s Ben’s email?', 'When’s Ada’s birthday?', 'Remind me to pay the gas bill on Friday', 'Add paying the gas bill to my to-dos', 'I need to post a letter', 'Email Ben that I’ll be late', 'Tell Jo I’ve paid', 'Plan my week', 'Where did I put the spare key?']) assert.equal(of(q), '', q);
+  // (what goes on from the last one is of what that was of)
+  assert.equal(of('What about next week?', 'What bills are due this week?'), 'money'); assert.equal(of('What about next week?', SAT), ''); assert.equal(of(SAT, 'What bills are due this week?'), '');
+});
+for (const [q, shut, says] of [
+  ['What bills are due this week?', ['money'], 'Money is locked'], ['How much is the boiler cover?', ['money'], 'Money is locked'], ['Any letters from Jo this week?', ['mail'], 'Mail is locked'], ['What did Jo say about the cottage?', ['mail', 'chats'], 'Mail is locked'], ['Show me my emails about the trip to Whitby this weekend', ['mail'], 'Mail is locked'], ['Has the plumber replied?', ['mail'], 'Mail is locked'], ['Any new messages?', ['chats'], 'Chats are locked'],
+] as [string, Area[], string][]) test(`“${q}” is told that ${says}, first of all or after something else, and nobody’s asked`, async () => {
+  for (const first of [null, SAT, SPENT]) { await lock([], []); await R.clear(); S.clear(); model(() => ({ title: 'Nothing yet' })); if (first) { await asks(first); await answered(); } const had = runs.length; await lock(shut, shut); await asks(q); assert.equal(last().reply!.title, says, first ?? 'first of all'); assert.equal(last().reply!.says, `Open ${says.startsWith('Chats') ? 'them' : 'it'} and ask again.`); assert.equal(last().opens, shut[0]); assert.equal(runs.length, had); }
+});
+test('where it might only have helped, it’s answered without, says so, and whoever answered knew', async () => {
+  const q = 'What’s the booking reference for Whitby?'; await lock(['mail']); let found = ''; model(async (t) => { found = await t.look('search_everything', { words: 'Whitby' }); return { title: 'Nothing here says' }; }); await asks(q); const m = last();
+  assert.match(runs.map((r) => JSON.stringify(r)).join(), /Mail is locked, so it wasn’t looked in\. Never say there’s nothing in it/); assert.match(found, /Mail is locked, so it wasn’t looked in/); assert.equal(m.reply!.blocks.at(-1)!.id, 'locked'); assert.match(JSON.stringify(m.reply!.blocks), /Mail is locked, so it wasn’t looked in\./); assert.equal(m.reply!.next[0], 'Open with Face ID');
+  // (and that opens it and asks again)
+  world.opens = async () => { await lock([]); return true; }; model(() => ({ title: 'Nothing yet' })); await D.put('Open with Face ID'); await answered(); assert.deepEqual(asked(), [q]); assert.doesNotMatch(JSON.stringify(last().reply), /locked/);
+});
+test('something that wasn’t found, with somewhere that couldn’t be looked in, says that too; with nothing locked, it’s as it always was', async () => {
+  const q = 'Where’s the spare key?', none = () => ({ title: 'Nothing here says', says: 'There’s no note of it.' }); await lock(['money', 'mail']); model(none); await asks(q); assert.match(JSON.stringify(last().reply!.blocks), /Money and Mail are locked, so they weren’t looked in\./); await lock([], []); await R.clear(); S.clear(); model(none); await asks(q); assert.doesNotMatch(JSON.stringify(last()), /locked/);
+});
+test('to be reminded of a bill needs nothing that’s locked', async () => { await lock(['money']); model(() => ({ title: 'Nothing yet' })); await asks('Remind me to pay the gas bill on Friday'); assert.equal(last().opens, undefined); });
