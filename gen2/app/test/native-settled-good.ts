@@ -8,7 +8,7 @@ export const OVER = { notes: [], off: false, wrong: null }, AWAY = { notes: [], 
 export const NOW = Date.parse('2027-01-02T10:00:00Z'), CLOCK = { now: NOW, zone: 'Europe/London', today: '2027-01-02' };
 /** All that can be pressed on it, by what's told. */
 export function pressed(p: Page): string[] { const out: string[] = []; const look = (x: unknown): void => { if (Array.isArray(x)) return x.forEach(look); if (!x || typeof x !== 'object') return; const o = x as Partial<Act> & { press?: string; href?: string; turn?: { id: string }; pick?: { id: string }; tick?: { id: string }; k?: string; rows?: unknown }; if (o.press) out.push(o.press); if (o.turn) out.push(o.turn.id); if (o.pick) out.push(o.pick.id); if (o.tick) out.push(o.tick.id); if (o.label && o.id && !o.k && !o.href && !('value' in o)) out.push(o.id); for (const [k, v] of Object.entries(x)) if (k !== 'items') look(v); }; look(p.parts); return out; }
-export const at = (path: string, p: Page) => ({ at: path, ...p });
+export const at = (path: string, p: Page) => ({ at: path.split('?')[0]!, ...p });
 /** Nothing with a colour or a figure on it; nothing pressed by two names, or two things by one; nothing said that isn't words. `name`: it's kept as a made-up page. */
 export function isSettled(path: string, p: Page, name?: string): Page {
   const whole = at(path, p); isPaper(whole); const text = JSON.stringify(p); assert.doesNotMatch(text, /undefined|\bNaN\b|\[object|Invalid Date|"(?:title|label|says|text|name|detail|end)":""/, path); assert.equal(p.look, 'plain'); assert.ok(p.up?.href.startsWith('/')); assert.doesNotMatch(text, /"(?:tile|ink)":/, 'nothing here has a colour');
