@@ -1,0 +1,10 @@
+tests/e2e/native-kept.test.ts tests/e2e/native-deep.test.ts tests/e2e/native-ride.test.ts
+tests/e2e/native-mind.test.ts tests/e2e/native-slow.test.ts
+tests/e2e/native-read.test.ts tests/e2e/native-chat.test.ts tests/e2e/native-astra.test.ts
+tests/e2e/native-locks.test.ts tests/e2e/native-looks.test.ts tests/e2e/native-pages.test.ts
+tests/e2e/native.test.ts tests/e2e/native-shelf.test.ts tests/e2e/native-whole.test.ts
+tests/e2e/native-seven.test.ts tests/e2e/native-planner.test.ts tests/e2e/native-inside.test.ts tests/e2e/native-doing.test.ts
+tests/e2e/native-fit-plan.test.ts tests/e2e/native-library-kept.test.ts tests/e2e/native-rooms.test.ts tests/e2e/native-studio.test.ts tests/e2e/native-trial.test.ts tests/e2e/native-trust.test.ts tests/e2e/native-tune.test.ts
+tests/e2e/doors.test.ts tests/e2e/glass.test.ts tests/e2e/shut.test.ts
+tests/e2e/ask-held.test.ts tests/e2e/astra-app.test.ts tests/e2e/chat-door.test.ts tests/e2e/repeats.test.ts
+tests/e2e/record-kept.test.ts tests/e2e/record-look.test.ts tests/e2e/ground-home.test.ts
