@@ -185,3 +185,11 @@ test('signed out while the rest of the store was on its way: nothing’s asked f
   const server = core(), db = memoryDb(), asked: string[] = [], call = (async (n: string, a: object) => { asked.push(n); return server.call(n as never, a as never); }) as unknown as typeof server.call; let come = () => {}; const here = new Promise<void>((r) => { come = r; });
   await (await signed(server)).t.items.make(dinner).saved; const t = browser({ call }, db).tab({ part: parted(async (from) => { await here; return from(); }) }); await t.signedIn(person()); const pulled = t.pull(); await t.signedOut(); come(); await pulled; await rest(); assert.ok(!asked.includes('sync.pull')); assert.deepEqual(await db.all('items'), []);
 });
+test('what couldn’t be had stays said while it’s quietly tried again, and it says it’s on its way for whoever asks', async () => {
+  const { server, t } = await signed(), r = t.route('items.list'); server.refuse = (n) => n === 'items.list' ? new CallFailed('busy') : undefined;
+  const said: boolean[] = [], stop = r.waiting.subscribe((w) => { if (said.at(-1) !== w) said.push(w); }), leave = r.use(); await until(() => r.error.value && !r.waiting.value); assert.deepEqual(said, [true, false]);
+  const had = server.log.length; await t.refresh((n) => n === 'items.list'); assert.ok(server.log.length >= had); assert.deepEqual(said, [true, false], 'tried again by itself: nothing flickers');
+  await r.refresh(); assert.deepEqual(said, [true, false, true, false], 'pressed: it says it’s trying');
+  leave(); const back = r.use(); await until(() => said.length >= 6); assert.deepEqual(said.slice(4, 6), [true, false], 'somebody’s just come to it, so it’s not what was said before');
+  server.refuse = null; await t.refresh((n) => n === 'items.list'); assert.ok(r.data.value); assert.equal(r.error.value, null); assert.equal(said.length, 6); back(); stop();
+});

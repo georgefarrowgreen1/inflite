@@ -49,7 +49,7 @@ export interface Asked<T> {
   at: ReadonlySignal<number>;
   refresh(): Promise<void>;
 }
-export interface Entry { key: string; name: RouteName; ask: Ask<RouteName>; raw: Signal<unknown>; data: ReadonlySignal<unknown>; error: Signal<CallFailed | null>; busy: Signal<boolean>; at: Signal<number>; old: Signal<boolean>; /** the turn (trust.ts) there was just before it was asked for; and before the one that's on its way was. -1 when that couldn't be read */ turn?: number; asked?: number; /** when it was last known to be good, ms */ sure?: number; users: number; keep: boolean; disk?: Promise<void>; load?: Promise<void>; again: boolean; /** should the try that's under way fail, there's another */ twice?: boolean; used: number; pub: Asked<unknown> }
+export interface Entry { key: string; name: RouteName; ask: Ask<RouteName>; raw: Signal<unknown>; data: ReadonlySignal<unknown>; error: Signal<CallFailed | null>; busy: Signal<boolean>; /** it couldn't be had, that's been said to whoever's looking, and it's being tried again without their asking */ quiet: Signal<boolean>; at: Signal<number>; old: Signal<boolean>; /** the turn (trust.ts) there was just before it was asked for; and before the one that's on its way was. -1 when that couldn't be read */ turn?: number; asked?: number; /** when it was last known to be good, ms */ sure?: number; users: number; keep: boolean; disk?: Promise<void>; load?: Promise<void>; again: boolean; /** should the try that's under way fail, there's another */ twice?: boolean; used: number; pub: Asked<unknown> }
 export interface Kept { name: RouteName; ask: Ask<RouteName>; raw: unknown; at: number; /** GREW, as it was then */ grew?: number; turn?: number; /** the release that asked for it */ by?: string }
 /** Answers that aren't written down: keys, one-time things, and what someone typed to search for. */
 export const NEVER: ReadonlySet<RouteName> = new Set<RouteName>(['keys.get', 'signin.qr.look', 'recover.asks', 'app.ask', 'invite.look', 'keys.of', 'search', 'weather.find', 'access.list', 'push.key', 'hooks.list', 'jobs.list', 'likes.waiting']);
@@ -107,17 +107,18 @@ export function store(d: StoreDeps) {
   function entry(name: RouteName, ask: Ask<RouteName>, o: RouteOptions): Entry {
     const key = keyOf(name, ask), had = entries.get(key); if (had) { had.used = now(); return had; }
     if (entries.size > MOST) for (const [k, e] of [...entries].sort(([, a], [, b]) => a.used - b.used).slice(0, 50)) if (!e.users) entries.delete(k);
-    const raw = signal<unknown>(undefined), error = signal<CallFailed | null>(null), busy = signal(false), at = signal(0), old = signal(false);
+    const raw = signal<unknown>(undefined), error = signal<CallFailed | null>(null), busy = signal(false), quiet = signal(false), at = signal(0), old = signal(false);
     const data = computed(() => raw.value === undefined ? undefined : overlay(name, ask as object, raw.value, q.changes.value));
-    const e: Entry = { key, name, ask, raw, data, error, busy, at, old, users: 0, keep: o.keep !== false && !NEVER.has(name) && factOf(name).raw === undefined, again: false, used: now(),
-      pub: { data, error, at, stale: old, waiting: computed(() => raw.value === undefined && (busy.value || !error.value)), refresh: () => load(e, true) } };
+    const e: Entry = { key, name, ask, raw, data, error, busy, quiet, at, old, users: 0, keep: o.keep !== false && !NEVER.has(name) && factOf(name).raw === undefined, again: false, used: now(),
+      pub: { data, error, at, stale: old, waiting: computed(() => raw.value === undefined && (busy.value && !quiet.value || !error.value)), refresh: () => { quiet.value = false; return load(e, true, true); } } };
     entries.set(key, e);
     if (e.keep) e.disk = read<Kept>('answers', key).then((had) => { const k = had && (had.grew ?? 0) >= (GREW[name] ?? 0) ? had : undefined; if (k && raw.peek() === undefined && entries.get(key) === e) batch(() => { raw.value = k.raw; at.value = k.at; old.value = true; if (k.by === BY) e.turn = k.turn; }); if (k && CORE.includes(factOf(name).service)) warm(k.raw); }, () => {});
     return e;
   }
-  function load(e: Entry, force = false): Promise<void> {
+  /** `told`: somebody has asked, or has only just come, so it says that it's on its way. Otherwise what was said of the last try stays until there's something else to say. */
+  function load(e: Entry, force = false, told = false): Promise<void> {
     if (e.load) { if (force) e.again = true; return e.load; }
-    const mine = life; e.busy.value = true;
+    const mine = life; batch(() => { e.quiet.value = !told && !!e.error.peek(); e.busy.value = true; });
     return e.load = (async () => {
       try {
         await e.disk;
@@ -138,9 +139,9 @@ export function store(d: StoreDeps) {
     })();
   }
   /** As somebody comes to look at it: asked for, unless what's here is still good (trust.ts), which is settled before long or not at all. */
-  async function look(e: Entry) {
+  async function look(e: Entry, first: boolean) {
     const mine = life; if (d.alive) { await e.disk; if (e.raw.peek() !== undefined && await Promise.race([using((m) => m.good(e)), new Promise((ok) => { later(() => ok(0), 2e3); })]).catch(() => 0) || !e.users || mine !== life) return; }
-    void load(e);
+    void load(e, false, first);
   }
   /** How many answers are being looked at, for what follows them all; and what's to be asked for once the page is looked at again. */
   const shown = signal(0), idle = new Set<() => void>();
@@ -150,7 +151,7 @@ export function store(d: StoreDeps) {
     const e = entry(name, ask as Ask<RouteName>, o);
     return { ...e.pub as Asked<AnswerOf<N>>, use: (quiet) => {
       if (quiet) { void Promise.resolve(e.disk).then(() => { if (e.raw.peek() === undefined) void load(e); }); return () => {}; }
-      e.users++; shown.value++; e.used = now(); const age = now() - e.at.peek(); if (age < 0 || age >= (o.fresh ?? 3000) || e.old.peek()) void look(e);
+      e.users++; shown.value++; e.used = now(); const age = now() - e.at.peek(); if (age < 0 || age >= (o.fresh ?? 3000) || e.old.peek()) void look(e, e.users === 1);
       let on = true; const again = () => { if (!on) return; if (d.seen?.() === false) return void idle.add(again); if (e.users) void load(e); later(again, o.every!); }; if (o.every) later(again, o.every);
       return () => { on = false; e.users--; shown.value--; e.used = now(); };
     } };
