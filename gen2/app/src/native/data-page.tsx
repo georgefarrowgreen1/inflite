@@ -1,5 +1,6 @@
 // What's theirs, for the app to draw: every change and the way back, a copy of it all, deleting the account, and the keys of a keyboard. Each asks just as the web's own page does (../screens/settings/data.tsx).
 import { useRef, useState } from 'preact/hooks';
+import { sifted } from '@inflite/client';
 import { call, me, online, useRoute } from '../data.ts';
 import { home } from '../chat/home.ts';
 import { putBack } from '../parts/acts.tsx';
@@ -19,8 +20,8 @@ import { FIRST, settledAs, useOver, coming } from './settled.tsx';
 import { usePaper } from './wires.tsx';
 
 function ChangesPage({ at, say }: MakerProps) {
-  const { spaces } = useSpaces(), shared = spaces.filter((s) => s.kind !== 'private'), [space, set] = useState(''), first = useRoute('journal.list', { query: { limit: 50, space: space || undefined } }), [more, add] = useState<{ entries: Entry[]; next: string | null } | null>(null), doing = useDoing(), clock = useNow(), [undoing, undo] = useState(''), seeing = useRef(space), putting = useRef(false); seeing.current = space;
-  const next = more ? more.next : first.data?.next, get = async () => { if (!next) return; const r = await doing.run(() => call('journal.list', { query: { limit: 50, space: space || undefined, cursor: next } }), 'more'); /* (they may be looking at another space's by now) */ if (r.ok && seeing.current === space) add({ entries: [...more?.entries ?? [], ...r.got.entries], next: r.got.next }); };
+  const { spaces } = useSpaces(), shared = spaces.filter((s) => s.kind !== 'private'), [space, set] = useState(''), first = useRoute('journal.list', { query: { limit: 50, space: space || undefined } }), [rest, add] = useState<{ entries: Entry[]; next: string | null } | null>(null), /* (what's been read on to is in this page's own hands: what's locked since isn't in it) */ more = sifted('journal.list', rest), doing = useDoing(), clock = useNow(), [undoing, undo] = useState(''), seeing = useRef(space), putting = useRef(false); seeing.current = space;
+  const next = more ? more.next : first.data?.next, get = async () => { if (!next) return; const r = await doing.run(() => call('journal.list', { query: { limit: 50, space: space || undefined, cursor: next } }), 'more'); /* (they may be looking at another space's by now) */ if (r.ok && seeing.current === space) add({ entries: [...rest?.entries ?? [], ...r.got.entries], next: r.got.next }); };
   const seen = new Set<string>(), entries = first.data ? [...first.data.entries, ...more?.entries ?? []].filter((e) => !seen.has(e.id) && seen.add(e.id)) : null, over = useOver(at, doing.error), back = async (id: string) => { if (putting.current) return; putting.current = true; undo(id); try { if (await putBack(id)) add(null); } finally { putting.current = false; undo(''); } };
   usePaper(say, !entries && first.error && !first.waiting ? lost('Your changes', first.error, online.value, { up: UP }) : changesPaper({ ...over, waits: coming(first), notes: [...over.notes, ...(entries ? older(first, online.value, clock) : [])], entries, spaces: shared.map((s) => ({ id: s.id, name: s.name })), space, more: !!next, busy: undoing || doing.busy, ...clock }),
     { [AGAIN]: () => first.refresh(), space: (to) => { if (to === undefined) return; set(to); add(null); }, more: get, ...Object.fromEntries((entries ?? []).filter((e) => e.undo === 'can').map((e) => [`undo:${e.id}`, () => back(e.id)])) });

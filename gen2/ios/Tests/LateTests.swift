@@ -105,6 +105,10 @@ final class LateTests: XCTestCase {
     if waiting { its["waiting"] = true }
     return try Paper.read(its)
   }
+  private func made(_ name: String) throws -> Paper {
+    let at = try XCTUnwrap(Bundle(for: LateTests.self).url(forResource: "paper-\(name)", withExtension: "json"), name)
+    return try Paper.read(try JSONSerialization.jsonObject(with: Data(contentsOf: at)))
+  }
   func testAPageThatOnlySaysItIsntThere() throws {
     let say: [String: Any] = ["id": "stand", "k": "say", "text": "This couldn’t be shown here."], again: [String: Any] = ["id": "stand:acts", "k": "acts", "acts": [["id": "stand:again", "label": "Try again", "kind": "go"]]]
     XCTAssertTrue(try paper([], waiting: true).stands)
@@ -117,6 +121,13 @@ final class LateTests: XCTestCase {
     XCTAssertEqual(try paper([["id": "stand:never", "k": "say", "text": "There’s nothing here."]]).standsAs, .never)
     XCTAssertFalse(try paper([["id": "rows", "k": "say", "text": "Something"]], waiting: true).stands, "a page that’s there, with more of it coming")
     XCTAssertFalse(try paper([["id": "rows", "k": "say", "text": "Something"]]).stands)
+    let rest: [String: Any] = ["id": "stand:rest", "k": "acts", "acts": [["id": "stand:rest", "label": "Show the rest"]]]
+    XCTAssertFalse(try paper([["id": "rows", "k": "say", "text": "Something"], rest]).stands, "a long page, a piece at a time")
+  }
+  /// What isn’t here any more but has more to say than that is a page like any other, with all its words and every way on from it.
+  func testAPageWithMoreToSayOfWhatsGoneIsAPage() throws {
+    for name in ["near-warn-over", "near-more-gone", "near-yes-gone", "near-thing-gone"] { XCTAssertFalse(try made(name).stands, name) }
+    XCTAssertEqual(try made("stand-gone").standsAs, .gone)
   }
 
   // MARK: - What the window shows

@@ -1,5 +1,6 @@
 // What's yours: every change and the way back, a copy of it all, and leaving. And the keys that work on a keyboard.
 import { useEffect, useState } from 'preact/hooks';
+import { sifted } from '@inflite/client';
 import { Banner, Button, Empty, Field, KeyNames, Label, Row, Rows, Select, Stack, Text } from '@inflite/ui';
 import { call, confirmThen, load, me, useRoute, waiting } from '../../data.ts';
 import { home } from '../../chat/home.ts';
@@ -17,8 +18,8 @@ import { stillYou } from '../../parts/still-you.ts';
 import { count } from '../../parts/words.ts';
 
 export function Changes() {
-  const { spaces } = useSpaces(), shared = spaces.filter((s) => s.kind !== 'private'), [space, set] = useState(''), first = useRoute('journal.list', { query: { limit: 50, space: space || undefined } }), [more, add] = useState<{ entries: Entry[]; next: string | null } | null>(null), doing = useDoing();
-  const next = more ? more.next : first.data?.next, load = async () => { const r = await doing.run(() => call('journal.list', { query: { limit: 50, space: space || undefined, cursor: next! } })); if (r.ok) add({ entries: [...more?.entries ?? [], ...r.got.entries], next: r.got.next }); };
+  const { spaces } = useSpaces(), shared = spaces.filter((s) => s.kind !== 'private'), [space, set] = useState(''), first = useRoute('journal.list', { query: { limit: 50, space: space || undefined } }), [rest, add] = useState<{ entries: Entry[]; next: string | null } | null>(null), /* (what's been read on to is in this page's own hands: what's locked since isn't in it) */ more = sifted('journal.list', rest), doing = useDoing();
+  const next = more ? more.next : first.data?.next, load = async () => { const r = await doing.run(() => call('journal.list', { query: { limit: 50, space: space || undefined, cursor: next! } })); if (r.ok) add({ entries: [...rest?.entries ?? [], ...r.got.entries], next: r.got.next }); };
   return <Stack>{shared.length > 0 && <Select label="Show" value={space} onChange={(v) => { set(v); add(null); }} options={[{ value: '', label: 'Everything' }, { value: 'me', label: 'Only yours' }, ...shared.map((s) => ({ value: s.id, label: s.name }))]} />}
     <Ready of={first} what="Your changes" lines={6} empty={(d) => !d.entries.length} none={<Empty title="Nothing’s changed yet">When you, someone you share with, a rule or Ask changes something, it’s written down here.</Empty>}>{(d) => { const seen = new Set<string>(), all = [...d.entries, ...more?.entries ?? []].filter((e) => !seen.has(e.id) && seen.add(e.id)); return <Stack gap={2}><History label={null} entries={all} few={all.length} onUndone={() => add(null)} /><Trouble of={doing.error} /><More next={next} busy={!!doing.busy} onMore={() => { void load(); }} /></Stack>; }}</Ready></Stack>;
 }
