@@ -54,3 +54,6 @@ test('a payday that’s for two bills says both, and how often something goes is
   assert.deepEqual([p.aside, p.offer?.is === 'today' && [p.offer.by, p.offer.more]], [15500, [{ title: 'Bike insurance', each: 11500 }, [{ title: 'Boiler cover', each: 4000 }]]]);
   const often = (days: string[], amount: number) => { const o = sum(at, [...pays('2026-01-30', '2026-12-01'), ...food('2026-01-02'), ...on(days, 'A Lind', -amount)]).offer; return o?.is === 'moved' && [o.every, o.interval]; }; assert.deepEqual([often(each('2026-10-02', 7).filter((d) => d <= at), 6000), often(['2026-02-03', '2026-05-05', '2026-08-04', '2026-11-03'], 60000), often(['2026-09-20', '2026-10-20', '2026-11-20', '2026-12-20'], 30000)], [['week', undefined], ['month', 3], ['month', undefined]]);
 });
+test('a month with three weeks that nobody read isn’t counted in the year, however little there is to go by', () => {
+  for (const [from, n] of [['2026-09-01', 4], ['2026-08-01', 5]] as const) { const p = sum(at, [...pays(add(from, -4), '2026-12-01'), ...steady(from, '2026-10-31', 1000), ...steady('2026-11-25', '2026-12-21', 1000)]), nov = p.year?.months.find((m) => m.id === '2026-11'); if (n > 4) assert.equal(nov?.partly, true); else assert.equal(p.year, null, 'two whole months aren’t enough to say'); }
+});

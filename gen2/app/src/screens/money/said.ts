@@ -65,7 +65,7 @@ export function triedSaid(p: Purse, t: Tried, today: string): TriedSaid {
   const of = (n: number) => money(n, p.currency), r = p.rate!, { next } = p.payday!, over = t.cost - r.free, near = r.days <= 3, /* (whole pounds are what's compared, so they're what's said) */ usual = p.usual === null ? '' : ` ${aDay(Math.round(p.usual / 100) * 100, p.currency)} a day is usual.`, also = t.is === 'plain' ? alsoSaid(p, today) : '';
   const value = over > 0 ? of(0) : near ? of(r.free - t.cost) : aDay(t.day, p.currency);
   return {
-    value, says: near ? `left, if you spend ${of(t.cost)}` : `a day, if you spend ${of(t.cost)}`, remind: t.is !== 'easy', note: p.have ? undefined : `This goes by what’s come in and gone out since ${theDay(p.span.from, today)}. There’s no balance to check it with.`,
+    value, says: near ? `left, if you spend ${of(t.cost)}` : `a day, if you spend ${of(t.cost)}`, remind: t.is !== 'easy', note: p.have ? undefined : `This goes by what’s come in and gone out since ${theDay(p.span.from, today)}. There’s no up-to-date balance to check it with.`,
     title: over > 0 ? `That’s ${of(over)} more than there is${p.bills || p.due.length ? ' after bills' : ''}.` : t.is === 'easy' ? `Comfortable.${usual}` : t.is === 'just' ? `Just about.${usual}` : t.is === 'tight' ? `That’s tight.${usual}` : near ? `That leaves ${value} until payday ${onDay(next, today)}.` : `That leaves ${value} a day until ${dayNear(next, today)}.`,
     then: [also, t.is === 'easy' || t.is === 'plain' ? '' : t.wait ? waitSaid(next, today) : orSaid(next, today)].filter(Boolean).join(' ') || undefined,
   };
