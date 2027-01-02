@@ -73,6 +73,7 @@ ios/
     RideSums.swift              A  what it comes to (pure, tested)
     RideFollow.swift            A  whether they’re still on their route (pure, tested)
     RideBeats.swift             A  what sensors say, read (pure, tested)
+    RideInside.swift            A  indoors: what the trainer’s told at each press and each second (pure, tested)
     Assets.xcassets/            A  the icon (1024, no transparency) and launch colour
     PrivacyInfo.xcprivacy       A
   Native/                       the app only: the pages it draws itself, the valley, the trainer and the TV. NATIVE.md there is their contract
@@ -105,6 +106,8 @@ ios/
     RideActivity.swift          A  a ride on the lock screen and round the camera
     RideLock.swift              A  what it’s about, and its buttons (in the app too)
     RideShown.swift             A  its words and figures (in the app too; pure, tested)
+    InsideLock.swift            A  one indoors there: the part, the watts and the session as blocks. It knows nothing of a Live Activity, so it can be drawn for a picture
+    InsideBlocks.swift, InsideLay.swift   A  the blocks, and where each thing stands along them (the page draws them too; the second is pure, tested)
   Share/                        the share extension
     ShareController.swift       B
     ShareSheet.swift            B
@@ -121,7 +124,7 @@ ios/
     EaseList.swift                 what’s known to be all right, and why: `Fixtures/ease-known.txt` (pure)
 ```
 
-`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `App/MindShapes.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `Health/WatchWords.swift`, `App/NoticeActs.swift`, `App/NoticesRead.swift`, everything in `Widgets` but the bundle, the controls and the ride, `Widgets/RideShown.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
+`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `App/MindShapes.swift`, the six pure `App/Ride….swift`, `Native/Trainer/Trainer.swift` (the app’s own file, with `Tests/PretendTrainer.swift` in place of Bluetooth and the rest of the app), `Health/HealthDays.swift`, `Health/WatchWords.swift`, `App/NoticeActs.swift`, `App/NoticesRead.swift`, everything in `Widgets` but the bundle, the controls and a ride’s own two that are ActivityKit’s (`RideActivity.swift`, `RideLock.swift`) and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
 
 `tools/ios-look.mjs` is A’s too. It writes `Kit/Look.swift` from `packages/ui/src/tokens.css`; with `--check` it only says whether the file is up to date.
 
@@ -297,7 +300,8 @@ export interface Hello {
     /** no, or left out, in an app that doesn’t: `native.keep`, `notices.read`, `notices.show` and `watch.keep` */ keeps?: boolean; reads?: boolean; shows?: boolean; watch?: boolean;
     /** a file that’s asked for is chosen in the app, from where they pressed. Left out before iOS 18.4 */ picks?: boolean;
            /** Ask’s pages have a line at the foot to say more in, and figures in their words that can be held to see where they’re from (Native/NATIVE.md) */ talk?: boolean; held?: boolean;
-           /** a message in a chat can be held there to react to it or answer it (Native/NATIVE.md) */ marks?: boolean };
+           /** a message in a chat can be held there to react to it or answer it (Native/NATIVE.md) */ marks?: boolean;
+           /** it records a ride indoors, and holds a trainer to its session: `ride.start` with `inside` */ inside?: boolean };
   /** whose pass is held, and until when; never the pass */
   pass: { account: string; id: string; expires: string } | null;
   health: 'on' | 'off'; notices: NoticeState;
@@ -335,14 +339,15 @@ export interface Asks {
   'files.take': [{}, { files: { id: string; n: number; name: string; size: number }[] }];
   'files.read': [{ id: string; n: number; from: number }, { bytes: string; next: number; whole: boolean }];
   'files.done': [{ ids: string[] }, null];
-  'ride.start': [{ id: string; account: string; sport: string; steps?: RideStep[]; line?: string; lap?: number; words: Record<string, string> }, RideNow];
+  'ride.start': [{ id: string; account: string; sport: string; steps?: RideStep[]; line?: string; lap?: number; inside?: { easier: boolean }; words: Record<string, string> }, RideNow];
   'ride.look': [{}, RideNow | null];
   'ride.mark': [{ id: string; is: 'pause' | 'resume' | 'lap' | 'end' }, RideNow];
+  'ride.turn': [{ id: string; to: 'easier' | 'harder' | 'take' }, RideNow];
   'ride.rows': [{ id: string; from: number }, { rows: string; next: number; whole: boolean; marks?: Mark[]; sha256?: string }];
   'ride.done': [{ id: string }, null];
   'ride.sensors': [{ how: 'find' | 'near' | 'use' | 'forget'; id?: string }, { sensors: RideSensor[]; bluetooth?: 'on' | 'off' | 'ask' | 'blocked'; looking?: boolean }];
 }
-export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
+export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string; /** indoors: how hard, and how high it’s drawn, 0 to 1 */ tone?: 'easy' | 'rest' | 'mid' | 'hard'; high?: number }
 export interface RideNow {
   id: string; account: string; sport: string; state: 'on' | 'paused' | 'finished';
   /** milliseconds less pauses, and of those moving */ ms: number; moving: number;
@@ -353,6 +358,8 @@ export interface RideNow {
   /** readings there’s no room for: held, and tried again */ unkept?: number;
   /** paused, and nothing’s listened for until it’s carried on: it has been hours, or the app has been closed since */ rests?: true;
   /** ms the phone had stopped the app for, once the ride’s carried on by itself */ missed?: number;
+  /** it’s indoors. `percent`: of what the session asks. `aim`: the watts to hold. `waits`: paused because they stopped pedalling */
+  inside?: { percent: number; trainer: 'none' | 'on' | 'away' | 'taken' | 'cannot'; aim?: number; waits?: true };
 }
 export interface Mark { at: number; is: 'start' | 'pause' | 'resume' | 'lap' | 'gap' | 'low' | 'end' }
 export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away' }
@@ -392,9 +399,10 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `out` | Also deletes that person’s rides the page hasn’t taken. The page says how many first. `hello` with nobody, or with someone else, never does: a sign-in may only have run out |
 | `files.take` | Training files shared to Fitness, oldest first, ten things at most and always every file of each. They stay until `files.done` |
 | `files.read` | 700,000 bytes at a time, as base64. Then ask from `next` |
-| `ride.start` | `id` is `itm_ride-<ms>-<12 hex digits>`, and the same one again answers with how it is. `account` must be whoever `hello` last named, or `refused`. iOS asks about location here. `blocked`: they said no, or only roughly where they are. `busy`: that person has one on. Anyone else’s is finished first, and kept for them. `steps` at most 500, each with a name; `line` an encoded polyline of at most 200,000 characters; `lap` 100 to 100,000 metres; `words` as below |
+| `ride.start` | `id` is `itm_ride-<ms>-<12 hex digits>`, and the same one again answers with how it is. `account` must be whoever `hello` last named, or `refused`. iOS asks about location here. `blocked`: they said no, or only roughly where they are. `busy`: that person has one on. Anyone else’s is finished first, and kept for them. `steps` at most 500, each with a name; `line` an encoded polyline of at most 200,000 characters; `lap` 100 to 100,000 metres; `words` as below. With `inside` (only where `can.inside` says so, and only a `ride`) it’s indoors: no location is asked for or used, so it’s never `blocked`, and a `line` or a `lap` with it is `wrong`. `easier`: never more than the session asks. Its steps have `tone` and `high` too |
 | `ride.look` | The one that’s on, or else the oldest that’s finished and not taken. Null for none, or only somebody else’s |
 | `ride.mark` | Something that can’t follow, such as pausing twice, changes nothing and answers with how it is. `resume` after the phone stopped the app asks about location again if it has to. Ending one that was cut off ends it when it was |
+| `ride.turn` | One indoors. `easier` and `harder` are 3% of the session at a time, from 70% to 110%, for everything after; at either end nothing’s changed, nor by `harder` past 100% for one begun with `easier: true`. `take` holds the trainer again, once another app has had it or it was stopped by hand: it’s never taken again by itself. `off`: it isn’t indoors, or it’s over |
 | `ride.rows` | 8,000 readings at a time from the `from`th, 88 bytes each, as base64: eleven little-endian 64-bit numbers, `ms lat lon acc ele eleAcc spd head hr pwr cad`, NaN for what isn’t there. The last piece has the marks and, once it’s finished, the SHA-256 of every byte |
 | `ride.done` | Only once the page has it all and the sum agrees. `busy` while it’s still on. Said again, nothing |
 | `ride.sensors` | `find` answers when there’s something new or after four seconds, and looks for twenty: ask again while the list is open. `near` is for the ride page (`can.native` 6), each second it’s open: it answers at once, looks for and joins what they’ve used before with nothing pressed, looks again for one that’s dropped out, and never brings up iOS’s question (`bluetooth: 'ask'`). What’s near and isn’t theirs is only offered. `use` joins one and remembers it, `forget` doesn’t. iOS asks about Bluetooth the first time. `blocked`: they said no. `off`: Bluetooth’s off |
@@ -418,6 +426,7 @@ The `words` of a ride are all the page’s, so that they’re written in one pla
 | `step` | aloud, as each part of a workout begins. `{name}`, `{target}`. With no target the comma before it goes too | silence |
 | `off`, `on` | aloud, leaving the route and coming back to it. `{far}` | silence |
 | `lost`, `low` | aloud, no signal, and a battery at a fifth | silence |
+| `togo`, `watts`, `indoors`, `pedal` | the lock screen, indoors: after the time a part has left, after the watts, in place of a part where there’s no session, and why it’s paused | to go; watts; Indoors; Pedal to carry on |
 
 At most 40, of 200 characters each.
 
@@ -540,12 +549,28 @@ Fitness’s recorder is a screen of the page’s, and works in any browser with 
 - **The lock screen** is a Live Activity: time (which counts by itself), distance, one more, the part of a workout that’s on, and Pause. Carry on and Finish show once it’s paused, so that it’s never finished by one touch in a pocket, and a late one after they’ve carried on does nothing. If nothing’s been heard for two and a half minutes it says that recording stopped. iOS ends one after eight hours; the ride goes on, and it’s shown again when the app is next opened.
 - **Aloud** the app says what the page gave it words for, over whatever’s playing, which is quieter meanwhile. The page doesn’t speak as well.
 - **Following a route**: the page’s own rules, in `RideFollow`, held to `Fixtures/follow.json`. Only leaving it and coming back are said: turns are the page’s.
-- **Sensors**: heart rate, power and cadence, chosen once and joined whenever a ride begins. Only ever listened to. A reading more than five seconds old isn’t used. They’re kept by whose they are, so nobody sees or rides with someone else’s, and signing out on purpose forgets them. A ride indoors is recorded by the page and not the app, which asks `near` each second for what they say (`parts/ride/app-sensors.ts`).
+- **Sensors**: heart rate, power and cadence, chosen once and joined whenever a ride begins. Only ever listened to. A reading more than five seconds old isn’t used. They’re kept by whose they are, so nobody sees or rides with someone else’s, and signing out on purpose forgets them. A run or a walk indoors is recorded by the page and not the app, and so is a ride where `can.inside` isn’t said: it asks `near` each second for what they say (`parts/ride/app-sensors.ts`).
+
+### A ride indoors
+
+The same recorder with no place in it (`ride.start` with `inside`), and one thing more that decides what a trainer’s told. `InsideRide.isOn` (`Native/Sums/InsideSums.swift`) turns the whole of it off: the page then isn’t told of it (`can.inside`) and asks for nothing new.
+
+- **No location.** None’s asked for and none’s used: none of what keeps a ride outdoors going (`CLServiceSession` and the rest) is made, and there’s no blue mark. Time goes on without a place, there’s never a `gap`, and a row is kept each second there’s a sensor and each five with none.
+- **It goes on with the phone locked** for as long as something’s joined by Bluetooth. iOS promises no timer then, so each reading moves the ride on too. With only the clock the phone has to stay open, and the page says so.
+- **The trainer’s held to the middle of what the part asks**, or along its slope where it goes up or down, times what − and + have made it. `InsideBrain` has every rule of it. **Nothing’s held unless their legs are turning, and that’s been heard.** Five seconds without and the ride’s paused by itself (`waits`), and carried on when they pedal. One they paused themselves only carries on by being pressed. Slower than 35 turns a minute for three seconds and the trainer’s let go of until they’re over 50, as one that holds watts gets heavier the slower they turn.
+- **It comes on slowly**: 10 watts a second from what they’re giving, the first time and after each time it’s been let go of, and 30 after that. Less is at once.
+- **Whose it is.** Astra’s or the ride’s, never both (`Trainer.Owner`). While a ride has it, the page’s own `aim`, `use` and `forget` are `busy`, and leaving the page, locking the phone and a page that iOS has put away do nothing to it. It’s made loose as it’s joined, and let go of on a pause, at the end, after the last part, signed out, and when it’s lost.
+- **Something else has it, or it was stopped by hand**: `taken`, and it’s only taken again when they press for it. Gone quiet: looked for again, twice, and the ride goes on with whatever else there is. Past that it isn’t trusted to hold anything, but it’s still asked each second to let go until it says that it has. Finished with while it’s out of reach, it’s tried for a minute more.
+- **Left for somebody else**: after ten minutes paused it’s let go of and left, and the page’s asking doesn’t join it again until they carry on. Nor is it kept for a ride outdoors, or once the page before a start has stopped asking for it.
+- **A power meter of theirs wins** over what the trainer says of their watts and turns, in the figures and in what’s kept.
+- **The lock screen and the camera’s surround** say the part, how long it has left, the watts and heart, and the session as blocks (`InsideLock.swift`). What’s said at the start and as it goes may only be 4 KB between them, so a session’s forty blocks at the most (`InsideBit.few`) and its words are cut. With only the clock nobody’s awake to change any of it, so it’s only the time, which counts by itself.
+- **If iOS ends the app** it’s asked to start it again for a sensor or a trainer that’s still sending (`inflite.sensors`, `inflite.trainer`), and a trainer nobody’s riding is made loose and left. It isn’t promised: one swiped away by hand isn’t started again. So as the app’s ended the trainer’s told to let go with no wait for an answer, and that it was holding something is kept (`trainer.left`) until it’s said that it isn’t: the next time the app’s opened it’s joined, made loose and left, whatever becomes of the ride.
+- **Nobody’s asked where they are.** A session opened with no `indoor=1` may still be one for indoors, so the page before a start doesn’t look for them, or let them start, until it knows (or has waited four seconds, as with no connection it may never); and the web’s page under the app’s leaves that to the app’s.
 
 ### An indoor trainer, and a TV
 
-- **The trainer** is one that speaks the Bluetooth standard for them (FTMS). `Native/Trainer/Trainer.swift` finds it, listens, and tells it a power or a slope, only while a ride’s on in Astra and only within what the trainer says it can do. Astra’s own rules decide what it’s told.
-- **It’s let go of** when the ride ends, and when Astra’s left, the page goes, they sign out or the app closes: nobody’s left pedalling against a hill that isn’t there.
+- **The trainer** is one that speaks the Bluetooth standard for them (FTMS). `Native/Trainer/Trainer.swift` finds it, listens, and tells it a power or a slope, only while a ride’s on in Astra or one’s being recorded indoors (above), and only within what the trainer says it can do. In Astra, its own rules decide what it’s told. `near` is for the page a ride indoors starts from, each second it’s open: it answers at once, joins the last one of theirs, and never brings up iOS’s question.
+- **Astra’s is let go of** when the ride ends, and when Astra’s left, the page goes, they sign out or the app closes: nobody’s left pedalling against a hill that isn’t there.
 - **The TV**: over AirPlay or a cable, the page itself moves to the other screen and the phone keeps the ride’s controls. When the TV goes, or the page does, it comes back to the phone. Nothing’s recorded or sent anywhere else.
 
 ### Apple’s model

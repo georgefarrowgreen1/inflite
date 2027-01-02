@@ -7,19 +7,19 @@ import type { Asks, BridgeCode, RideNow, RideStep } from '../../native.ts';
 import { READING, type Mark } from './db.ts';
 import type { RideSport } from './machine.ts';
 
-type RideAsk = 'ride.start' | 'ride.mark' | 'ride.rows';
+type RideAsk = 'ride.start' | 'ride.mark' | 'ride.turn' | 'ride.rows';
 /** The parts of ../../native.ts that are about a ride. */
 export interface AppRides {
-  /** false for an app that's too old to record: this page does, as it would in Safari */ can(): boolean; ride: ReadonlySignal<RideNow | null>; look(): Promise<RideNow | null>; done(id: string): Promise<void>;
+  /** false for an app that's too old to record: this page does, as it would in Safari */ can(): boolean; /** it records a ride indoors as well, and holds a trainer to the session */ inside(): boolean; ride: ReadonlySignal<RideNow | null>; look(): Promise<RideNow | null>; done(id: string): Promise<void>;
   ask<K extends RideAsk>(what: K, body: Asks[K][0]): Promise<Asks[K][1]>;
 }
 export const UPDATE = 'Update InFlite in the App Store to record with the screen off.';
 /** Said aloud, by the app or by the page, and only what was asked for. {n}, {name} and the rest are filled in as it's said. */
 export const ALOUD = { far: '{n} km', mile: '{n} miles', step: '{name}, {target}', off: 'You’re off the route. It’s {far} away.', on: 'You’re back on the route.', lost: 'No signal. The time goes on.', low: 'Your battery’s low.' } as const;
-/** What the lock screen says, all in one place. `aloud`: they want it said. */
-export const wordsFor = (sport: RideSport, name: string, unit: 'km' | 'mi', aloud: boolean): Record<string, string> => ({
+/** What the lock screen says, all in one place. `aloud`: they want it said. `inside`: it's indoors. */
+export const wordsFor = (sport: RideSport, name: string, unit: 'km' | 'mi', aloud: boolean, inside = false): Record<string, string> => ({
   name: name.slice(0, 200), unit, height: unit === 'mi' ? 'ft' : 'm', shows: sport === 'ride' ? 'speed' : sport === 'run' ? 'pace' : 'climb', time: 'Time', distance: 'Distance', third: sport === 'ride' ? 'Speed' : sport === 'run' ? 'Pace' : 'Climb', pause: 'Pause', resume: 'Carry on', finish: 'Finish', paused: 'Paused', quiet: 'No signal',
-  cut: 'Recording stopped. Open InFlite to carry on.', ended: 'Finished. Open InFlite to save it.', ...(aloud ? { far: unit === 'mi' ? ALOUD.mile : ALOUD.far, step: ALOUD.step, off: ALOUD.off, on: ALOUD.on, lost: ALOUD.lost, low: ALOUD.low } : {}),
+  ...(inside ? { togo: 'to go', watts: 'watts', indoors: 'Indoors', pedal: 'Pedal to carry on' } : {}), cut: 'Recording stopped. Open InFlite to carry on.', ended: 'Finished. Open InFlite to save it.', ...(aloud ? { far: unit === 'mi' ? ALOUD.mile : ALOUD.far, step: ALOUD.step, off: ALOUD.off, on: ALOUD.on, lost: ALOUD.lost, low: ALOUD.low } : {}),
 });
 const SAYS: Partial<Record<BridgeCode, [string, string?]>> = {
   blocked: ['InFlite can’t see exactly where you are. In Settings, under Location, choose While Using the App and turn on Precise Location.', 'settings'], refused: ['The app has somebody else signed in. Close InFlite, open it again, then start.'],
@@ -43,10 +43,12 @@ export function phoneSource(app: AppRides) {
   }
   const inTurn = <T>(go: () => Promise<T>): Promise<T> => { const p = pulling.then(go, go); pulling = p.catch(() => {}); return p; };
   return {
-    app, can: () => app.can(), ride: app.ride, look: () => app.look(),
-    start: (o: { id: string; account: string; sport: RideSport; steps?: RideStep[]; line?: string; lap?: number; words: Record<string, string> }) => // (what isn't said is left out altogether: the app would hear it as said, and as nothing)
+    app, can: () => app.can(), inside: () => app.inside(), ride: app.ride, look: () => app.look(),
+    start: (o: { id: string; account: string; sport: RideSport; steps?: RideStep[]; line?: string; lap?: number; inside?: { easier: boolean }; words: Record<string, string> }) => // (what isn't said is left out altogether: the app would hear it as said, and as nothing)
       plainly(app.ask('ride.start', JSON.parse(JSON.stringify({ ...o, steps: o.steps?.length ? o.steps.slice(0, 500) : undefined })) as typeof o)),
     press: (id: string, is: 'pause' | 'resume' | 'lap' | 'end') => plainly(app.ask('ride.mark', { id, is })),
+    /** One indoors: a little easier or harder from here on, or the trainer held again. */
+    turn: (id: string, to: 'easier' | 'harder' | 'take') => plainly(app.ask('ride.turn', { id, to })),
     /** As much as there is of it now, for the map and the laps. */
     soFar: (id: string) => inTurn(() => pull(id)),
     /** All of a finished one, and it's what the app says it is; or it throws, and the app still has it. */

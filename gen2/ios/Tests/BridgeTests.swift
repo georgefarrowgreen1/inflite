@@ -35,7 +35,7 @@ final class BridgeTests: XCTestCase {
     let all: Set<String> = [
       "hello", "token.set", "out", "health.ask", "health.on", "health.off", "health.now", "model.run", "model.stop", "notices.ask", "notices.off",
       "shares.take", "shares.done", "connect.open", "look", "icon", "settings", "files.take", "files.read", "files.done",
-      "ride.start", "ride.look", "ride.mark", "ride.rows", "ride.done", "ride.sensors",
+      "ride.start", "ride.look", "ride.mark", "ride.rows", "ride.done", "ride.turn", "ride.sensors",
       "native.at", "native.paper", "native.none", "native.pic", "native.said", "native.use", "pace", "make.pick", "trainer", "tv",
       "widgets.keep", "finds.keep", "acts.take", "acts.done",
       "native.keep", "notices.read", "notices.show", "watch.keep", "watch.off",
@@ -143,6 +143,7 @@ final class BridgeTests: XCTestCase {
     XCTAssertEqual(hello.can.talk, true)
     XCTAssertEqual(hello.can.held, true)
     XCTAssertEqual(hello.can.marks, true)
+    XCTAssertEqual(hello.can.inside, true)
     let nobody = HelloAnswer(
       app: hello.app, ios: hello.ios, can: hello.can, pass: nil, health: "off", notices: "ask", waiting: 0)
     XCTAssertTrue(nobody.words["pass"] is NSNull, "said, and not left out")

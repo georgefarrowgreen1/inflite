@@ -164,6 +164,7 @@ import WidgetKit
     case .rideDone(let id):
       try RideRecorder.shared.done(id)
       return NSNull()
+    case .rideTurn(let id, let to): return try await RideRecorder.shared.turn(id, to).words
     case .rideSensorsFind: return try await RideSensors.shared.find(for: someone())
     case .rideSensorsNear: return RideSensors.shared.near(for: try someone())
     case .rideSensorsUse(let id): return try await RideSensors.shared.use(id, for: someone())
@@ -198,6 +199,7 @@ import WidgetKit
       return await Self.sayHello()
     case .makePick(let pick): return try await PagePicker.shared.pick(pick).words
     case .trainerFind: return try await Trainer.shared.find(for: someone()).words
+    case .trainerNear: return Trainer.shared.near(for: try someone()).words
     case .trainerUse(let id): return try await Trainer.shared.use(id, for: someone()).words
     case .trainerForget(let id): return try Trainer.shared.forget(id, for: someone()).words
     case .trainerAim(let aim): return try await Trainer.shared.aim(aim).words
@@ -295,7 +297,8 @@ import WidgetKit
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
       can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 13, trainer: true, pace: true, finds: Finds.can, mind: Mind.size, hears: await Hearing.known(),
         keeps: KeptPages.can, reads: NoticesRead.can, shows: NoticeShow.can, watch: WatchPlans.can, picks: Chooser.can ? true : nil, talk: FootLine.isOn && Mind.size != nil ? true : nil, held: HeldFigure.isOn && FootLine.isOn && Mind.size != nil ? true : nil,
-        marks: TalkHold.isOn ? true : nil),
+        marks: TalkHold.isOn ? true : nil,
+        inside: InsideRide.isOn ? true : nil),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,

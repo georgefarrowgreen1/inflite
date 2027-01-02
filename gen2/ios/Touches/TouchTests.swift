@@ -297,6 +297,35 @@ import XCTest
     XCTAssertTrue(says("press use:c3"), told)
   }
 
+  func testARideIndoorsIsTurned() {
+    for (name, more) in [("inside-on", []), ("inside-on", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])] as [(String, [String])] {
+      app.terminate()
+      app.launchArguments = ["-IFGallery", name, "-IFHeard", "1"] + more
+      app.launch()
+      XCTAssertTrue(app.buttons["Easier"].waitForExistence(timeout: 5))
+      XCTAssertEqual(app.buttons["Easier"].firstMatch.value as? String, "100% of the session")
+      XCTAssertFalse(app.buttons["Lock the screen"].exists)
+      for (label, said) in [("Easier", "press easier"), ("Pause", "press pause"), ("Harder", "press harder"), ("On the TV", "press tv"), ("Leave this page. It goes on recording", "press leave")] {
+        let button = app.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), label)
+        XCTAssertGreaterThanOrEqual(min(button.frame.width, button.frame.height), 44, label)
+        XCTAssertTrue(app.frame.contains(button.frame), "\(label) at \(button.frame) in \(app.frame)")
+        button.tap()
+        XCTAssertTrue(says(said), told)
+      }
+      XCTAssertFalse(app.buttons["People"].exists, "the menu’s over it")
+    }
+    app.terminate()
+    app.launchArguments = ["-IFGallery", "inside-waits", "-IFHeard", "1"]
+    app.launch()
+    XCTAssertTrue(app.buttons["Finish"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Easier"].exists)
+    app.buttons["Carry on"].tap()
+    XCTAssertTrue(says("press carryOn"), told)
+    app.buttons["Sensors and settings"].tap()
+    XCTAssertTrue(app.buttons["Forget it"].waitForExistence(timeout: 5))
+  }
+
   func testOnItsSide() {
     XCUIDevice.shared.orientation = .landscapeLeft
     sees("Lunch with Priya at one")

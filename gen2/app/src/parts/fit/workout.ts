@@ -25,6 +25,11 @@ const levelOf = (share: number, sport: Workout['sport']): Level => { const zones
 export function drawnOf(w: Pick<Workout, 'sport' | 'steps'>, n: Used = {}): ShapeStep[] {
   return flatten(timed(w, n)).map((s) => ({ minutes: s.secs / 60, from: s.from, to: s.to, level: levelOf((s.from + s.to) / 2, w.sport), ...(s.kind === 'free' ? { open: true } : {}) })).filter((s) => s.minutes > 0);
 }
+/** What's left of a ride once so many seconds of it are done: every repeat written out, and the part they'd got to cut there, its slope as well. Null when none of it is. */
+export function restOf<T extends Pick<Workout, 'sport' | 'steps'>>(w: T, from: number, n: Used = {}): T | null {
+  let gone = from; const steps = flatten(timed(w, n)).flatMap(({ rep: _, metres: __, ...s }): WorkoutStep[] => { const cut = Math.max(0, Math.min(gone, s.secs)); gone -= cut; const secs = Math.round(s.secs - cut); return secs < 1 ? [] : [{ ...s, secs, from: Math.round((s.from + (s.to - s.from) * cut / s.secs) * 1e4) / 1e4 } as WorkoutStep]; });
+  return steps.length ? { ...w, steps } : null;
+}
 /* ---- how far, how hard, how long ---- */
 const clock = (secs: number) => { const s = Math.round(secs); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 /** How long a step is. A long way is in what they read, and what's under one stays in metres, as a track and a pool are. lengthOf reads it back. */

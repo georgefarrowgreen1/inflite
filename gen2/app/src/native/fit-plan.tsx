@@ -11,6 +11,7 @@ import { bothOf, useAstra, useFitness, useFitnessHome, useForm, usePlan, useSeas
 import { ofLine } from '../screens/fitness/starts.ts';
 import { asNow, askedDay, linesOf, mondayOf, planWeeks, spotsOf } from '../screens/fitness/week.ts';
 import { older } from './bits.ts';
+import { insides } from './here.ts';
 import { planPaper, type Press } from './fit-plan-paper.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
@@ -26,7 +27,7 @@ function Weeks({ at, query, say }: MakerProps) {
   const ahead = usePlan(begins, last > begins ? last : addDays(begins, 7)), was = useForm(start < monday ? start : monday, addDays(today, 1)), of = bothOf(f, w), week = w.data?.from === from ? w.data : undefined, fit = f.data && week && asNow(f.data, week.days.flatMap((d) => d.sessions), changes.value, zone, today);
   const days = week && linesOf(week, zone, today, changes.value), open = (ask: Ask) => sheet((shut) => <Asked ask={ask} onClose={shut} />), menus = Object.fromEntries((days ?? []).flatMap((d) => d.lines.filter((l) => l.state === 'ahead' || l.state === 'missed').map((l) => [l.id, menuOf({ ...ofLine(l), day: d.date }, open, today, { missed: l.state === 'missed', held: l.it?.held, eased: !!l.it?.eased })])));
   const weeks = ahead.data && was.data ? planWeeks({ from: start, to: addDays(last, -1), done: was.data.weeks, spots: spotsOf(ahead.data.sessions, changes.value, zone), phases: ahead.data.weeks, counted: plan?.is === 'programme' ? start : undefined, today }) : [];
-  const got = fit && days ? planPaper({ f: fit, plan: week.plan, from, days, ...(day ? { day } : {}), today, now, zone, astra, owner: mine(), menus, waits: Object.keys(menus).filter(waits), weeks, phase: ahead.data?.weeks.find((x) => x.from === from)?.phase ?? null, season: season.data?.season ?? null, changed: ahead.data?.changed ?? [], notes: [...shell, ...older(of, online.value, clock)] }) : undefined;
+  const got = fit && days ? planPaper({ f: fit, plan: week.plan, from, days, ...(day ? { day } : {}), today, now, zone, astra, inside: insides(), owner: mine(), menus, waits: Object.keys(menus).filter(waits), weeks, phase: ahead.data?.weeks.find((x) => x.from === from)?.phase ?? null, season: season.data?.season ?? null, changed: ahead.data?.changed ?? [], notes: [...shell, ...older(of, online.value, clock)] }) : undefined;
   const to = (monday: string) => go(link(monday, today), { replace: true });
   const press = (p: Press) => (value = '') => {
     if (typeof p === 'object') { if ('move' in p) return open({ is: 'move', of: p.move }); if ('menu' in p) return menus[p.menu]?.[p.at]?.onPick?.(); return to(p.turn ? addDays(from, p.turn * 7) : mondayOf(today)); }

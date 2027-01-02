@@ -8,6 +8,7 @@ import { useNow } from '../parts/now.ts';
 import { useAstra, useFitness, useFitnessHome } from '../screens/fitness/reads.ts';
 import { startOf } from '../screens/fitness/starts.ts';
 import { KNOWN, PutOnDay, usePutting } from '../screens/fitness/workouts.tsx';
+import { insides } from './here.ts';
 import { older } from './bits.ts';
 import type { Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
@@ -19,7 +20,7 @@ export default Workout;
 const inAstra = (s: Pick<Session, 'id'>) => `/astra/ride?session=${s.id}`;
 function One({ at, id = '', say }: MakerProps) {
   const clock = useNow(), of = useRoute('workouts.get', { params: { id } }), all = useRoute('workouts.list', {}), f = useFitness(), astra = useAstra() === 'here', shell = useShellSaid(at), gone = of.error?.code === 'not_found' && !of.waiting, w = gone ? undefined : of.data?.workout ?? all.data?.workouts.find((x) => x.id === id), { today, instead, its, doing, put, drop } = usePutting(w);
-  const ask = w && KNOWN[w.sport], lacks = ask && f.data && !usedOf(f.data.numbers)[ask[0]] ? ask[1] : undefined, start = (s: Session) => startOf(s, false).href;
+  const ask = w && KNOWN[w.sport], lacks = ask && f.data && !usedOf(f.data.numbers)[ask[0]] ? ask[1] : undefined, start = (s: Session) => startOf(s, false, insides()).href;
   const paper = w && workoutPaper({ w, numbers: f.data?.numbers, its: its && { start: start(its), session: `/fitness/session/${its.id}`, astra: inAstra(its) }, instead: instead && !its ? instead.workout.name : null, astra, online: online.value, busy: !!doing.busy, ...(doing.error ? { error: doing.error.message } : {}), ...(lacks ? { lacks } : {}), notes: [...shell, ...older(of, online.value, clock)] });
   usePaper(say, paper ?? (of.error && !of.waiting ? lost(gone ? 'That workout' : 'This workout', of.error, online.value, { up: { href: '/fitness/workouts', label: 'Workouts' } }) : undefined), { [AGAIN]: () => of.refresh(), start: () => put(today, undefined, start), astra: () => put(today, undefined, inAstra), today: () => put(today), day: () => { if (w) sheet((shut) => <PutOnDay w={w} onClose={shut} />); }, send: () => { if (w) sheet((shut) => <SendWorkout id={w.id} workout={w} onClose={shut} />); }, delete: () => online.value ? drop() : pass('Deleting it needs a connection.') }); return null;
 }

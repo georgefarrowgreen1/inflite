@@ -108,6 +108,8 @@ targets:
       - path: Sharing
       - path: Widgets/RideShown.swift
       - path: Widgets/RideLock.swift
+      - path: Widgets/InsideLay.swift
+      - path: Widgets/InsideBlocks.swift
       # (what’s pressed on a notification or a control is done here)
       - path: Widgets/WidgetAnswers.swift
       - path: Widgets/WidgetWords.swift
@@ -286,6 +288,9 @@ targets:
       - path: App/RideFollow.swift
       - path: App/RideGoing.swift
       - path: App/RideBeats.swift
+      - path: App/RideInside.swift
+      # (with Tests/PretendTrainer.swift in place of Bluetooth and the rest of the app)
+      - path: Native/Trainer/Trainer.swift
       - path: Widgets/RideShown.swift
       - path: Health/HealthDays.swift
       - path: Health/WatchWords.swift
@@ -308,6 +313,9 @@ targets:
       - path: Widgets/TodoWidget.swift
       - path: Widgets/TrainingWidget.swift
       - path: Widgets/AskWidget.swift
+      - path: Widgets/InsideLay.swift
+      - path: Widgets/InsideBlocks.swift
+      - path: Widgets/InsideLock.swift
       - path: Notices/OpenNotice.swift
       - path: Native/Sums
       - path: Native/Valley/ValleyGround.swift

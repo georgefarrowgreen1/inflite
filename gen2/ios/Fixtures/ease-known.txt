@@ -92,6 +92,14 @@ ride-ready dynamicType * # the riding page stops at accessibility1
 ride-on dynamicType * # the riding page stops at accessibility1
 ride-on:large dynamicType * # the riding page stops at accessibility1
 ride-turn dynamicType * # the riding page stops at accessibility1
+inside-on dynamicType * # the riding page stops at accessibility1
+inside-on:large dynamicType * # the riding page stops at accessibility1
+inside-paused dynamicType * # the riding page stops at accessibility1
+inside-paused:large dynamicType * # the riding page stops at accessibility1
+inside-waits dynamicType * # the riding page stops at accessibility1
+inside-free dynamicType * # the riding page stops at accessibility1
+inside-clock dynamicType * # the riding page stops at accessibility1
+inside-taken dynamicType * # the riding page stops at accessibility1
 ride-paused dynamicType * # the riding page stops at accessibility1
 
 # In place of a picture

@@ -106,3 +106,23 @@ struct OutFaces: Equatable {
   }
   mutating func show(_ face: OutPart.Face) { if all.contains(face) { on = face } }
 }
+
+/// What VoiceOver says of a ride indoors that the eye has from where things are. Pure, and tested.
+enum InsideSaid {
+  /// "1:42 to go", said as a time that’s left and not as one of the day: "1 minute 42 to go".
+  static func left(_ words: String) -> String {
+    let bits = words.split(separator: " ", maxSplits: 1), clock = bits.first.map { $0.split(separator: ":").map { Int($0) } } ?? []
+    guard clock.count == 2 || clock.count == 3, clock.allSatisfy({ $0 != nil }) else { return words }
+    let n = clock.compactMap { $0 }, rest = bits.count > 1 ? " \(bits[1])" : "", m = n[n.count - 2], s = n[n.count - 1]
+    func of(_ n: Int, _ one: String) -> String { "\(n) \(one)\(n == 1 ? "" : "s")" }
+    var all = n.count == 3 && n[0] > 0 ? [of(n[0], "hour")] : []
+    if m > 0 { all.append(of(m, "minute")) }
+    if s > 0 || all.isEmpty { all.append(all.isEmpty ? of(s, "second") : "\(s)") }
+    return all.joined(separator: " ") + rest
+  }
+  /// Which side of what’s asked they are. Nothing while they’re in it, or while nothing says.
+  static func side(_ bar: OutPart.Inside.Bar?) -> String? {
+    guard let bar, let now = bar.now else { return nil }
+    return now < bar.from ? "a little under" : now > bar.to ? "a little over" : nil
+  }
+}

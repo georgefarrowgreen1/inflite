@@ -7,7 +7,13 @@ import WidgetKit
 struct RideActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: RideLock.self) { context in
-      RideOnLock(ride: context.attributes, now: Self.now(context.state, context.isStale))
+      Group {
+        if context.attributes.isInside == true {
+          InsideOnLock(now: Self.now(context.state, context.isStale), signs: context.attributes.signs, bits: context.attributes.bits ?? [], press: Self.pressing(context.attributes))
+        } else {
+          RideOnLock(ride: context.attributes, now: Self.now(context.state, context.isStale))
+        }
+      }
         .padding(.horizontal, Look.space4)
         .padding(.vertical, Look.space3)
         .background { RideSky() }
@@ -15,22 +21,31 @@ struct RideActivity: Widget {
         .activitySystemActionForegroundColor(OnSky.words)
         .widgetURL(Self.page)
     } dynamicIsland: { context in
-      let ride = context.attributes, now = Self.now(context.state, context.isStale)
+      let ride = context.attributes, now = Self.now(context.state, context.isStale), isInside = ride.isInside == true, bits = ride.bits ?? []
       return DynamicIsland {
-        DynamicIslandExpandedRegion(.leading) { RideFigure(label: ride.signs.time) { RideTime(now: now) } }
-        DynamicIslandExpandedRegion(.trailing) { RideFigure(label: ride.signs.distance) { Text(now.distance) } }
+        DynamicIslandExpandedRegion(.leading) {
+          if isInside { InsideTitle(now: now, signs: ride.signs, bits: bits).padding(.leading, Look.space1) } else { RideFigure(label: ride.signs.time) { RideTime(now: now) } }
+        }
+        DynamicIslandExpandedRegion(.trailing) {
+          if isInside { InsideLeft(now: now, signs: ride.signs).padding(.trailing, Look.space1) } else { RideFigure(label: ride.signs.distance) { Text(now.distance) } }
+        }
         DynamicIslandExpandedRegion(.bottom) {
           VStack(spacing: Look.space2) {
-            if now.state == .on || now.state == .paused { RideStepLine(now: now) }
-            RideButtons(ride: ride, now: now)
+            if isInside {
+              InsideMiddle(now: now, signs: ride.signs, press: Self.pressing(ride))
+              if InsideWords.hasBlocks(now, bits) { InsideBlocks(bits: bits, at: now.at ?? 0, tall: 26) }
+            } else {
+              if now.state == .on || now.state == .paused { RideStepLine(now: now) }
+              RideButtons(ride: ride, now: now)
+            }
           }
         }
       } compactLeading: {
-        RideMarkImage(sport: ride.sport, state: now.state)
+        if isInside { InsideMark(state: now.state) } else { RideMarkImage(sport: ride.sport, state: now.state) }
       } compactTrailing: {
-        RideTime(now: now).frame(maxWidth: 56)
+        if isInside { InsideGlance(now: now) } else { RideTime(now: now).frame(maxWidth: 56) }
       } minimal: {
-        RideMarkImage(sport: ride.sport, state: now.state)
+        if isInside { InsideMark(state: now.state) } else { RideMarkImage(sport: ride.sport, state: now.state) }
       }
       .widgetURL(Self.page)
       .keylineTint(OnSky.accent)
@@ -40,6 +55,11 @@ struct RideActivity: Widget {
   /// Round the edges, and all of it on a dimmed screen.
   private static let deep = Color(red: 0.055, green: 0.086, blue: 0.22)
   private static let page = AppLink.url("/fitness/record")
+
+  /// What a ride indoors has for buttons. Its looks are made where it’s drawn (InsideLock.swift), and what they do is iOS’s own kind of button, here.
+  private static func pressing(_ ride: RideLock) -> (_ what: String, _ key: InsideKey) -> AnyView {
+    { what, key in AnyView(Button(intent: RideButton(ride.ride, what)) { key }.buttonStyle(.plain)) }
+  }
 
   /// Nothing’s been heard for a while: iOS ended the app, and nobody was left to say so.
   private static func now(_ state: RideShown, _ stale: Bool) -> RideShown {
