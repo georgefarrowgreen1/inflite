@@ -113,11 +113,53 @@ enum RideOverSums {
   static func shows(_ over: RideOver?, isWeb: Bool, path: String, world: String, isCovered: Bool) -> Bool { over != nil && isWeb && path == world && !isCovered }
   /// Whether what’s open over it, from More, can stay: who’s on the road was shut from there, as one of them’s shown on the map.
   static func keeps(_ over: RideOver?, hadWho: Bool) -> Bool { !(hadWho && over?.who == nil) }
-  /// Each height as a part of the room there is, the lowest a little off the floor.
-  static func heights(_ points: [Double]) -> [Double] {
-    guard let low = points.min(), let high = points.max() else { return [] }
-    // (nearly flat is drawn as nearly flat)
-    let room = max(high - low, 20)
-    return points.map { 0.1 + 0.85 * ($0 - low) / room }
+  /// The next kilometre of a road, for the edge that’s drawn of it: a height every 25 metres from where they are.
+  static func hills(_ points: [Double]) -> OutPart.Hills {
+    let far = Double(max(1, points.count - 1)) * 25
+    return OutPart.Hills(heights: points, far: far, along: 0, shows: far, top: nil)
+  }
+
+  /// What’s behind the words over the world, and how much of it there is over glass that may be as pale as snow: enough for the softer words too.
+  static let night: UInt32 = 0x090c14
+  static let plate = 0.74
+}
+
+/// What’s pressed at the foot, each always in the same place: lap, pause and the map. What has to say what it is in words has one or two wide ones instead.
+struct RideFoot: Equatable {
+  var left: Act?
+  var middle: Act?
+  var right: Act?
+  var wides: [Act] = []
+  /// Everything else, for the corner.
+  var more: [Act]
+
+  init(_ over: RideOver) {
+    more = over.more
+    guard over.kind == .ride, let pause = over.acts.first(where: { $0.id == "pause" }), over.acts.allSatisfy({ ["lap", "pause", "map"].contains($0.id) }) else {
+      wides = over.acts
+      return
+    }
+    middle = pause
+    left = over.acts.first { $0.id == "lap" }
+    right = over.acts.first { $0.id == "map" } ?? over.more.first { $0.id == "map" }
+    more.removeAll { $0.id == "map" }
+  }
+}
+
+/// Where each figure goes: how long and how far beside the large one, the three that change with every turn of the pedals under it, and how steep it is with the road ahead where there’s no room there.
+struct RideFigures: Equatable {
+  var side: [RideOver.Figure]
+  var cells: [RideOver.Figure]
+  var slope: RideOver.Figure?
+  /// There’s no power to be read: the trainer’s gone, or hasn’t come.
+  var isLost: Bool
+
+  init(_ over: RideOver) {
+    let beside = ["time", "far"]
+    side = over.figs.filter { beside.contains($0.id) }
+    cells = over.figs.filter { !beside.contains($0.id) }
+    isLost = over.main?.value == "–"
+    if cells.count > 3, let at = cells.firstIndex(where: { $0.id == "slope" }) { slope = cells.remove(at: at) }
+    cells = Array(cells.prefix(3))
   }
 }

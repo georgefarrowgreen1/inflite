@@ -30,8 +30,12 @@ import UIKit
   var hero = false
   /// So is the picture of Astra’s world. WorldView says so, and says when it isn’t: by itself, so that as one page takes another’s place at the same address neither undoes what the other said.
   var world = false
+  /// That picture’s a map, which is pale by day.
+  var pale = false
   /// What’s behind the clock and Back is a picture of some sort.
   var isOverPicture: Bool { hero || world }
+  /// One that what’s over it is white on. By day a map isn’t, and it’s dark words there as on any page.
+  func isOverDark(_ scheme: ColorScheme) -> Bool { isOverPicture && (scheme == .dark || !pale) }
   /// Something of the page has gone up behind the corner’s buttons, on a page that keeps what’s at its top there. KeptScroll says so; on any other `veil` does.
   var over = false
   /// How tall what’s at a chat’s foot is: its box, and what’s over that. ChatPage says so, for what’s said in passing to be clear of it.
@@ -70,6 +74,7 @@ import UIKit
     if sheetUp { sheetUp = false }
     if tucked { tucked = false }
     if hero { hero = false }
+    if pale { pale = false }
     if world { world = false }
     isAtTop = true
   }

@@ -22,6 +22,10 @@ struct LensRoom: Equatable {
   var most: Double?
   /// `steps`: how far along the last of them goes on.
   var until: Double?
+  /// `blocks`, and there’s only the one: how high it reaches, and whatever’s said of it over it. It’s all there is to see, so it’s no taller than that, and has as much over it as under.
+  var reach: Double?
+  /// Words stand over that one: what was asked of it.
+  var isNamed = false
 
   init(_ part: DeepPart, wide: Double, tall: Double) {
     mark = part.mark
@@ -34,11 +38,15 @@ struct LensRoom: Equatable {
     hasWords = !part.axis.isEmpty || part.stops.contains { $0.foot != nil }
     if part.mark == .steps { most = part.stops.compactMap { $0.values.first ?? nil }.max() }
     until = part.until.map { RoomsSums.within($0) }
+    reach = LensSums.reach(part)
+    isNamed = part.band?.label != nil
     if part.inside == true { highest = LensSums.most(part, onLeft: LensSums.isLeft(part), wide: self.wide) }
   }
 
   var count: Int { ats.count }
   var isRow: Bool { mark == .bars || mark == .twin }
+  /// A session of one step has nothing to go to, and a lens on it would be a box round all of it.
+  var hasLens: Bool { count > 0 && reach == nil }
 
   // MARK: Up and down
 
@@ -58,6 +66,7 @@ struct LensRoom: Equatable {
   /// A curve that’s this tall was drawn with the room it has below. A shorter one (a road’s hills) stands as bars do, or what it’s of would be a third flatter.
   private static let short = 200.0
   private var stands: Stands {
+    if reach != nil { return Stands(foot: under, ground: under, top: over, lens: over - 6, end: under - 8, words: 14) }
     let low = Stands(foot: 32, ground: 32, top: hasTop ? 40 : 26, lens: hasTop ? 32 : 18, end: 20, words: 14)
     switch mark {
     case .bars, .dots: return low
@@ -70,6 +79,9 @@ struct LensRoom: Equatable {
     case .hills: return Stands(foot: 0, ground: 0, top: hasTop ? 40 : 14, lens: hasTop ? 32 : -8, end: 6, words: 0)
     }
   }
+  /// What’s over and under the only one there is.
+  private var over: Double { LensSums.margin + (isNamed ? 24 : 0) + (hasTop ? 24 : 0) }
+  private var under: Double { hasWords ? 32 : LensSums.margin }
   /// Where nothing is at all.
   var foot: Double { tall - stands.foot }
   /// As far down as what’s under a line goes, and a stretch of a day.
@@ -78,6 +90,7 @@ struct LensRoom: Equatable {
   var words: Double { tall - stands.words }
   /// Where the most there is comes to.
   var top: Double {
+    if let reach { return foot - (foot - over) / reach }
     let usual = stands.top
     guard let highest, highest > 0 else { return usual }
     // (what’s under the figure stays under it)
@@ -98,16 +111,15 @@ struct LensRoom: Equatable {
 
   /// What’s kept clear at either side.
   private var sides: (left: Double, right: Double) {
+    // (enough for all of the lens, at the first place and at the last)
+    let held = lensWide / 2 + 11
     switch mark {
-    case .hills: return (0, 60)
+    case .hills: return (held, 60)
     case .dots: return (30, 30)
     case .blocks: return (10, 10)
-    default:
-      switch runs {
-      case .both?: return (34, 34)
-      case .before?: return (0, 32)
-      case nil: return (0, 0)
-      }
+    case .curve, .ribbon: return (held, held)
+    case .steps: return (0, runs == nil ? 0 : 32)
+    case .bars, .twin: return (0, 0)
     }
   }
   func x(at: Double) -> Double { sides.left + at * (wide - sides.left - sides.right) }
@@ -186,10 +198,17 @@ struct LensRoom: Equatable {
   }
   /// So that all of the lens is on the screen.
   private func kept(_ x: Double) -> Double { min(max(x, lensWide / 2 + 2), wide - lensWide / 2 - 2) }
+  /// And all of its dot, on a step that’s hardly in from the edge.
+  func whole(_ x: Double) -> Double { min(max(x, 12), wide - 12) }
 
-  /// The place a finger’s at.
+  /// The place a finger’s at. Along a line it’s no further than that goes: the dot’s always on something that’s known.
   func place(finger x: Double) -> Double {
-    guard isRow else { return x.isFinite ? min(wide, max(0, x)) : wide / 2 }
+    guard isRow else {
+      guard x.isFinite else { return wide / 2 }
+      let isLine = mark == .curve || mark == .ribbon || mark == .hills
+      guard isLine, let first = ats.min(), let last = ats.max() else { return min(wide, max(0, x)) }
+      return min(self.x(at: last), max(self.x(at: first), x))
+    }
     guard count > 1, x.isFinite else { return 0 }
     var low = 0.0, high = Double(count - 1)
     for _ in 0..<24 {
@@ -227,6 +246,8 @@ struct LensRoom: Equatable {
 
   // MARK: What’s drawn
 
+  /// As near to an end as makes no difference: half of a quarter of an hour, of a day.
+  private static let edge = 0.011
   /// One of the stop’s values along it, in pieces: a new one after each that isn’t known.
   func lines(_ values: [Double?]) -> [[Spot]] {
     var all: [[Spot]] = [], now: [Spot] = []
@@ -241,6 +262,11 @@ struct LensRoom: Equatable {
       // (the ranges go on past the day it’s about)
       all[all.count - 1].append(Spot(wide + 8, last.y))
     }
+    if mark == .hills || mark == .ribbon, all.first.map({ $0.count > 1 }) == true, let first = all[0].first, first.x <= x(at: Self.edge) {
+      // (and so they do before it, and a day’s heart was going at midnight)
+      all[0].insert(Spot(-8, first.y), at: 0)
+    }
+    if mark == .ribbon, all.last.map({ $0.count > 1 }) == true, let last = all.last?.last, last.x >= x(at: 1 - Self.edge) { all[all.count - 1].append(Spot(wide + 8, last.y)) }
     guard let runs, !all.isEmpty else { return all }
     // (and on to the edge of the screen, the way it was going and half as steeply)
     if let a = all[0].first, a.x > -8 {
@@ -253,9 +279,31 @@ struct LensRoom: Equatable {
     }
     return all
   }
-  /// Evenly across all of it.
+  /// Evenly from the first place to the last, and on to both edges.
   func even(_ values: [Double]) -> [Spot] {
-    values.enumerated().map { i, v in Spot(values.count > 1 ? Double(i) / Double(values.count - 1) * wide : wide / 2, y(v)) }
+    let all = values.enumerated().map { i, v in Spot(x(at: values.count > 1 ? Double(i) / Double(values.count - 1) : 0.5), y(v)) }
+    guard let first = all.first, let last = all.last, first.x > 0 else { return all }
+    return [Spot(-8, first.y)] + all + [Spot(wide + 8, last.y)]
+  }
+  /// What’s drawn all the way across, for a name to be put where it isn’t: a line is as thick as it’s drawn, and a block goes down to the foot.
+  func drawn(_ part: DeepPart, _ lines: [[[Spot]]]) -> [LensSums.Drawn] {
+    guard mark == .curve || mark == .ribbon || mark == .blocks else { return [] }
+    var all: [LensSums.Drawn] = []
+    for x in stride(from: 0, through: wide, by: LensSums.grain) {
+      if mark == .blocks {
+        guard let i = ats.indices.last(where: { self.x(at: ats[$0]) <= x }), part.stops.indices.contains(i), wides.indices.contains(i), wides[i] > 0 else { continue }
+        let along = (x - self.x(at: ats[i])) / (self.x(at: ats[i] + wides[i]) - self.x(at: ats[i])), values = part.stops[i].values
+        guard along <= 1, let from = values.first ?? nil else { continue }
+        let to: Double = (values.last ?? nil) ?? from
+        all.append(LensSums.Drawn(x: x, top: y(from + (to - from) * along), foot: foot))
+      } else {
+        for piece in lines.joined() {
+          guard let first = piece.first, let last = piece.last, first.x <= x, last.x >= x, let high = FitsLines.height(piece, at: x) else { continue }
+          all.append(LensSums.Drawn(x: x, top: high - 3, foot: high + 3))
+        }
+      }
+    }
+    return all
   }
   /// The corners of a line in steps, and as far as it’s known.
   func treads(_ values: [Double?], to end: Double? = nil) -> [Spot] {
@@ -311,11 +359,45 @@ enum LensSums {
 
   /// How far in the name of a band across the picture begins, and as far from the other edge where it’s there.
   static let named = 24.0
-  /// Where that name begins: at the left, unless the lens would be over it there. Then it’s at the right; and where a lens is over both, where there’s less of it.
-  static func beside(_ wide: Double, lens: (x: Double, wide: Double), within room: Double, gap: Double = 8) -> Double {
-    let left = named, right = max(named, room - named - wide), from = lens.x - lens.wide / 2 - gap, to = lens.x + lens.wide / 2 + gap
-    func under(_ x: Double) -> Double { max(0, min(to, x + wide) - max(from, x)) }
-    return under(left) <= under(right) ? left : right
+  /// How far apart the places are that a picture’s looked at, for what’s drawn there.
+  static let grain = 6.0
+  /// What’s drawn at a place across: from how far down, to how far down.
+  struct Drawn: Equatable {
+    var x: Double
+    var top: Double
+    var foot: Double
+  }
+  /// Where that name begins: at the left, unless the lens would be over it there or the line goes through it. Then it’s at the right, or else the first place in from the two ends that’s clear of both; and where nowhere is, where there’s least.
+  /// `top` and `foot` are the name’s own, and `drawn` is what’s on the picture.
+  static func beside(_ wide: Double, lens: (x: Double, wide: Double)?, within room: Double, drawn: [Drawn] = [], top: Double = 0, foot: Double = 0, gap: Double = 8) -> Double {
+    let left = named, right = max(named, room - named - wide), from = lens.map { $0.x - $0.wide / 2 - gap } ?? 0, to = lens.map { $0.x + $0.wide / 2 + gap } ?? 0
+    let crossed = drawn.filter { $0.top < foot && $0.foot > top }.map(\.x)
+    func under(_ x: Double) -> Double { max(0, min(to, x + wide) - max(from, x)) + grain * Double(crossed.filter { $0 > x - gap && $0 < x + wide + gap }.count) }
+    let inward = drawn.isEmpty ? [] : stride(from: grain, to: max(grain, right - left), by: grain).flatMap { [left + $0, right - $0] }
+    var best = left, least = Double.infinity
+    for x in [left, right] + inward {
+      let its = under(x)
+      if its < least { (best, least) = (x, its) }
+      if least == 0 { break }
+    }
+    return best
+  }
+
+  // MARK: The only one
+
+  /// What’s over and under a block that’s all there is.
+  static let margin = 14.0
+  /// How high the only block there is goes, and all that’s said of it. Nil: it isn’t the only one, or it’s no block.
+  static func reach(_ part: DeepPart) -> Double? {
+    guard part.mark == .blocks, part.stops.count == 1, let only = part.stops.first else { return nil }
+    let all: [Double] = only.values.compactMap { $0 } + (only.line ?? []) + [part.band?.high ?? 0]
+    return max(0.05, RoomsSums.within(all.max() ?? 0))
+  }
+  /// How tall a picture is, of the most it can be: all of that, unless there’s only the one block on it. That’s as high as it would be beside others, and the picture ends round it.
+  static func tall(_ part: DeepPart, within most: Double) -> Double {
+    guard let reach = reach(part) else { return most }
+    let room = LensRoom(part, wide: 1, tall: most)
+    return min(most, max(90, ((most - 25) * reach + most - (room.foot - room.y(reach))).rounded(.up)))
   }
 
   /// The words along the foot that there’s room for: none that the lens’s own would touch, nor one another. `wide` is how wide each is.
@@ -341,6 +423,9 @@ enum LensSums {
     guard let words, !words.isEmpty, along.isFinite else { return nil }
     return words[min(words.count - 1, max(0, Int(RoomsSums.within(along) * Double(words.count))))]
   }
+
+  /// What’s small beside a stop’s figure. What’s left of it is only said where a finger is in it, as until then it’s how long it is.
+  static func beside(_ stop: DeepPart.Stop, through: Double?) -> String? { through.flatMap { left(stop.left, along: $0) } ?? stop.beside }
 
   /// Where the stop that somebody was at is now that the picture’s another: the minute they’re reading as one more comes after it. Nil: it isn’t there any more.
   static func still(_ at: Int?, was: [DeepPart.Stop], now: [DeepPart.Stop]) -> Int? {
@@ -372,6 +457,14 @@ enum LensSums {
   /// From the foot of what’s said over a day to the top of its bar: `gap` is between any two things there. What’s said of the picked one is wholly over its handle, and over what it grows by as it’s held.
   static let gap = 6.0
   static func clear(_ isPicked: Bool) -> Double { isPicked ? over + 8 - gap : 1 }
+
+  /// How tall a week to pull up is: as it usually is, or as much less as leaves the words under it in sight. `besides` is all that’s over it and under it. Nil, or nothing yet: nobody knows how much room there is.
+  static func days(within room: Double?, besides: Double, usual: Double) -> Double {
+    guard let room, room > 0 else { return usual }
+    return min(usual, max(110, room - besides))
+  }
+  /// There’s little room for a question: an iPhone SE has about 460 between the top of the page and Back and Next, and a mini 540.
+  static func isShort(_ room: Double?) -> Bool { room.map { $0 > 0 && $0 < 500 } ?? false }
 
   /// How many steps up a finger is, from how far over the foot it is.
   static func steps(up: Double, tall: Double, most: Int) -> Int {

@@ -51,6 +51,11 @@ test('a route for it: what it has, one that’s gone, and how to give it one', (
 test('eating, what goes well after it, and the older Astra', () => {
   const long = with_({ workout: { ...workout, steps: [{ kind: 'steady', secs: 9000, from: .7 }] }, is: { minutes: 150, load: 120, intensity: .7, hard: false } }); assert.ok(part(page({ s: long }), 'food')); assert.match(JSON.stringify(part(page({ after: true }), 'after')), /strength-heavy/); assert.match(JSON.stringify(part(page({ older: true }), 'older')), /Astra still uses your older plan/);
 });
+test('nothing’s left of one that’s over: it’s how long it was for', () => {
+  const was = (o: Partial<Session>) => part<Deep>(page({ s: with_({ workout: fours, ...o }), menu: [], start: null, send: null }), 'shape').stops, done = was({ state: 'done', activity: 'itm_loop' }); assert.ok(done.every((s) => s.left === undefined)); assert.equal(done[1]!.beside, 'for 4 min');
+  for (const o of [{ state: 'reduced' }, { state: 'skipped' }, { state: 'missed' }, { state: 'planned', day: on(-1) }] as Partial<Session>[]) { const s = was(o); assert.ok(s.every((x) => x.left === undefined), `${o.state}`); assert.equal(s[1]!.beside, '4 min'); }
+  assert.equal(was({})[1]!.left!.length, 4);
+});
 test('the made-up ones the app draws', () => {
   const best = { from: at(TODAY, '17:30'), say: 'Dry, 9°, and light until 19:10' } as Shown['best'];
   fixture('deep-session', page({ s: with_({ workout: fours, is: { minutes: 60, load: 76, intensity: .87, hard: true } }), best }));

@@ -279,22 +279,62 @@ private struct PictureOne: View {
 /// On its way: it says so once it’s late, and can be asked for again once it’s very late. What was let go of as something was locked is counted from when that’s opened, as it’s only then that the page can bring it.
 struct WholeWait: View {
   let again: (() -> Void)?
+  /// The room that’s kept for something to read: it’s grey lines there, as a page that’s on its way is, and not what turns.
+  var room: CGFloat?
   @State private var late = 0
+  @State private var tries = 0
+  @Environment(\.dynamicTypeSize) private var type
+
+  private struct From: Equatable {
+    let opened: Int
+    let tries: Int
+  }
 
   var body: some View {
-    VStack(spacing: 14) {
-      ProgressView().controlSize(.large)
-      if late > 0 { Text("Still on its way").font(.subheadline) }
-      if late > 1, let again { Button("Try again", action: again).font(.body.weight(.semibold)).foregroundStyle(Glow.words).frame(minWidth: 44, minHeight: 44) }
+    VStack(spacing: room == nil ? 14 : 2) {
+      if room == nil { ProgressView().controlSize(.large) }
+      if late > 0 { Text("Still on its way").font(.subheadline).multilineTextAlignment(.center) }
+      if late > 1, let again {
+        Button("Try again") {
+          tries += 1
+          again()
+        }
+        .font(.body.weight(.semibold)).foregroundStyle(Glow.words).frame(minWidth: 44, minHeight: 44)
+      }
     }
-    .frame(maxWidth: .infinity, minHeight: 120)
-    .task(id: Locks.shared.opened.times) {
+    .padding(.top, room == nil ? 0 : 20)
+    .frame(maxWidth: .infinity, minHeight: room ?? 120, alignment: room == nil ? .center : .top)
+    .background(alignment: .top) { if let room { WholeLines(room: room, hasWords: late > 0, isLarge: type.isAccessibilitySize) } }
+    .task(id: From(opened: Locks.shared.opened.times, tries: tries)) {
       late = 0
-      try? await Task.sleep(for: .seconds(1.5))
+      try? await Task.sleep(for: .seconds(LateSums.slow))
       if !Task.isCancelled { late = 1 }
-      try? await Task.sleep(for: .seconds(10.5))
+      try? await Task.sleep(for: .seconds(LateSums.late - LateSums.slow))
       if !Task.isCancelled { late = 2 }
     }
+  }
+}
+/// Something to read, in grey, as far down as there’s room kept for it. There’s none of it behind what’s said.
+private struct WholeLines: View {
+  let room: CGFloat
+  let hasWords: Bool
+  let isLarge: Bool
+  private static let shares: [CGFloat] = [0.44, 0.94, 0.88, 0.96, 0.62]
+
+  private var many: Int { max(1, min(18, Int((room - 12) / 27))) }
+
+  var body: some View {
+    GeometryReader { space in
+      VStack(alignment: .leading, spacing: 17) {
+        ForEach(0..<many, id: \.self) { i in
+          RoundedRectangle(cornerRadius: 5, style: .continuous).fill(GhostInk()).frame(width: space.size.width * Self.shares[i % Self.shares.count], height: 10)
+            .opacity(hasWords && (isLarge || i < 4) ? 0 : 1)
+        }
+      }
+      .padding(.top, 12)
+    }
+    .frame(height: room)
+    .accessibilityHidden(true)
   }
 }
 struct WholeMissing: View {

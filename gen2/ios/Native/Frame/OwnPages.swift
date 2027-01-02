@@ -747,7 +747,7 @@ private struct TopBar: View {
   /// How far it’s been scrolled.
   private var veil: Double { isFront ? stage.veil : 0 }
   /// A picture’s behind it, so it’s white on glass.
-  private var isHero: Bool { isFront && stage.isOverPicture && veil < 0.6 }
+  private var isHero: Bool { isFront && stage.isOverDark(scheme) && veil < 0.6 }
   private var isSky: Bool { paper?.isSky == true }
   private var named: Bool { (!isFull || isSky) && veil > 0.55 }
   /// Its own bar’s there.
@@ -799,14 +799,14 @@ private struct TopBar: View {
   }
 }
 
-/// White over the lake or a picture; and as the phone has it once a page is scrolled up under the clock.
+/// White over the lake or a picture, and dark over a map by day; and as the phone has it once a page is scrolled up under the clock.
 private struct ClockWords: View {
   let isOver: Bool
   let isFull: Bool
   let scheme: ColorScheme
   @Environment(Stage.self) private var stage
 
-  private var isWhite: Bool { isOver && (scheme == .dark || !stage.sheetUp && (isFull || stage.isOverPicture)) }
+  private var isWhite: Bool { isOver && (scheme == .dark || !stage.sheetUp && (isFull || stage.isOverDark(scheme))) }
 
   var body: some View {
     Color.clear

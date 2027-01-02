@@ -360,3 +360,14 @@ deep-beside-lost
 deep-beside-none
 activity-all
 fits-left
+astra-paused-world
+ride-glass
+ride-glass-session
+ride-glass-ways
+ride-glass-full
+ride-glass-more
+ride-glass-with
+ride-glass-who
+ride-glass-joining
+ride-glass-lost
+ride-glass-look

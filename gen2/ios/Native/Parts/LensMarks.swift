@@ -31,6 +31,8 @@ struct LensDrawing: Equatable {
   var room: LensRoom
   /// One for each of its values that’s a line.
   var lines: [[[LensRoom.Spot]]]
+  /// What a band’s name keeps clear of, where there is one.
+  var named: [LensSums.Drawn]
 
   init(_ part: DeepPart, wide: Double, tall: Double) {
     let room = LensRoom(part, wide: wide, tall: tall)
@@ -43,6 +45,7 @@ struct LensDrawing: Equatable {
     case .steps: lines = [[room.treads(part.stops.map { $0.values.first ?? nil })]]
     default: lines = []
     }
+    named = part.band?.label == nil ? [] : room.drawn(part, lines)
   }
   /// `hills`: there’s one in front of the other, and not only the one.
   var isTwo: Bool { part.mark != .hills || part.figs.count != 1 }
@@ -392,7 +395,7 @@ struct LensLines: View, Equatable {
     guard let ahead = drawing.part.ahead else { return }
     let room = drawing.room, isRibbon = drawing.part.mark == .ribbon, lines = drawing.lines.indices.contains(isRibbon ? 2 : 0) ? drawing.lines[isRibbon ? 2 : 0] : []
     guard let from = lines.last?.last else { return }
-    let to = CGPoint(x: room.x(at: ahead.at), y: room.y(ahead.value)), ink = isRibbon ? LensInk.of(nil, scheme) : LensInk.of(drawing.part.inks.first ?? nil, scheme)
+    let to = CGPoint(x: isRibbon ? room.wide : room.x(at: ahead.at), y: room.y(ahead.value)), ink = isRibbon ? LensInk.of(nil, scheme) : LensInk.of(drawing.part.inks.first ?? nil, scheme)
     var way = Path()
     way.move(to: CGPoint(x: from.x + 12, y: isRibbon ? to.y : from.y))
     way.addLine(to: to)
@@ -464,7 +467,7 @@ struct LensDots: View, Animatable {
       return [One(id: 0, x: place, y: y, ink: LensInk.of(part.inks.first ?? nil, scheme), size: 14)]
     case .steps:
       guard let value = stop.values.first ?? nil else { return [] }
-      return [One(id: 0, x: place, y: room.y(value), ink: LensInk.of(part.inks.first ?? nil, scheme), size: 16)]
+      return [One(id: 0, x: room.whole(place), y: room.y(value), ink: LensInk.of(part.inks.first ?? nil, scheme), size: 16)]
     case .dots:
       guard let value = stop.values.first ?? nil else { return [] }
       return [One(id: 0, x: room.x(at: stop.at), y: room.y(value), ink: LensInk.of(part.inks.first ?? nil, scheme), size: 18)]

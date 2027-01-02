@@ -173,6 +173,7 @@ struct HeroScroll<Hero: View, Inside: View>: View {
   private let paper: Paper
   private let tall: CGFloat
   private let isShort: Bool
+  private let isMap: Bool
   private let hero: Hero
   private let inside: Inside
   @State private var offset: Double = 0
@@ -182,11 +183,12 @@ struct HeroScroll<Hero: View, Inside: View>: View {
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
 
-  /// `tall` is how far down the screen it goes. `titled` false where the page says its own title, on the picture or somewhere else.
-  init(_ paper: Paper, tall: CGFloat = 392, titled: Bool = true, @ViewBuilder hero: () -> Hero, @ViewBuilder inside: () -> Inside) {
+  /// `tall` is how far down the screen it goes. `titled` false where the page says its own title, on the picture or somewhere else. `map` where it’s a map, which is pale by day.
+  init(_ paper: Paper, tall: CGFloat = 392, titled: Bool = true, map: Bool = false, @ViewBuilder hero: () -> Hero, @ViewBuilder inside: () -> Inside) {
     self.paper = paper
     self.tall = tall
     isShort = !titled
+    isMap = map
     self.hero = hero()
     self.inside = inside()
   }
@@ -253,5 +255,6 @@ struct HeroScroll<Hero: View, Inside: View>: View {
     let up = step > 0.55
     if stage.sheetUp != up { stage.sheetUp = up }
     if !stage.hero { stage.hero = true }
+    if stage.pale != isMap { stage.pale = isMap }
   }
 }

@@ -20,10 +20,19 @@ enum Gallery {
       return names.map { read($0) }
     }()
 
+    /// What’s over a ride in Astra (`ride-glass…`): the same file says it, as `glass`, and a made-up road’s drawn under it in place of the engine’s own.
+    @MainActor static let over: RideOver? = {
+      guard let name = UserDefaults.standard.string(forKey: "IFGallery"), name.hasPrefix("ride-glass"), let all = try? JSONSerialization.jsonObject(with: file(name)) as? [String: Any], let glass = all["glass"] else { return nil }
+      guard let over = RideOverSums.read(glass) else { fatalError("paper-\(name).json has no `glass` that can be read") }
+      return over
+    }()
+
+    private static func file(_ name: String) -> Data {
+      guard let file = Bundle.main.url(forResource: "paper-\(name)", withExtension: "json"), let data = try? Data(contentsOf: file) else { fatalError("There’s no paper-\(name).json") }
+      return data
+    }
     private static func read(_ name: String) -> Paper {
-      guard let file = Bundle.main.url(forResource: "paper-\(name)", withExtension: "json"), let data = try? Data(contentsOf: file) else {
-        fatalError("There’s no paper-\(name).json")
-      }
+      let data = file(name)
       do {
         return try JSONDecoder().decode(Paper.self, from: data)
       } catch { fatalError("paper-\(name).json isn’t a Paper: \(error)") }

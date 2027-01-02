@@ -44,7 +44,7 @@ struct RoutePage: View {
 
   var body: some View {
     if paper.look == .full { drawn } else if let map, LineSums(map.line) != nil {
-      HeroScroll(paper, tall: 392) { WayHero(map: map, spot: spot) } inside: { inside }
+      HeroScroll(paper, tall: 392, map: true) { WayHero(map: map, spot: spot) } inside: { inside }
         .environment(\.arrows, true)
     } else { PaperPage(paper) }
   }
