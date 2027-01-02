@@ -1,0 +1,71 @@
+{
+ "at": "/fitness/activities/itm_ride-1",
+ "title": "River loop",
+ "says": "Today, 10:00",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/activities",
+  "label": "Activities"
+ },
+ "hero": {
+  "sort": "train",
+  "glyph": "bike",
+  "big": "41.2 km",
+  "says": "Distance"
+ },
+ "parts": [
+  {
+   "id": "state",
+   "k": "list",
+   "rows": [
+    {
+     "id": "state",
+     "title": "On this phone only",
+     "detail": "It’s sent as soon as there’s a connection.",
+     "glyph": "cloud"
+    }
+   ]
+  },
+  {
+   "id": "figures",
+   "k": "figures",
+   "items": [
+    {
+     "label": "Distance",
+     "value": "41.2 km"
+    },
+    {
+     "label": "Time",
+     "value": "92 min"
+    },
+    {
+     "label": "Climbed",
+     "value": "430 m"
+    },
+    {
+     "label": "Average speed",
+     "value": "26.9 km/h"
+    }
+   ]
+  },
+  {
+   "id": "notes",
+   "k": "say",
+   "text": "Cold on the tops"
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "download",
+     "label": "Download",
+     "glyph": "down"
+    }
+   ]
+  }
+ ]
+}

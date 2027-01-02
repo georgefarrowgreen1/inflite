@@ -27,7 +27,7 @@ export const removedHere = (own: ReturnType<typeof ownOf>, id: string, a: FitAct
 type Mine = Extract<Item, { type: 'activity' }>;
 /** With what's been changed here, and may not have been sent. (Another's name isn't put on the one it was made one with.) */
 export const withOwn = (a: FitActivity, i: Mine | null): FitActivity => !i || i.id !== a.id ? a : { ...a, title: i.title, sport: i.data.sport, indoor: i.data.indoor ?? false, notes: i.data.notes };
-const stillOf = (i: Mine): StillHere => ({ id: i.id, title: i.title, sport: i.data.sport, indoor: i.data.indoor, starts: Date.parse(i.starts ?? i.created), minutes: i.data.minutes ?? 0, distance: i.data.distance, climb: i.data.climb, notes: i.data.notes });
+export const stillOf = (i: Mine): StillHere => ({ id: i.id, title: i.title, sport: i.data.sport, indoor: i.data.indoor, starts: Date.parse(i.starts ?? i.created), minutes: i.data.minutes ?? 0, distance: i.data.distance, climb: i.data.climb, notes: i.data.notes });
 /** One that's still to be sent: from the recording on this device. */
 function Waited({ of: s }: { of: Saving }) {
   const { zone } = useNow(), [ride, set] = useState<StillHere>({ id: s.item!, title: s.name, starts: s.start, minutes: s.minutes });

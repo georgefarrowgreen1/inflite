@@ -1,0 +1,18 @@
+// Something they've done that InFlite hasn't got yet, that's only known from a list, or that's gone (Waited, Missing and the rest in ../screens/fitness/activity.tsx), as the app draws it from 14 on: laid out as any other is, with where it is said first. Pure.
+import type { FitActivity } from '@inflite/contract';
+import { activityPaper, type Asked, type Press as Any } from './activity-paper.ts';
+import { AGAIN, acts, lost, type Page } from './page-bits.ts';
+import type { Act, Part, Row } from './paper.ts';
+
+export type Press = Any | 'notes' | 'retry';
+export interface Unsaved extends Pick<Asked, 'lanes' | 'way' | 'lane' | 'zones' | 'online' | 'today' | 'zone' | 'notes' | 'at'> { a: FitActivity; /** `here`: recorded, and still to be sent. `made`: written in by hand here, and still to be sent. `line`: InFlite has it, and only what a list says of it is here */ is: 'here' | 'made' | 'line'; /** why it hasn't been sent, or opened */ say: string | null }
+/** What there is of one before it's been worked out. What needs InFlite isn't said at all. */
+const KEPT: ReadonlySet<string> = new Set(['map', 'figures', 'through', 'zones', 'zones:by', 'notes']), UP = { href: '/fitness/activities', label: 'Activities' };
+export function unsavedPaper(o: Unsaved): { paper: Page; does: Record<string, Press> } {
+  const { is, say, online } = o, base = activityPaper({ ...o, notes: [], after: null, kept: false, has: false, fixed: null, twin: false, strava: false, busy: false }), does: Record<string, Press> = Object.fromEntries(Object.entries(base.does).filter(([id]) => KEPT.has(id)));
+  const press = (id: string, label: string, p: Press, more: Partial<Act> = {}): Act => { does[id] = p; return { id, label, ...more }; }, menu: Act[] = is === 'line' ? [] : is === 'here' ? [press('download', 'Download', 'download', { glyph: 'down' })] : [press('rename', 'Change its name or sport', 'rename', { glyph: 'edit' }), press('own-notes', o.a.notes ? 'Change your notes' : 'Add notes', 'notes', { glyph: 'note' }), press('remove', 'Delete', 'remove', { glyph: 'bin', kind: 'danger' })];
+  const late = (title: string, id: string): Row => ({ id: 'state', title, detail: say!, glyph: 'cloud', tone: 'late', acts: [is === 'here' ? press(id, 'Try again', 'retry') : { id: AGAIN, label: 'Try again' }] }), row: Row = is === 'line' ? say ? late('The rest couldn’t be opened', AGAIN) : { id: 'state', title: 'The rest needs a connection', detail: 'What was measured hasn’t been opened on this phone before.', glyph: 'cloud' } : say ? late('It hasn’t been sent', 'retry') : online ? { id: 'state', title: 'On its way to InFlite', detail: 'What it did for you is here once it’s there.', glyph: 'cloud' } : { id: 'state', title: 'On this phone only', detail: 'It’s sent as soon as there’s a connection.', glyph: 'cloud' };
+  const { acts: _, ...page } = base.paper, kept = page.parts.filter((p) => KEPT.has(p.id)), first = kept.filter((p) => p.id === 'map'), rest = kept.filter((p) => p.id !== 'map'); return { does, paper: { ...page, ...(menu.length ? { acts: [{ id: 'more', label: 'More', glyph: 'more', acts: menu }] } : {}), parts: [...first, ...o.notes, { id: 'state', k: 'list', rows: [row] } satisfies Part, ...rest] } };
+}
+/** `removed`: they've just taken it away here, so it's in the bin. */
+export const goneNow = (removed: boolean): Page => ({ ...lost('That activity', { code: 'not_found', message: '' }, true, { up: UP }), ...(removed ? { says: 'You took it away. It’s in the bin if you want it back.' } : {}), parts: acts('to', [removed && { id: 'bin', label: 'Open the bin', href: '/bin' }, { id: 'all', label: 'Go to Activities', href: UP.href }]) });
