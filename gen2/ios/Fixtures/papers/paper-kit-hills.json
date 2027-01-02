@@ -318,7 +318,18 @@
      ],
      "said": "Week 17. 53 with your plan, 50 if you lose it"
     }
-   ]
+   ],
+   "turn": {
+    "label": "Week of 11 January",
+    "before": {
+     "id": "turn:-1",
+     "label": "The week before"
+    },
+    "after": {
+     "id": "turn:1",
+     "label": "The week after"
+    }
+   }
   },
   {
    "id": "do",

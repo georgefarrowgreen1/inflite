@@ -29,6 +29,7 @@ export interface Deep {
   /** at most six. Any the lens's own would touch is left out */ axis: { at: number; label: string }[];
   /** over the page's figures, large and first: “7,230 km”. Not with `inside` */ lead?: { value: string; unit?: string; text?: string };
   figs: DeepFig[]; /** the first is large, with `beside` next to it, and no more are drawn beside it */ big?: true; /** they're over the picture, on its emptier side, and never under it */ inside?: true;
+  /** what it's about, on glass under it, with the one before and after: “Week of 11 January”. Each way is an act; left out, or `off`, it's pale */ turn?: { label: string; before?: Act; after?: Act };
   title: string; text?: string;
   /** how tall, in points at 440 across. 300 if left out */ tall?: number;
   /** a level across all of it: what was asked for */ band?: { low: number; high: number; label?: string }; /** stretches of it, with a name over each: a session in a day */ spans?: { from: number; to: number; label?: string }[];
@@ -49,6 +50,19 @@ export interface DeepDays { on: string; items: { id: string; short: string; n: s
 export interface DeepBests { title?: string; rows: { id: string; label: string; value: string; day: string; href?: string; line?: number[]; was: { id: string; value: string; text: string; href?: string }[]; fresh?: true }[] }
 /** Short rows in columns: each effort. `on`: it's the one that's picked, and is bold. `links`: the chart's stop that row is, which pressing it picks. */
 export interface DeepTable { head?: string[]; rows: { id: string; label: string; cells: { value: string; ink?: DeepInk }[]; stop?: string; said: string }[] }
+
+/* ---- what's changed by hand ---- */
+/** A month of training, a row to each week. What's pressed is told by the part's own id, with the day's. One that's held and carried to another day is told as the week's skyline tells it: `press('carry', 'CARRY DAY')`, and no sooner than it's let go. */
+export interface DeepMonth { /** the day that's picked, whose words are under it */ on?: string; weeks: { id: string; /** “21 December” */ label: string; /** “6 h 40” */ end?: string; /** seven */ days: DeepMonthDay[] }[] }
+export interface DeepMonthDay { /** 2026-12-24 */ day: string; n: number; /** “Thursday 24 December” */ name: string; /** all of it in words, its name first */ said: string; /** how much there is, 0 to 1 of the fullest day. Left out: nothing */ part?: number; ink?: DeepInk; done?: true; race?: true; today?: true;
+  /** it's been: nothing can be carried to it */ past?: true; /** it's another month's */ out?: true; /** the session that's carried from it. Left out: it can't be */ carry?: string; /** what it would be up against, by the day it'd go to: “You're away until Sunday”. Said as it's over that day, and it can still be put there */ meets?: Record<string, string> }
+/** A session that's being written: its own shape is what's changed. Pressed, a step's told by the part's id as “pick:ID”; its edge or its top pulled, as “set:ID:LENGTH:FROM:TO”, each of them which of the lists below it's at, and only as it's let go. Everything else that can be done with the one that's picked (its name, a move, taking it away) is rows under it, as any page has. At the largest text, and for whoever's listening, it's a list with plus and minus. */
+export interface DeepWrite {
+  /** all of it, over the picture: “1 h 5 min, hard” */ says: string; on?: string; /** how long one can be, shortest first, and how long that is to draw */ lengths: { mins: number; label: string }[]; /** the same for one that's so far, and not so long */ fars?: { mins: number; label: string }[];
+  /** how hard one can be, easiest first. `high` 0 to 1 */ levels: { high: number; ink?: DeepInk; label: string; /** what that comes to: “238 W” */ text?: string }[];
+  /** every repeat written out. The same id again is the same step, and they change together. `length`, `from` and `to` are which of the lists. `to`: it goes from one to the other */ items: { id: string; name: string; length: number; from: number; to?: number; far?: true }[];
+  /** the + at its end */ add?: Act; /** said where there's no step yet */ none: string;
+}
 
 /* ---- a question at a time ---- */
 /** What's answered. What a finger does is told by the part's own id: days as “mon:3,tue:0” in steps, the rest as what was picked or typed. */
@@ -72,8 +86,8 @@ export interface Long {
   /** there's more: told once as the last ten are near */ next?: string; /** several are being picked */ chosen?: { says: string; acts: Act[] };
   /** months down the right edge, each the group it goes to */ edge?: { group: string; label: string }[]; none?: { title: string; text?: string; acts?: Act[] };
 }
-export type DeepParts = Of<'deep', Deep> | Of<'deepSay', DeepSay> | Of<'deepFacts', DeepFacts> | Of<'deepSplit', DeepSplit> | Of<'deepDays', DeepDays> | Of<'deepBests', DeepBests> | Of<'deepTable', DeepTable> | Of<'ask1', AskOne> | Of<'rows', Long>;
-export const DEEP_KINDS: readonly DeepParts['k'][] = ['deep', 'deepSay', 'deepFacts', 'deepSplit', 'deepDays', 'deepBests', 'deepTable', 'ask1', 'rows'];
+export type DeepParts = Of<'deep', Deep> | Of<'deepSay', DeepSay> | Of<'deepFacts', DeepFacts> | Of<'deepSplit', DeepSplit> | Of<'deepDays', DeepDays> | Of<'deepBests', DeepBests> | Of<'deepTable', DeepTable> | Of<'deepMonth', DeepMonth> | Of<'deepWrite', DeepWrite> | Of<'ask1', AskOne> | Of<'rows', Long>;
+export const DEEP_KINDS: readonly DeepParts['k'][] = ['deep', 'deepSay', 'deepFacts', 'deepSplit', 'deepDays', 'deepBests', 'deepTable', 'deepMonth', 'deepWrite', 'ask1', 'rows'];
 /** As many places as a picture may have. */
 export const STOPS = 400;
 

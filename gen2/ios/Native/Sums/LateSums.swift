@@ -121,12 +121,23 @@ enum LateSums {
   }
 
   /// What a page is called, where its address is enough to know: never anybody’s name, nor a letter’s.
-  static func name(_ path: String) -> String? { names[path] }
+  static func name(_ path: String) -> String? {
+    // (a year’s page is called by its year, which is all there is of it in the address)
+    let year = "/fitness/progress/year/"
+    if path.hasPrefix(year) { return String(path.dropFirst(year.count)) }
+    return names[path]
+  }
+  /// A rebuilt page’s name is beside Back, and so it is before the page is there (Frame/PageMenu.swift, `DeepTitle`).
+  static func isBeside(_ path: String) -> Bool {
+    path.hasPrefix("/fitness/progress/") || path == "/fitness/heart" || path == "/fitness/season/what-if" || path.hasPrefix("/fitness/session/") || path.hasPrefix("/fitness/activities/") && path.hasSuffix("/review")
+  }
   private static let names = [
     "/": "Today", "/people": "People", "/fitness": "Fitness", "/library": "Library", "/ask": "Ask", "/week": "Your week", "/month": "Month", "/weather": "Weather", "/weather/map": "Rain",
     "/mail": "Mail", "/mail/new": "New email", "/money": "Money", "/settings": "Settings", "/astra": "Astra", "/search": "Search", "/bin": "Bin",
     "/fitness/plan": "Plan", "/fitness/workouts": "Workouts", "/fitness/activities": "Activities", "/fitness/progress": "Progress", "/fitness/numbers": "Numbers", "/fitness/races": "Races", "/fitness/gear": "Gear",
     "/fitness/friends": "Friends", "/fitness/routes": "Routes", "/fitness/season": "Season", "/fitness/heart": "Heart",
+    "/fitness/progress/training": "Training", "/fitness/progress/power": "Power", "/fitness/progress/engine": "What you can hold", "/fitness/progress/explore": "Explore", "/fitness/progress/heart": "Heart",
+    "/fitness/season/what-if": "What if?", "/fitness/workouts/new": "Write a workout",
   ]
 }
 

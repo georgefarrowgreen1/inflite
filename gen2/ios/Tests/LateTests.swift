@@ -23,6 +23,14 @@ final class LateTests: XCTestCase {
     XCTAssertEqual(why(1.5, cut: true), .off)
     XCTAssertEqual(why(0, .off, stands: .gone), .gone)
   }
+  func testARebuiltPageIsCalledWhatItIsWhileItIsOnItsWay() {
+    for (path, name) in ["/fitness/progress/training": "Training", "/fitness/progress/engine": "What you can hold", "/fitness/season/what-if": "What if?", "/fitness/progress/year/2026": "2026"] {
+      XCTAssertEqual(LateSums.name(path), name)
+      XCTAssertTrue(LateSums.isBeside(path), path)
+    }
+    XCTAssertFalse(LateSums.isBeside("/fitness/plan"))
+    XCTAssertFalse(LateSums.isBeside("/library"))
+  }
   func testEachHasSomethingToSayAndSomewhereToGo() {
     for one in LateWhy.allCases where one != .waits {
       let its = LateSums.words(one)

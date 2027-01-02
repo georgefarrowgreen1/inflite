@@ -671,7 +671,7 @@ struct SaidView: View {
 }
 
 /// The name of a page that’s about its picture, beside Back from the start.
-private struct DeepTitle: View {
+struct DeepTitle: View {
   let title: String
   let says: String?
   @Environment(\.accessibilityReduceMotion) private var still

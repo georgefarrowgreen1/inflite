@@ -17,6 +17,7 @@ struct DeepPage: View {
         ForEach(Array(parts.enumerated()), id: \.element.id) { n, part in
           one(part).padding(.top, n == 0 ? 6 : Self.gap(parts[n - 1], part))
         }
+        if paper.hasMore { NewerLine().padding(.horizontal, FitsRoom.side).padding(.top, 24) }
         if paper.waiting == true { ProgressView().frame(maxWidth: .infinity, minHeight: 80).accessibilityLabel("Opening") }
       }
     }
@@ -28,7 +29,10 @@ struct DeepPage: View {
   }
 
   @ViewBuilder private func one(_ part: Part) -> some View {
-    if case .deep(let its) = part.what { DeepMoreView(part: its, id: part.id) } else { FitsUnder([part]) }
+    if case .deep(let its) = part.what { DeepMoreView(part: its, id: part.id) } else if part.id == "felt" || part.id.hasPrefix("felt:"), case .choose(let its) = part.what, its.items.count == FitsScale.felt.count {
+      // (the scale a finger goes along, as Fitness’s own Ride page has it)
+      FitsFelt(FitsRide.Felt(id: part.id, title: its.title ?? its.label, on: its.on, items: its.items.map { FitsRide.Felt.Item(id: $0.id, label: $0.label) }))
+    } else { FitsUnder([part]) }
   }
   /// Words are close to what they’re about, and rows to each other.
   private static func gap(_ before: Part, _ part: Part) -> CGFloat {

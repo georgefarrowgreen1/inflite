@@ -22,6 +22,7 @@ struct ListPage: View {
             LongTop(part: its)
             if !others.isEmpty { FitsUnder(others).padding(.bottom, 12) }
             LongRows(part: its, id: long.id, open: $open, near: near) { more(its, near) }
+            if paper.hasMore { NewerLine().padding(.top, 14) }
             if its.next != nil || paper.waiting == true { ProgressView().frame(maxWidth: .infinity, minHeight: 60).accessibilityLabel("Opening more") }
           }
           .padding(.trailing, hasEdge(its) ? 14 : 0)

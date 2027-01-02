@@ -14,6 +14,7 @@ struct AskOnePage: View {
         VStack(alignment: .leading, spacing: 22) {
           AskOneView(part: ask.its, id: ask.id)
           if !others.isEmpty { FitsUnder(others) }
+          if paper.hasMore { NewerLine().padding(.horizontal, FitsRoom.side) }
         }
         .padding(.top, 10)
       }

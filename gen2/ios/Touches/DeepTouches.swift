@@ -46,6 +46,43 @@ import XCTest
     XCTAssertTrue(waits(4) { told.hasPrefix("press move:tiles") }, told)
   }
 
+  func testAQuestionIsAnAlertAndGoesAsItIsAnswered() {
+    opens("sheet-q")
+    let ask = app.alerts["Delete this draft?"]
+    XCTAssertTrue(ask.waitForExistence(timeout: 8))
+    ask.buttons["Keep it"].tap()
+    XCTAssertTrue(waits(4) { told.hasPrefix("press keep") }, told)
+    XCTAssertFalse(ask.exists)
+  }
+
+  func testASessionIsHeldAndCarriedToAnotherDay() {
+    opens("kit-month")
+    let today = day("Thursday 24 December"), friday = day("Friday 1 January")
+    today.press(forDuration: 0.6, thenDragTo: friday, withVelocity: .slow, thenHoldForDuration: 0.2)
+    XCTAssertTrue(waits(4) { told.contains("press carry ses_2026-12-24 2027-01-01") }, told)
+  }
+  func testADayOfTheMonthIsPressed() {
+    opens("kit-month")
+    day("Tuesday 22 December").tap()
+    XCTAssertTrue(waits(4) { told.contains("press month 2026-12-22") }, told)
+  }
+
+  func testAStepIsPulledLongerAndHarder() {
+    opens("kit-write")
+    let all = app.windows.firstMatch, says = app.staticTexts["49 min, hard"]
+    XCTAssertTrue(says.waitForExistence(timeout: 8))
+    // (the picture’s 250 tall, 14 under its words, and the first of the hard ones is the one that’s picked: 15 minutes along 49)
+    let wide = Double(all.frame.width), scale = (wide - 32 - 64) / 49, begins = says.frame.maxY + 14
+    let top = all.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 16 + 16 * scale, dy: begins + 120))
+    top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: -50)), withVelocity: .slow, thenHoldForDuration: 0.1)
+    XCTAssertTrue(waits(4) { told.contains("press steps set:on:3:") && !told.contains("set:on:3:14:14") }, told)
+  }
+
+  private func day(_ name: String, line: UInt = #line) -> XCUIElement {
+    let its = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name + ".")).firstMatch
+    XCTAssertTrue(its.waitForExistence(timeout: 8), name, line: line)
+    return its
+  }
   private var told: String { app.staticTexts["heard"].label }
   private func opens(_ name: String, line: UInt = #line) {
     app = XCUIApplication()

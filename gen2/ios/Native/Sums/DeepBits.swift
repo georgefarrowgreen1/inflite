@@ -3,7 +3,7 @@ import Foundation
 /// The parts of the rebuilt pages, from `can.native` 14, the same as app/src/native/parts-deep.ts: what figures mean, one question at a time, and a long list. Every figure and word comes ready to be shown,
 /// and every place a finger can land on is here already.
 enum DeepMore: Equatable {
-  case chart(DeepPart), say(DeepSayPart), facts(DeepFactsPart), split(DeepSplitPart), days(DeepDaysPart), bests(DeepBestsPart), table(DeepTablePart), ask(AskOnePart), rows(LongPart)
+  case chart(DeepPart), say(DeepSayPart), facts(DeepFactsPart), split(DeepSplitPart), days(DeepDaysPart), bests(DeepBestsPart), table(DeepTablePart), ask(AskOnePart), rows(LongPart), month(DeepMonthPart), write(DeepWritePart)
 
   static func read(_ kind: String, from decoder: Decoder) throws -> DeepMore? {
     switch kind {
@@ -16,11 +16,11 @@ enum DeepMore: Equatable {
     case "deepTable": return .table(try DeepTablePart(from: decoder))
     case "ask1": return .ask(try AskOnePart(from: decoder))
     case "rows": return .rows(try LongPart(from: decoder))
+    case "deepMonth": return .month(try DeepMonthPart(from: decoder).sound(decoder))
+    case "deepWrite": return .write(try DeepWritePart(from: decoder).sound(decoder))
     default: return nil
     }
   }
-  /// The whole of a page that’s laid out by it. The page goes with it if it can’t be read.
-  static let wholes: Set<String> = ["ask1", "rows"]
 }
 
 /// The eight shapes of a sheet: a question, choose one, a form, when, who, find and tick, on its way or done, and what can be done.
@@ -113,6 +113,12 @@ struct DeepPart: Decodable, Equatable {
     var high: Double
     var unit: String
   }
+  /// Which week it’s about, and the one before and after.
+  struct Turn: Decodable, Equatable {
+    var label: String
+    var before: Act?
+    var after: Act?
+  }
   enum Runs: String, Decodable { case both, before }
 
   var mark: DeepMark
@@ -133,6 +139,7 @@ struct DeepPart: Decodable, Equatable {
   var ahead: Ahead?
   var usual: Usual?
   var runs: Runs?
+  var turn: Turn?
   var scale: Scale
 
   /// Where it opens, and goes back to.
@@ -249,6 +256,85 @@ struct DeepTablePart: Decodable, Equatable {
   }
   var head: [String]?
   var rows: [One]
+}
+
+// MARK: - What’s changed by hand
+
+/// A month of training, a row to each week. One that’s to come can be held and carried to another day.
+struct DeepMonthPart: Decodable, Equatable {
+  struct Day: Decodable, Equatable, Identifiable {
+    var day: String
+    var n: Int
+    var name: String
+    var said: String
+    /// How much there is, 0 to 1. Nil: nothing.
+    var part: Double?
+    var ink: Double?
+    var done: Bool?
+    var race: Bool?
+    var today: Bool?
+    /// It’s been, so nothing can be carried to it.
+    var past: Bool?
+    var out: Bool?
+    /// What’s carried from it.
+    var carry: String?
+    /// What it would be up against, by the day it’d go to.
+    var meets: [String: String]?
+    var id: String { day }
+  }
+  struct Week: Decodable, Equatable, Identifiable {
+    var id: String
+    var label: String
+    var end: String?
+    var days: [Day]
+  }
+  var on: String?
+  var weeks: [Week]
+
+  func sound(_ decoder: Decoder) throws -> DeepMonthPart {
+    guard !weeks.isEmpty, weeks.allSatisfy({ $0.days.count == 7 }) else { throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "a week that isn’t seven days")) }
+    return self
+  }
+}
+
+/// A session that’s being written: its own shape is what’s changed.
+struct DeepWritePart: Decodable, Equatable {
+  struct Length: Decodable, Equatable {
+    var mins: Double
+    var label: String
+  }
+  struct Level: Decodable, Equatable {
+    var high: Double
+    var ink: Double?
+    var label: String
+    var text: String?
+  }
+  /// Every repeat’s written out: the same `id` again is the same step, and they change together.
+  struct Item: Decodable, Equatable {
+    var id: String
+    var name: String
+    var length: Int
+    var from: Int
+    var to: Int?
+    /// Its length is one of `fars`.
+    var far: Bool?
+  }
+  var says: String
+  var on: String?
+  var lengths: [Length]
+  var fars: [Length]?
+  var levels: [Level]
+  var items: [Item]
+  var add: Act?
+  var none: String
+
+  func lengths(_ item: Item) -> [Length] { item.far == true ? fars ?? [] : lengths }
+
+  func sound(_ decoder: Decoder) throws -> DeepWritePart {
+    let isSound: Bool = lengths.count > 1 && levels.count > 1 && items.allSatisfy { lengths($0).indices.contains($0.length) && levels.indices.contains($0.from) && levels.indices.contains($0.to ?? $0.from) }
+    guard isSound, (lengths + (fars ?? [])).allSatisfy({ $0.mins > 0 }) else { throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "a step that’s no length or level it has")) }
+    return self
+  }
 }
 
 // MARK: - A question at a time

@@ -14,7 +14,7 @@ final class DeepTests: XCTestCase {
       return nil
     }
   }
-  private let kit = ["kit-curve", "kit-twin", "kit-ribbon", "kit-usual", "kit-steps", "kit-blocks", "kit-dots", "kit-hills", "kit-bests"]
+  private let kit = ["kit-curve", "kit-twin", "kit-ribbon", "kit-usual", "kit-steps", "kit-blocks", "kit-dots", "kit-hills", "kit-bests", "kit-session", "kit-month", "kit-write", "kit-write-none"]
   private let asks = ["one-days", "one-wheel", "one-choice", "one-date", "one-find", "one-hills", "one-words", "one-making"]
   private let trainings = ["deep-training", "deep-training-none", "deep-training-first", "deep-training-late", "deep-training-long"]
 
@@ -32,6 +32,106 @@ final class DeepTests: XCTestCase {
     XCTAssertEqual(NativePaths.says, 14)
   }
 
+  private func month() throws -> DeepMonthPart {
+    for part in try paper("kit-month").parts { if case .deep(.month(let its)) = part.what { return its } }
+    throw CocoaError(.coderReadCorrupt)
+  }
+  private func write(_ name: String = "kit-write") throws -> DeepWritePart {
+    for part in try paper(name).parts { if case .deep(.write(let its)) = part.what { return its } }
+    throw CocoaError(.coderReadCorrupt)
+  }
+
+  func testASessionIsCarriedThroughAMonth() throws {
+    let its = try month()
+    func at(_ x: Double, _ y: Double) -> DeepMonthPart.Day? { HandSums.day(its, x: x, y: y, wide: 350, head: 24, row: 60) }
+    XCTAssertEqual(at(0, 0)?.day, "2026-11-30")
+    XCTAssertEqual(at(349.9, 83.9)?.day, "2026-12-06")
+    XCTAssertEqual(at(175, 84)?.day, "2026-12-10", "the next week begins where the last ends")
+    XCTAssertNil(at(-1, 10))
+    XCTAssertNil(at(350, 10))
+    XCTAssertNil(at(10, -1))
+    XCTAssertNil(at(10, 84 * 6))
+    for (w, week) in its.weeks.enumerated() {
+      for (d, day) in week.days.enumerated() {
+        let place = try XCTUnwrap(HandSums.place(its, of: day.day))
+        XCTAssertEqual([place.week, place.day], [w, d])
+        XCTAssertEqual(at(Double(d) * 50 + 25, Double(w) * 84 + 50), day)
+      }
+    }
+    let all = its.weeks.flatMap(\.days), held = try XCTUnwrap(all.first { $0.today == true })
+    XCTAssertFalse(HandSums.lands(held, held), "it’s there already")
+    XCTAssertFalse(HandSums.lands(held, all[0]), "that’s been")
+    XCTAssertFalse(HandSums.lands(held, nil))
+    XCTAssertFalse(HandSums.lands(all[1], held), "what’s been done stays where it was")
+    let friday = try XCTUnwrap(all.first { $0.day == "2026-12-25" }), saturday = try XCTUnwrap(all.first { $0.day == "2026-12-26" })
+    XCTAssertTrue(HandSums.lands(held, friday))
+    XCTAssertEqual(HandSums.over(held, friday).says, "Friday 25 December")
+    XCTAssertNil(HandSums.over(held, friday).clash)
+    XCTAssertEqual(HandSums.over(held, saturday).clash, "The day after would be hard as well")
+    XCTAssertEqual(HandSums.places(its, from: held).map(\.day).first, "2026-12-25")
+    XCTAssertEqual(HandSums.places(its, from: held).count, 10)
+  }
+
+  func testASessionIsWrittenByItsShape() throws {
+    let its = try write(), scale = HandSums.scale(its, its.items, wide: 300), blocks = HandSums.blocks(its, its.items, scale: scale)
+    XCTAssertEqual(blocks.count, its.items.count)
+    XCTAssertEqual(blocks.last.map { $0.x + $0.wide } ?? 0, 300, accuracy: 0.001)
+    for (n, one) in blocks.enumerated() { XCTAssertEqual(HandSums.near(one.x + one.wide / 2, blocks), n) }
+    XCTAssertEqual(HandSums.near(-5, blocks), 0)
+    XCTAssertEqual(HandSums.near(999, blocks), blocks.count - 1)
+    XCTAssertNil(HandSums.near(1, []))
+
+    // its edge, its top, and anywhere else
+    XCTAssertEqual(HandSums.grip(blocks[0].x + 4, blocks, picked: 0), .top)
+    XCTAssertEqual(HandSums.grip(blocks[0].x + blocks[0].wide - 2, blocks, picked: 0), .edge)
+    XCTAssertEqual(HandSums.grip(blocks[0].x + blocks[0].wide + 60, blocks, picked: 0), .along)
+    XCTAssertEqual(HandSums.grip(4, blocks, picked: nil), .along)
+    for (n, one) in blocks.enumerated() { XCTAssertEqual(HandSums.grip(one.x + 1, blocks, picked: n), .top, "\(n) has no top to take hold of") }
+
+    // four minutes, pulled out by two of them, is six. The third time round each of the three has grown by then
+    let on = try XCTUnwrap(its.items.first { $0.id == "on" }), third = 5
+    XCTAssertEqual(its.items[third].id, "on")
+    XCTAssertEqual(HandSums.times(its.items, upTo: third), 3)
+    XCTAssertEqual(its.lengths[HandSums.length(its, on, by: 2 * scale, scale: scale, times: 1)].mins, 6)
+    XCTAssertEqual(its.lengths[HandSums.length(its, on, by: 6 * scale, scale: scale, times: 3)].mins, 6)
+    XCTAssertEqual(HandSums.length(its, on, by: -9999, scale: scale, times: 1), 0)
+    XCTAssertEqual(HandSums.length(its, on, by: 9999, scale: scale, times: 1), its.lengths.count - 1)
+
+    // up and down, both ends together, and no further than there is
+    let up = its.items[0], top = its.levels.count - 1
+    XCTAssertEqual(HandSums.level(its, on, by: 0).from, on.from)
+    XCTAssertNil(HandSums.level(its, on, by: 0.1).to)
+    XCTAssertGreaterThan(HandSums.level(its, on, by: 0.1).from, on.from)
+    XCTAssertEqual(HandSums.level(its, up, by: 5).to, top)
+    XCTAssertEqual(HandSums.level(its, up, by: 5).from, top - 5)
+    XCTAssertEqual(HandSums.level(its, up, by: -5).from, 0)
+    XCTAssertEqual(HandSums.level(its, its.items[its.items.count - 1], by: -5).to, 0)
+
+    // it’s the same step wherever it is, and what’s told of it is where it is in the lists
+    var now = on
+    now.length = 5
+    let put = HandSums.put(now, in: its.items)
+    XCTAssertEqual(put.filter { $0 == now }.count, 4)
+    XCTAssertEqual(put.count, its.items.count)
+    XCTAssertEqual(HandSums.told(now), "set:on:5:14:14")
+    XCTAssertEqual(HandSums.told(up), "set:up:9:0:5")
+    XCTAssertEqual(HandSums.each(its.items).map(\.times), [1, 4, 4, 1])
+    XCTAssertEqual(HandSums.lengthSaid(its, on), "4 min")
+    XCTAssertEqual(HandSums.levelSaid(its, on), "294 W")
+    XCTAssertEqual(HandSums.levelSaid(its, up), "123 W to 184 W")
+    let none = try write("kit-write-none")
+    XCTAssertTrue(HandSums.blocks(none, [], scale: HandSums.scale(none, [], wide: 300)).isEmpty)
+  }
+
+  func testAStepThatIsNoLengthItHasIsNotDrawn() throws {
+    var all = try file("kit-write"), parts = try XCTUnwrap(all["parts"] as? [[String: Any]])
+    var items = try XCTUnwrap(parts[0]["items"] as? [[String: Any]])
+    items[1]["length"] = 99
+    parts[0]["items"] = items
+    all["parts"] = parts
+    XCTAssertTrue(try Paper.read(all).hasMore)
+  }
+
   func testEachSheetHasItsShape() throws {
     for shape in SheetShape.allCases { XCTAssertEqual(try paper("sheet-\(shape.rawValue)").shape, shape) }
     // (one that’s not known is laid out as it was, and not lost)
@@ -40,6 +140,48 @@ final class DeepTests: XCTestCase {
     let its = try Paper.read(later)
     XCTAssertNil(its.shape)
     XCTAssertEqual(its.title, "Delete this draft?")
+  }
+
+  func testAShortQuestionIsTheIphonesOwn() throws {
+    let ask = try paper("sheet-q"), form = try paper("sheet-f")
+    var its = AskedSums()
+    its.comes(ask)
+    XCTAssertEqual(its.way, .alert)
+    XCTAssertEqual(AskedSums.words(ask), "It’s to Hollin Plumbing. It can’t be brought back.")
+    XCTAssertEqual(AskedSums.leaves(AskedSums.acts(ask)), "keep")
+    // answered, and it’s gone once the web says so
+    its.answered()
+    XCTAssertEqual(its.way, .waits)
+    its.comes(nil)
+    XCTAssertEqual(its.way, AskedSums.Way.none)
+    // being done, and then it couldn’t be: what it says is in a sheet, and never an alert again
+    its.comes(ask)
+    its.answered()
+    var busy = ask
+    busy.parts = ask.parts.map { part in
+      guard case .acts(var acts) = part.what else { return part }
+      for n in acts.acts.indices { acts.acts[n].off = true }
+      return Part(id: part.id, .acts(acts))
+    }
+    XCTAssertTrue(AskedSums.isBusy(busy))
+    its.comes(busy)
+    XCTAssertEqual(its.way, .waits)
+    its.comes(ask)
+    XCTAssertEqual(its.way, .sheet)
+    its.comes(form)
+    XCTAssertEqual(its.way, .sheet)
+    // nothing said at all
+    var still = AskedSums()
+    still.comes(ask)
+    still.answered()
+    still.waited()
+    XCTAssertEqual(still.way, .sheet)
+    still.waited()
+    XCTAssertEqual(still.way, .sheet)
+    for shape in SheetShape.allCases where shape != .ask { XCTAssertFalse(AskedSums.isShort(try paper("sheet-\(shape.rawValue)"))) }
+    var long = ask
+    long.title = ""
+    XCTAssertFalse(AskedSums.isShort(long))
   }
 
   func testAPictureWhoseListsDoNotGoTogetherIsNotDrawn() throws {

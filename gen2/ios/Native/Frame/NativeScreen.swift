@@ -74,9 +74,7 @@ struct NativeScreen: View {
 
   private var window: some View {
     shown
-      .sheet(isPresented: Binding(get: { covers && native.over != nil }, set: { if !$0, covers { native.shut() } })) {
-        if let over = native.over { OverSheet(paper: over).environment(native).environment(Stage.shared) }
-      }
+      .modifier(AskedOver(native: native, isOn: covers))
       .environment(native)
       .environment(Stage.shared)
       .onChange(of: isUnder, initial: true) { _, now in web.clear(now) }
@@ -256,9 +254,7 @@ private struct GalleryScreen: View {
         if !Gallery.others.isEmpty || UserDefaults.standard.bool(forKey: "IFHeard") || paper.at == NativePaths.wayIn || !NativePaths.isMade(paper.at) { HeardWords(heard: Gallery.heard) }
       #endif
     }
-    .sheet(isPresented: Binding(get: { native.over != nil }, set: { if !$0 { native.shut() } })) {
-      if let over = native.over { OverSheet(paper: over).environment(native).environment(Stage.shared) }
-    }
+    .modifier(AskedOver(native: native, isOn: true))
     .environment(native)
     .environment(Stage.shared)
     // (what’s locked isn’t taken: it’s said again as it opens, as the web page would)

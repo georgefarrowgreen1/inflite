@@ -27,6 +27,10 @@ kit-blocks
 kit-dots
 kit-hills
 kit-bests
+kit-session
+kit-month
+kit-write
+kit-write-none
 one-days
 one-wheel
 one-choice
