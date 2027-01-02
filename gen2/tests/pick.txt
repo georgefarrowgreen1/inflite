@@ -1,0 +1,2 @@
+tests/e2e/native-settled.test.ts
+tests/e2e/fit-data.test.ts
