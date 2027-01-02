@@ -1,0 +1,5 @@
+--test-name-pattern=scene tests/e2e/zz-crawl.test.ts
+--test-name-pattern=chats tests/e2e/zz-crawl.test.ts
+tests/e2e/native-letters.test.ts
+tests/e2e/native-chat-deep.test.ts
+tests/e2e/native-chat.test.ts
